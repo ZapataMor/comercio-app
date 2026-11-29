@@ -14,7 +14,7 @@ export type DestinoRuta = {
 };
 
 /** Catálogo que ve el cliente en Explorar (el desplegable junto al perfil). */
-export type SeccionCatalogo = 'productos' | 'servicios' | 'propiedades';
+export type SeccionCatalogo = 'productos' | 'servicios' | 'propiedades' | 'empleos' | 'transporte';
 
 export type RootStackParamList = {
   Login: undefined;

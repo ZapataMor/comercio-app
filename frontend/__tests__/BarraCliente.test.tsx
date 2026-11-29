@@ -7,6 +7,7 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import BarraCliente from '../src/components/BarraCliente';
+import { SeccionCatalogo } from '../src/navTypes';
 
 let mockRoles = ['usuario'];
 let mockCount = 0;
@@ -21,7 +22,7 @@ jest.mock('../src/components/FlyToCart', () => ({
   useFlyToCart: () => ({ registrarDestino: () => {}, registrarAterrizaje: () => {} }),
 }));
 
-async function textos(ruta: string, seccion?: 'productos' | 'servicios') {
+async function textos(ruta: string, seccion?: SeccionCatalogo) {
   let app!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     app = ReactTestRenderer.create(<BarraCliente ruta={ruta} seccion={seccion} />);
@@ -49,6 +50,10 @@ test.each(['Explorar', 'Negocio'])('en %s aparece', async ruta => {
 
 test.each(['Explorar', 'Negocio'])('viendo servicios en %s no aparece', async ruta => {
   expect(await textos(ruta, 'servicios')).toEqual([]);
+});
+
+test.each(['propiedades', 'empleos', 'transporte'] as const)('en el catálogo de %s no aparece: ahí no se compra', async seccion => {
+  expect(await textos('Explorar', seccion)).toEqual([]);
 });
 
 test('en el Seguimiento no va "Mis pedidos", y el Carrito solo si tiene productos', async () => {

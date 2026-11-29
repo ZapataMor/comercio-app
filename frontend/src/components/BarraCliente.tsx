@@ -11,8 +11,9 @@
  *    cliente la ve al pasar a Explorar.
  *  - En "Carrito", "Confirmar pedido" (Checkout) y "Mis pedidos" la barra no
  *    se muestra: son pasos de compra/consulta y sobraría un botón flotante.
- *  - Viendo servicios (en Explorar o en una tienda) o propiedades tampoco se
- *    muestra: ahí no se compra nada, los servicios se agendan como citas.
+ *  - Viendo servicios (en Explorar o en una tienda), propiedades, empleos o
+ *    transporte tampoco se muestra: ahí no se compra nada, los servicios se
+ *    agendan como citas.
  *  - En el Seguimiento de un pedido no va "Mis pedidos" (la flecha de atrás ya
  *    lleva allí), y "Carrito" solo si tiene productos.
  *  - En el Mapa tampoco: ahí estorba ver los negocios.
@@ -57,9 +58,12 @@ export const SEPARACION_LADO_CLIENTE = 12;
 
 type Props = { ruta?: string; seccion?: SeccionCatalogo };
 
+/** Catálogos donde no se compra nada: sin Carrito ni Mis pedidos. */
+const SECCIONES_SIN_COMPRA = new Set<SeccionCatalogo>(['servicios', 'propiedades', 'empleos', 'transporte']);
+
 /** ¿Van los botones en esta ruta? (según las reglas de arriba, sin el carrito). */
 function vanBotones(esCliente: boolean, ruta?: string, seccion?: SeccionCatalogo): ruta is string {
-  return esCliente && !!ruta && RUTAS_CLIENTE.has(ruta) && seccion !== 'servicios' && seccion !== 'propiedades';
+  return esCliente && !!ruta && RUTAS_CLIENTE.has(ruta) && !(seccion && SECCIONES_SIN_COMPRA.has(seccion));
 }
 
 /**

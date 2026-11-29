@@ -47,8 +47,8 @@ export const TUTORIALES: Tutorial[] = [
       },
       {
         objetivo: 'catalogo.selector',
-        titulo: 'Productos, servicios y propiedades',
-        texto: 'En esta barra de abajo cambias de catálogo: servicios para pedir citas, o casas en venta y alquiler.',
+        titulo: 'Todos los catálogos',
+        texto: 'En esta barra de abajo cambias de catálogo: servicios para pedir citas, casas en venta y alquiler, empleos y transporte.',
       },
       {
         objetivo: 'barra.carrito',

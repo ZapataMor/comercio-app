@@ -62,6 +62,9 @@ export type IconName =
   | 'glorieta'
   | 'bandera'
   | 'whatsapp'
+  | 'maletin'
+  | 'bus'
+  | 'carro'
   | 'ayuda';
 
 const GLYPHS: Record<IconName, React.ReactNode> = {
@@ -397,6 +400,32 @@ const GLYPHS: Record<IconName, React.ReactNode> = {
     </>
   ),
   // Signo de pregunta en un círculo: ayuda y tutoriales.
+  // Ofertas laborales.
+  maletin: (
+    <>
+      <Rect x="3" y="7" width="18" height="13" rx="2" />
+      <Path d="M8.5 7V5.5a1.5 1.5 0 0 1 1.5-1.5h4a1.5 1.5 0 0 1 1.5 1.5V7" />
+      <Path d="M3 12.5h18" />
+    </>
+  ),
+  // Transporte: el bus (intermunicipal) y el carro (taxi).
+  bus: (
+    <>
+      <Path d="M5 17V6a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v11z" />
+      <Path d="M5 11h14" />
+      <Path d="M8 14.5h.01M16 14.5h.01" />
+      <Path d="M7.5 17v3M16.5 17v3" />
+    </>
+  ),
+  carro: (
+    <>
+      <Path d="M5 17H3v-5l2-5h14l2 5v5h-2" />
+      <Path d="M3 12h18" />
+      <Path d="M9 17h6" />
+      <Circle cx="7" cy="17" r="2" />
+      <Circle cx="17" cy="17" r="2" />
+    </>
+  ),
   ayuda: (
     <>
       <Circle cx="12" cy="12" r="9" />

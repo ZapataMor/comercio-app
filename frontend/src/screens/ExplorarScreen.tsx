@@ -15,7 +15,9 @@ import BarraCatalogo, {
 } from '../components/BarraCatalogo';
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from '../components/BarraCliente';
 import ErrorCarga from '../components/ErrorCarga';
+import ExplorarEmpleos from '../components/ExplorarEmpleos';
 import ExplorarPropiedades from '../components/ExplorarPropiedades';
+import ExplorarTransporte from '../components/ExplorarTransporte';
 import Icon from '../components/Icon';
 import { PuntajeResenas } from '../components/Resenas';
 import { SinResultados } from '../components/ResultadosBusqueda';
@@ -52,7 +54,8 @@ function filasListado(negocios: NegocioLista[]): Fila[] {
 
 /**
  * Explorar del cliente: el catálogo elegido en la barra inferior.
- * Productos y Servicios listan negocios; Propiedades, casas y patios.
+ * Productos y Servicios listan negocios; Propiedades, casas y patios;
+ * Empleos (ofertas laborales) y Transporte, por ahora solo la vista con ejemplos.
  */
 export default function ExplorarScreen({ navigation, route }: Props) {
   const styles = useStyles();
@@ -68,6 +71,10 @@ export default function ExplorarScreen({ navigation, route }: Props) {
       <View style={styles.container}>
         {seccion === 'propiedades' ? (
           <ExplorarPropiedades navigation={navigation} />
+        ) : seccion === 'empleos' ? (
+          <ExplorarEmpleos />
+        ) : seccion === 'transporte' ? (
+          <ExplorarTransporte />
         ) : (
           <ExplorarNegocios key={seccion} navigation={navigation} seccion={seccion} />
         )}

@@ -1,6 +1,6 @@
 /**
- * Barra de Explorar: una píldora flotante abajo con los tres catálogos
- * (Productos, Servicios y Propiedades), cada uno con su ícono y su nombre
+ * Barra de Explorar: una píldora flotante abajo con los catálogos
+ * (Productos, Servicios, Propiedades, Empleos y Transporte), cada uno con su ícono y su nombre
  * debajo, y al final "Mi perfil" (la inicial de la persona), que despliega
  * hacia arriba el mismo menú de la topbar (MenuDesplegable). El catálogo
  * activo lleva una píldora suave detrás que, al tocar otro, se desliza hasta él.
@@ -28,6 +28,8 @@ export const SECCIONES: { valor: SeccionCatalogo; titulo: string; icono: IconNam
   { valor: 'productos', titulo: 'Productos', icono: 'bolsa' },
   { valor: 'servicios', titulo: 'Servicios', icono: 'herramientas' },
   { valor: 'propiedades', titulo: 'Propiedades', icono: 'casa' },
+  { valor: 'empleos', titulo: 'Empleos', icono: 'maletin' },
+  { valor: 'transporte', titulo: 'Transporte', icono: 'bus' },
 ];
 
 /** Alto de la barra y su distancia al borde de abajo (sobre el área segura). */
@@ -37,7 +39,7 @@ export const MARGEN_BARRA_CATALOGO = 10;
 /** Tamaño y opacidad de la barra encogida (al desplazarse) respecto de lo normal. */
 const ESCALA_ENCOGIDA = 0.84;
 const OPACIDAD_ENCOGIDA = 0.7;
-/** Relleno lateral de la barra, casillas (3 catálogos + perfil) y ancho máximo y alto de la píldora. */
+/** Relleno lateral de la barra, casillas (catálogos + perfil) y ancho máximo y alto de la píldora. */
 const RELLENO_BARRA = 6;
 const CASILLAS = SECCIONES.length + 1;
 const ANCHO_PILDORA = 88;
@@ -194,7 +196,7 @@ function NombrePestana({ texto, activa }: { texto: string; activa: boolean }) {
       style={[styles.nombre, activa && styles.nombreActivo]}
       numberOfLines={1}
       adjustsFontSizeToFit
-      minimumFontScale={0.8}
+      minimumFontScale={0.72}
       maxFontSizeMultiplier={1.2}
       // Ya lo dice la pestaña (accessibilityLabel): no se lee dos veces.
       importantForAccessibility="no">
@@ -227,12 +229,13 @@ function useTecladoAbierto() {
 }
 
 const useStyles = makeStyles((c, shadow) => ({
-  zona: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
+  // Margen corto: con seis casillas cada nombre necesita su ancho en teléfonos angostos.
+  zona: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
   barra: {
     flexDirection: 'row',
     alignItems: 'center',
     width: '100%',
-    maxWidth: 420,
+    maxWidth: 480,
     height: ALTO_BARRA_CATALOGO,
     paddingHorizontal: RELLENO_BARRA,
     borderRadius: radius.pill,
@@ -260,7 +263,7 @@ const useStyles = makeStyles((c, shadow) => ({
     width: '100%',
     maxWidth: ANCHO_PILDORA,
     height: ALTO_PILDORA,
-    paddingHorizontal: 2,
+    paddingHorizontal: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,
@@ -278,7 +281,7 @@ const useStyles = makeStyles((c, shadow) => ({
     borderRadius: ALTO_PILDORA / 2,
     backgroundColor: c.surface2,
   },
-  // Del mismo alto que los íconos: así los cuatro nombres quedan a la misma altura.
+  // Del mismo alto que los íconos: así todos los nombres quedan a la misma altura.
   avatar: {
     width: 24,
     height: 24,

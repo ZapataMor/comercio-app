@@ -1,11 +1,12 @@
 /**
- * La barra inferior de Explorar: los tres catálogos, la activa marcada y
+ * La barra inferior de Explorar: los cinco catálogos, la activa marcada y
  * tocar otra cambia el catálogo.
  * @format
  */
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import BarraCatalogo from '../src/components/BarraCatalogo';
+import { SeccionCatalogo } from '../src/navTypes';
 
 const mockAbrir = jest.fn();
 const mockOpciones = () => [];
@@ -18,7 +19,7 @@ jest.mock('../src/components/MenuDesplegable', () => (props: any) => {
   return props.boton(false, mockAbrir);
 });
 
-async function montar(seccion: 'productos' | 'servicios' | 'propiedades', cambiar = jest.fn()) {
+async function montar(seccion: SeccionCatalogo, cambiar = jest.fn()) {
   let raiz!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     raiz = ReactTestRenderer.create(<BarraCatalogo seccion={seccion} onCambiar={cambiar} abajo={10} />);
@@ -29,9 +30,15 @@ async function montar(seccion: 'productos' | 'servicios' | 'propiedades', cambia
 const pestanas = (raiz: ReactTestRenderer.ReactTestRenderer) =>
   raiz.root.findAll(n => typeof n.type !== 'string' && n.props.accessibilityRole === 'tab' && !!n.props.onPress);
 
-test('muestra Productos, Servicios y Propiedades con la actual seleccionada', async () => {
+test('muestra los cinco catálogos con el actual seleccionado', async () => {
   const raiz = await montar('servicios');
-  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Productos', 'Servicios', 'Propiedades']);
+  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual([
+    'Productos',
+    'Servicios',
+    'Propiedades',
+    'Empleos',
+    'Transporte',
+  ]);
   expect(pestanas(raiz).filter(p => p.props.accessibilityState.selected).map(p => p.props.accessibilityLabel)).toEqual([
     'Servicios',
   ]);
@@ -46,10 +53,14 @@ test('tocar otra pestaña cambia el catálogo; la activa no hace nada', async ()
 
   tocar('Propiedades');
   expect(cambiar).toHaveBeenLastCalledWith('propiedades');
+  tocar('Empleos');
+  expect(cambiar).toHaveBeenLastCalledWith('empleos');
+  tocar('Transporte');
+  expect(cambiar).toHaveBeenLastCalledWith('transporte');
   tocar('Servicios');
   expect(cambiar).toHaveBeenLastCalledWith('servicios');
   tocar('Productos');
-  expect(cambiar).toHaveBeenCalledTimes(2);
+  expect(cambiar).toHaveBeenCalledTimes(4);
   act(() => raiz.unmount());
 });
 
