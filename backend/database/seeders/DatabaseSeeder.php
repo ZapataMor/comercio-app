@@ -38,5 +38,9 @@ class DatabaseSeeder extends Seeder
 
         // Casas en venta y en alquiler y patios para eventos (sección Propiedades).
         $this->call(PropiedadesDemoSeeder::class);
+
+        // Grumar, la latonería del señor Ismael, con sedes, trabajadores,
+        // catálogo, inventario y producción (Vitrina Gestión).
+        $this->call(GrumarDemoSeeder::class);
     }
 }

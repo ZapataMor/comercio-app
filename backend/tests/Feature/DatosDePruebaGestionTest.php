@@ -4,6 +4,7 @@ use App\Console\Commands\GrumarDePrueba;
 use App\Gestion\Gestion;
 use App\Models\Negocio;
 use App\Models\User;
+use Database\Seeders\GrumarDemoSeeder;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -57,6 +58,13 @@ test('el comando crea Grumar completo y con --rehacer lo vuelve a crear', functi
     expect(Negocio::where('nombre', 'Grumar')->count())->toBe(1)
         ->and(User::where('telefono', 'like', '33000000%')->count())->toBe(21)
         ->and(Negocio::where('nombre', 'Grumar')->sole()->id)->not->toBe($grumar->id);
+});
+
+test('el seeder también crea Grumar, para que salga con migrate:fresh --seed', function () {
+    $this->seed(GrumarDemoSeeder::class);
+    $this->seed(GrumarDemoSeeder::class);
+    expect(Negocio::where('nombre', 'Grumar')->count())->toBe(1)
+        ->and(Negocio::where('nombre', 'Grumar')->sole()->user->telefono)->toBe(GrumarDePrueba::CELULAR_DUENO);
 });
 
 test('las recetas del restaurante se descuentan cuando un pedido queda listo', function () {
