@@ -22,7 +22,7 @@
 <div class="llegadas-barra">
     <div class="llegadas-dia">
         <a class="boton boton-claro boton-chico" href="{{ $enlace($diaLlegadas->copy()->subDay()) }}" aria-label="Día anterior">‹</a>
-        <p><strong>{{ $nombreDia }}</strong> <span class="apagado">{{ $fecha }}</span></p>
+        <p><strong>{{ $nombreDia }}</strong> <span class="apagado">{{ $fecha }}</span>@if($llegadas['festivo']) <span class="chip chip-acento">Festivo: {{ $llegadas['festivo'] }}</span>@endif</p>
         @unless($esHoy)
             <a class="boton boton-claro boton-chico" href="{{ $enlace($diaLlegadas->copy()->addDay()) }}" aria-label="Día siguiente">›</a>
             <a class="enlace" href="{{ $enlace(null) }}">Volver a hoy</a>
@@ -121,7 +121,7 @@
         {{-- Plegado: con muchos trabajadores, la lista de nombres no estorba. --}}
         <details class="llegadas-descansan">
             <summary>{{ $esHoy ? 'Descansan hoy' : 'Descansaron' }} <span class="bloque-cuenta">{{ $g['descansan']->count() }}</span></summary>
-            <p>{{ $g['descansan']->pluck('nombre')->join(', ', ' y ') }}.</p>
+            <p>{{ $g['descansan']->map(fn ($f) => $f['nombre'].($f['motivo'] ? ' ('.$f['motivo'].')' : ''))->join(', ', ' y ') }}.</p>
         </details>
     @endif
 @endif

@@ -2411,6 +2411,8 @@ export type MiLlegada = {
   minutos_tarde: number | null;
   /** «mañana a las 7:30 a. m.» cuando hoy descansa. */
   vuelve: string | null;
+  /** Por qué descansa un día que le tocaba: «Festivo: Navidad» o «Vacaciones hasta el 19 de diciembre». */
+  razon: string | null;
   /** Un día anterior (de esta semana) en el que no marcó la salida: se le pregunta a qué hora salió. */
   olvido: SalidaOlvidada | null;
 };

@@ -36,10 +36,6 @@
     $hayFiltroTareas = $estado !== 'pendientes' || $trabajadorFiltro;
     // Lo que tendrá cada pestaña de Personal y Pagos mientras se construye.
     $proximamente = [
-        'dias' => [
-            'El calendario del mes de cada trabajador, con los días que trabajó y sus novedades.',
-            ['Días y horas trabajadas, comparados con su horario', 'Novedades: permiso, incapacidad, vacaciones, festivo o falta', 'Correcciones con su motivo, y queda quién las hizo', 'Exportar el mes'],
-        ],
         'pagos' => [
             'Los pagos al personal se van a definir con un contador. Por ahora este espacio queda reservado.',
             ['Partirá de los días trabajados de esta misma página', 'Pagos y adelantos de cada trabajador', 'Historial por trabajador y archivo para el contador'],
@@ -236,6 +232,8 @@
         <div role="tabpanel" id="panel-{{ $clave }}" aria-labelledby="pestana-{{ $clave }}" @if($pestana !== $clave) hidden @endif>
             @if($clave === 'llegadas' && $llegadas)
                 @include('negocio._llegadas')
+            @elseif($clave === 'dias' && $diasMes !== null)
+                @include('negocio._dias')
             @else
                 @php [$texto, $puntos] = $proximamente[$clave] ?? [Modulos::get($p['modulo'])['descripcion'], []]; @endphp
                 <div class="trabajadores-pronto">
@@ -512,6 +510,49 @@
                 </label>
                 <label class="campo-panel ancho">Motivo <span class="ayuda">Queda en el historial con tu nombre</span>
                     <input name="motivo" required maxlength="200" value="{{ $ov('motivo') }}" placeholder="Se le descargó el celular y no pudo marcar">
+                </label>
+                <div class="ancho botonera producto-form-acciones">
+                    <button class="boton boton-oscuro boton-chico">Guardar</button>
+                    <button type="button" class="enlace-boton" data-cerrar>Cancelar</button>
+                </div>
+            </form>
+        </div>
+    </dialog>
+
+    {{-- Registrar una novedad (permiso, incapacidad o vacaciones). Lo llena panel-trabajadores.js con data-novedad. --}}
+    @php $usarOldN = old('_formulario') === 'novedad-nueva'; $on = fn ($campo) => $usarOldN ? old($campo) : null; @endphp
+    <dialog class="modal modal-solo-edicion modal-mediano" id="novedad-nueva" aria-labelledby="novedad-nueva-titulo">
+        <div class="modal-cabeza">
+            <h2 id="novedad-nueva-titulo">Registrar una novedad</h2>
+            <button type="button" class="modal-cerrar" data-cerrar aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-edicion">
+            <form method="POST" class="formulario" action="{{ route('negocio.equipo.novedades.crear') }}" data-novedad-form>
+                @csrf
+                <input type="hidden" name="_formulario" value="novedad-nueva">
+                <label class="campo-panel ancho">Trabajador
+                    <select name="user_id" required>
+                        <option value="">Elige a quién</option>
+                        @foreach($todos as $p)<option value="{{ $p->id }}" @selected((string) $on('user_id') === (string) $p->id)>{{ $p->name }} {{ $p->apellidos }}{{ $p->pivot->cargo ? ' · '.$p->pivot->cargo : '' }}</option>@endforeach
+                    </select>
+                </label>
+                <fieldset class="ancho">
+                    <legend>¿Qué es?</legend>
+                    <div class="tarea-tipos">
+                        @foreach(\App\Models\NovedadPersonal::TIPOS as $valor => $texto)
+                            <label class="chip-casilla"><input type="radio" name="tipo" value="{{ $valor }}" required @checked(($on('tipo') ?? 'permiso') === $valor)><span>{{ $texto }}</span></label>
+                        @endforeach
+                    </div>
+                </fieldset>
+                <label class="campo-panel">Desde
+                    <input type="date" name="desde" required value="{{ $on('desde') ?? today()->toDateString() }}">
+                </label>
+                <label class="campo-panel">Hasta
+                    <input type="date" name="hasta" value="{{ $on('hasta') }}">
+                    <span class="ayuda">Vacío si es un solo día</span>
+                </label>
+                <label class="campo-panel ancho">Nota <span class="ayuda">Opcional</span>
+                    <input name="nota" maxlength="200" value="{{ $on('nota') }}" placeholder="Cita médica, viaje familiar…">
                 </label>
                 <div class="ancho botonera producto-form-acciones">
                     <button class="boton boton-oscuro boton-chico">Guardar</button>

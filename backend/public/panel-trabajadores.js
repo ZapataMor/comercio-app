@@ -116,6 +116,21 @@
             }
         }
 
+        // «Registrar novedad»: deja elegido el trabajador y los días.
+        const novedad = e.target.closest('[data-novedad]');
+        if (novedad) {
+            const form = document.querySelector('[data-novedad-form]');
+            if (form) {
+                let datos = {};
+                try { datos = JSON.parse(novedad.dataset.novedad); } catch { /* sin datos: formulario vacío */ }
+                form.reset();
+                if (datos.user_id) form.elements.user_id.value = String(datos.user_id);
+                if (datos.desde) form.elements.desde.value = datos.desde;
+                form.elements.hasta.value = datos.hasta && datos.hasta !== datos.desde ? datos.hasta : '';
+                form.elements.nota.value = '';
+            }
+        }
+
         // «+ Asignarle una tarea» desde el modal de un trabajador: lo deja elegido.
         const para = e.target.closest('[data-para]');
         if (para) {

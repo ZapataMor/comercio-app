@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Web;
 
+use App\Gestion\DiasTrabajados;
 use App\Gestion\Gestion;
 use App\Gestion\Horario;
 use App\Gestion\Llegadas;
@@ -89,6 +90,8 @@ class TrabajadoresController extends Controller
             'diaLlegadas' => $dia,
             'llegadas' => isset($deModulos['llegadas']) ? Llegadas::tablero($negocio, $dia, $sede) : null,
             'puedeCorregir' => isset($deModulos['llegadas']) && Gestion::puede($user, $negocio, 'personal.corregir'),
+            // Días trabajados: la lista del mes y el calendario de quien se eligió (el primero si no).
+            ...$this->diasTrabajados($request, $negocio, $sede, isset($deModulos['dias'])),
             // Para la ficha de cada trabajador: cómo va hoy.
             'llegadasHoy' => isset($deModulos['llegadas']) ? $negocio->llegadas()->whereDate('fecha', today())->get()->keyBy('user_id') : collect(),
             'miembros' => $miembros,
@@ -233,6 +236,54 @@ class TrabajadoresController extends Controller
         }
 
         return redirect()->route('negocio.equipo', ['pestana' => 'tareas'])->with('ok', 'Se guardó la tarea «'.$modelo->titulo.'».');
+    }
+
+    /** @return array{mesDias: Carbon, diasMes: \Illuminate\Support\Collection|null, diasDe: array|null, quienDias: int|null} */
+    private function diasTrabajados(Request $request, Negocio $negocio, $sede, bool $activa): array
+    {
+        $mes = DiasTrabajados::mesDe($request->query('mes'));
+        if (! $activa) {
+            return ['mesDias' => $mes, 'diasMes' => null, 'diasDe' => null, 'quienDias' => null];
+        }
+        $lista = DiasTrabajados::mes($negocio, $mes, $sede);
+        $quien = (int) $request->query('quien') ?: $lista->first()['id'] ?? null;
+        $quien = $lista->contains('id', $quien) ? $quien : ($lista->first()['id'] ?? null);
+
+        return [
+            'mesDias' => $mes,
+            'diasMes' => $lista,
+            'diasDe' => $quien ? DiasTrabajados::delTrabajador($negocio, $quien, $mes) : null,
+            'quienDias' => $quien,
+        ];
+    }
+
+    /** Permiso, incapacidad o vacaciones de un trabajador. */
+    public function crearNovedad(Request $request): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        $datos = $request->validate([
+            'user_id' => ['required', 'integer'],
+            'tipo' => ['required', 'string'],
+            'desde' => ['required', 'string'],
+            'hasta' => ['nullable', 'string'],
+            'nota' => ['nullable', 'string', 'max:200'],
+        ], ['user_id.required' => 'Elige el trabajador.', 'tipo.required' => 'Elige qué es.', 'desde.required' => 'Elige el primer día.']);
+
+        $novedad = DiasTrabajados::registrarNovedad($negocio, $request->user(), (int) $datos['user_id'], $datos['tipo'], $datos['desde'], ($datos['hasta'] ?? null) ?: $datos['desde'], $datos['nota'] ?? null);
+
+        return redirect()->route('negocio.equipo', ['pestana' => 'dias', 'mes' => $novedad->desde->format('Y-m'), 'quien' => $novedad->user_id])
+            ->with('ok', 'Quedó: '.mb_strtolower($novedad->resumen()).'. Esos días no cuentan como falta.');
+    }
+
+    public function quitarNovedad(Request $request, int $novedad): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless(Gestion::tieneModulo($negocio, 'personal') && Gestion::puede($request->user(), $negocio, 'personal.corregir'), 403, 'No tienes permiso para quitar novedades.');
+        $n = $negocio->novedadesPersonal()->findOrFail($novedad);
+        $n->delete();
+
+        return redirect()->route('negocio.equipo', ['pestana' => 'dias', 'mes' => $n->desde->format('Y-m'), 'quien' => $n->user_id])
+            ->with('ok', 'Se quitó: '.mb_strtolower($n->resumen()).'.');
     }
 
     /** Agregar o corregir la llegada de un trabajador un día (con motivo; queda en el historial). */

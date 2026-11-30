@@ -21,9 +21,20 @@ class Festivos
     /** @var array<int, array<string, true>> Festivos por año ('m-d' => true). */
     private static array $porAnio = [];
 
+    /** @var array<int, array<string, string>> Nombre de cada festivo por año ('m-d' => nombre). */
+    private static array $nombres = [];
+
     public static function esFestivo(CarbonInterface $fecha): bool
     {
         return isset(self::delAnio($fecha->year)[$fecha->format('m-d')]);
+    }
+
+    /** «Todos los Santos», o null si ese día no es festivo. */
+    public static function nombre(CarbonInterface $fecha): ?string
+    {
+        self::delAnio($fecha->year);
+
+        return self::$nombres[$fecha->year][$fecha->format('m-d')] ?? null;
     }
 
     /** @return array<string, true> Los festivos del año como 'm-d' => true. */
@@ -37,19 +48,25 @@ class Festivos
         $alLunes = fn (Carbon $f) => $f->isMonday() ? $f : $f->next(CarbonInterface::MONDAY);
         $pascua = self::pascua($anio);
 
-        $dias = [
-            ...array_map($fecha, ['01-01', '05-01', '07-20', '08-07', '12-08', '12-25']),
-            ...array_map(fn ($md) => $alLunes($fecha($md)), ['01-06', '03-19', '06-29', '08-15', '10-12', '11-01', '11-11']),
-            $pascua->copy()->subDays(3), // Jueves Santo
-            $pascua->copy()->subDays(2), // Viernes Santo
-            $alLunes($pascua->copy()->addDays(39)), // Ascensión
-            $alLunes($pascua->copy()->addDays(60)), // Corpus Christi
-            $alLunes($pascua->copy()->addDays(68)), // Sagrado Corazón
-        ];
+        $fijos = ['01-01' => 'Año Nuevo', '05-01' => 'Día del Trabajo', '07-20' => 'Día de la Independencia', '08-07' => 'Batalla de Boyacá', '12-08' => 'Inmaculada Concepción', '12-25' => 'Navidad'];
+        $corridos = ['01-06' => 'Reyes Magos', '03-19' => 'San José', '06-29' => 'San Pedro y San Pablo', '08-15' => 'Asunción de la Virgen', '10-12' => 'Día de la Raza', '11-01' => 'Todos los Santos', '11-11' => 'Independencia de Cartagena'];
+        $dias = [];
+        foreach ($fijos as $md => $nombre) {
+            $dias[] = [$fecha($md), $nombre];
+        }
+        foreach ($corridos as $md => $nombre) {
+            $dias[] = [$alLunes($fecha($md)), $nombre];
+        }
+        $dias[] = [$pascua->copy()->subDays(3), 'Jueves Santo'];
+        $dias[] = [$pascua->copy()->subDays(2), 'Viernes Santo'];
+        $dias[] = [$alLunes($pascua->copy()->addDays(39)), 'Ascensión del Señor'];
+        $dias[] = [$alLunes($pascua->copy()->addDays(60)), 'Corpus Christi'];
+        $dias[] = [$alLunes($pascua->copy()->addDays(68)), 'Sagrado Corazón'];
 
         $festivos = [];
-        foreach ($dias as $dia) {
+        foreach ($dias as [$dia, $nombre]) {
             $festivos[$dia->format('m-d')] = true;
+            self::$nombres[$anio][$dia->format('m-d')] = $nombre;
         }
 
         return self::$porAnio[$anio] = $festivos;

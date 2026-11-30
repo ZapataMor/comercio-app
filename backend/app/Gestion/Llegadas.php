@@ -7,6 +7,7 @@ use App\Models\LlegadaCambio;
 use App\Models\Negocio;
 use App\Models\Sede;
 use App\Models\User;
+use App\Support\Festivos;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -55,9 +56,19 @@ final class Llegadas
         $hoy = $horario[$ahora->isoWeekday()] ?? null;
         $llegada = $negocio->llegadas()->where('user_id', $user->id)->whereDate('fecha', $ahora->toDateString())->first();
         $sede = $miembro->pivot->sede_id ? $negocio->sedes()->find($miembro->pivot->sede_id) : null;
-        $descansa = $horario !== null && ! $hoy;
+        // Festivos y novedades (permiso, incapacidad, vacaciones) también son días de descanso.
+        $novedades = $negocio->novedadesPersonal()->where('user_id', $user->id)
+            ->whereDate('hasta', '>=', $ahora->toDateString())->whereDate('desde', '<=', $ahora->copy()->addDays(60)->toDateString())->get();
+        $novedadHoy = $novedades->first(fn ($n) => $n->cubre($ahora->copy()->startOfDay()));
+        $festivo = Festivos::nombre($ahora);
+        $descansa = ($horario !== null && ! $hoy) || ($hoy && ($festivo || $novedadHoy));
 
         return [
+            'razon' => match (true) {
+                $novedadHoy !== null => $novedadHoy->tipoTexto().($novedadHoy->hasta->isSameDay($ahora) ? '' : ' hasta el '.$novedadHoy->hasta->copy()->locale('es')->translatedFormat('j \d\e F')),
+                $festivo !== null => 'Festivo: '.$festivo,
+                default => null,
+            },
             'estado' => match (true) {
                 $llegada?->salida_at !== null => 'termino',
                 $llegada !== null => 'trabajando',
@@ -70,7 +81,7 @@ final class Llegadas
             'llegada' => $llegada ? Horario::hora($llegada->entrada_at->format('H:i')) : null,
             'salida' => $llegada?->salida_at ? Horario::hora($llegada->salida_at->format('H:i')) : null,
             'minutos_tarde' => $llegada?->minutosTarde(),
-            'vuelve' => $descansa && ! $llegada ? self::proximoDia($horario, $ahora) : null,
+            'vuelve' => $descansa && ! $llegada && $horario !== null ? self::proximoDia($horario, $ahora, $novedades) : null,
             'olvido' => self::datosOlvido(self::salidaOlvidada($negocio, $user, $ahora), $ahora),
         ];
     }
@@ -271,15 +282,19 @@ final class Llegadas
         $sinRegistro = ! $esHoy && (! $primera || $dia->lt(Carbon::parse($primera)->startOfDay()));
         $llegadas = $negocio->llegadas()->whereDate('fecha', $dia->toDateString())->with('cambios.autor')->get()->keyBy('user_id');
         $sedes = $negocio->sedes()->pluck('nombre', 'id');
+        // Festivo o novedad (permiso, incapacidad, vacaciones): ese día no se le espera.
+        $festivo = Festivos::nombre($dia);
+        $novedades = $negocio->novedadesPersonal()->whereDate('desde', '<=', $dia->toDateString())->whereDate('hasta', '>=', $dia->toDateString())->get()->keyBy('user_id');
 
         $filas = self::trabajadores($negocio)->orderBy('name')->get()
             ->filter(fn (User $m) => ! $sede || $m->pivot->sede_id === null || (int) $m->pivot->sede_id === $sede->id)
-            ->map(function (User $m) use ($llegadas, $dia, $ahora, $esHoy, $sedes) {
+            ->map(function (User $m) use ($llegadas, $dia, $ahora, $esHoy, $sedes, $festivo, $novedades) {
                 $horario = Horario::leer($m->pivot->horario);
                 $turno = $horario[$dia->isoWeekday()] ?? null;
                 $llegada = $llegadas->get($m->id);
                 $tarde = $llegada?->minutosTarde();
                 $entrada = $turno['entrada'] ?? null;
+                $novedad = $novedades->get($m->id);
 
                 $grupo = match (true) {
                     $llegada !== null && $tarde > 0 => 'tarde',
@@ -287,6 +302,7 @@ final class Llegadas
                     // Llegó, pero ese día no tenía hora (descanso o sin horario): no suma a «a tiempo».
                     $llegada !== null => 'sin_hora',
                     $horario !== null && ! $turno => 'descansa',
+                    $novedad !== null || ($festivo !== null && ($turno || $horario === null)) => 'descansa',
                     // Hoy, antes de su hora: todavía no es tarde.
                     $esHoy && $entrada && $ahora->lt($dia->copy()->setTimeFromTimeString($entrada)->addMinutes(self::TOLERANCIA_MINUTOS)) => 'por_llegar',
                     default => 'sin_llegar',
@@ -304,7 +320,9 @@ final class Llegadas
                     'salida' => $llegada?->salida_at ? Horario::hora($llegada->salida_at->format('H:i')) : null,
                     'minutos_tarde' => $tarde,
                     'sin_horario' => $horario === null,
-                    'en_descanso' => $horario !== null && ! $turno,
+                    'en_descanso' => ($horario !== null && ! $turno) || $novedad !== null || $festivo !== null,
+                    // Por qué descansa ese día, si no es su día libre: «vacaciones» o «festivo».
+                    'motivo' => $novedad ? mb_strtolower($novedad->tipoTexto()) : ($festivo && $turno ? 'festivo' : null),
                     // Ya pasó el día y no marcó la salida.
                     'sin_salida' => $llegada !== null && ! $llegada->salida_at && ! $esHoy,
                     'salida_la_puso' => $llegada?->salida_origen === 'trabajador' ? 'trabajador' : null,
@@ -341,20 +359,28 @@ final class Llegadas
                 'descansan' => $de('descansa')->count(),
             ],
             'esHoy' => $esHoy,
+            'festivo' => $festivo,
             'sinRegistro' => $sinRegistro,
         ];
     }
 
     /** «Mañana» o «el lunes»: el próximo día que le toca. */
-    private static function proximoDia(array $horario, CarbonInterface $ahora): ?string
+    /** Se salta festivos y novedades (vacaciones de dos semanas: vuelve después). */
+    private static function proximoDia(array $horario, CarbonInterface $ahora, ?Collection $novedades = null): ?string
     {
-        for ($i = 1; $i <= 7; $i++) {
-            $dia = $ahora->copy()->addDays($i);
-            if (isset($horario[$dia->isoWeekday()])) {
-                $hora = Horario::hora($horario[$dia->isoWeekday()]['entrada'] ?? null);
-
-                return ($i === 1 ? 'mañana' : 'el '.mb_strtolower(Horario::DIAS[$dia->isoWeekday()])).($hora ? ' a las '.$hora : '');
+        for ($i = 1; $i <= 60; $i++) {
+            $dia = $ahora->copy()->addDays($i)->startOfDay();
+            if (! isset($horario[$dia->isoWeekday()]) || Festivos::esFestivo($dia) || $novedades?->contains(fn ($n) => $n->cubre($dia))) {
+                continue;
             }
+            $hora = Horario::hora($horario[$dia->isoWeekday()]['entrada'] ?? null);
+            $cuando = match (true) {
+                $i === 1 => 'mañana',
+                $i < 7 => 'el '.mb_strtolower(Horario::DIAS[$dia->isoWeekday()]),
+                default => 'el '.mb_strtolower(Horario::DIAS[$dia->isoWeekday()]).' '.$dia->copy()->locale('es')->translatedFormat('j \d\e F'),
+            };
+
+            return $cuando.($hora ? ' a las '.$hora : '');
         }
 
         return null;

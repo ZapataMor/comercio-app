@@ -25,7 +25,7 @@ jest.mock('../src/api', () => ({
 function hoy(extra: Partial<Hoy> = {}): Hoy {
   return {
     estado: 'por_marcar', sede: 'Fábrica', entrada_esperada: '7:30 a. m.', salida_esperada: '5:30 p. m.',
-    llegada: null, salida: null, minutos_tarde: null, vuelve: null, olvido: null, ...extra,
+    llegada: null, salida: null, minutos_tarde: null, vuelve: null, razon: null, olvido: null, ...extra,
   };
 }
 
@@ -94,6 +94,12 @@ test('las horas se dicen como en el resto de la app', () => {
   expect(textoHora('17:30')).toBe('5:30 p. m.');
   expect(horasDespuesDe('22:40').slice(0, 3)).toEqual(['23:00', '23:30']);
   expect(horasDespuesDe('07:24')[0]).toBe('07:30');
+});
+
+test('un festivo dice por qué descansa', async () => {
+  (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ estado: 'descansa', razon: 'Festivo: Navidad', vuelve: 'mañana a las 7:30 a. m.' }));
+  await montar();
+  expect(textos()).toEqual(expect.arrayContaining(['Hoy descansas', 'Festivo: Navidad', 'Vuelves mañana a las 7:30 a. m.']));
 });
 
 test('el día de descanso dice cuándo vuelve', async () => {

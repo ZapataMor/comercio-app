@@ -199,6 +199,12 @@ class Negocio extends Model
         return $this->hasMany(Llegada::class);
     }
 
+    /** Permisos, incapacidades y vacaciones del personal. */
+    public function novedadesPersonal(): HasMany
+    {
+        return $this->hasMany(NovedadPersonal::class);
+    }
+
     /** Invitaciones de trabajo enviadas por este negocio. */
     public function invitaciones(): HasMany
     {

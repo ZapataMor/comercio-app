@@ -145,6 +145,9 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::delete('/trabajadores/tareas/{tarea}', 'eliminarTarea')->whereNumber('tarea')->name('equipo.tareas.eliminar');
         // Llegadas (módulo Personal): agregar o corregir una, con motivo.
         Route::post('/trabajadores/llegadas', 'corregirLlegada')->name('equipo.llegadas.corregir');
+        // Novedades: permiso, incapacidad o vacaciones (pestaña Días trabajados).
+        Route::post('/trabajadores/novedades', 'crearNovedad')->name('equipo.novedades.crear');
+        Route::delete('/trabajadores/novedades/{novedad}', 'quitarNovedad')->whereNumber('novedad')->name('equipo.novedades.quitar');
         Route::put('/trabajadores/{miembro}', 'guardar')->whereNumber('miembro')->name('equipo.guardar');
         Route::delete('/trabajadores/{miembro}', 'quitar')->whereNumber('miembro')->name('equipo.quitar');
     });

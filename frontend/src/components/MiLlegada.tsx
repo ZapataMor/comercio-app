@@ -202,6 +202,7 @@ export default function MiLlegada({ token, negocioId }: Props) {
           <View style={styles.circuloNeutro}><Icon name="cama" size={22} color={c.muted} /></View>
           <View style={styles.cuerpo}>
             <Text style={styles.titulo}>Hoy descansas</Text>
+            {!!hoy.razon && <Text style={[styles.detalle, styles.razon]}>{hoy.razon}</Text>}
             {/* Sin punto final: la hora ya termina en «a. m.». */}
             {!!hoy.vuelve && <Text style={styles.detalle}>Vuelves {hoy.vuelve}</Text>}
             <PressableScale
@@ -226,6 +227,7 @@ const useStyles = makeStyles((c, shadow) => ({
   titulo: { fontFamily: font.displaySemi, fontSize: 19, color: c.textStrong },
   detalle: { fontFamily: font.regular, fontSize: 14, color: c.muted },
   aTiempo: { color: c.success, fontFamily: font.semibold },
+  razon: { color: c.goldText, fontFamily: font.semibold },
   circuloOk: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.successSoft, alignItems: 'center', justifyContent: 'center' },
   circuloNeutro: { width: 44, height: 44, borderRadius: 22, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' },
   botonGrande: {
