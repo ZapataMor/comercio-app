@@ -398,3 +398,13 @@ test('el negocio ve quién solicitó una cita pedida para otra persona', async (
   expect(textos()).toContain('A nombre de Laura');
   expect(textos()).toContain('Solicitó: Cliente');
 });
+
+test('el trabajador agenda la cita presencial a su nombre, sin elegir a otro', async () => {
+  mockDisponibilidad.mockResolvedValue({ ...disponible, profesional_id: 4, profesionales: [...disponible.profesionales, { id: 4, nombre: 'Yo' }] });
+  await montar(true);
+  // Pide las horas de él (id 4) y solo se ofrece a sí mismo.
+  expect(mockDisponibilidad).toHaveBeenCalledWith('token', 1, 8, '2026-11-09', 4);
+  expect(textos()).toContain('Yo');
+  expect(textos()).not.toContain('Ana');
+  expect(textos()).not.toContain('Luis');
+});

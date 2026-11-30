@@ -58,6 +58,8 @@ class CitaController extends Controller
     public function presencial(Request $request, Negocio $negocio): JsonResponse
     {
         abort_unless($negocio->esMiembroActivo($request->user()), 403);
+        // El trabajador agenda a su nombre; a otro, solo el dueño o el administrador.
+        abort_unless($negocio->administra($request->user()) || (int) $request->input('profesional_id') === $request->user()->id, 403, 'Solo puedes agendar citas a tu nombre.');
 
         return $this->crear($request, $negocio, true);
     }
@@ -95,7 +97,16 @@ class CitaController extends Controller
         AgendaCitas::vencer(negocioId: $negocio->id);
         AgendaCitas::cancelarInasistencias(negocioId: $negocio->id);
 
-        return $this->lista(Cita::where('negocio_id', $negocio->id)->when($d['fecha'] ?? null, fn ($q, $fecha) => $q->whereDate('inicio', $fecha)));
+        return $this->lista(Cita::where('negocio_id', $negocio->id)
+            // Cada trabajador ve sus citas; el dueño y el administrador, todas.
+            ->when(! $negocio->administra($request->user()), fn ($q) => $q->where('profesional_id', $request->user()->id))
+            ->when($d['fecha'] ?? null, fn ($q, $fecha) => $q->whereDate('inicio', $fecha)));
+    }
+
+    /** ¿Puede atender esta cita? La suya, o cualquiera si administra el negocio. */
+    private function esSuya(Request $request, Negocio $negocio, Cita $cita): bool
+    {
+        return $cita->profesional_id === $request->user()->id || $negocio->administra($request->user());
     }
 
     private function lista($query): JsonResponse
@@ -117,6 +128,7 @@ class CitaController extends Controller
             $negocio = Negocio::lockForUpdate()->findOrFail($negocio->id);
             abort_unless($negocio->esMiembroActivo($request->user()), 403);
             $cita = Cita::where('negocio_id', $negocio->id)->findOrFail($id);
+            abort_unless($this->esSuya($request, $negocio, $cita), 403, 'Solo puedes atender tus propias citas.');
             User::whereKey($cita->profesional_id)->lockForUpdate()->first();
             $cita = Cita::lockForUpdate()->findOrFail($id);
             $permitidos = ['pendiente' => ['confirmada', 'rechazada', 'cancelada'], 'confirmada' => ['cancelada', 'completada']];
@@ -183,6 +195,7 @@ class CitaController extends Controller
             $negocio = Negocio::lockForUpdate()->findOrFail($negocio->id);
             abort_unless($negocio->esMiembroActivo($request->user()), 403);
             $cita = Cita::where('negocio_id', $negocio->id)->lockForUpdate()->findOrFail($id);
+            abort_unless($this->esSuya($request, $negocio, $cita), 403, 'Solo puedes atender tus propias citas.');
             abort_unless($cita->estado === 'confirmada', 409, 'Esta cita ya no permite registrar la llegada.');
             if (! $cita->llegada_at) {
                 abort_unless(now()->gte($cita->inicio->copy()->startOfDay()) && $cita->inicio->gte(now()->subMinutes(AgendaCitas::MINUTOS_TOLERANCIA)), 422, 'Registra la llegada el día de la cita, dentro del tiempo de tolerancia.');

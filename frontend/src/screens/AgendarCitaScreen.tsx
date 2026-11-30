@@ -15,8 +15,10 @@ import {
   getDisponibilidadCitas,
   reprogramarCita,
   solicitarCita,
+  tienePermiso,
 } from '../api';
 import { useAuth } from '../AuthContext';
+import { useNegocio } from '../NegocioContext';
 import { fechaCita, hoyColombia } from '../citas';
 import CalendarioCitas from '../components/CalendarioCitas';
 import { hora12 } from '../components/EditorHorario';
@@ -37,12 +39,16 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
   } = route.params;
   const { auth } = useAuth();
   const token = auth!.token;
+  const { negocios } = useNegocio();
   const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
+  // Cita presencial: el trabajador la agenda a su nombre; a otro, solo el dueño o el administrador.
+  const soloAMiNombre =
+    presencial && !tienePermiso(negocios.find(n => n.id === negocioId), 'administrador');
   const [fecha, setFecha] = useState(() => reprogramar?.fecha ?? hoyColombia());
   const [profesional, setProfesional] = useState<number | undefined>(
-    reprogramar?.profesionalId ?? undefined,
+    reprogramar?.profesionalId ?? (soloAMiNombre ? auth!.user.id : undefined),
   );
   // Vacío: la cita es para quien la pide. Con nombre: para otra persona.
   const [paraOtra, setParaOtra] = useState(false);
@@ -204,7 +210,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
       <Text style={styles.detalle}>{fechaCita(fecha)} · Hora de Colombia</Text>
       <Text style={styles.subtitulo}>2. Elige quién te atiende</Text>
       <View style={styles.opciones}>
-        {disponibilidad?.profesionales.map(p => (
+        {disponibilidad?.profesionales.filter(p => !soloAMiNombre || p.id === auth!.user.id).map(p => (
           <TouchableOpacity
             key={p.id}
             disabled={guardando}

@@ -389,6 +389,8 @@ class PanelNegocioController extends Controller
 
         return view('negocio.agenda', [
             'citas' => Cita::where('negocio_id', $negocio->id)->where('inicio', '>=', now()->startOfDay())
+                // Cada trabajador ve sus citas; el dueño y el administrador, todas (como en la app).
+                ->when(! $negocio->administra($request->user()), fn ($q) => $q->where('profesional_id', $request->user()->id))
                 ->with('profesional')->orderBy('inicio')->paginate(30),
         ]);
     }

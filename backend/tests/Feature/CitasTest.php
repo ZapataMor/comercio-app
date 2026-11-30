@@ -342,3 +342,23 @@ it('no permite reprogramar para superar el límite diario ni citas canceladas', 
     $this->postJson('/api/citas/'.$id.'/cancelar')->assertOk();
     $this->putJson('/api/citas/'.$id.'/reprogramar', ['profesional_id' => $this->dueno->id, 'fecha' => '2026-11-23', 'hora' => '16:00'])->assertConflict();
 });
+
+it('cada trabajador ve y atiende solo sus citas; el dueño, todas', function () {
+    $barbero = User::factory()->create(['name' => 'Juan']);
+    $this->negocio->miembros()->attach($barbero, ['rol' => 'trabajador', 'activo' => true]);
+    $delDueno = $this->postJson($this->ruta.'/solicitudes-cita', $this->datos)->assertCreated()->json('cita.id');
+    $suya = $this->postJson($this->ruta.'/solicitudes-cita', [...$this->datos, 'profesional_id' => $barbero->id, 'hora' => '16:00'])->assertCreated()->json('cita.id');
+
+    Sanctum::actingAs($barbero);
+    $this->getJson($this->ruta.'/citas')->assertOk()->assertJsonCount(1, 'citas')->assertJsonPath('citas.0.id', $suya);
+    $this->putJson($this->ruta.'/citas/'.$delDueno, ['estado' => 'confirmada'])->assertForbidden();
+    $this->putJson($this->ruta.'/citas/'.$suya, ['estado' => 'confirmada'])->assertOk();
+    // Presencial: a su nombre sí; a nombre de otro, no.
+    $presencial = [...$this->datos, 'hora' => '10:00', 'cliente_nombre' => 'Cliente presencial'];
+    $this->postJson($this->ruta.'/citas', $presencial)->assertForbidden();
+    $this->postJson($this->ruta.'/citas', [...$presencial, 'profesional_id' => $barbero->id])->assertCreated();
+
+    Sanctum::actingAs($this->dueno);
+    $this->getJson($this->ruta.'/citas')->assertOk()->assertJsonCount(3, 'citas');
+    $this->putJson($this->ruta.'/citas/'.$delDueno, ['estado' => 'confirmada'])->assertOk();
+});

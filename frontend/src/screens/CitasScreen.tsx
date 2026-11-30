@@ -246,7 +246,9 @@ export default function CitasScreen({ route, navigation }: Props) {
         {!cargando && !error && citas.length === 0 && (
           <Text style={styles.aviso}>
             {gestion
-              ? 'Todavía no hay citas. Configura el horario automático en Mi Tienda y publica tus servicios para empezar.'
+              ? propietario
+                ? 'Todavía no hay citas. Configura el horario automático en Mi Tienda y publica tus servicios para empezar.'
+                : 'No tienes citas por ahora. Aquí ves las que te asignen o las que agendes a tu nombre.'
               : 'Todavía no tienes citas. Explora los servicios de un negocio y pulsa Solicitar cita.'}
           </Text>
         )}
