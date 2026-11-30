@@ -352,7 +352,7 @@
                             @if($suya)
                                 <p>
                                     Llegó a las <strong>{{ Horario::hora($suya->entrada_at->format('H:i')) }}</strong>
-                                    @if($tardeHoy > 0)<span class="chip">{{ $tardeHoy }} min tarde</span>@elseif($tardeHoy === 0)<span class="chip chip-exito">A tiempo</span>@endif
+                                    @if($tardeHoy > 0)<span class="chip">{{ \App\Gestion\Llegadas::textoTarde($tardeHoy) }}</span>@elseif($tardeHoy === 0)<span class="chip chip-exito">A tiempo</span>@endif
                                 </p>
                                 <p class="apagado">{{ $suya->salida_at ? 'Salió a las '.Horario::hora($suya->salida_at->format('H:i')) : 'Todavía no marca la salida.' }}</p>
                             @elseif(Horario::trabaja($h, $hoy) || $h === null)

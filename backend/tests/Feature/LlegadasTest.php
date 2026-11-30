@@ -65,6 +65,27 @@ test('cuenta los minutos tarde pasada la tolerancia', function () {
     expect(Llegadas::marcarLlegada($this->negocio, $this->otro)->minutosTarde())->toBe(20);
 });
 
+test('si falta más de una hora para su salida, la app le pregunta antes de marcarla', function () {
+    $url = '/api/negocios/'.$this->negocio->id.'/mi-llegada';
+    $this->travelTo(lunesALas('09:23'));
+    $this->actingAs($this->trabajador)->getJson($url)->assertJsonPath('hoy.salida_temprano', false); // todavía no llega
+    $this->postJson($url)->assertOk()->assertJsonPath('hoy.salida_temprano', true);
+
+    // Faltando una hora o menos (5:30 p. m.), sale sin preguntar.
+    $this->travelTo(lunesALas('16:30'));
+    $this->getJson($url)->assertJsonPath('hoy.salida_temprano', false);
+});
+
+test('los minutos tarde se leen en horas pasada la hora', function () {
+    expect(Llegadas::textoTarde(20))->toBe('20 min tarde')
+        ->and(Llegadas::textoTarde(60))->toBe('1 h tarde')
+        ->and(Llegadas::textoTarde(113))->toBe('1 h 53 min tarde');
+
+    $this->travelTo(lunesALas('09:23'));
+    $this->actingAs($this->trabajador)->postJson('/api/negocios/'.$this->negocio->id.'/mi-llegada')
+        ->assertJsonPath('message', 'Llegaste 1 h 53 min tarde. ¡Que te rinda el día!');
+});
+
 test('el día de descanso dice cuándo vuelve, y aun así puede marcar', function () {
     $this->travelTo(Carbon::parse('2026-11-29 10:00')); // domingo
     $url = '/api/negocios/'.$this->negocio->id.'/mi-llegada';

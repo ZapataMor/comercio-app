@@ -5,7 +5,7 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
-import MiLlegada, { horasDespuesDe, textoHora } from '../src/components/MiLlegada';
+import MiLlegada, { horasDespuesDe, textoHora, textoTarde } from '../src/components/MiLlegada';
 import { decirSalidaOlvidada, getMiLlegada, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../src/api';
 
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
@@ -25,7 +25,7 @@ jest.mock('../src/api', () => ({
 function hoy(extra: Partial<Hoy> = {}): Hoy {
   return {
     estado: 'por_marcar', sede: 'Fábrica', entrada_esperada: '7:30 a. m.', salida_esperada: '5:30 p. m.',
-    llegada: null, salida: null, minutos_tarde: null, vuelve: null, razon: null, olvido: null, ...extra,
+    llegada: null, salida: null, minutos_tarde: null, salida_temprano: false, vuelve: null, razon: null, olvido: null, ...extra,
   };
 }
 
@@ -73,6 +73,25 @@ test('llegar tarde se dice sin regaños y si falla avisa', async () => {
   expect(mockToast.error).toHaveBeenCalled();
 });
 
+test('si falta mucho para su salida, pregunta «¿Ya te vas?» antes de marcarla', async () => {
+  (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ estado: 'trabajando', llegada: '9:23 a. m.', minutos_tarde: 113, salida_temprano: true }));
+  (marcarSalida as jest.Mock).mockResolvedValue({ message: 'Ya quedó', hoy: hoy({ estado: 'termino', llegada: '9:23 a. m.', salida: '9:30 a. m.' }) });
+  await montar();
+  expect(textos()).toContain('1 h 53 min tarde');
+
+  // Un toque no marca: pregunta. «Todavía no» vuelve al botón.
+  await act(async () => { boton('Marcar salida').props.onPress(); });
+  expect(marcarSalida).not.toHaveBeenCalled();
+  expect(textos()).toEqual(expect.arrayContaining(['¿Ya te vas?', 'Tu salida es a las 5:30 p. m.', 'Sí, ya me voy']));
+  await act(async () => { boton('Todavía no me voy').props.onPress(); });
+  expect(textos()).not.toContain('¿Ya te vas?');
+
+  await act(async () => { boton('Marcar salida').props.onPress(); });
+  await act(async () => { boton('Sí, marcar mi salida').props.onPress(); });
+  expect(marcarSalida).toHaveBeenCalledWith('t', 7);
+  expect(textos()).toContain('Terminaste por hoy');
+});
+
 test('si ayer no marcó la salida, le pregunta a qué hora salió', async () => {
   const olvido = { id: 5, dia: 'ayer', llegada: '7:24 a. m.', salida_esperada: '17:30', salida_esperada_texto: '5:30 p. m.', desde: '07:24' };
   (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ olvido }));
@@ -94,6 +113,7 @@ test('las horas se dicen como en el resto de la app', () => {
   expect(textoHora('17:30')).toBe('5:30 p. m.');
   expect(horasDespuesDe('22:40').slice(0, 3)).toEqual(['23:00', '23:30']);
   expect(horasDespuesDe('07:24')[0]).toBe('07:30');
+  expect([textoTarde(20), textoTarde(60), textoTarde(113)]).toEqual(['20 min tarde', '1 h tarde', '1 h 53 min tarde']);
 });
 
 test('un festivo dice por qué descansa', async () => {

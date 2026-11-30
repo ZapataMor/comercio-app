@@ -2409,6 +2409,8 @@ export type MiLlegada = {
   salida: string | null;
   /** 0 = a tiempo; null = ese día no tenía hora de entrada. */
   minutos_tarde: number | null;
+  /** Ya llegó y falta más de una hora para su salida: antes de marcarla se le pregunta si ya se va. */
+  salida_temprano: boolean;
   /** «mañana a las 7:30 a. m.» cuando hoy descansa. */
   vuelve: string | null;
   /** Por qué descansa un día que le tocaba: «Festivo: Navidad» o «Vacaciones hasta el 19 de diciembre». */

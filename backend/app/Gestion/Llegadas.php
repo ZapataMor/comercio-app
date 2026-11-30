@@ -33,6 +33,20 @@ final class Llegadas
     /** Minutos después de la hora de entrada que todavía cuentan como a tiempo. */
     public const TOLERANCIA_MINUTOS = 5;
 
+    /** Si marca la salida más de esto antes de su hora de salida, la app le pregunta si ya se va. */
+    public const SALIDA_TEMPRANO_MINUTOS = 60;
+
+    /** «20 min tarde», «1 h tarde», «1 h 53 min tarde»: más de una hora se lee mejor en horas. */
+    public static function textoTarde(int $minutos): string
+    {
+        if ($minutos < 60) {
+            return $minutos.' min tarde';
+        }
+        $resto = $minutos % 60;
+
+        return intdiv($minutos, 60).' h'.($resto ? ' '.$resto.' min' : '').' tarde';
+    }
+
     /** ¿Ve la tarjeta de llegada en la app? Personal encendido y es trabajador del negocio. */
     public static function puedeMarcar(Negocio $negocio, User $user): bool
     {
@@ -84,6 +98,9 @@ final class Llegadas
             'llegada' => $llegada ? Horario::hora($llegada->entrada_at->format('H:i')) : null,
             'salida' => $llegada?->salida_at ? Horario::hora($llegada->salida_at->format('H:i')) : null,
             'minutos_tarde' => $llegada?->minutosTarde(),
+            // Falta mucho para su salida: la app le pregunta antes de marcarla (un toque sin querer cierra su día).
+            'salida_temprano' => $llegada && ! $llegada->salida_at && ($hoy['salida'] ?? null)
+                && $ahora->lt($ahora->copy()->setTimeFromTimeString($hoy['salida'])->subMinutes(self::SALIDA_TEMPRANO_MINUTOS)),
             'vuelve' => $descansa && ! $llegada && $horario !== null ? self::proximoDia($horario, $ahora, $novedades) : null,
             'olvido' => self::datosOlvido(self::salidaOlvidada($negocio, $user, $ahora), $ahora),
         ];

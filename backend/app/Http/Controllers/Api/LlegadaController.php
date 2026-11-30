@@ -28,7 +28,7 @@ class LlegadaController extends Controller
         $tarde = $llegada->minutosTarde();
 
         return response()->json([
-            'message' => $tarde ? "Llegaste {$tarde} min tarde. ¡Que te rinda el día!" : '¡Listo! Ya quedó tu llegada.',
+            'message' => $tarde ? 'Llegaste '.Llegadas::textoTarde($tarde).'. ¡Que te rinda el día!' : '¡Listo! Ya quedó tu llegada.',
             'hoy' => Llegadas::hoyPara($negocio, $request->user()),
         ]);
     }

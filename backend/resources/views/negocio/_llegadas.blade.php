@@ -89,7 +89,7 @@
                             </span>
                             @if($f['correccion'])<span class="chip" title="{{ $f['correccion'] }}">✎ Corregida</span>@endif
                             @if($f['minutos_tarde'] > 0)
-                                <span class="chip">{{ $f['minutos_tarde'] }} min tarde</span>
+                                <span class="chip">{{ \App\Gestion\Llegadas::textoTarde($f['minutos_tarde']) }}</span>
                             @elseif($f['minutos_tarde'] === 0)
                                 <span class="chip chip-exito">A tiempo</span>
                             @else

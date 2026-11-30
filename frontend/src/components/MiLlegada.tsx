@@ -3,8 +3,9 @@
  * Gestión): una sola tarjeta que muestra lo que toca ahora y nada más.
  *
  * - Antes de llegar: su hora de entrada, su sede y un botón grande.
- * - Ya llegó: la hora (a tiempo o cuántos minutos tarde, sin regaños) y un
- *   botón discreto para marcar la salida.
+ * - Ya llegó: la hora (a tiempo o cuánto tarde, sin regaños) y un botón
+ *   discreto para marcar la salida. Si falta mucho para su hora de salida, le
+ *   pregunta antes si ya se va (un toque sin querer le cerraría el día).
  * - Terminó: un resumen corto del día.
  * - Descansa: cuándo vuelve, y un enlace por si igual vino a trabajar.
  *
@@ -22,10 +23,17 @@ import Icon from './Icon';
 
 type Props = { token: string; negocioId: number };
 
+/** «20 min tarde», «1 h tarde», «1 h 53 min tarde» (igual que en la web). */
+export function textoTarde(minutos: number): string {
+  if (minutos < 60) return `${minutos} min tarde`;
+  const resto = minutos % 60;
+  return `${Math.floor(minutos / 60)} h${resto ? ` ${resto} min` : ''} tarde`;
+}
+
 /** «Llegaste 7:24 a. m.» + cómo le fue con la hora. */
 export function textoPuntualidad(hoy: Hoy): string | null {
   if (hoy.minutos_tarde === null) return null;
-  return hoy.minutos_tarde > 0 ? `${hoy.minutos_tarde} min tarde` : 'A tiempo';
+  return hoy.minutos_tarde > 0 ? textoTarde(hoy.minutos_tarde) : 'A tiempo';
 }
 
 /** «17:30» → «5:30 p. m.» (como lo dice el servidor). */
@@ -102,6 +110,8 @@ export default function MiLlegada({ token, negocioId }: Props) {
   const toast = useToast();
   const [hoy, setHoy] = useState<Hoy | null>(null);
   const [marcando, setMarcando] = useState(false);
+  // «¿Ya te vas?»: se pregunta en la misma tarjeta, sin ventana encima.
+  const [confirmarSalida, setConfirmarSalida] = useState(false);
   const negocioActual = useRef(negocioId);
   negocioActual.current = negocioId;
 
@@ -112,7 +122,7 @@ export default function MiLlegada({ token, negocioId }: Props) {
   }, [token, negocioId]);
 
   // Al cambiar de negocio no se ve la del anterior. Cada minuto, por si cambia el día.
-  useEffect(() => { setHoy(null); cargar(); }, [cargar]);
+  useEffect(() => { setHoy(null); setConfirmarSalida(false); cargar(); }, [cargar]);
   usePolling(cargar, 60000);
 
   async function decirSalida(hora: string) {
@@ -131,6 +141,7 @@ export default function MiLlegada({ token, negocioId }: Props) {
   }
 
   async function marcar(que: 'llegada' | 'salida') {
+    setConfirmarSalida(false);
     setMarcando(true);
     try {
       const d = await (que === 'llegada' ? marcarLlegada : marcarSalida)(token, negocioId);
@@ -181,18 +192,39 @@ export default function MiLlegada({ token, negocioId }: Props) {
               )}
             </View>
           </View>
-          {hoy.estado === 'trabajando' && (
+          {hoy.estado === 'trabajando' && !confirmarSalida && (
             <PressableScale
               style={styles.botonSuave}
               disabled={marcando}
               accessibilityRole="button"
               accessibilityLabel="Marcar salida"
               accessibilityState={{ busy: marcando }}
-              onPress={() => marcar('salida')}>
+              onPress={() => (hoy.salida_temprano ? setConfirmarSalida(true) : marcar('salida'))}>
               {marcando ? <ActivityIndicator color={c.textStrong} /> : (
                 <Text style={styles.botonSuaveTxt}>Marcar salida{hoy.salida_esperada ? ` · ${hoy.salida_esperada}` : ''}</Text>
               )}
             </PressableScale>
+          )}
+          {hoy.estado === 'trabajando' && confirmarSalida && (
+            <View style={styles.confirmar} accessibilityLiveRegion="polite">
+              <Text style={styles.confirmarTitulo}>¿Ya te vas?</Text>
+              {/* Sin punto final: la hora ya termina en «p. m.». */}
+              <Text style={styles.detalle}>Tu salida es a las {hoy.salida_esperada}</Text>
+              <View style={styles.confirmarBotones}>
+                <PressableScale
+                  style={[styles.confirmarSi, marcando && styles.botonOcupado]}
+                  disabled={marcando}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sí, marcar mi salida"
+                  accessibilityState={{ busy: marcando }}
+                  onPress={() => marcar('salida')}>
+                  <Text style={styles.confirmarSiTxt}>Sí, ya me voy</Text>
+                </PressableScale>
+                <PressableScale hitSlop={8} accessibilityRole="button" accessibilityLabel="Todavía no me voy" onPress={() => setConfirmarSalida(false)}>
+                  <Text style={styles.enlaceSolo}>Todavía no</Text>
+                </PressableScale>
+              </View>
+            </View>
           )}
         </>
       )}
@@ -239,6 +271,13 @@ const useStyles = makeStyles((c, shadow) => ({
   botonSuave: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center' },
   botonSuaveTxt: { fontFamily: font.semibold, fontSize: 15, color: c.textStrong },
   enlace: { fontFamily: font.semibold, fontSize: 14, color: c.goldText, marginTop: 6 },
+  // «¿Ya te vas?» antes de marcar la salida muy temprano.
+  confirmar: { backgroundColor: c.bg, borderRadius: radius.md, padding: 14, gap: 4 },
+  confirmarTitulo: { fontFamily: font.bold, fontSize: 15, color: c.textStrong },
+  confirmarBotones: { flexDirection: 'row', alignItems: 'center', gap: 18, marginTop: 8 },
+  confirmarSi: { backgroundColor: c.brand, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 18 },
+  confirmarSiTxt: { fontFamily: font.bold, fontSize: 14, color: c.onBrand },
+  enlaceSolo: { fontFamily: font.semibold, fontSize: 14, color: c.goldText },
   // Aviso de la salida olvidada: suave, arriba de la tarjeta.
   olvido: { backgroundColor: c.accentSoft, borderRadius: radius.md, padding: 14, gap: 6 },
   olvidoTitulo: { fontFamily: font.bold, fontSize: 15, color: c.textStrong },
