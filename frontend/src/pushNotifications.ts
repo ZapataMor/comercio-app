@@ -45,7 +45,20 @@ async function pedirPermisoAndroid() {
   return result === PermissionsAndroid.RESULTS.GRANTED;
 }
 
+let permisosPedidos = false;
+
+/**
+ * Una sola vez por arranque. registrarPush corre cada vez que la app vuelve al
+ * frente, y pedir el permiso abre una ventana del sistema que la manda al fondo.
+ * Si la persona ya lo negó, Android cierra esa ventana al instante: la app
+ * volvía al frente, lo pedía otra vez y quedaba en un bucle que tapaba los
+ * toques y llenaba la API de registros del token.
+ */
 async function prepararPermisos() {
+  if (permisosPedidos) {
+    return;
+  }
+  permisosPedidos = true;
   await pedirPermisoAndroid();
   await requestPermission(fcm);
 }

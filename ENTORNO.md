@@ -169,6 +169,30 @@ winget install --id Google.AndroidStudio -e
 
 Pulsa **Apply** y espera la descarga (son varios GB).
 
+**Alternativa por consola (sin abrir Android Studio).** Las *Command-line Tools* 23+ traen
+la herramienta `android sdk`, que reemplaza a `sdkmanager` (este sigue existiendo, pero
+avisa que está obsoleto e instala solo parte de lo pedido). Ojo: los paquetes ahora se
+nombran con `/` en vez de `;`:
+
+```powershell
+$sdk = "$env:LOCALAPPDATA\Android\Sdk"
+$android = "$sdk\cmdline-tools\latest\bin\android.exe"
+foreach ($p in 'platform-tools', 'emulator', 'platforms/android-36', 'build-tools/36.0.0',
+               'ndk/27.1.12297006', 'cmake/3.22.1',
+               'system-images/android-36/google_apis_playstore/x86_64') {
+    & $android --sdk=$sdk sdk install $p
+}
+& $android --sdk=$sdk sdk list      # lo instalado
+```
+
+Ya no hace falta `sdkmanager --licenses`. Para crear el emulador sin Android Studio:
+
+```powershell
+"no" | & "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n Pixel_7_API_36 -k "system-images;android-36;google_apis_playstore;x86_64" -d pixel_7
+```
+
+(`avdmanager` todavía usa los nombres con `;`.)
+
 ### 3.4 Variables de entorno de Android
 
 ```powershell
@@ -228,14 +252,19 @@ Crea la base de datos y ajusta el `.env` (`DB_DATABASE=comercio_api`, `DB_USERNA
 mysql -u root -p -e "CREATE DATABASE comercio_api CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 ```
 
-Migra, siembra datos de prueba y enlaza el almacenamiento de imágenes:
+Migra, siembra datos de prueba, crea las cuentas de prueba y enlaza el almacenamiento de imágenes:
 
 ```powershell
 php artisan migrate --seed
+php artisan vitrina:cuentas-de-prueba --force   # celular + clave a comerciantes y domiciliarios
 php artisan storage:link
 npm install          # Vite + Tailwind para la web Blade
 npm run build
 ```
+
+> `vitrina:cuentas-de-prueba` **borra a los clientes** (y sus pedidos y reseñas) y deja a
+> comerciantes y domiciliarios con celular y clave. Sin este paso nadie puede entrar en la
+> app, porque el seeder no les pone celular.
 
 Levanta la API:
 
@@ -245,8 +274,15 @@ php artisan serve --host=0.0.0.0 --port=8000
 
 El `--host=0.0.0.0` es **obligatorio** si vas a probar desde un teléfono físico.
 
-Usuarios de prueba que crea el seeder: uno por rol, contraseña **`password123`**
-(mira `database/seeders/DemoUsersSeeder.php` para los correos).
+Cuentas de prueba:
+
+- **App móvil:** se entra con **celular + clave de 4 números**. Tras `vitrina:cuentas-de-prueba`
+  los celulares van desde `3000000000` (el primero es *Comerciante Demo*) y la clave de todos
+  es **`1920`**. La lista completa está en `comercios-demo.txt` en la raíz.
+  La primera vez en cada teléfono se pide además un código de WhatsApp; mientras WhatsApp no
+  esté configurado, la app muestra el código en pantalla (*Modo prueba*).
+- **Panel web** (`http://localhost:8000`, solo administradores): `admin@demo.co` con
+  contraseña **`password123`** (sale de `database/seeders/DemoUsersSeeder.php`).
 
 > Las colas van por base de datos (`QUEUE_CONNECTION=database`). Si pruebas
 > notificaciones push, deja corriendo en otra terminal:
@@ -276,6 +312,10 @@ npm run android    # compila e instala la app
 ```
 
 La primera compilación tarda bastante (Gradle descarga todo). Las siguientes son rápidas.
+
+> Si `npm run android` pregunta *"Another process is running on port 8081. Use port 8082
+> instead?"*, es tu propio Metro: contesta **No** o usa
+> `npx react-native run-android --no-packager`. Con el puerto 8082 la app no encuentra Metro.
 
 ---
 
@@ -370,7 +410,7 @@ adb devices        # tu emulador o móvil aparece
 - [ ] `php artisan serve --host=0.0.0.0` responde en `http://localhost:8000`
 - [ ] `npm start` levanta Metro sin errores
 - [ ] `npm run android` instala la app en el dispositivo
-- [ ] La app hace login con un usuario del seeder (`password123`)
+- [ ] La app entra con `3000000000` y la clave `1920` (tras `vitrina:cuentas-de-prueba`)
 
 ---
 
@@ -384,6 +424,9 @@ adb devices        # tu emulador o móvil aparece
 | `Unable to load script` en la app                    | Metro no está corriendo (`npm start`) o falta `adb reverse tcp:8081 tcp:8081`              |
 | Build de Gradle con errores raros tras actualizar    | `cd frontend/android; .\gradlew clean` y vuelve a `npm run android`                        |
 | Metro se queda con caché vieja                       | `npm start -- --reset-cache`                                                               |
+| La app se queda en pantalla en blanco y Metro no muestra `BUNDLE` | Metro estaba abierto durante la primera compilación nativa y se atascó con los miles de archivos nuevos de `android/` (se le ve con varios GB de RAM). Ciérralo y ábrelo con `npm start -- --reset-cache` |
+| `Este celular no tiene una cuenta verificada en Vitrina` | Falta `php artisan vitrina:cuentas-de-prueba --force` (el seeder no les pone celular)       |
+| `CreateProcess failed` o una ruta vieja del SDK en un error de CMake/ninja | Moviste el SDK después de compilar. Borra `frontend/android/app/.cxx` y `frontend/android/app/build` y vuelve a compilar |
 | Las fuentes salen genéricas                          | Faltó `npx react-native-asset` y recompilar                                                |
 | Laravel: `could not find driver`                     | Habilita `extension=pdo_mysql` (y `mbstring`, `fileinfo`, `gd`, `intl`) en `php.ini`        |
 | `composer install`: *`lcobucci/jwt` requires ext-sodium -> it is missing from your system*  | Tu PHP no trae `sodium`. Si es Herd Lite (`.config\herd-lite`), cámbialo por Herd completo o el PHP de windows.php.net (ver 3.1). Para salir del paso: `composer install --ignore-platform-req=ext-sodium` (funciona porque Firebase firma con RS256, no con Ed25519) |
