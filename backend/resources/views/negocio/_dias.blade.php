@@ -40,10 +40,10 @@
 <div class="llegadas-barra dias-barra">
     <div class="llegadas-acciones">
         @if($variasSedes)
-            <form method="GET" class="catalogo-filtros">
+            <form method="GET" class="catalogo-filtros" data-parcial-form>
                 <input type="hidden" name="pestana" value="dias">
                 @unless($esMesActual)<input type="hidden" name="mes" value="{{ $mesDias->format('Y-m') }}">@endunless
-                <select name="sede" aria-label="Filtrar por sede" onchange="this.form.submit()">
+                <select name="sede" aria-label="Filtrar por sede" onchange="this.form.requestSubmit()">
                     <option value="">Todas las sedes</option>
                     @foreach($sedes as $s)<option value="{{ $s->id }}" @selected($sedeFiltro?->id === $s->id)>{{ $s->nombre }}</option>@endforeach
                 </select>
@@ -67,7 +67,7 @@
             @foreach($diasMes as $f)
                 @php $r = $f['resumen']; @endphp
                 <li>
-                    <a @class(['llegada-fila', 'activa' => $f['id'] === $quienDias]) href="{{ $enlace(['quien' => $f['id']]) }}" data-dias-nav @if($f['id'] === $quienDias) aria-current="true" @endif>
+                    <a @class(['llegada-fila', 'activa' => $f['id'] === $quienDias]) href="{{ $enlace(['quien' => $f['id']]) }}" data-parcial-nav @if($f['id'] === $quienDias) aria-current="true" @endif>
                         <span class="panel-inicial" aria-hidden="true">{{ $f['inicial'] }}</span>
                         <span class="llegada-quien">
                             <span class="llegada-nombre">{{ $f['nombre'] }}</span>
@@ -85,15 +85,15 @@
                     <h2 id="dias-de-titulo">{{ $sel['nombre'] }}</h2>
                     {{-- Las mismas flechas de arriba, junto al calendario. --}}
                     <nav class="dias-mes-nav" aria-label="Cambiar de mes">
-                        <a class="boton boton-claro boton-chico" href="{{ $urlMes($mesAnterior) }}" data-dias-nav aria-label="Mes anterior: {{ $mesAnterior->copy()->locale('es')->translatedFormat('F') }}">‹</a>
+                        <a class="boton boton-claro boton-chico" href="{{ $urlMes($mesAnterior) }}" data-parcial-nav data-precargar aria-label="Mes anterior: {{ $mesAnterior->copy()->locale('es')->translatedFormat('F') }}">‹</a>
                         <span>{{ $nombreMes }}</span>
                         @if($haySiguiente)
-                            <a class="boton boton-claro boton-chico" href="{{ $urlMes($mesSiguiente) }}" data-dias-nav aria-label="Mes siguiente: {{ $mesSiguiente->copy()->locale('es')->translatedFormat('F') }}">›</a>
+                            <a class="boton boton-claro boton-chico" href="{{ $urlMes($mesSiguiente) }}" data-parcial-nav data-precargar aria-label="Mes siguiente: {{ $mesSiguiente->copy()->locale('es')->translatedFormat('F') }}">›</a>
                         @else
                             <span class="boton boton-claro boton-chico dias-mes-tope" aria-hidden="true">›</span>
                         @endif
                         @unless($esMesActual)
-                            <a class="enlace" href="{{ $enlace(['mes' => null]) }}" data-dias-nav>Volver a este mes</a>
+                            <a class="enlace" href="{{ $enlace(['mes' => null]) }}" data-parcial-nav data-precargar>Volver a este mes</a>
                         @endunless
                     </nav>
                 </div>

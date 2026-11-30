@@ -156,73 +156,107 @@
         }
     });
 
-    // ------------------------------------------------ Días trabajados sin recargar
-    // Las flechas de mes, «Volver a este mes» y cada trabajador de la lista
-    // cambian solo el calendario ([data-dias]): el servidor devuelve ese pedazo
-    // con ?parcial=dias. El mes anterior y el siguiente quedan precargados, así
-    // que el cambio es inmediato; un trabajador se precarga al pasar el mouse.
-    // Si algo falla (sin conexión, sesión vencida), se navega normal.
-    const diasCache = new Map();
-    const urlParcial = (href) => {
+    // ------------------------------------------------ Llegadas y Días trabajados sin recargar
+    // Cada pestaña vive en un [data-parcial="llegadas|dias"]. Sus enlaces
+    // [data-parcial-nav] (cambiar de día o de mes, «Volver a hoy», elegir un
+    // trabajador) y sus filtros [data-parcial-form] (la sede) cambian solo ese
+    // pedazo: el servidor lo devuelve con ?parcial=… y la cabecera X-Parcial.
+    // Los enlaces [data-precargar] (día o mes anterior y siguiente) quedan
+    // precargados, así que el cambio es inmediato; un trabajador de la lista se
+    // precarga al pasar el mouse. Si algo falla (sin conexión, sesión vencida),
+    // se navega normal.
+    const cache = new Map();
+    const conParcial = (href, nombre) => {
         const url = new URL(href, location.href);
-        url.searchParams.set('parcial', 'dias');
+        url.searchParams.set('parcial', nombre);
         return url.toString();
     };
-    const traerDias = (href) => {
-        const url = urlParcial(href);
-        if (!diasCache.has(url)) {
+    const traer = (href, nombre) => {
+        const url = conParcial(href, nombre);
+        if (!cache.has(url)) {
             const pedido = fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
                 .then((r) => {
-                    // Solo el pedazo del calendario: si llega otra cosa (p. ej. el login), no sirve.
-                    if (!r.ok || r.headers.get('X-Parcial') !== 'dias') throw new Error('sin calendario');
+                    // Solo el pedazo pedido: si llega otra cosa (p. ej. el login), no sirve.
+                    if (!r.ok || r.headers.get('X-Parcial') !== nombre) throw new Error('sin ' + nombre);
                     return r.text();
                 });
-            pedido.catch(() => diasCache.delete(url));
-            diasCache.set(url, pedido);
+            pedido.catch(() => cache.delete(url));
+            cache.set(url, pedido);
         }
-        return diasCache.get(url);
+        return cache.get(url);
     };
-    const precargarMeses = () => document.querySelectorAll('[data-dias] .dias-mes-nav [data-dias-nav]')
-        .forEach((a) => traerDias(a.href).catch(() => {}));
-    const mostrarDias = async (href, guardarEnHistorial) => {
-        const caja = document.querySelector('[data-dias]');
-        if (!caja) { location.href = href; return; }
+    const precargar = (caja) => caja.querySelectorAll('[data-precargar]')
+        .forEach((a) => traer(a.href, caja.dataset.parcial).catch(() => {}));
+    const mostrar = async (caja, href, guardarEnHistorial) => {
         caja.classList.add('cargando');
         try {
-            caja.innerHTML = await traerDias(href);
-            if (guardarEnHistorial) history.pushState({ dias: true }, '', href);
-            precargarMeses();
+            caja.innerHTML = await traer(href, caja.dataset.parcial);
+            if (guardarEnHistorial) history.pushState({ parcial: caja.dataset.parcial }, '', href);
+            precargar(caja);
         } catch {
             location.href = href;
         } finally {
             caja.classList.remove('cargando');
         }
     };
-    const diasVisible = () => {
-        const panel = document.getElementById('panel-dias');
-        return panel && !panel.hidden;
-    };
     document.addEventListener('click', (e) => {
-        const enlace = e.target.closest('[data-dias] a[data-dias-nav]');
+        const enlace = e.target.closest('[data-parcial] a[data-parcial-nav]');
         // Con Ctrl, Cmd o Shift se respeta «abrir en otra pestaña».
         if (!enlace || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
-        mostrarDias(enlace.href, true);
+        mostrar(enlace.closest('[data-parcial]'), enlace.href, true);
+    });
+    // El filtro de sede: arma la dirección con lo elegido y cambia sin recargar.
+    document.addEventListener('submit', (e) => {
+        const form = e.target.closest('[data-parcial] form[data-parcial-form]');
+        if (!form) return;
+        e.preventDefault();
+        const url = new URL(form.action || location.href, location.href);
+        url.search = new URLSearchParams(new FormData(form)).toString();
+        mostrar(form.closest('[data-parcial]'), url.toString(), true);
     });
     document.addEventListener('mouseover', (e) => {
-        const enlace = e.target.closest && e.target.closest('[data-dias] .dias-lista a[data-dias-nav]');
-        if (enlace) traerDias(enlace.href).catch(() => {});
+        const enlace = e.target.closest && e.target.closest('[data-parcial] .dias-lista a[data-parcial-nav]');
+        if (enlace) traer(enlace.href, enlace.closest('[data-parcial]').dataset.parcial).catch(() => {});
     });
-    // Atrás y adelante del navegador también cambian de mes sin recargar.
+    // Atrás y adelante del navegador también cambian sin recargar.
     window.addEventListener('popstate', () => {
-        if (new URL(location.href).searchParams.get('pestana') === 'dias' && document.querySelector('[data-dias]')) {
-            mostrarDias(location.href, false);
-        }
+        const caja = document.querySelector(`[data-parcial="${new URL(location.href).searchParams.get('pestana')}"]`);
+        if (caja) mostrar(caja, location.href, false);
     });
-    // Precarga los meses vecinos cuando se ve la pestaña (al entrar o al cambiar a ella).
-    if (diasVisible()) precargarMeses();
+    // Precarga los vecinos de la pestaña que se ve (al entrar o al cambiar a ella).
+    const precargarVisible = () => document.querySelectorAll('[data-parcial]').forEach((caja) => {
+        const panel = caja.closest('[role="tabpanel"]');
+        if (!panel || !panel.hidden) precargar(caja);
+    });
+    precargarVisible();
     document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-pestana="dias"]')) setTimeout(precargarMeses, 0);
+        if (e.target.closest('[data-pestana]')) setTimeout(precargarVisible, 0);
+    });
+
+    // ------------------------------------------------ Aviso cuando alguien no llega
+    // Los chips de minutos se guardan al tocarlos, sin recargar.
+    document.addEventListener('click', async (e) => {
+        const opcion = e.target.closest('[data-aviso-form] button[name="minutos"]');
+        if (!opcion) return;
+        e.preventDefault();
+        const form = opcion.closest('form');
+        const estado = form.querySelector('[data-aviso-estado]');
+        const datos = new FormData(form);
+        datos.set('minutos', opcion.value);
+        form.querySelectorAll('button[name="minutos"]').forEach((b) => b.setAttribute('aria-pressed', b === opcion ? 'true' : 'false'));
+        try {
+            const r = await fetch(form.action, {
+                method: 'POST', body: datos, credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const json = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(json.message || 'No se pudo guardar.');
+            if (estado) estado.textContent = json.message || 'Guardado.';
+            cache.clear();
+        } catch (err) {
+            if (estado) estado.textContent = (err && err.message) || 'No se pudo guardar. Revisa tu conexión.';
+        }
     });
 
     iniciarHorarios(document);

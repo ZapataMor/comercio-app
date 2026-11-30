@@ -183,7 +183,7 @@ test('la pestaña Días trabajados muestra el calendario y registra novedades', 
     // Sin recargar: con ?parcial=dias llega solo el calendario (sin el menú ni la página).
     $this->get('/negocio/trabajadores?pestana=dias&mes=2027-01&parcial=dias')->assertOk()
         ->assertHeader('X-Parcial', 'dias')
-        ->assertSee('Enero 2027')->assertSee('data-dias-nav', false)
+        ->assertSee('Enero 2027')->assertSee('data-parcial-nav', false)
         ->assertDontSee('panel-lateral', false)->assertDontSee('<html', false);
     expect(DiasTrabajados::mesDe('2026-13')->format('Y-m'))->toBe('2026-12')
         ->and(DiasTrabajados::mesDe('2026-06')->format('Y-m'))->toBe('2026-06');

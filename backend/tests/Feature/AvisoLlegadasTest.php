@@ -104,11 +104,34 @@ test('el comando corre y el dueño cambia o apaga el aviso desde la web', functi
     $this->get('/login')->assertOk();
     AccesosWeb::aprobar(AccesoWeb::latest('id')->first()->codigo, $this->dueno);
     $this->getJson('/login/estado')->assertJsonPath('estado', 'listo');
-    $this->get('/negocio/trabajadores?pestana=llegadas')->assertSee('Avisarte en la app cuando alguien no haya llegado');
+    $this->get('/negocio/trabajadores?pestana=llegadas')
+        ->assertSee('Aviso cuando alguien no llega')
+        ->assertSee('value="15" class="chip-opcion" aria-pressed="true"', false)
+        ->assertSee('Ahora te avisamos a los 15 minutos de su hora de entrada.');
 
     $this->put('/negocio/trabajadores/llegadas/aviso', ['minutos' => '30'])->assertSessionHas('ok');
     expect($this->negocio->fresh()->aviso_llegadas_min)->toBe(30);
     $this->put('/negocio/trabajadores/llegadas/aviso', ['minutos' => 'no'])->assertSessionHas('ok');
     expect($this->negocio->fresh()->aviso_llegadas_min)->toBeNull();
     $this->put('/negocio/trabajadores/llegadas/aviso', ['minutos' => '7'])->assertSessionHasErrors('minutos');
+
+    // Desde los chips se guarda sin recargar: responde en JSON.
+    $this->putJson('/negocio/trabajadores/llegadas/aviso', ['minutos' => '60'])->assertOk()
+        ->assertJsonPath('minutos', 60)
+        ->assertJsonPath('message', 'Listo: te avisamos cuando alguien lleve 1 hora sin llegar.');
+    $this->get('/negocio/trabajadores?pestana=llegadas')->assertSee('>1 hora</button>', false);
+});
+
+test('el tablero de Llegadas cambia de día sin recargar (solo el pedazo)', function () {
+    $this->travelTo(Carbon::parse('2026-11-30 07:46'));
+    $this->get('/login')->assertOk();
+    AccesosWeb::aprobar(AccesoWeb::latest('id')->first()->codigo, $this->dueno);
+    $this->getJson('/login/estado')->assertJsonPath('estado', 'listo');
+
+    $this->get('/negocio/trabajadores?pestana=llegadas&dia=2026-11-30&parcial=llegadas')->assertOk()
+        ->assertHeader('X-Parcial', 'llegadas')
+        ->assertSee('Carlos Pérez')->assertSee('data-parcial-nav data-precargar', false)
+        ->assertDontSee('panel-lateral', false)->assertDontSee('<html', false);
+    // La página completa envuelve cada pestaña para cambiarla en su lugar.
+    $this->get('/negocio/trabajadores?pestana=llegadas')->assertSee('data-parcial="llegadas"', false);
 });

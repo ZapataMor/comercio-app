@@ -88,15 +88,22 @@ class TrabajadoresController extends Controller
             $dia = $pedido->lte(today()) ? $pedido : today();
         }
 
-        // Días trabajados sin recargar: solo el calendario (panel-trabajadores.js lo cambia en la página).
+        // Llegadas y Días trabajados sin recargar: solo el pedazo de la pestaña
+        // (panel-trabajadores.js lo cambia en la página).
+        $comunes = [
+            'sedes' => $sedes,
+            'sedeFiltro' => $sede,
+            'variasSedes' => $sedes->count() > 1,
+            'puedeCorregir' => isset($deModulos['llegadas']) && Gestion::puede($user, $negocio, 'personal.corregir'),
+            'administra' => $negocio->administra($user),
+        ];
         if ($request->query('parcial') === 'dias' && isset($deModulos['dias'])) {
-            return response()->view('negocio._dias', [
-                ...$this->diasTrabajados($request, $negocio, $sede, true),
-                'sedes' => $sedes,
-                'sedeFiltro' => $sede,
-                'variasSedes' => $sedes->count() > 1,
-                'puedeCorregir' => isset($deModulos['llegadas']) && Gestion::puede($user, $negocio, 'personal.corregir'),
-            ])->header('X-Parcial', 'dias');
+            return response()->view('negocio._dias', [...$comunes, ...$this->diasTrabajados($request, $negocio, $sede, true)])
+                ->header('X-Parcial', 'dias');
+        }
+        if ($request->query('parcial') === 'llegadas' && isset($deModulos['llegadas'])) {
+            return response()->view('negocio._llegadas', [...$comunes, 'diaLlegadas' => $dia, 'llegadas' => Llegadas::tablero($negocio, $dia, $sede)])
+                ->header('X-Parcial', 'llegadas');
         }
 
         return view('negocio.trabajadores', [
@@ -273,16 +280,28 @@ class TrabajadoresController extends Controller
     }
 
     /** Cuántos minutos después de la entrada se avisa quién no ha llegado (o apagar el aviso). */
-    public function avisoLlegadas(Request $request): RedirectResponse
+    public function avisoLlegadas(Request $request): RedirectResponse|JsonResponse
     {
         $negocio = $this->negocio($request);
         abort_unless(Gestion::tieneModulo($negocio, 'personal') && $negocio->administra($request->user()), 403, 'Solo el dueño o el administrador del negocio cambia el aviso.');
         $minutos = $request->validate(['minutos' => ['required', Rule::in(['no', ...array_map('strval', Llegadas::ESPERAS_AVISO)])]])['minutos'];
         $negocio->forceFill(['aviso_llegadas_min' => $minutos === 'no' ? null : (int) $minutos])->save();
-
-        return redirect()->route('negocio.equipo', ['pestana' => 'llegadas'])->with('ok', $minutos === 'no'
+        $mensaje = $minutos === 'no'
             ? 'Listo: ya no te avisamos cuando alguien no llegue.'
-            : "Listo: te avisamos en la app cuando alguien lleve {$minutos} minutos sin llegar.");
+            : 'Listo: te avisamos cuando alguien lleve '.self::textoEspera((int) $minutos).' sin llegar.';
+
+        // Desde los chips (panel-trabajadores.js) se guarda sin recargar.
+        if ($request->expectsJson()) {
+            return response()->json(['message' => $mensaje, 'minutos' => $negocio->aviso_llegadas_min]);
+        }
+
+        return redirect()->route('negocio.equipo', ['pestana' => 'llegadas'])->with('ok', $mensaje);
+    }
+
+    /** «15 minutos» o «1 hora». */
+    public static function textoEspera(int $minutos): string
+    {
+        return $minutos % 60 === 0 ? ($minutos === 60 ? '1 hora' : ($minutos / 60).' horas') : "{$minutos} minutos";
     }
 
     /** El mes en Excel: Resumen, Detalle (día por día hasta hoy) y Novedades. */

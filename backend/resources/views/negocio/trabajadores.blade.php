@@ -231,10 +231,10 @@
     @foreach($pestanasModulos as $clave => $p)
         <div role="tabpanel" id="panel-{{ $clave }}" aria-labelledby="pestana-{{ $clave }}" @if($pestana !== $clave) hidden @endif>
             @if($clave === 'llegadas' && $llegadas)
-                @include('negocio._llegadas')
+                <div data-parcial="llegadas">@include('negocio._llegadas')</div>
             @elseif($clave === 'dias' && $diasMes !== null)
-                {{-- panel-trabajadores.js cambia este contenido al moverse de mes o de trabajador, sin recargar. --}}
-                <div data-dias>@include('negocio._dias')</div>
+                {{-- panel-trabajadores.js cambia este contenido sin recargar (mes, trabajador o sede). --}}
+                <div data-parcial="dias">@include('negocio._dias')</div>
             @else
                 @php [$texto, $puntos] = $proximamente[$clave] ?? [Modulos::get($p['modulo'])['descripcion'], []]; @endphp
                 <div class="trabajadores-pronto">
