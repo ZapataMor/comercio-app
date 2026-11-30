@@ -524,7 +524,10 @@ test('el panel web del administrador muestra reportes y guarda su resolución', 
     expect($reporte->fresh()->resuelto_at)->not->toBeNull();
 });
 
-test('el tablero del admin muestra ventas, entregados y citas', function () {
+// Con la hora fija, de día y de noche: antes ponía las citas de hoy a las
+// 11 p. m. y pasadas las 11 ya no eran «próximas» (el test fallaba de noche).
+test('el tablero del admin muestra ventas, entregados y citas', function (string $hora) {
+    $this->travelTo(today()->setTimeFromTimeString($hora));
     [$dueno, $negocio] = limNegocio();
     $cliente = limPersona();
     limPedido($cliente, $negocio, 'entregado');
@@ -539,10 +542,11 @@ test('el tablero del admin muestra ventas, entregados y citas', function () {
         'profesional_id' => $dueno->id, 'origen' => 'app', 'estado' => $estado,
         'inicio' => $inicio, 'fin' => $inicio->copy()->addMinutes(30),
     ]);
-    $cita('confirmada', now()->endOfDay()->subHour());
+    // «Más tarde hoy»: unos minutos después de la hora fija (sigue siendo hoy aun a las 11:30 p. m.).
+    $cita('confirmada', now()->addMinutes(10));
     $cita('pendiente', now()->addDays(2));
     $cita('completada', now()->subDays(3));
-    $cita('cancelada', now()->endOfDay()->subHour());
+    $cita('cancelada', now()->addMinutes(10));
 
     Sanctum::actingAs(limPersona('administrador'));
     $this->getJson('/api/admin/stats')->assertOk()
@@ -556,7 +560,7 @@ test('el tablero del admin muestra ventas, entregados y citas', function () {
         ->assertJsonPath('citas_por_confirmar', 1)
         ->assertJsonPath('citas_proximas', 1)
         ->assertJsonPath('citas_completadas', 1);
-});
+})->with(['de día' => '10:00', 'de noche' => '23:30']);
 
 test('una rebaja se cobra automáticamente incluso con una cotización anterior', function () {
     [, $negocio, $producto] = limNegocio();
