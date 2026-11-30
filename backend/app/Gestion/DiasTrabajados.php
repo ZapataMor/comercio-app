@@ -41,7 +41,16 @@ final class DiasTrabajados
         'sin_horario' => 'Sin horario',
     ];
 
-    /** Un mes válido (no del futuro) a partir de «2026-11»; si no, el actual. */
+    /** Hasta cuántos meses adelante se puede ver (festivos y novedades ya programadas). */
+    public const MESES_ADELANTE = 12;
+
+    /** El último mes que se puede ver. */
+    public static function mesMaximo(?CarbonInterface $ahora = null): Carbon
+    {
+        return Carbon::instance($ahora ?? now())->startOfMonth()->startOfDay()->addMonths(self::MESES_ADELANTE);
+    }
+
+    /** Un mes válido a partir de «2026-11» (hasta 12 meses adelante); si no, el actual. */
     public static function mesDe(?string $texto, ?CarbonInterface $ahora = null): Carbon
     {
         $actual = Carbon::instance($ahora ?? now())->startOfMonth()->startOfDay();
@@ -49,8 +58,9 @@ final class DiasTrabajados
             return $actual;
         }
         $mes = Carbon::create((int) $m[1], (int) $m[2], 1)->startOfDay();
+        $maximo = self::mesMaximo($ahora);
 
-        return $mes->gt($actual) ? $actual : $mes;
+        return $mes->gt($maximo) ? $maximo : $mes;
     }
 
     /**

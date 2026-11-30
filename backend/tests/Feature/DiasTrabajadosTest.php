@@ -170,6 +170,16 @@ test('la pestaña Días trabajados muestra el calendario y registra novedades', 
 
     $this->delete('/negocio/trabajadores/novedades/'.$novedad->id)->assertSessionHas('ok');
     expect($this->negocio->novedadesPersonal()->count())->toBe(0);
-    // Un mes del futuro vuelve al actual.
-    $this->get('/negocio/trabajadores?pestana=dias&mes=2027-05')->assertOk()->assertSee('Diciembre 2026');
+    // Se puede ir a los meses que vienen (festivos y novedades programadas), hasta 12 meses.
+    $this->get('/negocio/trabajadores?pestana=dias&mes=2027-01')->assertOk()
+        ->assertSee('Enero 2027')->assertSee('Mes que viene')
+        ->assertSee('aria-label="11: Festivo (Reyes Magos)"', false)
+        ->assertSee('Mes anterior: diciembre')->assertSee('Mes siguiente: febrero')
+        ->assertSee('Volver a este mes')
+        // Un solo selector de mes: el del calendario.
+        ->assertDontSee('aria-label="Mes anterior"', false);
+    $this->get('/negocio/trabajadores?pestana=dias&mes=2030-05')->assertOk()
+        ->assertSee('Diciembre 2027')->assertDontSee('Mes siguiente:');
+    expect(DiasTrabajados::mesDe('2026-13')->format('Y-m'))->toBe('2026-12')
+        ->and(DiasTrabajados::mesDe('2026-06')->format('Y-m'))->toBe('2026-06');
 });

@@ -17,6 +17,12 @@
         ...$extra,
     ], fn ($v) => $v !== null));
     $nombreMes = ucfirst($mesDias->copy()->locale('es')->translatedFormat('F Y'));
+    // Mes anterior y siguiente (hacia adelante, hasta 12 meses: festivos y novedades programadas).
+    $urlMes = fn ($m) => $enlace(['mes' => $m->isSameMonth(now()) ? null : $m->format('Y-m')]);
+    $mesAnterior = $mesDias->copy()->subMonth();
+    $mesSiguiente = $mesDias->copy()->addMonth();
+    $haySiguiente = $mesSiguiente->lte(DiasTrabajados::mesMaximo());
+    $esFuturo = $mesDias->gt(now()->startOfMonth());
     $sel = $diasMes->firstWhere('id', $quienDias);
     $textoResumen = function (array $r): string {
         $partes = [$r['debia'] ? "{$r['trabajo']} de {$r['debia']} días" : ($r['trabajo'] ? "{$r['trabajo']} días" : 'Sin días todavía')];
@@ -30,15 +36,8 @@
     };
 @endphp
 
-<div class="llegadas-barra">
-    <div class="llegadas-dia">
-        <a class="boton boton-claro boton-chico" href="{{ $enlace(['mes' => $mesDias->copy()->subMonth()->format('Y-m')]) }}" aria-label="Mes anterior">‹</a>
-        <p><strong>{{ $nombreMes }}</strong></p>
-        @unless($esMesActual)
-            <a class="boton boton-claro boton-chico" href="{{ $enlace(['mes' => $mesDias->copy()->addMonth()->isSameMonth(now()) ? null : $mesDias->copy()->addMonth()->format('Y-m')]) }}" aria-label="Mes siguiente">›</a>
-            <a class="enlace" href="{{ $enlace(['mes' => null]) }}">Volver a este mes</a>
-        @endunless
-    </div>
+{{-- El mes se cambia con las flechas del calendario (un solo selector). --}}
+<div class="llegadas-barra dias-barra">
     <div class="llegadas-acciones">
         @if($variasSedes)
             <form method="GET" class="catalogo-filtros">
@@ -82,8 +81,23 @@
 
         @if($diasDe && $sel)
             <section class="dias-detalle" aria-labelledby="dias-de-titulo">
-                <h2 id="dias-de-titulo">{{ $sel['nombre'] }}</h2>
-                <p class="apagado">{{ $textoResumen($diasDe['resumen']) }}</p>
+                <div class="dias-detalle-cabeza">
+                    <h2 id="dias-de-titulo">{{ $sel['nombre'] }}</h2>
+                    {{-- Las mismas flechas de arriba, junto al calendario. --}}
+                    <nav class="dias-mes-nav" aria-label="Cambiar de mes">
+                        <a class="boton boton-claro boton-chico" href="{{ $urlMes($mesAnterior) }}" aria-label="Mes anterior: {{ $mesAnterior->copy()->locale('es')->translatedFormat('F') }}">‹</a>
+                        <span>{{ $nombreMes }}</span>
+                        @if($haySiguiente)
+                            <a class="boton boton-claro boton-chico" href="{{ $urlMes($mesSiguiente) }}" aria-label="Mes siguiente: {{ $mesSiguiente->copy()->locale('es')->translatedFormat('F') }}">›</a>
+                        @else
+                            <span class="boton boton-claro boton-chico dias-mes-tope" aria-hidden="true">›</span>
+                        @endif
+                        @unless($esMesActual)
+                            <a class="enlace" href="{{ $enlace(['mes' => null]) }}">Volver a este mes</a>
+                        @endunless
+                    </nav>
+                </div>
+                <p class="apagado">{{ $esFuturo ? 'Mes que viene: aquí ves sus días de trabajo, los festivos y las novedades ya programadas.' : $textoResumen($diasDe['resumen']) }}</p>
 
                 <div class="calendario-mes" role="grid" aria-label="Días de {{ $nombreMes }}">
                     @foreach(\App\Gestion\Horario::INICIALES as $letra)<span class="dias-semana-letra" aria-hidden="true">{{ $letra }}</span>@endforeach
