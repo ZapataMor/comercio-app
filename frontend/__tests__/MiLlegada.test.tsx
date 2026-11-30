@@ -24,7 +24,7 @@ jest.mock('../src/api', () => ({
 
 function hoy(extra: Partial<Hoy> = {}): Hoy {
   return {
-    estado: 'por_marcar', sede: 'Fábrica', entrada_esperada: '7:30 a. m.', salida_esperada: '5:30 p. m.',
+    estado: 'por_marcar', sede: 'Fábrica', marca_desde: null, entrada_esperada: '7:30 a. m.', salida_esperada: '5:30 p. m.',
     llegada: null, salida: null, minutos_tarde: null, salida_temprano: false, vuelve: null, razon: null, olvido: null, ...extra,
   };
 }
@@ -47,6 +47,13 @@ test('antes de llegar: su hora, su sede y el botón grande', async () => {
   await montar();
   expect(getMiLlegada).toHaveBeenCalledWith('t', 7);
   expect(textos()).toEqual(expect.arrayContaining(['Hoy entras a las 7:30 a. m.', '📍 Fábrica', 'Marcar llegada']));
+});
+
+test('muy temprano el botón espera y dice desde qué hora puede marcar', async () => {
+  (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ marca_desde: '7:00 a. m.' }));
+  await montar();
+  expect(textos()).toEqual(expect.arrayContaining(['Hoy entras a las 7:30 a. m.', 'Podrás marcar desde las 7:00 a. m.']));
+  expect(textos()).not.toContain('Marcar llegada');
 });
 
 test('al marcar la llegada pasa a «Llegaste» y ofrece la salida', async () => {

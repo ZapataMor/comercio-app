@@ -2403,6 +2403,8 @@ export async function cambiarEstadoTarea(token: string, negocioId: number, id: n
 export type MiLlegada = {
   estado: 'por_marcar' | 'trabajando' | 'termino' | 'descansa';
   sede: string | null;
+  /** «7:00 a. m.»: todavía es muy temprano para marcar la llegada (se puede desde media hora antes de su entrada). */
+  marca_desde: string | null;
   entrada_esperada: string | null;
   salida_esperada: string | null;
   llegada: string | null;

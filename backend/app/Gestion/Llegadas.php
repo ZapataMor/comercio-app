@@ -33,6 +33,12 @@ final class Llegadas
     /** Minutos después de la hora de entrada que todavía cuentan como a tiempo. */
     public const TOLERANCIA_MINUTOS = 5;
 
+    /**
+     * Puede marcar la llegada desde estos minutos antes de su hora de entrada.
+     * Llegar antes no suma horas: cuentan desde su hora (Llegada::cuentaDesde).
+     */
+    public const MARCAR_ANTES_MINUTOS = 30;
+
     /** Si marca la salida más de esto antes de su hora de salida, la app le pregunta si ya se va. */
     public const SALIDA_TEMPRANO_MINUTOS = 60;
 
@@ -79,6 +85,7 @@ final class Llegadas
         $novedadHoy = $novedades->first(fn ($n) => $n->cubre($ahora->copy()->startOfDay()));
         $festivo = Festivos::nombre($ahora);
         $descansa = ($horario !== null && ! $hoy) || ($hoy && ($festivo || $novedadHoy));
+        $desde = self::desdeCuandoMarca($hoy, $descansa, $ahora);
 
         return [
             'razon' => match (true) {
@@ -93,6 +100,8 @@ final class Llegadas
                 default => 'por_marcar',
             },
             'sede' => $sede?->nombre,
+            // «7:00 a. m.» mientras todavía es muy temprano para marcar la llegada.
+            'marca_desde' => ! $llegada && $desde && $ahora->lt($desde) ? Horario::hora($desde->format('H:i')) : null,
             'entrada_esperada' => Horario::hora($hoy['entrada'] ?? null) ?: null,
             'salida_esperada' => Horario::hora($hoy['salida'] ?? null) ?: null,
             'llegada' => $llegada ? Horario::hora($llegada->entrada_at->format('H:i')) : null,
@@ -321,6 +330,21 @@ final class Llegadas
         return Carbon::parse($dia->toDateString().' '.$hora);
     }
 
+    /**
+     * Desde qué hora puede marcar la llegada hoy, o null si a cualquier hora:
+     * sin hora de entrada fija, o un día de descanso (festivo, novedad) en el que igual vino.
+     *
+     * @param  array{entrada: ?string, salida: ?string}|null  $turno
+     */
+    private static function desdeCuandoMarca(?array $turno, bool $descansa, CarbonInterface $ahora): ?Carbon
+    {
+        if ($descansa || ! ($turno['entrada'] ?? null)) {
+            return null;
+        }
+
+        return Carbon::instance($ahora)->setTimeFromTimeString($turno['entrada'])->subMinutes(self::MARCAR_ANTES_MINUTOS);
+    }
+
     public static function marcarLlegada(Negocio $negocio, User $user, ?CarbonInterface $ahora = null): Llegada
     {
         $ahora ??= now();
@@ -329,6 +353,10 @@ final class Llegadas
         $ya = $negocio->llegadas()->where('user_id', $user->id)->whereDate('fecha', $ahora->toDateString())->first();
         if ($ya) {
             throw ValidationException::withMessages(['llegada' => 'Ya marcaste tu llegada hoy a las '.Horario::hora($ya->entrada_at->format('H:i'))]);
+        }
+        $desde = self::hoyPara($negocio, $user, $ahora)['marca_desde'];
+        if ($desde) {
+            throw ValidationException::withMessages(['llegada' => 'Todavía es temprano: puedes marcar tu llegada desde las '.$desde]);
         }
         $hoy = Horario::leer($miembro->pivot->horario)[$ahora->isoWeekday()] ?? null;
 

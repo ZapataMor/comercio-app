@@ -167,7 +167,7 @@
                     @if($d['llegada'])
                         <dt>Llegó</dt><dd>{{ $d['llegada'] }}@if($d['minutos_tarde'] > 0) <span class="chip">{{ \App\Gestion\Llegadas::textoTarde($d['minutos_tarde']) }}</span>@endif</dd>
                         <dt>Salió</dt><dd>{{ $d['salida'] ?? 'No marcó la salida' }}{{ $d['salida_la_puso'] ? ' · la dijo después' : '' }}</dd>
-                        @if($d['horas'] !== null)<dt>Trabajó</dt><dd>{{ rtrim(rtrim(number_format($d['horas'], 1, ',', '.'), '0'), ',') }} horas</dd>@endif
+                        @if($d['horas'] !== null)<dt>Trabajó</dt><dd>{{ rtrim(rtrim(number_format($d['horas'], 1, ',', '.'), '0'), ',') }} horas @if($d['horas_desde'])<br><span class="apagado">Contadas desde las {{ $d['horas_desde'] }}, su hora de entrada</span>@endif</dd>@endif
                         @if($d['extra'])<dt>Ojo</dt><dd>Ese día no le tocaba: cuenta como día extra.</dd>@endif
                     @endif
                     @if($correccion)<dt>Corrección</dt><dd>{{ $correccion->autor?->name ?? 'Alguien' }}: {{ $correccion->motivo }}</dd>@endif

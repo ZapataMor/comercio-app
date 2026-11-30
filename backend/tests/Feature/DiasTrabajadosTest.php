@@ -66,9 +66,9 @@ test('el mes de un trabajador: trabajó, tarde, falta, festivo, novedad y descan
         ->and($estado(9))->toBe('hoy')
         ->and($estado(10))->toBe('futuro')
         ->and($d['dias'][7]['festivo'])->toBe('Inmaculada Concepción')
-        ->and($d['dias'][0]['horas'])->toBe(10.1); // 7:25 a 5:30
+        ->and($d['dias'][0]['horas'])->toBe(10.0); // llegó 7:25, cuenta desde su hora (7:30) hasta las 5:30
     // Le tocaban 1, 2, 3, 5 y 7 (el 4 tuvo permiso, el 8 fue festivo): vino 2.
-    expect($d['resumen'])->toMatchArray(['debia' => 5, 'trabajo' => 2, 'tarde' => 1, 'faltas' => 3, 'novedades' => 1, 'horas' => 19.8]);
+    expect($d['resumen'])->toMatchArray(['debia' => 5, 'trabajo' => 2, 'tarde' => 1, 'faltas' => 3, 'novedades' => 1, 'horas' => 19.7]);
     expect(DiasTrabajados::mes($this->negocio, $mes)->sole()['resumen']['faltas'])->toBe(3);
 });
 
@@ -130,11 +130,11 @@ test('el mes se descarga en Excel con resumen, detalle y novedades', function ()
     $resumen = hojaExcel($ruta, 1);
     expect($resumen[0][0])->toBe('Trabajador')
         // Sin cargo (celda vacía): le tocaban el 1 y el 2 (hoy, el 3, todavía no cuenta), vino 1, faltó 1.
-        ->and($resumen[1])->toBe(['Andrés Gómez', 'Todas', '2', '1', '0', '1', '0', '0', '10.1']);
+        ->and($resumen[1])->toBe(['Andrés Gómez', 'Todas', '2', '1', '0', '1', '0', '0', '10']);
     // El detalle llega hasta hoy (1, 2 y 3 de diciembre).
     $detalle = hojaExcel($ruta, 2);
     expect(count($detalle))->toBe(4)
-        ->and($detalle[1])->toContain('2026-12-01', 'Martes', 'Trabajó', '7:25 a. m.', '5:30 p. m.', '10.1')
+        ->and($detalle[1])->toContain('2026-12-01', 'Martes', 'Trabajó', '7:25 a. m.', '5:30 p. m.', '10')
         ->and($detalle[3])->toContain('2026-12-03', 'Hoy');
     // Las novedades del mes, y el texto del usuario va como texto (no como fórmula).
     $novedades = hojaExcel($ruta, 3);

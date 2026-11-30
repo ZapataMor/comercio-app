@@ -65,6 +65,37 @@ test('cuenta los minutos tarde pasada la tolerancia', function () {
     expect(Llegadas::marcarLlegada($this->negocio, $this->otro)->minutosTarde())->toBe(20);
 });
 
+test('marca la llegada desde media hora antes de su entrada, y llegar antes no suma horas', function () {
+    $url = '/api/negocios/'.$this->negocio->id.'/mi-llegada';
+    $this->travelTo(lunesALas('06:50'));
+    $this->actingAs($this->trabajador)->getJson($url)->assertJsonPath('hoy.marca_desde', '7:00 a. m.');
+    $this->postJson($url)->assertUnprocessable()
+        ->assertJsonPath('errors.llegada.0', 'Todavía es temprano: puedes marcar tu llegada desde las 7:00 a. m.');
+
+    $this->travelTo(lunesALas('07:00'));
+    $this->getJson($url)->assertJsonPath('hoy.marca_desde', null);
+    $llegada = Llegadas::marcarLlegada($this->negocio, $this->trabajador);
+    $this->travelTo(lunesALas('17:30'));
+    $llegada = Llegadas::marcarSalida($this->negocio, $this->trabajador);
+
+    // Llegó a las 7:00 pero lo esperaban a las 7:30: las horas cuentan desde las 7:30.
+    expect($llegada->cuentaDesde()->format('H:i'))->toBe('07:30')
+        ->and($llegada->horasTrabajadas())->toBe(10.0)
+        ->and($llegada->minutosTarde())->toBe(0);
+
+    // Tarde: cuentan desde que llegó.
+    $this->travelTo(lunesALas('08:00'));
+    $tarde = Llegadas::marcarLlegada($this->negocio, $this->otro);
+    $tarde->update(['salida_at' => lunesALas('17:30')]);
+    expect($tarde->horasTrabajadas())->toBe(9.5);
+});
+
+test('en su día de descanso marca a cualquier hora', function () {
+    $this->travelTo(Carbon::parse('2026-11-29 05:00')); // domingo
+    $this->actingAs($this->trabajador)->getJson('/api/negocios/'.$this->negocio->id.'/mi-llegada')->assertJsonPath('hoy.marca_desde', null);
+    expect(Llegadas::marcarLlegada($this->negocio, $this->trabajador)->horasTrabajadas())->toBeNull();
+});
+
 test('si falta más de una hora para su salida, la app le pregunta antes de marcarla', function () {
     $url = '/api/negocios/'.$this->negocio->id.'/mi-llegada';
     $this->travelTo(lunesALas('09:23'));

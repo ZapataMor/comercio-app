@@ -213,7 +213,7 @@ final class DiasTrabajados
             $festivo = Festivos::nombre($dia);
             $leTocaba = $turno && ! $festivo && ! $novedad;
             $tarde = $llegada?->minutosTarde();
-            $horas = $llegada?->salida_at ? round($llegada->entrada_at->diffInMinutes($llegada->salida_at) / 60, 1) : null;
+            $horas = $llegada?->horasTrabajadas();
 
             $estado = match (true) {
                 $llegada !== null => $tarde > 0 ? 'tarde' : 'trabajo',
@@ -249,6 +249,8 @@ final class DiasTrabajados
                 'salida' => $llegada?->salida_at ? Horario::hora($llegada->salida_at->format('H:i')) : null,
                 'salida_la_puso' => $llegada?->salida_origen === 'trabajador',
                 'horas' => $horas,
+                // Llegó antes de su hora: las horas cuentan desde su hora de entrada.
+                'horas_desde' => $llegada && $llegada->cuentaDesde()->gt($llegada->entrada_at) ? Horario::hora($llegada->entrada_esperada) : null,
                 'minutos_tarde' => $tarde,
                 'festivo' => $festivo,
                 'novedad' => $novedad,

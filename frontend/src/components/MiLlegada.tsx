@@ -2,7 +2,8 @@
  * «Mi llegada» en el Inicio del trabajador (módulo Personal de Vitrina
  * Gestión): una sola tarjeta que muestra lo que toca ahora y nada más.
  *
- * - Antes de llegar: su hora de entrada, su sede y un botón grande.
+ * - Antes de llegar: su hora de entrada, su sede y un botón grande, que se
+ *   enciende media hora antes de su entrada.
  * - Ya llegó: la hora (a tiempo o cuánto tarde, sin regaños) y un botón
  *   discreto para marcar la salida. Si falta mucho para su hora de salida, le
  *   pregunta antes si ya se va (un toque sin querer le cerraría el día).
@@ -166,16 +167,24 @@ export default function MiLlegada({ token, negocioId }: Props) {
         <>
           <Text style={styles.titulo}>{hoy.entrada_esperada ? `Hoy entras a las ${hoy.entrada_esperada}` : 'Marca tu llegada'}</Text>
           {!!hoy.sede && <Text style={styles.detalle}>📍 {hoy.sede}</Text>}
-          <PressableScale
-            style={[styles.botonGrande, marcando && styles.botonOcupado]}
-            disabled={marcando}
-            accessibilityRole="button"
-            accessibilityLabel="Marcar llegada"
-            accessibilityState={{ busy: marcando }}
-            onPress={() => marcar('llegada')}>
-            {marcando ? <ActivityIndicator color={c.onBrand} /> : <Icon name="reloj" size={22} color={c.onBrand} />}
-            <Text style={styles.botonGrandeTxt}>Marcar llegada</Text>
-          </PressableScale>
+          {hoy.marca_desde ? (
+            // Muy temprano: el botón espera (la tarjeta se revisa cada minuto y se enciende sola).
+            <View style={styles.botonEspera} accessibilityRole="text">
+              <Icon name="reloj" size={20} color={c.muted} />
+              <Text style={styles.botonEsperaTxt}>Podrás marcar desde las {hoy.marca_desde}</Text>
+            </View>
+          ) : (
+            <PressableScale
+              style={[styles.botonGrande, marcando && styles.botonOcupado]}
+              disabled={marcando}
+              accessibilityRole="button"
+              accessibilityLabel="Marcar llegada"
+              accessibilityState={{ busy: marcando }}
+              onPress={() => marcar('llegada')}>
+              {marcando ? <ActivityIndicator color={c.onBrand} /> : <Icon name="reloj" size={22} color={c.onBrand} />}
+              <Text style={styles.botonGrandeTxt}>Marcar llegada</Text>
+            </PressableScale>
+          )}
         </>
       )}
 
@@ -267,6 +276,11 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.brand, borderRadius: radius.md, paddingVertical: 18, marginTop: 2,
   },
   botonOcupado: { opacity: 0.8 },
+  botonEspera: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
+    backgroundColor: c.bg, borderRadius: radius.md, paddingVertical: 18, marginTop: 2,
+  },
+  botonEsperaTxt: { fontFamily: font.semibold, fontSize: 15, color: c.muted },
   botonGrandeTxt: { fontFamily: font.bold, fontSize: 17, color: c.onBrand },
   botonSuave: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center' },
   botonSuaveTxt: { fontFamily: font.semibold, fontSize: 15, color: c.textStrong },
