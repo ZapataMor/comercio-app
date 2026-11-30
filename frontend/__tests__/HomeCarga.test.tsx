@@ -76,6 +76,7 @@ test('mientras llega la lista, el comerciante espera y no ve el acceso de client
 
   expect(cargando()).toBe(true);
   expect(textos()).not.toContain('Explorar negocios');
+  expect(textos()).not.toContain('Pedir en Vitrina');
 });
 
 test('si la lista no llegó, el refresco la pide de nuevo', async () => {
@@ -97,6 +98,9 @@ test('con la lista cargada se ven sus accesos, sin indicador', async () => {
   expect(cargando()).toBe(false);
   expect(textos()).toEqual(expect.arrayContaining(['Mi negocio', 'Mis productos', 'Mis servicios', 'Pedidos y ventas', 'Equipo']));
   expect(textos()).not.toContain('Catálogo');
+  // Explorar no es un cuadro del trabajo: va aparte, como su lado de cliente.
+  expect(textos()).not.toContain('Explorar negocios');
+  expect(textos()).toEqual(expect.arrayContaining(['Para ti como cliente', 'Pedir en Vitrina']));
   const productos = raiz.root.findAll(n => n.props.accessibilityLabel === 'Mis productos' && !!n.props.onPress)[0];
   const servicios = raiz.root.findAll(n => n.props.accessibilityLabel === 'Mis servicios' && !!n.props.onPress)[0];
   const navigation = raiz.root.findByType(HomeScreen).props.navigation;
@@ -104,6 +108,19 @@ test('con la lista cargada se ven sus accesos, sin indicador', async () => {
   expect(navigation.navigate).toHaveBeenLastCalledWith('MisProductos');
   act(() => servicios.props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('MisServicios');
+});
+
+test('el trabajador no ve el equipo ni la vista del dueño', async () => {
+  const sinPermisos = { modificar_inventario: false, gestionar_pedidos: false, cambiar_estado: false, administrador: false };
+  const trabajo = { id: 3, nombre: 'Asadero', rol: 'trabajador' as const, permisos: sinPermisos };
+  mockContexto.negocio = trabajo;
+  mockContexto.negocios = [trabajo];
+  await montar([trabajo]);
+
+  expect(textos()).toEqual(expect.arrayContaining(['Mis negocios', 'Pedidos y ventas', 'Pedir en Vitrina']));
+  for (const oculto of ['Mi negocio', 'Equipo', 'Cuentas de pago', 'Mis productos']) {
+    expect(textos()).not.toContain(oculto);
+  }
 });
 
 test('quien no tiene negocios sigue viendo Explorar, sin esperar nada', async () => {

@@ -32,10 +32,11 @@ test('la invitacion guarda los permisos elegidos y los aplica al aceptar', funct
     $this->putJson('/api/invitaciones/'.$invitacion->id.'/aceptar')->assertNotFound();
 });
 
-test('sin permisos puede ver ventas y equipo pero no catalogo ni flujo de pedidos', function () {
+test('sin permisos puede ver ventas pero no el equipo, el catalogo ni el flujo de pedidos', function () {
     Sanctum::actingAs($this->empleado);
     $this->getJson($this->url.'/pedidos/resumen')->assertOk()->assertJsonPath('ventas', 0);
-    $this->getJson($this->url.'/miembros')->assertOk();
+    // El equipo (permisos y códigos de cada uno) solo lo ven el dueño y los administradores.
+    $this->getJson($this->url.'/miembros')->assertForbidden();
     $this->getJson('/api/negocios/mios/por-aceptar')->assertOk()->assertJsonCount(0, 'pedidos');
     foreach (['productos', 'categorias', 'pedidos', 'pedidos/1'] as $ruta) {
         $this->getJson($this->url.'/'.$ruta)->assertForbidden();
@@ -123,4 +124,10 @@ test('el vencimiento resta cinco puntos una sola vez y no afecta pedidos recient
         ->and($aceptado->fresh()->estado)->toBe('aceptado');
     $this->assertDatabaseCount('reputacion_eventos', 1);
     $this->assertDatabaseHas('reputacion_eventos', ['pedido_id' => $vencido->id, 'motivo' => 'pedido_vencido', 'puntos' => -5]);
+});
+
+test('un trabajador administrador sí ve el equipo', function () {
+    $this->negocio->miembros()->updateExistingPivot($this->empleado->id, ['administrador' => true]);
+    Sanctum::actingAs($this->empleado);
+    $this->getJson($this->url.'/miembros')->assertOk()->assertJsonCount(2, 'miembros');
 });

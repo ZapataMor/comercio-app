@@ -118,9 +118,9 @@ function HeaderEstadoNegocio() {
     return null;
   }
 
-  // Solo el propietario abre/cierra el negocio; el trabajador solo ve el estado.
+  // Abrir y cerrar es de quien tiene el permiso (o administra): el resto del equipo ni lo ve.
   if (!tienePermiso(negocio, 'cambiar_estado')) {
-    return <EtiquetaEstado abierto={negocio.activo} texto={negocio.estado_texto} />;
+    return null;
   }
 
   async function toggle(v: boolean) {
@@ -376,7 +376,10 @@ export default function HomeScreen({ navigation, route }: Props) {
   const porConfirmar = pedidos.filter(p => p.puede_confirmar_dinero);
 
   const accesos: Acceso[] = [
-    { icono: 'tienda', titulo: 'Mi negocio', abrir: () => navigation.navigate('MiTienda') },
+    // La vista del dueño (horario, reseñas, ubicación): para quien abre y cierra el negocio o lo administra.
+    ...(tienePermiso(negocio, 'cambiar_estado')
+      ? [{ icono: 'tienda', titulo: 'Mi negocio', abrir: () => navigation.navigate('MiTienda') }] satisfies Acceso[]
+      : []),
     // Cambiar de negocio, crear otro y responder invitaciones.
     { icono: 'negocios', titulo: 'Mis negocios', abrir: () => navigation.navigate('MisNegocios') },
     ...(negocio
@@ -388,16 +391,15 @@ export default function HomeScreen({ navigation, route }: Props) {
           { icono: 'lista', titulo: 'Pedidos y ventas', abrir: () => navigation.navigate('PedidosNegocio') },
           // Vitrina Gestión: quien está en la fábrica registra lo que hizo.
           ...(negocio.puede_producir ? [{ icono: 'herramientas', titulo: 'Producción', abrir: () => navigation.navigate('Produccion') }] satisfies Acceso[] : []),
-          { icono: 'usuarios', titulo: 'Equipo', abrir: () => navigation.navigate('Equipo') },
+          // Equipo (con los permisos de cada uno) y cuentas: solo el dueño y los administradores.
           ...(tienePermiso(negocio, 'administrador') ? [
+            { icono: 'usuarios', titulo: 'Equipo', abrir: () => navigation.navigate('Equipo') },
             { icono: 'banco', titulo: 'Cuentas de pago', abrir: () => navigation.navigate('CuentasPago') },
           ] satisfies Acceso[] : []),
           ...(tieneServicios ? [{ icono: 'calendario', titulo: 'Agenda de citas', abrir: () => navigation.navigate('AgendaNegocio', { negocioId: negocio.id }) } satisfies Acceso] : []),
         ] satisfies Acceso[])
       : []),
-    ...(user.roles.includes('usuario')
-      ? ([{ icono: 'bolsa', titulo: 'Explorar negocios', abrir: () => navigation.navigate('Explorar') }] satisfies Acceso[])
-      : []),
+    // Explorar no va aquí: es su lado de cliente, aparte al final del Inicio.
   ];
 
   return (
@@ -584,8 +586,9 @@ export default function HomeScreen({ navigation, route }: Props) {
         </>
       )}
 
-      {/* Con panel de negocio, Explorar es uno de los cuadros. */}
+      {/* Sin negocio, Explorar es lo principal; con negocio, va al final como su lado de cliente. */}
       {!tienePanel && !cargandoPanel && <IrAExplorar />}
+      {tienePanel && <IrAExplorar comoCliente />}
 
       {esAdmin && (
         <FadeInView delay={120}>

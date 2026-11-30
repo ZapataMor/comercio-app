@@ -50,8 +50,10 @@ class TrabajadorController extends Controller
     /** Miembros del negocio (con rol y estado). Visible para todo miembro. */
     public function miembros(Request $request, Negocio $negocio): JsonResponse
     {
-        if (! $negocio->esMiembroActivo($request->user())) {
-            return $this->sinAcceso();
+        // Los permisos y códigos de cada uno son cosa del dueño y de los administradores:
+        // un trabajador no ve el equipo (en la app tampoco le sale el cuadro).
+        if (! $negocio->administra($request->user())) {
+            return $this->sinAcceso('Solo el propietario o un administrador ven el equipo.');
         }
 
         $miembros = $negocio->miembros()
