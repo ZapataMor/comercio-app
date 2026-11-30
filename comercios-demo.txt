@@ -1,7 +1,8 @@
 CUENTAS DE PRUEBA (local y VPS)
 Se entra con el celular y la clave. Clave para todos: 1920
 En un teléfono nuevo se pide además un código de WhatsApp (en pruebas sale en la pantalla).
-Para volver a dejarlas así: php artisan vitrina:cuentas-de-prueba (borra a los clientes).
+Todo sale con un solo comando: php artisan migrate:fresh --seed (en backend/).
+Solo las cuentas: php artisan vitrina:cuentas-de-prueba (borra a los clientes).
 
 COMERCIANTES (local)
 3000000000  Comerciante Demo (Panaderia La Espiga y El Rincón Paisa)
@@ -44,6 +45,7 @@ TRABAJADORES DE GRUMAR (local)
 DOMICILIARIOS (local)
 3000000030  Cliente Ana
 3000000031  Domiciliario Demo
+(En una base recién sembrada con migrate:fresh --seed hay uno solo: 3000000030 Domiciliario Demo.)
 
 El VPS tiene su propia lista (ver artifacts/hostinger/DESPLIEGUE-REALIZADO.md).
 El panel web de administración sigue con usuario y contraseña de administrador.

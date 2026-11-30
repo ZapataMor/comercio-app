@@ -435,8 +435,9 @@ opciones, menús de restaurantes, reseñas y recetas. Imágenes aparte con
 `php artisan db:seed --class=ImagenesDemoSeeder`.
 
 - **Cuentas de prueba** (desde el 2026-11-21): comerciantes y domiciliarios entran con celulares
-  desde `3000000000` y la clave `1920` (lista en `comercios-demo.txt`). Tras sembrar de nuevo, correr
-  `php artisan vitrina:cuentas-de-prueba` (borra a los clientes). El panel web sigue con el
+  desde `3000000000` y la clave `1920` (lista en `comercios-demo.txt`). Desde el 2026-11-29
+  `migrate:fresh --seed` ya corre `vitrina:cuentas-de-prueba` (borra a los clientes), los trabajadores,
+  Gestión para todos, Grumar, las recetas de dos restaurantes y el inventario de Construrey. El panel web sigue con el
   administrador y su contraseña.
 - Cada negocio demo tiene su dueño `{slug}@demo.co`; la lista está en `comercios-demo.txt`.
 - Catálogo: unos 59 negocios, 364 categorías y 980 productos, más las cartas de restaurantes.
