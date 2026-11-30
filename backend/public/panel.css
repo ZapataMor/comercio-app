@@ -511,6 +511,9 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .dias-detalle{border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .dias-detalle h2{font:700 18px SitioSora,system-ui,sans-serif;color:var(--strong)}
 .dias-barra{justify-content:flex-end}
+/* Mientras llega el mes (si no estaba precargado): se atenúa sin saltar. */
+[data-dias]{transition:opacity .12s}
+[data-dias].cargando{opacity:.55;pointer-events:none}
 .dias-detalle-cabeza{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .dias-mes-nav{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--strong)}
 .dias-mes-nav span:not(.boton){min-width:118px;text-align:center}

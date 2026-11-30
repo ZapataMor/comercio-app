@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -51,7 +52,7 @@ class TrabajadoresController extends Controller
         'administrador' => 'Administrador del negocio (todos los permisos)',
     ];
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
         $user = $request->user();
@@ -85,6 +86,17 @@ class TrabajadoresController extends Controller
         if (is_string($request->query('dia')) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $request->query('dia'))) {
             $pedido = Carbon::createFromFormat('Y-m-d', $request->query('dia'))->startOfDay();
             $dia = $pedido->lte(today()) ? $pedido : today();
+        }
+
+        // Días trabajados sin recargar: solo el calendario (panel-trabajadores.js lo cambia en la página).
+        if ($request->query('parcial') === 'dias' && isset($deModulos['dias'])) {
+            return response()->view('negocio._dias', [
+                ...$this->diasTrabajados($request, $negocio, $sede, true),
+                'sedes' => $sedes,
+                'sedeFiltro' => $sede,
+                'variasSedes' => $sedes->count() > 1,
+                'puedeCorregir' => isset($deModulos['llegadas']) && Gestion::puede($user, $negocio, 'personal.corregir'),
+            ])->header('X-Parcial', 'dias');
         }
 
         return view('negocio.trabajadores', [

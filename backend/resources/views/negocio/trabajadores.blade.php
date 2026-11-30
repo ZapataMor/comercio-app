@@ -233,7 +233,8 @@
             @if($clave === 'llegadas' && $llegadas)
                 @include('negocio._llegadas')
             @elseif($clave === 'dias' && $diasMes !== null)
-                @include('negocio._dias')
+                {{-- panel-trabajadores.js cambia este contenido al moverse de mes o de trabajador, sin recargar. --}}
+                <div data-dias>@include('negocio._dias')</div>
             @else
                 @php [$texto, $puntos] = $proximamente[$clave] ?? [Modulos::get($p['modulo'])['descripcion'], []]; @endphp
                 <div class="trabajadores-pronto">

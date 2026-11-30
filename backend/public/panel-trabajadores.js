@@ -156,6 +156,75 @@
         }
     });
 
+    // ------------------------------------------------ Días trabajados sin recargar
+    // Las flechas de mes, «Volver a este mes» y cada trabajador de la lista
+    // cambian solo el calendario ([data-dias]): el servidor devuelve ese pedazo
+    // con ?parcial=dias. El mes anterior y el siguiente quedan precargados, así
+    // que el cambio es inmediato; un trabajador se precarga al pasar el mouse.
+    // Si algo falla (sin conexión, sesión vencida), se navega normal.
+    const diasCache = new Map();
+    const urlParcial = (href) => {
+        const url = new URL(href, location.href);
+        url.searchParams.set('parcial', 'dias');
+        return url.toString();
+    };
+    const traerDias = (href) => {
+        const url = urlParcial(href);
+        if (!diasCache.has(url)) {
+            const pedido = fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then((r) => {
+                    // Solo el pedazo del calendario: si llega otra cosa (p. ej. el login), no sirve.
+                    if (!r.ok || r.headers.get('X-Parcial') !== 'dias') throw new Error('sin calendario');
+                    return r.text();
+                });
+            pedido.catch(() => diasCache.delete(url));
+            diasCache.set(url, pedido);
+        }
+        return diasCache.get(url);
+    };
+    const precargarMeses = () => document.querySelectorAll('[data-dias] .dias-mes-nav [data-dias-nav]')
+        .forEach((a) => traerDias(a.href).catch(() => {}));
+    const mostrarDias = async (href, guardarEnHistorial) => {
+        const caja = document.querySelector('[data-dias]');
+        if (!caja) { location.href = href; return; }
+        caja.classList.add('cargando');
+        try {
+            caja.innerHTML = await traerDias(href);
+            if (guardarEnHistorial) history.pushState({ dias: true }, '', href);
+            precargarMeses();
+        } catch {
+            location.href = href;
+        } finally {
+            caja.classList.remove('cargando');
+        }
+    };
+    const diasVisible = () => {
+        const panel = document.getElementById('panel-dias');
+        return panel && !panel.hidden;
+    };
+    document.addEventListener('click', (e) => {
+        const enlace = e.target.closest('[data-dias] a[data-dias-nav]');
+        // Con Ctrl, Cmd o Shift se respeta «abrir en otra pestaña».
+        if (!enlace || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        mostrarDias(enlace.href, true);
+    });
+    document.addEventListener('mouseover', (e) => {
+        const enlace = e.target.closest && e.target.closest('[data-dias] .dias-lista a[data-dias-nav]');
+        if (enlace) traerDias(enlace.href).catch(() => {});
+    });
+    // Atrás y adelante del navegador también cambian de mes sin recargar.
+    window.addEventListener('popstate', () => {
+        if (new URL(location.href).searchParams.get('pestana') === 'dias' && document.querySelector('[data-dias]')) {
+            mostrarDias(location.href, false);
+        }
+    });
+    // Precarga los meses vecinos cuando se ve la pestaña (al entrar o al cambiar a ella).
+    if (diasVisible()) precargarMeses();
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-pestana="dias"]')) setTimeout(precargarMeses, 0);
+    });
+
     iniciarHorarios(document);
     iniciarTareas(document);
 })();
