@@ -257,6 +257,19 @@ class TrabajadoresController extends Controller
         ];
     }
 
+    /** Cuántos minutos después de la entrada se avisa quién no ha llegado (o apagar el aviso). */
+    public function avisoLlegadas(Request $request): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless(Gestion::tieneModulo($negocio, 'personal') && $negocio->administra($request->user()), 403, 'Solo el dueño o el administrador del negocio cambia el aviso.');
+        $minutos = $request->validate(['minutos' => ['required', Rule::in(['no', ...array_map('strval', Llegadas::ESPERAS_AVISO)])]])['minutos'];
+        $negocio->forceFill(['aviso_llegadas_min' => $minutos === 'no' ? null : (int) $minutos])->save();
+
+        return redirect()->route('negocio.equipo', ['pestana' => 'llegadas'])->with('ok', $minutos === 'no'
+            ? 'Listo: ya no te avisamos cuando alguien no llegue.'
+            : "Listo: te avisamos en la app cuando alguien lleve {$minutos} minutos sin llegar.");
+    }
+
     /** Permiso, incapacidad o vacaciones de un trabajador. */
     public function crearNovedad(Request $request): RedirectResponse
     {

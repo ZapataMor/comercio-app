@@ -343,6 +343,7 @@ class EnVivo
             Api\LlegadaController::class.'@salidaOlvidada' => null,
             Web\TrabajadoresController::class.'@corregirLlegada' => null,
             Web\TrabajadoresController::class.'@crearNovedad' => null,
+            Web\TrabajadoresController::class.'@avisoLlegadas' => null,
             Web\TrabajadoresController::class.'@quitarNovedad' => null,
             Web\PanelNegocioController::class.'@guardarSede' => null,
             // Materiales y herramientas todavía no se muestran en la app ni en otras pestañas.

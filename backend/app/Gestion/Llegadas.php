@@ -7,7 +7,10 @@ use App\Models\LlegadaCambio;
 use App\Models\Negocio;
 use App\Models\Sede;
 use App\Models\User;
+use App\Notifications\LlegadasPendientes;
 use App\Support\Festivos;
+use App\Support\Push;
+use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -84,6 +87,79 @@ final class Llegadas
             'vuelve' => $descansa && ! $llegada && $horario !== null ? self::proximoDia($horario, $ahora, $novedades) : null,
             'olvido' => self::datosOlvido(self::salidaOlvidada($negocio, $user, $ahora), $ahora),
         ];
+    }
+
+    /** Minutos de espera que se pueden elegir para el aviso (null = apagado). */
+    public const ESPERAS_AVISO = [10, 15, 30, 60];
+
+    /**
+     * Le avisa al dueño (y a quien vea las llegadas) quién no ha llegado:
+     * le tocaba hoy (sin festivo ni novedad), ya pasaron los minutos de espera
+     * después de su hora de entrada, todavía no termina su turno, no marcó y
+     * no se le había avisado. Los que se cumplen juntos van en un solo aviso.
+     * Solo en negocios que de verdad usan las llegadas (alguna en la última
+     * semana): si no, todos los días saldrían todos.
+     *
+     * @return int cuántos trabajadores entraron en el aviso
+     */
+    public static function avisarPendientes(Negocio $negocio, ?CarbonInterface $ahora = null): int
+    {
+        $ahora ??= now();
+        // Un negocio recién creado en memoria no trae el valor por defecto de la columna.
+        if (! array_key_exists('aviso_llegadas_min', $negocio->getAttributes())) {
+            $negocio->refresh();
+        }
+        $espera = $negocio->aviso_llegadas_min;
+        if ($espera === null || $negocio->archivado_at || ! Gestion::tieneModulo($negocio, 'personal') || Festivos::esFestivo($ahora)) {
+            return 0;
+        }
+        if (! $negocio->llegadas()->whereDate('fecha', '>=', $ahora->copy()->subDays(7)->toDateString())->exists()) {
+            return 0;
+        }
+
+        $hoy = $ahora->toDateString();
+        $yaLlegaron = $negocio->llegadas()->whereDate('fecha', $hoy)->pluck('user_id')->all();
+        $yaAvisados = DB::table('avisos_llegada')->where('negocio_id', $negocio->id)->whereDate('fecha', $hoy)->pluck('user_id')->all();
+        $conNovedad = $negocio->novedadesPersonal()->whereDate('desde', '<=', $hoy)->whereDate('hasta', '>=', $hoy)->pluck('user_id')->all();
+        $sedes = $negocio->sedes()->pluck('nombre', 'id');
+
+        $faltan = self::trabajadores($negocio)->orderBy('name')->get()
+            ->reject(fn (User $m) => in_array($m->id, [...$yaLlegaron, ...$yaAvisados, ...$conNovedad], true))
+            ->filter(function (User $m) use ($ahora, $espera) {
+                $turno = Horario::leer($m->pivot->horario)[$ahora->isoWeekday()] ?? null;
+                if (! $turno || ! $turno['entrada']) {
+                    return false;
+                }
+                $entrada = $ahora->copy()->setTimeFromTimeString($turno['entrada']);
+                $salida = $turno['salida'] ? $ahora->copy()->setTimeFromTimeString($turno['salida']) : $entrada->copy()->endOfDay();
+
+                return $ahora->gte($entrada->copy()->addMinutes($espera)) && $ahora->lt($salida);
+            })
+            ->values();
+        if ($faltan->isEmpty()) {
+            return 0;
+        }
+
+        DB::table('avisos_llegada')->insertOrIgnore($faltan->map(fn (User $m) => [
+            'negocio_id' => $negocio->id, 'user_id' => $m->id, 'fecha' => $hoy, 'created_at' => $ahora,
+        ])->all());
+
+        $quienes = $faltan->map(fn (User $m) => [
+            'nombre' => trim($m->name.' '.$m->apellidos),
+            'sede' => $m->pivot->sede_id && $sedes->count() > 1 ? ($sedes[$m->pivot->sede_id] ?? null) : null,
+            'entrada' => Horario::hora((Horario::leer($m->pivot->horario)[$ahora->isoWeekday()] ?? [])['entrada'] ?? null),
+        ])->all();
+        Push::enviar(self::destinatariosAviso($negocio), new LlegadasPendientes($negocio, $quienes));
+
+        return count($quienes);
+    }
+
+    /** El dueño, los administradores del negocio y quien tenga «Ver llegadas». */
+    public static function destinatariosAviso(Negocio $negocio): Collection
+    {
+        return $negocio->miembrosActivos()->get()
+            ->filter(fn (User $m) => $negocio->administra($m) || Gestion::puede($m, $negocio, 'personal.llegadas'))
+            ->values();
     }
 
     /** Días hacia atrás en los que todavía se le pregunta por la salida que no marcó. */

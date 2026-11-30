@@ -87,8 +87,8 @@ function navigateFromData(data: PushData, user: Usuario) {
     return;
   }
 
-  // Me asignaron una tarea: el Inicio de ese negocio, donde está la lista.
-  if (data.tipo === 'tarea_asignada') {
+  // Me asignaron una tarea (o alguien del equipo no ha llegado): el Inicio de ese negocio.
+  if (data.tipo === 'tarea_asignada' || data.tipo === 'llegadas_pendientes') {
     const negocioId = Number(data.negocio_id);
     navigationRef.navigate('Home', Number.isInteger(negocioId) && negocioId > 0 ? { negocioId } : undefined, { pop: true });
     return;

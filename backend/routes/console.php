@@ -1,5 +1,6 @@
 <?php
 
+use App\Gestion\Llegadas;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Notifications\PreguntaCierreNegocio;
@@ -28,6 +29,17 @@ Artisan::command('negocios:aplicar-horario', function () {
 
     $this->info("Negocios abiertos/cerrados por horario: {$cambiados}");
 })->purpose('Abre y cierra los negocios según su horario');
+
+// Avisa al dueño quién no ha llegado (módulo Personal; ver Llegadas::avisarPendientes).
+Artisan::command('personal:avisar-llegadas', function () {
+    $avisados = 0;
+    Negocio::where('gestion_activa', true)->whereNotNull('aviso_llegadas_min')->whereNull('archivado_at')
+        ->each(function (Negocio $negocio) use (&$avisados) {
+            $avisados += Llegadas::avisarPendientes($negocio);
+        });
+
+    $this->info("Trabajadores sin llegar avisados: {$avisados}");
+})->purpose('Avisa al dueño quién no ha llegado a su hora');
 
 // A los dueños cuyo negocio cierra pronto: ¿cierras a esa hora? Una vez por cierre.
 Artisan::command('negocios:preguntar-cierre', function () {
@@ -70,6 +82,7 @@ Artisan::command('pedidos:vencer', function () {
 // cron de `schedule:run` cada minuto (ver DESPLIEGUE.md).
 Schedule::command('negocios:aplicar-horario')->everyMinute()->withoutOverlapping();
 Schedule::command('negocios:preguntar-cierre')->everyMinute()->withoutOverlapping();
+Schedule::command('personal:avisar-llegadas')->everyMinute()->withoutOverlapping();
 Schedule::command('pedidos:vencer')->everyThirtySeconds()->withoutOverlapping();
 
 Artisan::command('citas:vencer', function () {

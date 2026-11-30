@@ -47,6 +47,8 @@ class Negocio extends Model
         return [
             'activo' => 'boolean',
             'tiempo_preparacion' => 'integer',
+            // Minutos después de la entrada para avisar quién no ha llegado (null = apagado).
+            'aviso_llegadas_min' => 'integer',
             'reputacion' => 'integer',
             'reputacion_pedidos' => 'integer',
             'resenas_total' => 'integer',

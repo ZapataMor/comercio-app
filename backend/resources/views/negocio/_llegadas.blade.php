@@ -126,4 +126,18 @@
     @endif
 @endif
 
+@if($administra)
+    {{-- El aviso al dueño cuando alguien no llega (Llegadas::avisarPendientes). --}}
+    <form method="POST" action="{{ route('negocio.equipo.llegadas.aviso') }}" class="llegadas-aviso">@csrf @method('PUT')
+        <label for="aviso-llegadas">🔔 Avisarte en la app cuando alguien no haya llegado</label>
+        <select id="aviso-llegadas" name="minutos" onchange="this.form.submit()">
+            @foreach(\App\Gestion\Llegadas::ESPERAS_AVISO as $min)
+                <option value="{{ $min }}" @selected($negocioWeb->aviso_llegadas_min === $min)>{{ $min }} minutos después de su hora</option>
+            @endforeach
+            <option value="no" @selected($negocioWeb->aviso_llegadas_min === null)>No avisarme</option>
+        </select>
+        <noscript><button class="boton boton-claro boton-chico">Guardar</button></noscript>
+    </form>
+@endif
+
 <p class="bloque-nota llegadas-nota">Cada trabajador marca su llegada y su salida desde el Inicio de su app. La hora esperada sale de su horario en Trabajadores; hasta {{ \App\Gestion\Llegadas::TOLERANCIA_MINUTOS }} minutos después cuenta como a tiempo.</p>
