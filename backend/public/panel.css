@@ -529,14 +529,19 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .dia-tarde{background:var(--surface2);border-color:var(--line);color:var(--strong)}
 .dia-falta{background:#FCE7CF;border-color:#F4C994;color:#9A4D06}
 :root[data-mode="noche"] .dia-falta{background:#4A3418;border-color:#6B4A22;color:#FFC98A}
-.dia-permiso,.dia-incapacidad,.dia-vacaciones{background:var(--accent-soft);color:var(--gold)}
+/* Novedad en azul: con el crema del acento se confundía con «Falta». */
+.dia-permiso,.dia-incapacidad,.dia-vacaciones{background:#E3ECFA;border-color:#BCD0F2;color:#2F5597}
+:root[data-mode="noche"] .dia-permiso,:root[data-mode="noche"] .dia-incapacidad,:root[data-mode="noche"] .dia-vacaciones{background:#1E2B45;border-color:#33466E;color:#9DB8F0}
 .dia-festivo{background:transparent;border:1px dashed var(--accent);color:var(--gold)}
 .dia-descanso{background:transparent;border:1px dashed var(--line)}
 .dia-hoy{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--strong)}
 .dia-extra{position:relative}
 .dia-extra::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
-.dias-leyenda{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px;font-size:12px;color:var(--muted)}
+/* Separada del calendario con aire y una línea, para que no se confunda con los días.
+   Con .dias-detalle delante: «.panel ul» le quitaba el margen. */
+.dias-detalle .dias-leyenda{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:22px;padding-top:14px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
 .dias-leyenda li{display:flex;align-items:center;gap:6px}
+.dias-detalle .llegadas-titulo{margin-top:22px}
 .dias-novedades li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 @media (max-width:900px){.dias-layout{grid-template-columns:1fr}}
 @media (max-width:700px){.llegadas-cuentas{grid-template-columns:repeat(2,minmax(0,1fr))}.llegada-quien .apagado{display:none}}
