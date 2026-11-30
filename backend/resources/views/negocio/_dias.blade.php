@@ -51,6 +51,8 @@
                 <noscript><button class="boton boton-claro boton-chico">Filtrar</button></noscript>
             </form>
         @endif
+        <a class="boton boton-claro boton-chico" href="{{ route('negocio.equipo.dias.exportar', array_filter(['mes' => $mesDias->format('Y-m'), 'sede' => $sedeFiltro?->id])) }}"
+           title="Excel con el resumen, el detalle día por día y las novedades">⬇ Descargar el mes</a>
         @if($puedeCorregir)
             <button type="button" class="boton boton-claro boton-chico" data-abrir="novedad-nueva"
                     data-novedad="{{ json_encode(['user_id' => $quienDias, 'desde' => today()->toDateString()]) }}">+ Registrar novedad</button>

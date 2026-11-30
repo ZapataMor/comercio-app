@@ -146,6 +146,8 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         // Llegadas (módulo Personal): agregar o corregir una, con motivo.
         Route::post('/trabajadores/llegadas', 'corregirLlegada')->name('equipo.llegadas.corregir');
         Route::put('/trabajadores/llegadas/aviso', 'avisoLlegadas')->name('equipo.llegadas.aviso');
+        // El mes en Excel (pestaña Días trabajados): resumen, detalle y novedades.
+        Route::get('/trabajadores/dias/exportar', 'exportarDias')->name('equipo.dias.exportar');
         // Novedades: permiso, incapacidad o vacaciones (pestaña Días trabajados).
         Route::post('/trabajadores/novedades', 'crearNovedad')->name('equipo.novedades.crear');
         Route::delete('/trabajadores/novedades/{novedad}', 'quitarNovedad')->whereNumber('novedad')->name('equipo.novedades.quitar');

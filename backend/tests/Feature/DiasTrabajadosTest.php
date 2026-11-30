@@ -98,6 +98,56 @@ test('en la app: festivo o vacaciones es día de descanso y dice cuándo vuelve'
     expect(Llegadas::tablero($this->negocio, today())['cuentas'])->toMatchArray(['sin_llegar' => 0, 'descansan' => 1]);
 });
 
+/** Las celdas de texto de una hoja del .xlsx, fila por fila. @return list<list<string>> */
+function hojaExcel(string $ruta, int $hoja): array
+{
+    $zip = new ZipArchive;
+    $zip->open($ruta);
+    $xml = simplexml_load_string($zip->getFromName("xl/worksheets/sheet{$hoja}.xml"));
+    $zip->close();
+    $filas = [];
+    foreach ($xml->sheetData->row as $row) {
+        $filas[] = array_map(fn ($c) => isset($c->is) ? (string) $c->is->t : (string) $c->v, iterator_to_array($row->c, false));
+    }
+
+    return $filas;
+}
+
+test('el mes se descarga en Excel con resumen, detalle y novedades', function () {
+    marcarDia($this->negocio, $this->trabajador, '2026-12-01', '07:25', '17:30');
+    DiasTrabajados::registrarNovedad($this->negocio, $this->dueno, $this->trabajador->id, 'vacaciones', '2026-12-14', '2026-12-18', '=HACK()');
+    $this->travelTo(Carbon::parse('2026-12-03 12:00'));
+    $this->get('/login')->assertOk();
+    AccesosWeb::aprobar(AccesoWeb::latest('id')->first()->codigo, $this->dueno);
+    $this->getJson('/login/estado')->assertJsonPath('estado', 'listo');
+
+    $this->get('/negocio/trabajadores?pestana=dias')->assertSee('Descargar el mes');
+    $respuesta = $this->get('/negocio/trabajadores/dias/exportar?mes=2026-12')->assertOk()
+        ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->assertDownload('dias-trabajados-latoneria-2026-12.xlsx');
+    $ruta = $respuesta->baseResponse->getFile()->getPathname();
+
+    $resumen = hojaExcel($ruta, 1);
+    expect($resumen[0][0])->toBe('Trabajador')
+        // Sin cargo (celda vacía): le tocaban el 1 y el 2 (hoy, el 3, todavía no cuenta), vino 1, faltó 1.
+        ->and($resumen[1])->toBe(['Andrés Gómez', 'Todas', '2', '1', '0', '1', '0', '0', '10.1']);
+    // El detalle llega hasta hoy (1, 2 y 3 de diciembre).
+    $detalle = hojaExcel($ruta, 2);
+    expect(count($detalle))->toBe(4)
+        ->and($detalle[1])->toContain('2026-12-01', 'Martes', 'Trabajó', '7:25 a. m.', '5:30 p. m.', '10.1')
+        ->and($detalle[3])->toContain('2026-12-03', 'Hoy');
+    // Las novedades del mes, y el texto del usuario va como texto (no como fórmula).
+    $novedades = hojaExcel($ruta, 3);
+    expect($novedades[1])->toBe(['Andrés Gómez', 'Vacaciones', '2026-12-14', '2026-12-18', '5', '=HACK()', 'Ismael']);
+});
+
+test('sin permiso para ver los días trabajados no se descarga', function () {
+    $this->get('/login')->assertOk();
+    AccesosWeb::aprobar(AccesoWeb::latest('id')->first()->codigo, $this->trabajador);
+    $this->getJson('/login/estado')->assertJsonPath('estado', 'listo');
+    $this->get('/negocio/trabajadores/dias/exportar')->assertForbidden();
+});
+
 test('la pestaña Días trabajados muestra el calendario y registra novedades', function () {
     marcarDia($this->negocio, $this->trabajador, '2026-12-01', '07:25', '17:30');
     $this->travelTo(Carbon::parse('2026-12-09 12:00'));

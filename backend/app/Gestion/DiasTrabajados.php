@@ -93,6 +93,82 @@ final class DiasTrabajados
             + ['novedades' => $datos['novedades']->get($userId, collect())->sortBy('desde')->values()];
     }
 
+    /**
+     * Las hojas del Excel del mes (para el contador): Resumen por trabajador,
+     * Detalle día por día (hasta hoy) y Novedades.
+     *
+     * @return array<string, array{columnas: list<string>, filas: list<list<mixed>>, anchos: list<int>}>
+     */
+    public static function paraExcel(Negocio $negocio, CarbonInterface $mes, ?Sede $sede = null, ?CarbonInterface $ahora = null): array
+    {
+        $ahora ??= now();
+        $datos = self::datos($negocio, $mes);
+        $sedes = $negocio->sedes()->pluck('nombre', 'id');
+        $miembros = self::trabajadores($negocio)
+            ->filter(fn (User $m) => ! $sede || $m->pivot->sede_id === null || (int) $m->pivot->sede_id === $sede->id)
+            ->values();
+        $resumen = [];
+        $detalle = [];
+        $novedades = [];
+
+        foreach ($miembros as $m) {
+            $nombre = trim($m->name.' '.$m->apellidos);
+            $sedeNombre = $m->pivot->sede_id ? ($sedes[$m->pivot->sede_id] ?? '') : 'Todas';
+            $calculo = self::calcular($m, $mes, $datos, $ahora);
+            $r = $calculo['resumen'];
+            $resumen[] = [$nombre, $m->pivot->cargo ?? '', $sedeNombre, $r['debia'], $r['trabajo'], $r['tarde'], $r['faltas'], $r['novedades'], $r['extra'], $r['horas']];
+
+            foreach ($calculo['dias'] as $d) {
+                // Solo hasta hoy (los domingos, festivos y vacaciones que vienen no son «lo que pasó»).
+                if ($d['fecha']->gt($ahora)) {
+                    continue;
+                }
+                $l = $d['llegada_modelo'];
+                $correccion = $l?->cambios->firstWhere('tipo', '!=', 'salida_olvidada');
+                $detalle[] = [
+                    $d['fecha']->format('Y-m-d'),
+                    ucfirst($d['fecha']->copy()->locale('es')->translatedFormat('l')),
+                    $nombre,
+                    self::ESTADOS[$d['estado']] ?: '',
+                    $d['esperada'] ?? '',
+                    $d['llegada'] ?? '',
+                    $d['salida'] ?? ($l ? 'No marcó' : ''),
+                    $d['horas'],
+                    $d['minutos_tarde'] ?: null,
+                    $d['festivo'] ?? '',
+                    $d['novedad']?->tipoTexto() ?? '',
+                    collect([
+                        $d['extra'] ? 'Día extra (no le tocaba)' : null,
+                        $d['salida_la_puso'] ? 'La salida la dijo después' : null,
+                        $correccion ? 'Corregida por '.($correccion->autor?->name ?? 'alguien').': '.$correccion->motivo : null,
+                    ])->filter()->join('. '),
+                ];
+            }
+
+            foreach ($datos['novedades']->get($m->id, collect())->sortBy('desde') as $n) {
+                $novedades[] = [$nombre, $n->tipoTexto(), $n->desde->format('Y-m-d'), $n->hasta->format('Y-m-d'), $n->desde->diffInDays($n->hasta) + 1, $n->nota ?? '', $n->creador?->name ?? ''];
+            }
+        }
+
+        return [
+            'Resumen' => [
+                'columnas' => ['Trabajador', 'Cargo', 'Sede', 'Días que le tocaban', 'Días trabajados', 'Llegó tarde', 'Faltas', 'Días con novedad', 'Días extra', 'Horas trabajadas'],
+                'filas' => $resumen,
+                'anchos' => [28, 22, 22, 12, 12, 10, 8, 12, 10, 12],
+            ],
+            'Detalle' => [
+                'columnas' => ['Fecha', 'Día', 'Trabajador', 'Estado', 'Debía entrar', 'Llegó', 'Salió', 'Horas', 'Minutos tarde', 'Festivo', 'Novedad', 'Observaciones'],
+                'filas' => $detalle,
+                'anchos' => [12, 11, 28, 14, 13, 12, 12, 8, 10, 24, 13, 50],
+            ],
+            'Novedades' => [
+                'columnas' => ['Trabajador', 'Tipo', 'Desde', 'Hasta', 'Días', 'Nota', 'La registró'],
+                'filas' => $novedades,
+                'anchos' => [28, 13, 12, 12, 8, 40, 20],
+            ],
+        ];
+    }
+
     /** Llegadas y novedades del mes de todo el negocio, y desde cuándo marcan. @return array<string, mixed> */
     private static function datos(Negocio $negocio, CarbonInterface $mes): array
     {

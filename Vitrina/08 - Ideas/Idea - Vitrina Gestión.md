@@ -124,16 +124,36 @@ y lo que más reutiliza de Vitrina; el detalle está en [[Reunión con Grumar#�
 >   en Equipo; el núcleo se ve pero se edita en la app; los demás módulos muestran su estructura.
 > - Falta: escanear el QR con la cámara, editar el núcleo en la web y construir cada módulo.
 
-> [!info] Llegadas del personal (2026-11-29)
-> - **Trabajadores, Personal y Pagos al personal en una sola página**: Personal y Pagos ya no salen
->   solos en el menú; son pestañas de Trabajadores (*Llegadas*, *Días trabajados*, *Pagos*). Siguen
->   siendo módulos aparte: se encienden, se cobran y dan permisos por separado (`dentro_de` en
->   `Modulos.php`).
-> - **Pagos al personal** solo reserva su pestaña: se definirá con un contador.
-> - **Llegadas** funciona: el trabajador marca llegada y salida con **un botón** en el Inicio de su
->   app; la pestaña Llegadas de la web muestra el día (a tiempo, tarde, no han llegado, descansan)
->   comparado con el horario que ya tiene en Trabajadores. Tolerancia: 5 minutos. Reglas en
->   `backend/app/Gestion/Llegadas.php`.
+> [!info] Módulo Personal: lo que ya funciona (2026-11-30)
+> - **Una sola página para las personas**: Personal y Pagos al personal ya no salen solos en el
+>   menú; son pestañas de Trabajadores (*Llegadas*, *Días trabajados*, *Pagos*). Siguen siendo
+>   módulos aparte: se encienden, se cobran y dan permisos por separado (`dentro_de` y
+>   `pestanas_listas` en `Modulos.php`).
+> - **Llegadas**: el trabajador marca llegada y salida con **un botón** en el Inicio de su app (una
+>   sola tarjeta que cambia según el momento del día). En la web, el tablero del día por sede: a
+>   tiempo, tarde, no han llegado, todavía no es su hora y descansan, comparado con el horario que ya
+>   tiene en Trabajadores. Tolerancia: 5 minutos. Reglas en `backend/app/Gestion/Llegadas.php`.
+> - **Correcciones**: el dueño (o quien tenga *Corregir llegadas y registrar novedades*) agrega o
+>   corrige una llegada con **motivo obligatorio**; todo queda en `llegada_cambios` (quién, antes,
+>   después, motivo). Si el trabajador olvidó marcar la salida, la app le pregunta al otro día a qué
+>   hora salió (queda como «la dijo después»).
+> - **Días trabajados**: el mes de cada trabajador en un calendario (trabajó, tarde, falta, novedad,
+>   festivo, descanso), con sus horas. **Novedades**: permiso, incapacidad y vacaciones, de un día o
+>   un rango; no cuentan como falta. **Festivos de Colombia** automáticos (`App\Support\Festivos`,
+>   Ley Emiliani), con su nombre. Se **descarga el mes en Excel** (Resumen, Detalle y Novedades)
+>   para el contador. Reglas en `backend/app/Gestion/DiasTrabajados.php`.
+> - **Aviso al dueño**: notificación en la app cuando alguien lleva 10, 15, 30 o 60 minutos sin
+>   llegar (se elige en Llegadas, o se apaga). Los que se cumplen juntos van en un solo aviso, una vez
+>   por persona al día, y solo en negocios que de verdad usan las llegadas.
+> - **Pagos al personal** solo reserva su pestaña: se definirá con un contador. El Excel del mes ya
+>   le da los datos.
+
+> [!todo] Pendiente del módulo Personal
+> - **Pagos al personal**: definir con el contador cómo se paga (semana, quincena, por obra),
+>   adelantos y qué le toca a Vitrina y qué al contador o a la nómina electrónica.
+> - **«Mi semana» en la app**: que el trabajador vea sus últimos días, horas y colores del calendario.
+> - Preguntarle al señor Ismael: ¿sus trabajadores tienen celular con datos?, ¿quiere controlar la
+>   hora de almuerzo?, ¿maneja otras novedades además de permiso, incapacidad y vacaciones?
 
 > [!todo] Pendiente: confirmar que el trabajador está en la sede al marcar
 > Hoy basta el botón: entra desde su teléfono de confianza (nadie marca por otro), pero podría

@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Notifications\TareaAsignada;
 use App\Support\EquipoNegocio;
 use App\Support\ErrorEquipo;
+use App\Support\ExcelSimple;
 use App\Support\Push;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -22,9 +23,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /**
  * Trabajadores del panel web (módulo del núcleo «equipo»). El dueño no es un
@@ -268,6 +271,18 @@ class TrabajadoresController extends Controller
         return redirect()->route('negocio.equipo', ['pestana' => 'llegadas'])->with('ok', $minutos === 'no'
             ? 'Listo: ya no te avisamos cuando alguien no llegue.'
             : "Listo: te avisamos en la app cuando alguien lleve {$minutos} minutos sin llegar.");
+    }
+
+    /** El mes en Excel: Resumen, Detalle (día por día hasta hoy) y Novedades. */
+    public function exportarDias(Request $request): BinaryFileResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless(Gestion::puedeVerModulo($request->user(), $negocio, 'personal'), 403, 'No tienes permiso para ver los días trabajados.');
+        $mes = DiasTrabajados::mesDe($request->query('mes'));
+        $sede = $negocio->sedes()->where('activa', true)->find((int) $request->query('sede'));
+        $nombre = 'dias-trabajados-'.Str::slug($negocio->nombre).($sede ? '-'.Str::slug($sede->nombre) : '').'-'.$mes->format('Y-m').'.xlsx';
+
+        return ExcelSimple::descargar($nombre, DiasTrabajados::paraExcel($negocio, $mes, $sede));
     }
 
     /** Permiso, incapacidad o vacaciones de un trabajador. */
