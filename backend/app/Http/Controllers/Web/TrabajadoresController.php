@@ -31,7 +31,9 @@ use Illuminate\View\View;
  * - cada uno tiene su sede (si hay varias), su cargo y sus días y horas,
  * - el dueño o el administrador del negocio le da los permisos de Vitrina y
  *   los de los módulos,
- * - se le asignan tareas, que pueden ser atender un pedido en curso.
+ * - se le asignan tareas, que pueden ser atender un pedido en curso,
+ * - si el negocio tiene Personal o Pagos al personal, sus pestañas salen aquí
+ *   (Modulos: dentro_de «equipo»).
  */
 class TrabajadoresController extends Controller
 {
@@ -67,8 +69,14 @@ class TrabajadoresController extends Controller
             ->orderByRaw('fecha IS NULL')->orderBy('fecha')->orderByDesc('urgente')->latest('id')
             ->limit(300)->get();
 
+        // Personal (Llegadas, Días trabajados) y Pagos suman sus pestañas aquí
+        // si el negocio los tiene y la persona los puede ver.
+        $deModulos = Gestion::pestanasDe($user, $negocio, 'equipo');
+        $pestana = $request->query('pestana');
+
         return view('negocio.trabajadores', [
-            'pestana' => $request->query('pestana') === 'tareas' ? 'tareas' : 'trabajadores',
+            'pestana' => in_array($pestana, ['tareas', ...array_keys($deModulos)], true) ? $pestana : 'trabajadores',
+            'pestanasModulos' => $deModulos,
             'miembros' => $miembros,
             'todos' => $todos,
             'totalTrabajadores' => $todos->count(),

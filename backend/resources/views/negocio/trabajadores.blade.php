@@ -34,6 +34,21 @@
     $porGrupo = $tareas->groupBy($grupoTarea)->sortBy(fn ($v, $k) => array_search($k, $ordenGrupos, true));
     $fechaCorta = fn ($f) => $f->isToday() ? 'Hoy' : ($f->isTomorrow() ? 'Mañana' : ($f->isYesterday() ? 'Ayer' : $f->copy()->locale('es')->translatedFormat('D j M')));
     $hayFiltroTareas = $estado !== 'pendientes' || $trabajadorFiltro;
+    // Lo que tendrá cada pestaña de Personal y Pagos mientras se construye.
+    $proximamente = [
+        'llegadas' => [
+            'Aquí vas a ver quién llegó hoy a cada sede, a qué hora y si llegó tarde según su horario.',
+            ['El trabajador marca su llegada y su salida desde la app', 'Pantalla de la sede: un código en la tablet del taller para marcar la llegada y ver las tareas del día', 'Tablero de hoy por sede: a tiempo, tarde, no ha llegado o descansa', 'Aviso al dueño cuando alguien no ha llegado'],
+        ],
+        'dias' => [
+            'El calendario del mes de cada trabajador, con los días que trabajó y sus novedades.',
+            ['Días y horas trabajadas, comparados con su horario', 'Novedades: permiso, incapacidad, vacaciones, festivo o falta', 'Correcciones con su motivo, y queda quién las hizo', 'Exportar el mes'],
+        ],
+        'pagos' => [
+            'Los pagos al personal se van a definir con un contador. Por ahora este espacio queda reservado.',
+            ['Partirá de los días trabajados de esta misma página', 'Pagos y adelantos de cada trabajador', 'Historial por trabajador y archivo para el contador'],
+        ],
+    ];
 @endphp
 
 <header class="panel-encabezado panel-encabezado-fila">
@@ -68,6 +83,11 @@
             <button type="button" role="tab" class="pestana" id="pestana-tareas" aria-controls="panel-tareas" data-pestana="tareas" aria-selected="{{ $pestana === 'tareas' ? 'true' : 'false' }}" @if($pestana !== 'tareas') tabindex="-1" @endif>
                 Tareas <span class="bloque-cuenta">{{ $totalPendientes }}</span>
             </button>
+            @foreach($pestanasModulos as $clave => $p)
+                <button type="button" role="tab" class="pestana" id="pestana-{{ $clave }}" aria-controls="panel-{{ $clave }}" data-pestana="{{ $clave }}" aria-selected="{{ $pestana === $clave ? 'true' : 'false' }}" @if($pestana !== $clave) tabindex="-1" @endif>
+                    {{ $p['texto'] }} @if($p['pronto'])<span class="pestana-pronto">pronto</span>@endif
+                </button>
+            @endforeach
         </div>
         @if($variasSedes)
             <form method="GET" class="catalogo-filtros" data-solo-pestana="trabajadores" @if($pestana !== 'trabajadores') hidden @endif>
@@ -212,6 +232,20 @@
             @endforeach
         @endif
     </div>
+
+    {{-- -------------------------- Personal y Pagos (módulos dentro de Trabajadores) --}}
+    @foreach($pestanasModulos as $clave => $p)
+        <div role="tabpanel" id="panel-{{ $clave }}" aria-labelledby="pestana-{{ $clave }}" @if($pestana !== $clave) hidden @endif>
+            @php [$texto, $puntos] = $proximamente[$clave] ?? [Modulos::get($p['modulo'])['descripcion'], []]; @endphp
+            <div class="trabajadores-pronto">
+                <div class="aviso aviso-info">{{ $p['pronto'] ? 'Próximamente. ' : '' }}{{ $texto }}</div>
+                @if($puntos)
+                    <p class="trabajador-modulos-titulo">Lo que va a tener</p>
+                    <ul class="puntos">@foreach($puntos as $punto)<li>{{ $punto }}</li>@endforeach</ul>
+                @endif
+            </div>
+        </div>
+    @endforeach
 </section>
 
 {{-- ------------------------------------------- Modal de cada trabajador --}}
@@ -307,6 +341,23 @@
                     </ul>
                 @endif
             </section>
+
+            @if(isset($pestanasModulos['llegadas']) || isset($pestanasModulos['pagos']))
+                <div class="pedido-columnas trabajador-columnas">
+                    @isset($pestanasModulos['llegadas'])
+                        <section class="pedido-caja">
+                            <h3>Llegadas @if($pestanasModulos['llegadas']['pronto'])<span class="pestana-pronto">pronto</span>@endif</h3>
+                            <p class="apagado">Aquí saldrán sus llegadas y los días que trabajó en el mes.</p>
+                        </section>
+                    @endisset
+                    @isset($pestanasModulos['pagos'])
+                        <section class="pedido-caja">
+                            <h3>Pagos @if($pestanasModulos['pagos']['pronto'])<span class="pestana-pronto">pronto</span>@endif</h3>
+                            <p class="apagado">Se van a definir con un contador.</p>
+                        </section>
+                    @endisset
+                </div>
+            @endif
 
             @if($administra)
                 <div class="detalle-acciones">

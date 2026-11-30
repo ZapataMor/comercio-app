@@ -238,6 +238,50 @@ test('el menú y los módulos dependen de lo encendido y de los permisos', funct
     expect(Gestion::permisosDe($this->trabajador, $this->negocio))->toEqualCanonicalizing(['caja.vender', 'personal.llegadas']);
 });
 
+test('Personal y Pagos al personal salen como pestañas de Trabajadores y no en el menú', function () {
+    Gestion::activar($this->negocio);
+    // Pagos trae Personal por dependencia.
+    Gestion::definirModulos($this->negocio, ['nomina']);
+    entrarAlPanel($this, $this->dueno);
+
+    expect(Gestion::opcionalesEncendidos($this->negocio))->toContain('personal', 'nomina')
+        ->and(Gestion::menu($this->dueno, $this->negocio))->not->toHaveKey('personal');
+    $this->get('/negocio')->assertOk()->assertDontSee('/negocio/modulos/personal')->assertDontSee('/negocio/modulos/nomina');
+    $this->get('/negocio/modulos/personal')->assertRedirect('/negocio/trabajadores?pestana=llegadas');
+    $this->get('/negocio/modulos/nomina')->assertRedirect('/negocio/trabajadores?pestana=pagos');
+
+    $this->get('/negocio/trabajadores')->assertOk()
+        ->assertSee('id="pestana-llegadas"', false)->assertSee('id="pestana-dias"', false)->assertSee('id="pestana-pagos"', false)
+        ->assertSee('Los pagos al personal se van a definir con un contador')
+        ->assertSee('Se van a definir con un contador.');
+    $this->get('/negocio/trabajadores?pestana=pagos')
+        ->assertSee('data-pestana="pagos" aria-selected="true"', false)
+        ->assertSee('data-pestana="trabajadores" aria-selected="false"', false);
+    // Una pestaña que no existe deja la de siempre.
+    $this->get('/negocio/trabajadores?pestana=inventada')->assertSee('data-pestana="trabajadores" aria-selected="true"', false);
+
+    // Sin los módulos encendidos no hay pestañas.
+    Gestion::definirModulos($this->negocio, []);
+    $this->get('/negocio/trabajadores?pestana=llegadas')->assertOk()
+        ->assertDontSee('pestana-llegadas')->assertSee('data-pestana="trabajadores" aria-selected="true"', false);
+});
+
+test('las pestañas de Personal y Pagos dependen de los permisos del trabajador', function () {
+    Gestion::activar($this->negocio);
+    Gestion::definirModulos($this->negocio, ['nomina']);
+    entrarAlPanel($this, $this->trabajador);
+
+    $this->get('/negocio/trabajadores')->assertOk()->assertDontSee('pestana-llegadas')->assertDontSee('pestana-pagos');
+    $this->get('/negocio/modulos/personal')->assertForbidden();
+
+    Gestion::guardarPermisos($this->negocio, $this->trabajador, ['personal.llegadas']);
+    $this->get('/negocio/trabajadores?pestana=llegadas')
+        ->assertSee('data-pestana="llegadas" aria-selected="true"', false)
+        ->assertSee('id="pestana-dias"', false)
+        ->assertDontSee('pestana-pagos');
+    $this->get('/negocio/modulos/nomina')->assertForbidden();
+});
+
 test('el catálogo muestra los productos en tarjetas con su imagen', function () {
     Gestion::activar($this->negocio);
     $con = $this->negocio->productos()->create(['nombre' => 'Bomper delantero', 'descripcion' => 'Para camioneta', 'precio' => 350000, 'atributos' => ['Acero', 'Negro']]);

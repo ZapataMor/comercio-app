@@ -85,12 +85,42 @@ final class Gestion
         return (bool) array_intersect(array_keys(Modulos::get($modulo)['permisos']), self::permisosDe($user, $negocio));
     }
 
-    /** Menú de la web para esta persona, agrupado. @return array<string, array<string, array<string, mixed>>> */
+    /**
+     * Menú de la web para esta persona, agrupado. Los módulos que viven dentro
+     * de otro (Personal y Pagos, dentro de Trabajadores) no salen solos.
+     *
+     * @return array<string, array<string, array<string, mixed>>>
+     */
     public static function menu(User $user, Negocio $negocio): array
     {
-        $visibles = array_values(array_filter(self::modulosActivos($negocio), fn ($m) => self::puedeVerModulo($user, $negocio, $m)));
+        $visibles = array_values(array_filter(
+            self::modulosActivos($negocio),
+            fn ($m) => Modulos::dentroDe($m) === null && self::puedeVerModulo($user, $negocio, $m),
+        ));
 
         return Modulos::porGrupo($visibles);
+    }
+
+    /**
+     * Pestañas que los módulos anidados le suman a la página de $padre, solo
+     * las de módulos encendidos que la persona puede ver.
+     *
+     * @return array<string, array{texto: string, modulo: string, pronto: bool}>
+     */
+    public static function pestanasDe(User $user, Negocio $negocio, string $padre): array
+    {
+        $pestanas = [];
+        foreach (Modulos::anidados($padre) as $modulo) {
+            if (! self::puedeVerModulo($user, $negocio, $modulo)) {
+                continue;
+            }
+            $m = Modulos::get($modulo);
+            foreach ($m['pestanas'] ?? [] as $clave => $texto) {
+                $pestanas[$clave] = ['texto' => $texto, 'modulo' => $modulo, 'pronto' => $m['estado'] !== 'disponible'];
+            }
+        }
+
+        return $pestanas;
     }
 
     /** Negocios con panel web donde la persona es miembro activo. */

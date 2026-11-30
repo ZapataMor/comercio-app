@@ -474,6 +474,10 @@ class PanelNegocioController extends Controller
             return redirect()->route('negocio.'.$modulo);
         }
         abort_unless(Gestion::puedeVerModulo($request->user(), $negocio, $modulo), 403, 'Este módulo no está activo o no tienes permiso.');
+        // Personal y Pagos viven como pestañas de Trabajadores: los enlaces viejos llevan allá.
+        if ($padre = Modulos::dentroDe($modulo)) {
+            return redirect()->route('negocio.'.$padre, ['pestana' => array_key_first(Modulos::get($modulo)['pestanas'])]);
+        }
 
         return view('negocio.modulo', [
             'clave' => $modulo,

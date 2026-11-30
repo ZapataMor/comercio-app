@@ -16,7 +16,10 @@ namespace App\Gestion;
  *   del negocio los tienen todos),
  * - secciones: lo que tendrá en la web,
  * - en_app: la parte que también irá en la app (regla del ADR-005),
- * - estado: 'disponible' si ya funciona, 'en_construccion' si solo está la estructura.
+ * - estado: 'disponible' si ya funciona, 'en_construccion' si solo está la estructura,
+ * - dentro_de y pestanas (opcionales): el módulo no tiene entrada propia en el
+ *   menú; se ve como estas pestañas dentro de la página de otro módulo. Se
+ *   sigue encendiendo, cobrando y dando permisos por separado.
  */
 final class Modulos
 {
@@ -156,23 +159,30 @@ final class Modulos
             ],
 
             // --------------------------------------------------------- Personal
+            // Los dos viven dentro de Trabajadores: una sola página para todo lo
+            // de las personas del negocio, con una pestaña por cada parte.
             'personal' => [
                 'grupo' => 'personal', 'nombre' => 'Personal',
-                'descripcion' => 'Llegadas y días trabajados de cada trabajador (las tareas están en Trabajadores).',
+                'descripcion' => 'Llegadas y días trabajados de cada trabajador, como pestañas de Trabajadores.',
                 'depende_de' => [],
                 'permisos' => ['personal.llegadas' => 'Ver llegadas y días trabajados'],
                 'secciones' => ['Llegadas', 'Días trabajados', 'Pantalla de la sede'],
                 'en_app' => ['Marcar llegada'],
                 'estado' => 'en_construccion',
+                'dentro_de' => 'equipo',
+                'pestanas' => ['llegadas' => 'Llegadas', 'dias' => 'Días trabajados'],
             ],
+            // Se definirá con un contador: por ahora solo reserva su lugar.
             'nomina' => [
                 'grupo' => 'personal', 'nombre' => 'Pagos al personal',
-                'descripcion' => 'Lo que se le paga a cada trabajador y cuándo.',
+                'descripcion' => 'Lo que se le paga a cada trabajador y cuándo, como pestaña de Trabajadores.',
                 'depende_de' => ['personal'],
                 'permisos' => ['nomina.gestionar' => 'Registrar y ver pagos al personal'],
                 'secciones' => ['Pagos', 'Adelantos', 'Historial por trabajador'],
                 'en_app' => [],
                 'estado' => 'en_construccion',
+                'dentro_de' => 'equipo',
+                'pestanas' => ['pagos' => 'Pagos'],
             ],
 
             // -------------------------------------------------------- Finanzas
@@ -211,6 +221,18 @@ final class Modulos
     public static function esNucleo(string $clave): bool
     {
         return (self::get($clave)['grupo'] ?? null) === 'nucleo';
+    }
+
+    /** El módulo en cuya página se ve este, o null si tiene página propia. */
+    public static function dentroDe(string $clave): ?string
+    {
+        return self::get($clave)['dentro_de'] ?? null;
+    }
+
+    /** Módulos que se ven como pestañas dentro de este. @return string[] */
+    public static function anidados(string $padre): array
+    {
+        return array_keys(array_filter(self::todos(), fn ($m) => ($m['dentro_de'] ?? null) === $padre));
     }
 
     /** @return string[] */
