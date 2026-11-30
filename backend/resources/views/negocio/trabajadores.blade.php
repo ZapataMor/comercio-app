@@ -128,10 +128,11 @@
                             <span class="trabajador-cabeza">
                                 <span class="panel-inicial" aria-hidden="true">{{ $inicial($m->name) }}</span>
                                 <span class="trabajador-quien">
-                                    <span class="trabajador-nombre">{{ $m->name }} {{ $m->apellidos }}</span>
-                                    @if($m->pivot->cargo)<span class="trabajador-cargo">{{ $m->pivot->cargo }}</span>@endif
+                                    <span class="trabajador-nombre" title="{{ $m->name }} {{ $m->apellidos }}">{{ $m->name }} {{ $m->apellidos }}</span>
+                                    @if($m->pivot->cargo)<span class="trabajador-cargo" title="{{ $m->pivot->cargo }}">{{ $m->pivot->cargo }}</span>@endif
                                 </span>
-                                <span @class(['chip', 'chip-acento' => $m->pivot->rol === 'propietario' || $m->pivot->administrador])>{{ $rolDe($m) }}</span>
+                                {{-- Solo quien se distingue lleva etiqueta: «Trabajador» lo son casi todos y le quitaba espacio al nombre. --}}
+                                @if($m->pivot->rol === 'propietario' || $m->pivot->administrador)<span class="chip chip-acento">{{ $rolDe($m) }}</span>@endif
                             </span>
                             <span class="trabajador-semana" aria-label="Días de trabajo: {{ Horario::resumen($h) }}">
                                 @foreach(Horario::INICIALES as $d => $letra)
@@ -165,8 +166,8 @@
                         <span class="trabajador-cabeza">
                             <span class="panel-inicial" aria-hidden="true">{{ $inicial($i->invitado?->name) }}</span>
                             <span class="trabajador-quien">
-                                <span class="trabajador-nombre">{{ $i->invitado?->nombre_completo ?? 'Persona' }}</span>
-                                <span class="trabajador-cargo">{{ $i->cargo ?: 'Trabajador' }}{{ $variasSedes ? ' · '.($i->sede?->nombre ?? 'Todas las sedes') : '' }}</span>
+                                <span class="trabajador-nombre" title="{{ $i->invitado?->nombre_completo ?? 'Persona' }}">{{ $i->invitado?->nombre_completo ?? 'Persona' }}</span>
+                                <span class="trabajador-cargo" title="{{ $i->cargo ?: 'Trabajador' }}">{{ $i->cargo ?: 'Trabajador' }}{{ $variasSedes ? ' · '.($i->sede?->nombre ?? 'Todas las sedes') : '' }}</span>
                             </span>
                             <span class="chip">Pendiente</span>
                         </span>
