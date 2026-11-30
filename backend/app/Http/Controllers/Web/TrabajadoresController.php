@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Gestion\Gestion;
 use App\Gestion\Horario;
+use App\Gestion\Llegadas;
 use App\Http\Controllers\Controller;
 use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
@@ -14,6 +15,7 @@ use App\Notifications\TareaAsignada;
 use App\Support\EquipoNegocio;
 use App\Support\ErrorEquipo;
 use App\Support\Push;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -74,9 +76,20 @@ class TrabajadoresController extends Controller
         $deModulos = Gestion::pestanasDe($user, $negocio, 'equipo');
         $pestana = $request->query('pestana');
 
+        // Llegadas: el tablero de un día (hoy si no se pide otro; nunca el futuro).
+        $dia = today();
+        if (is_string($request->query('dia')) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $request->query('dia'))) {
+            $pedido = Carbon::createFromFormat('Y-m-d', $request->query('dia'))->startOfDay();
+            $dia = $pedido->lte(today()) ? $pedido : today();
+        }
+
         return view('negocio.trabajadores', [
             'pestana' => in_array($pestana, ['tareas', ...array_keys($deModulos)], true) ? $pestana : 'trabajadores',
             'pestanasModulos' => $deModulos,
+            'diaLlegadas' => $dia,
+            'llegadas' => isset($deModulos['llegadas']) ? Llegadas::tablero($negocio, $dia, $sede) : null,
+            // Para la ficha de cada trabajador: cómo va hoy.
+            'llegadasHoy' => isset($deModulos['llegadas']) ? $negocio->llegadas()->whereDate('fecha', today())->get()->keyBy('user_id') : collect(),
             'miembros' => $miembros,
             'todos' => $todos,
             'totalTrabajadores' => $todos->count(),

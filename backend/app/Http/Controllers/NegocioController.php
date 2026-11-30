@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Gestion\Gestion;
+use App\Gestion\Llegadas;
 use App\Gestion\Modelos;
 use App\Http\Resources\NegocioResource;
 use App\Models\Barrio;
@@ -74,6 +75,7 @@ class NegocioController extends Controller
                 'rol' => $n->pivot->rol,
                 'permisos' => $n->permisosPara($user),
                 'puede_producir' => self::puedeProducir($n, $user),
+                'marca_llegada' => Llegadas::puedeMarcar($n, $user),
             ]);
 
         return response()->json([
@@ -380,6 +382,7 @@ class NegocioController extends Controller
         return (new NegocioResource($negocio->load('tiposNegocio')))->resolve() + [
             'rol' => $rol, 'permisos' => $negocio->permisosPara(request()->user()),
             'puede_producir' => request()->user() ? self::puedeProducir($negocio, request()->user()) : false,
+            'marca_llegada' => request()->user() ? Llegadas::puedeMarcar($negocio, request()->user()) : false,
         ];
     }
 

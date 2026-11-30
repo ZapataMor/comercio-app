@@ -124,6 +124,27 @@ y lo que más reutiliza de Vitrina; el detalle está en [[Reunión con Grumar#�
 >   en Equipo; el núcleo se ve pero se edita en la app; los demás módulos muestran su estructura.
 > - Falta: escanear el QR con la cámara, editar el núcleo en la web y construir cada módulo.
 
+> [!info] Llegadas del personal (2026-11-29)
+> - **Trabajadores, Personal y Pagos al personal en una sola página**: Personal y Pagos ya no salen
+>   solos en el menú; son pestañas de Trabajadores (*Llegadas*, *Días trabajados*, *Pagos*). Siguen
+>   siendo módulos aparte: se encienden, se cobran y dan permisos por separado (`dentro_de` en
+>   `Modulos.php`).
+> - **Pagos al personal** solo reserva su pestaña: se definirá con un contador.
+> - **Llegadas** funciona: el trabajador marca llegada y salida con **un botón** en el Inicio de su
+>   app; la pestaña Llegadas de la web muestra el día (a tiempo, tarde, no han llegado, descansan)
+>   comparado con el horario que ya tiene en Trabajadores. Tolerancia: 5 minutos. Reglas en
+>   `backend/app/Gestion/Llegadas.php`.
+
+> [!todo] Pendiente: confirmar que el trabajador está en la sede al marcar
+> Hoy basta el botón: entra desde su teléfono de confianza (nadie marca por otro), pero podría
+> marcar desde la casa. **Recomendado**: la **pantalla de la sede**, una tablet del taller con la
+> web abierta por el dueño que muestra un **código QR que cambia cada pocos segundos** (como el
+> ingreso a la web); el trabajador lo escanea con su app y la llegada queda en esa sede. No necesita
+> GPS ni fotos de la cara (datos biométricos, Ley 1581) y al marcar puede mostrar sus tareas del
+> día, como la pantalla que el señor Ismael recordaba. Alternativa: validar con la ubicación (GPS),
+> que exige guardar las coordenadas de cada sede. La columna `llegadas.origen` ya distingue `app`
+> de una futura `sede`.
+
 ## Cómo cobrarlo
 - Plan base de Vitrina + **módulos** que se suman al precio (lo que se habló con el señor Ismael:
   agregar «este tipo de cosas» al plan y cobrarlas directamente).

@@ -193,6 +193,12 @@ class Negocio extends Model
         return $this->hasMany(TareaTrabajo::class);
     }
 
+    /** Llegadas y salidas del personal (módulo «personal» de Vitrina Gestión). */
+    public function llegadas(): HasMany
+    {
+        return $this->hasMany(Llegada::class);
+    }
+
     /** Invitaciones de trabajo enviadas por este negocio. */
     public function invitaciones(): HasMany
     {

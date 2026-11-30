@@ -19,7 +19,8 @@ namespace App\Gestion;
  * - estado: 'disponible' si ya funciona, 'en_construccion' si solo está la estructura,
  * - dentro_de y pestanas (opcionales): el módulo no tiene entrada propia en el
  *   menú; se ve como estas pestañas dentro de la página de otro módulo. Se
- *   sigue encendiendo, cobrando y dando permisos por separado.
+ *   sigue encendiendo, cobrando y dando permisos por separado. pestanas_listas:
+ *   las que ya funcionan mientras el resto del módulo se construye.
  */
 final class Modulos
 {
@@ -171,6 +172,8 @@ final class Modulos
                 'estado' => 'en_construccion',
                 'dentro_de' => 'equipo',
                 'pestanas' => ['llegadas' => 'Llegadas', 'dias' => 'Días trabajados'],
+                // Las que ya funcionan aunque el módulo siga en construcción.
+                'pestanas_listas' => ['llegadas'],
             ],
             // Se definirá con un contador: por ahora solo reserva su lugar.
             'nomina' => [

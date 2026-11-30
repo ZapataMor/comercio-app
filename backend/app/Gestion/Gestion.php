@@ -116,7 +116,8 @@ final class Gestion
             }
             $m = Modulos::get($modulo);
             foreach ($m['pestanas'] ?? [] as $clave => $texto) {
-                $pestanas[$clave] = ['texto' => $texto, 'modulo' => $modulo, 'pronto' => $m['estado'] !== 'disponible'];
+                $lista = $m['estado'] === 'disponible' || in_array($clave, $m['pestanas_listas'] ?? [], true);
+                $pestanas[$clave] = ['texto' => $texto, 'modulo' => $modulo, 'pronto' => ! $lista];
             }
         }
 

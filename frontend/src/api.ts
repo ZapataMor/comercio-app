@@ -114,6 +114,8 @@ export type Negocio = {
   permisos?: PermisosNegocio;
   /** ¿Ve «Producción»? (módulo de Vitrina Gestión encendido y permiso para registrar lo que se hace). */
   puede_producir?: boolean;
+  /** ¿Ve la tarjeta para marcar su llegada? (módulo Personal encendido y es trabajador del negocio). */
+  marca_llegada?: boolean;
   id: number;
   nombre: string;
   /** Otros nombres con que lo buscan («barbería» para una peluquería). */
@@ -2395,6 +2397,32 @@ export async function getMisTareas(token: string, negocioId: number): Promise<Ta
 
 export async function cambiarEstadoTarea(token: string, negocioId: number, id: number, estado: TareaAsignada['estado']): Promise<TareaAsignada> {
   return (await authSend('PATCH', `/api/negocios/${negocioId}/mis-tareas/${id}`, token, { estado })).tarea;
+}
+
+/** Mi llegada de hoy en este negocio (tarjeta del Inicio del trabajador). Las horas vienen como «7:30 a. m.». */
+export type MiLlegada = {
+  estado: 'por_marcar' | 'trabajando' | 'termino' | 'descansa';
+  sede: string | null;
+  entrada_esperada: string | null;
+  salida_esperada: string | null;
+  llegada: string | null;
+  salida: string | null;
+  /** 0 = a tiempo; null = ese día no tenía hora de entrada. */
+  minutos_tarde: number | null;
+  /** «mañana a las 7:30 a. m.» cuando hoy descansa. */
+  vuelve: string | null;
+};
+
+export async function getMiLlegada(token: string, negocioId: number): Promise<MiLlegada> {
+  return (await authGet(`/api/negocios/${negocioId}/mi-llegada`, token)).hoy;
+}
+
+export async function marcarLlegada(token: string, negocioId: number): Promise<{ hoy: MiLlegada; message: string }> {
+  return authSend('POST', `/api/negocios/${negocioId}/mi-llegada`, token);
+}
+
+export async function marcarSalida(token: string, negocioId: number): Promise<{ hoy: MiLlegada; message: string }> {
+  return authSend('POST', `/api/negocios/${negocioId}/mi-llegada/salida`, token);
 }
 
 /** Un material del negocio (Materiales y producción) para usar en una producción. */

@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\DomiciliarioController as ApiDomiciliarioController
 use App\Http\Controllers\Api\EnVivoController;
 use App\Http\Controllers\Api\GoogleController;
 use App\Http\Controllers\Api\InvitacionController;
+use App\Http\Controllers\Api\LlegadaController;
 use App\Http\Controllers\Api\PedidoController as ApiPedidoController;
 use App\Http\Controllers\Api\PedidoIncidenciaController;
 use App\Http\Controllers\Api\PedidoReporteController;
@@ -249,6 +250,11 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         // Mis tareas: las que me asignaron desde el panel web.
         Route::get('/mis-tareas', [TareaController::class, 'index']);
         Route::patch('/mis-tareas/{id}', [TareaController::class, 'estado'])->whereNumber('id');
+
+        // Mi llegada: el botón del Inicio del trabajador (módulo Personal).
+        Route::get('/mi-llegada', [LlegadaController::class, 'hoy']);
+        Route::post('/mi-llegada', [LlegadaController::class, 'llegada'])->middleware('throttle:20,1');
+        Route::post('/mi-llegada/salida', [LlegadaController::class, 'salida'])->middleware('throttle:20,1');
 
         // Producción: registrar desde el teléfono que se hizo algo (se descuentan los materiales).
         Route::get('/produccion', [ProduccionController::class, 'index']);

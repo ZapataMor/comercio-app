@@ -20,6 +20,7 @@ import { useToast } from '../Toast';
 import { temasDelNegocio, usePolling } from '../usePolling';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 import { DesplazableTutorial, Objetivo, useDesplazableTutorial } from '../tutorial/Objetivo';
+import MiLlegada from '../components/MiLlegada';
 import MisTareas from '../components/MisTareas';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -417,7 +418,8 @@ export default function HomeScreen({ navigation, route }: Props) {
 
       {tienePanel && (
         <>
-          {/* Lo primero que ve el trabajador al abrir la app: lo que le toca hacer. */}
+          {/* Lo primero que ve el trabajador al abrir la app: su llegada y lo que le toca hacer. */}
+          {!!negocio?.marca_llegada && <MiLlegada token={token} negocioId={negocio.id} />}
           {!!negocio && <MisTareas token={token} negocioId={negocio.id} siempre={negocio.rol !== 'propietario'} />}
           <CuadrosAcceso accesos={accesos} />
           {!!negocio && tieneServicios && citasPendientes > 0 && <PressableScale style={styles.pedidoCard} onPress={() => navigation.navigate('AgendaNegocio', { negocioId: negocio.id })}>

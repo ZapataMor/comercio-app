@@ -36,10 +36,6 @@
     $hayFiltroTareas = $estado !== 'pendientes' || $trabajadorFiltro;
     // Lo que tendrá cada pestaña de Personal y Pagos mientras se construye.
     $proximamente = [
-        'llegadas' => [
-            'Aquí vas a ver quién llegó hoy a cada sede, a qué hora y si llegó tarde según su horario.',
-            ['El trabajador marca su llegada y su salida desde la app', 'Pantalla de la sede: un código en la tablet del taller para marcar la llegada y ver las tareas del día', 'Tablero de hoy por sede: a tiempo, tarde, no ha llegado o descansa', 'Aviso al dueño cuando alguien no ha llegado'],
-        ],
         'dias' => [
             'El calendario del mes de cada trabajador, con los días que trabajó y sus novedades.',
             ['Días y horas trabajadas, comparados con su horario', 'Novedades: permiso, incapacidad, vacaciones, festivo o falta', 'Correcciones con su motivo, y queda quién las hizo', 'Exportar el mes'],
@@ -236,14 +232,18 @@
     {{-- -------------------------- Personal y Pagos (módulos dentro de Trabajadores) --}}
     @foreach($pestanasModulos as $clave => $p)
         <div role="tabpanel" id="panel-{{ $clave }}" aria-labelledby="pestana-{{ $clave }}" @if($pestana !== $clave) hidden @endif>
-            @php [$texto, $puntos] = $proximamente[$clave] ?? [Modulos::get($p['modulo'])['descripcion'], []]; @endphp
-            <div class="trabajadores-pronto">
-                <div class="aviso aviso-info">{{ $p['pronto'] ? 'Próximamente. ' : '' }}{{ $texto }}</div>
-                @if($puntos)
-                    <p class="trabajador-modulos-titulo">Lo que va a tener</p>
-                    <ul class="puntos">@foreach($puntos as $punto)<li>{{ $punto }}</li>@endforeach</ul>
-                @endif
-            </div>
+            @if($clave === 'llegadas' && $llegadas)
+                @include('negocio._llegadas')
+            @else
+                @php [$texto, $puntos] = $proximamente[$clave] ?? [Modulos::get($p['modulo'])['descripcion'], []]; @endphp
+                <div class="trabajadores-pronto">
+                    <div class="aviso aviso-info">{{ $p['pronto'] ? 'Próximamente. ' : '' }}{{ $texto }}</div>
+                    @if($puntos)
+                        <p class="trabajador-modulos-titulo">Lo que va a tener</p>
+                        <ul class="puntos">@foreach($puntos as $punto)<li>{{ $punto }}</li>@endforeach</ul>
+                    @endif
+                </div>
+            @endif
         </div>
     @endforeach
 </section>
@@ -346,8 +346,20 @@
                 <div class="pedido-columnas trabajador-columnas">
                     @isset($pestanasModulos['llegadas'])
                         <section class="pedido-caja">
-                            <h3>Llegadas @if($pestanasModulos['llegadas']['pronto'])<span class="pestana-pronto">pronto</span>@endif</h3>
-                            <p class="apagado">Aquí saldrán sus llegadas y los días que trabajó en el mes.</p>
+                            <h3>Llegada de hoy</h3>
+                            @php $suya = $llegadasHoy->get($m->id); $tardeHoy = $suya?->minutosTarde(); @endphp
+                            @if($suya)
+                                <p>
+                                    Llegó a las <strong>{{ Horario::hora($suya->entrada_at->format('H:i')) }}</strong>
+                                    @if($tardeHoy > 0)<span class="chip">{{ $tardeHoy }} min tarde</span>@elseif($tardeHoy === 0)<span class="chip chip-exito">A tiempo</span>@endif
+                                </p>
+                                <p class="apagado">{{ $suya->salida_at ? 'Salió a las '.Horario::hora($suya->salida_at->format('H:i')).'.' : 'Todavía no marca la salida.' }}</p>
+                            @elseif(Horario::trabaja($h, $hoy) || $h === null)
+                                <p class="apagado">Todavía no marca su llegada{{ ($e = Horario::leer($m->pivot->horario)[$diaHoy]['entrada'] ?? null) ? ' (entra a las '.Horario::hora($e).')' : '' }}.</p>
+                            @else
+                                <p class="apagado">Hoy descansa.</p>
+                            @endif
+                            <a class="enlace" href="{{ route('negocio.equipo', ['pestana' => 'llegadas']) }}">Ver las llegadas del día</a>
                         </section>
                     @endisset
                     @isset($pestanasModulos['pagos'])

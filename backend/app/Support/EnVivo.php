@@ -337,6 +337,9 @@ class EnVivo
             Api\ProduccionController::class.'@guardar' => null,
             Api\ProduccionController::class.'@cancelar' => null,
             Api\TareaController::class.'@estado' => ['despues' => fn (Request $r) => self::tareas($negocioRuta($r), [$yo($r)])],
+            // Mi llegada: solo la ve quien marca; el tablero de la web se lee al abrir la pestaña.
+            Api\LlegadaController::class.'@llegada' => null,
+            Api\LlegadaController::class.'@salida' => null,
             Web\PanelNegocioController::class.'@guardarSede' => null,
             // Materiales y herramientas todavía no se muestran en la app ni en otras pestañas.
             Web\InventarioController::class.'@guardar' => null,
