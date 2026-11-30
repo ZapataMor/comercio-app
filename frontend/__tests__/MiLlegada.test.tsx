@@ -52,7 +52,7 @@ test('antes de llegar: su hora, su sede y el botón grande', async () => {
 test('muy temprano el botón espera y dice desde qué hora puede marcar', async () => {
   (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ marca_desde: '7:00 a. m.' }));
   await montar();
-  expect(textos()).toEqual(expect.arrayContaining(['Hoy entras a las 7:30 a. m.', 'Podrás marcar desde las 7:00 a. m.']));
+  expect(textos().map(t => t.replace(/\u00a0/g, ' '))).toEqual(expect.arrayContaining(['Hoy entras a las 7:30 a. m.', 'Podrás marcar tu llegada desde las 7:00 a. m.']));
   expect(textos()).not.toContain('Marcar llegada');
 });
 

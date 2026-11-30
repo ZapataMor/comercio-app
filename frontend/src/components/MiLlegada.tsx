@@ -171,7 +171,8 @@ export default function MiLlegada({ token, negocioId }: Props) {
             // Muy temprano: el botón espera (la tarjeta se revisa cada minuto y se enciende sola).
             <View style={styles.botonEspera} accessibilityRole="text">
               <Icon name="reloj" size={20} color={c.muted} />
-              <Text style={styles.botonEsperaTxt}>Podrás marcar desde las {hoy.marca_desde}</Text>
+              {/* «desde las 7:00 a. m.» va junto: si no cabe, pasa entero a la segunda línea. */}
+              <Text style={styles.botonEsperaTxt}>Podrás marcar tu llegada {`desde las ${hoy.marca_desde}`.replace(/ /g, '\u00a0')}</Text>
             </View>
           ) : (
             <PressableScale
@@ -278,9 +279,10 @@ const useStyles = makeStyles((c, shadow) => ({
   botonOcupado: { opacity: 0.8 },
   botonEspera: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10,
-    backgroundColor: c.bg, borderRadius: radius.md, paddingVertical: 18, marginTop: 2,
+    backgroundColor: c.bg, borderRadius: radius.md, paddingVertical: 16, paddingHorizontal: 16, marginTop: 2,
   },
-  botonEsperaTxt: { fontFamily: font.semibold, fontSize: 15, color: c.muted },
+  // Puede partirse en dos líneas en teléfonos angostos.
+  botonEsperaTxt: { flexShrink: 1, textAlign: 'center', fontFamily: font.semibold, fontSize: 15, lineHeight: 21, color: c.muted },
   botonGrandeTxt: { fontFamily: font.bold, fontSize: 17, color: c.onBrand },
   botonSuave: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center' },
   botonSuaveTxt: { fontFamily: font.semibold, fontSize: 15, color: c.textStrong },
