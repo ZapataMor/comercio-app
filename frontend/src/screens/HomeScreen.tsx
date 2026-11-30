@@ -388,7 +388,10 @@ export default function HomeScreen({ navigation, route }: Props) {
             { icono: 'caja', titulo: 'Mis productos', abrir: () => navigation.navigate('MisProductos') },
             { icono: 'calendario', titulo: 'Mis servicios', abrir: () => navigation.navigate('MisServicios') },
           ] satisfies Acceso[] : []),
-          { icono: 'lista', titulo: 'Pedidos y ventas', abrir: () => navigation.navigate('PedidosNegocio') },
+          // Pedidos y ventas del día: con el permiso de pedidos o de abrir y cerrar (como en la web).
+          ...(tienePermiso(negocio, 'gestionar_pedidos') || tienePermiso(negocio, 'cambiar_estado')
+            ? [{ icono: 'lista', titulo: 'Pedidos y ventas', abrir: () => navigation.navigate('PedidosNegocio') }] satisfies Acceso[]
+            : []),
           // Vitrina Gestión: quien está en la fábrica registra lo que hizo.
           ...(negocio.puede_producir ? [{ icono: 'herramientas', titulo: 'Producción', abrir: () => navigation.navigate('Produccion') }] satisfies Acceso[] : []),
           // Equipo (con los permisos de cada uno) y cuentas: solo el dueño y los administradores.

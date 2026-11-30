@@ -142,6 +142,8 @@ test('el mes se descarga en Excel con resumen, detalle y novedades', function ()
 });
 
 test('sin permiso para ver los días trabajados no se descarga', function () {
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     $this->get('/login')->assertOk();
     AccesosWeb::aprobar(AccesoWeb::latest('id')->first()->codigo, $this->trabajador);
     $this->getJson('/login/estado')->assertJsonPath('estado', 'listo');

@@ -69,20 +69,50 @@ final class Gestion
     }
 
     /**
-     * ¿La persona puede abrir este módulo en la web? El núcleo lo ven todos los
-     * miembros (lo que pueden hacer adentro lo limitan los permisos de Vitrina);
-     * un módulo opcional se ve con al menos uno de sus permisos.
+     * ¿La persona puede abrir este módulo en la web? El dueño y el administrador,
+     * todo. El núcleo lo ve quien entra a la web (lo que hace adentro lo limitan
+     * los permisos de Vitrina), salvo Pedidos; un módulo opcional se ve con al
+     * menos uno de sus permisos.
      */
     public static function puedeVerModulo(User $user, Negocio $negocio, string $modulo): bool
     {
         if (! self::tieneModulo($negocio, $modulo)) {
             return false;
         }
-        if (Modulos::esNucleo($modulo) || self::administra($user, $negocio)) {
+        if (self::administra($user, $negocio)) {
             return true;
+        }
+        if (Modulos::esNucleo($modulo)) {
+            return self::puedeVerNucleo($user, $negocio, $modulo);
         }
 
         return (bool) array_intersect(array_keys(Modulos::get($modulo)['permisos']), self::permisosDe($user, $negocio));
+    }
+
+    /**
+     * Páginas del núcleo para quien no administra. Catálogo, Mi tienda, Agenda y
+     * Reseñas se ven en modo lectura (es lo que el cliente ya ve en Vitrina);
+     * Trabajadores, sin los permisos ni los códigos de los demás. Pedidos sí pide
+     * el permiso: sin él la página no abre, así que tampoco sale en el menú.
+     */
+    private static function puedeVerNucleo(User $user, Negocio $negocio, string $modulo): bool
+    {
+        return match ($modulo) {
+            'pedidos' => $negocio->puede($user, 'gestionar_pedidos') || $negocio->puede($user, 'cambiar_estado'),
+            default => true,
+        };
+    }
+
+    /**
+     * ¿Entra al panel web de este negocio? El dueño y el administrador, o un
+     * trabajador al que se le dio algún permiso (de Vitrina o de los módulos).
+     * Sin ninguno, lo suyo (llegada, tareas) está en la app.
+     */
+    public static function entraALaWeb(User $user, Negocio $negocio): bool
+    {
+        return self::administra($user, $negocio)
+            || in_array(true, $negocio->permisosPara($user), true)
+            || self::permisosDe($user, $negocio) !== [];
     }
 
     /**
@@ -124,10 +154,11 @@ final class Gestion
         return $pestanas;
     }
 
-    /** Negocios con panel web donde la persona es miembro activo. */
+    /** Negocios con panel web donde la persona es miembro activo y tiene con qué entrar (entraALaWeb). */
     public static function negociosConWeb(User $user): Collection
     {
-        return $user->negociosActivos()->where('negocios.gestion_activa', true)->orderBy('negocios.nombre')->get();
+        return $user->negociosActivos()->where('negocios.gestion_activa', true)->orderBy('negocios.nombre')->get()
+            ->filter(fn (Negocio $negocio) => self::entraALaWeb($user, $negocio))->values();
     }
 
     // ------------------------------------------------- Super administrador

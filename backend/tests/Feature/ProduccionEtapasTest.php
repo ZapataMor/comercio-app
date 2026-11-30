@@ -235,6 +235,8 @@ test('etapa 2: también se suma a un producto que ya está o queda como encargo'
 
 test('permisos: ver con inventario.ver, producir con produccion.gestionar y publicar con el catálogo', function () {
     $p = Etapas::crear($this->negocio, $this->reja, null, 1, $this->dueno);
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     entrarAMateriales($this, $this->trabajador);
     $this->get('/negocio/inventario/produccion')->assertForbidden();
 

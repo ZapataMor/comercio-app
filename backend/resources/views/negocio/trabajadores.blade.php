@@ -47,7 +47,7 @@
     <div>
         <span class="panel-ceja">Núcleo</span>
         <h1>Trabajadores</h1>
-        <p>Las personas del negocio. Se asocian con el código que cada una tiene en su app; toca a alguien para ver su sede, sus días, sus permisos y sus tareas{{ $administra ? ', o para cambiarlos' : '' }}.</p>
+        <p>Las personas del negocio. {{ $administra ? 'Se asocian con el código que cada una tiene en su app; toca a alguien para ver su sede, sus días, sus permisos y sus tareas, o para cambiarlos.' : 'Toca a alguien para ver su sede, sus días y sus tareas.' }}</p>
     </div>
     <div class="encabezado-acciones">
         @if($administra)
@@ -272,7 +272,8 @@
                 <span class="panel-inicial" aria-hidden="true">{{ $inicial($m->name) }}</span>
                 <div>
                     <p class="trabajador-ficha-cargo">{{ $m->pivot->cargo ?: 'Sin cargo' }}</p>
-                    <p class="apagado">Código <strong class="trabajador-codigo">#{{ $m->codigo_publico }}</strong>@if($m->pivot->created_at) · en el negocio desde el {{ $m->pivot->created_at->format('d/m/Y') }}@endif</p>
+                    {{-- El código (para asociar) y los permisos de cada uno son cosa de quien administra. --}}
+                    <p class="apagado">@if($administra)Código <strong class="trabajador-codigo">#{{ $m->codigo_publico }}</strong>@endif @if($m->pivot->created_at){{ $administra ? '·' : '' }} En el negocio desde el {{ $m->pivot->created_at->format('d/m/Y') }}@endif</p>
                     @if($m->telefono)<p><a class="enlace" href="tel:{{ $m->telefono }}">{{ $m->telefono }}</a></p>@endif
                 </div>
             </div>
@@ -292,6 +293,7 @@
                     <p class="trabajador-sede-linea">📍 {{ $variasSedes ? ($sede?->nombre ?? 'Todas las sedes') : ($sedes->first()?->nombre ?? 'Sede principal') }}</p>
                 </section>
 
+                @if($administra)
                 <section class="pedido-caja">
                     <h3>Permisos</h3>
                     @if($todosLosPermisos)
@@ -318,6 +320,7 @@
                         @endif
                     @endif
                 </section>
+                @endif
             </div>
 
             <section class="pedido-caja">

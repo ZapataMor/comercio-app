@@ -117,8 +117,8 @@ test('el trabajador no ve el equipo ni la vista del dueño', async () => {
   mockContexto.negocios = [trabajo];
   await montar([trabajo]);
 
-  expect(textos()).toEqual(expect.arrayContaining(['Mis negocios', 'Pedidos y ventas', 'Pedir en Vitrina']));
-  for (const oculto of ['Mi negocio', 'Equipo', 'Cuentas de pago', 'Mis productos']) {
+  expect(textos()).toEqual(expect.arrayContaining(['Mis negocios', 'Pedir en Vitrina']));
+  for (const oculto of ['Mi negocio', 'Equipo', 'Cuentas de pago', 'Mis productos', 'Pedidos y ventas']) {
     expect(textos()).not.toContain(oculto);
   }
 });

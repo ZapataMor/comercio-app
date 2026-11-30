@@ -30,8 +30,9 @@ class TrabajadorController extends Controller
      */
     public function resolverCodigo(Request $request, Negocio $negocio): JsonResponse
     {
-        if (! $negocio->esMiembroActivo($request->user())) {
-            return $this->sinAcceso();
+        // Es el paso antes de invitar: solo quien puede invitar.
+        if (! $negocio->administra($request->user())) {
+            return $this->sinAcceso('Solo el propietario o un administrador pueden invitar trabajadores.');
         }
 
         $data = $request->validate(['codigo' => ['required', 'string', 'max:12']] + $this->reglasPermisos());

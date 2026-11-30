@@ -407,11 +407,13 @@ class PanelNegocioController extends Controller
     public function sedes(Request $request): View
     {
         $negocio = $this->negocio($request);
+        $puedeEditar = Gestion::puede($request->user(), $negocio, 'sedes.gestionar') || $negocio->administra($request->user());
+        abort_unless($puedeEditar || Gestion::puedeVerModulo($request->user(), $negocio, 'sedes'), 403, 'No tienes permiso para ver las sedes.');
 
         return view('negocio.sedes', [
             'sedes' => $negocio->sedes()->orderByDesc('activa')->orderByDesc('principal')->orderBy('nombre')->get(),
             'variasSedes' => Gestion::tieneModulo($negocio, 'sedes'),
-            'puedeEditar' => Gestion::puede($request->user(), $negocio, 'sedes.gestionar') || $negocio->administra($request->user()),
+            'puedeEditar' => $puedeEditar,
             'editar' => $request->query('editar') ? $negocio->sedes()->find($request->query('editar')) : null,
         ]);
     }

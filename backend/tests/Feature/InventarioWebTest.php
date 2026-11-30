@@ -133,6 +133,8 @@ test('editar no cambia la existencia y se pueden quitar características', funct
 
 test('el trabajador ve el inventario con «ver» y solo lo cambia con «editar»', function () {
     $a = articuloDePrueba($this->negocio);
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     entrarAlPanelInventario($this, $this->trabajador);
     $this->get('/negocio/inventario')->assertForbidden();
 

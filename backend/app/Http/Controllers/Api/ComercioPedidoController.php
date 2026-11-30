@@ -132,7 +132,8 @@ class ComercioPedidoController extends Controller
      */
     public function resumen(Request $request, Negocio $negocio): JsonResponse
     {
-        if (! $negocio->esMiembroActivo($request->user())) {
+        // Las ventas del día, con el mismo permiso que los pedidos en la web.
+        if (! $negocio->puede($request->user(), 'gestionar_pedidos') && ! $negocio->puede($request->user(), 'cambiar_estado')) {
             return $this->sinAcceso();
         }
 

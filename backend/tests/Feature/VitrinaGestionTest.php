@@ -215,12 +215,16 @@ test('el super administrador con contraseña no pierde su sesión al visitar el 
 test('el menú y los módulos dependen de lo encendido y de los permisos', function () {
     Gestion::activar($this->negocio);
     Gestion::definirModulos($this->negocio, ['caja', 'personal']);
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['modificar_inventario' => true]);
     entrarAlPanel($this, $this->trabajador);
 
     $this->get('/negocio')->assertOk()->assertSee('/negocio/catalogo')->assertDontSee('/negocio/modulos/caja');
     $this->get('/negocio/modulos/caja')->assertForbidden();
     $this->get('/negocio/modulos/facturacion')->assertForbidden();
+    // Sin permiso de pedidos la página no abre y tampoco sale en el menú.
     $this->get('/negocio/pedidos')->assertForbidden();
+    expect(Gestion::menu($this->trabajador, $this->negocio)['nucleo'])->not->toHaveKey('pedidos')
+        ->and(Gestion::menu($this->dueno, $this->negocio)['nucleo'])->toHaveKey('pedidos');
     $this->put('/negocio/trabajadores/'.$this->trabajador->id, ['modulos' => ['caja.vender']])->assertForbidden();
 
     Gestion::guardarPermisos($this->negocio, $this->trabajador, ['caja.vender']);
@@ -269,6 +273,8 @@ test('Personal y Pagos al personal salen como pestañas de Trabajadores y no en 
 test('las pestañas de Personal y Pagos dependen de los permisos del trabajador', function () {
     Gestion::activar($this->negocio);
     Gestion::definirModulos($this->negocio, ['nomina']);
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     entrarAlPanel($this, $this->trabajador);
 
     $this->get('/negocio/trabajadores')->assertOk()->assertDontSee('pestana-llegadas')->assertDontSee('pestana-pagos');
@@ -357,6 +363,8 @@ test('sin permiso de catálogo solo se ven los productos, sin editarlos', functi
     $p = $this->negocio->productos()->create(['nombre' => 'Bomper', 'precio' => 1000]);
     $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro']);
     $ajeno = $otro->productos()->create(['nombre' => 'Ajeno', 'precio' => 1000]);
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     entrarAlPanel($this, $this->trabajador);
 
     $this->get('/negocio/catalogo')->assertOk()->assertSee('Bomper')->assertDontSee('Añadir producto')->assertDontSee('Añadir servicio')->assertDontSee('data-editar', false);
@@ -406,7 +414,8 @@ test('las sedes: una sola sin el módulo, varias con él y siempre una principal
 test('quien es de dos negocios con panel elige con cuál trabajar', function () {
     Gestion::activar($this->negocio);
     $otro = User::factory()->create()->negocio()->create(['nombre' => 'Segundo']);
-    $otro->miembros()->attach($this->dueno->id, ['rol' => 'trabajador', 'activo' => true, ...array_fill_keys(Negocio::PERMISOS, false)]);
+    // En el segundo es trabajador con un permiso (sin ninguno, ese no le saldría en la web).
+    $otro->miembros()->attach($this->dueno->id, ['rol' => 'trabajador', 'activo' => true, ...array_fill_keys(Negocio::PERMISOS, false), 'gestionar_pedidos' => true]);
     Gestion::activar($otro);
     entrarAlPanel($this, $this->dueno);
 
@@ -562,6 +571,8 @@ test('Mi tienda muestra la portada con el nombre y el dueño edita la informaci�
 test('quien no administra ve Mi tienda sin editar ni ver las cuentas', function () {
     Gestion::activar($this->negocio);
     $this->negocio->cuentasPago()->create(['tipo' => 'nequi', 'numero' => '3001112233', 'titular' => 'Ismael', 'orden' => 1]);
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     entrarAlPanel($this, $this->trabajador);
 
     $this->get('/negocio/tienda')->assertOk()->assertSee('Latonería')
@@ -631,6 +642,8 @@ test('el switch de cada tarjeta marca disponible o agotado y avisa a la app', fu
 test('quien no puede cambiar el catálogo no ve el switch ni lo usa', function () {
     Gestion::activar($this->negocio);
     $p = $this->negocio->productos()->create(['nombre' => 'Rejilla', 'precio' => 50000]);
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     entrarAlPanel($this, $this->trabajador);
 
     $this->get('/negocio/catalogo')->assertOk()->assertSee('Rejilla')->assertDontSee('role="switch"', false);
@@ -848,9 +861,13 @@ test('un trabajador ve Trabajadores sin editar y solo marca sus propias tareas',
     Gestion::activar($this->negocio);
     $suya = $this->negocio->tareas()->create(['user_id' => $this->trabajador->id, 'titulo' => 'Ordenar la bodega']);
     $ajena = $this->negocio->tareas()->create(['user_id' => $this->dueno->id, 'titulo' => 'Pagar el arriendo']);
+    // Para entrar a la web necesita algún permiso; este no toca lo que se prueba.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
     entrarAlPanel($this, $this->trabajador);
 
-    $this->get('/negocio/trabajadores?pestana=tareas')->assertOk()->assertSee('Ordenar la bodega')->assertDontSee('+ Asociar trabajador')->assertDontSee('+ Asignar tarea');
+    $this->get('/negocio/trabajadores?pestana=tareas')->assertOk()->assertSee('Ordenar la bodega')->assertDontSee('+ Asociar trabajador')->assertDontSee('+ Asignar tarea')
+        // Los códigos y los permisos de cada uno solo los ve quien administra.
+        ->assertDontSee('#'.$this->dueno->codigo_publico)->assertDontSee('<h3>Permisos</h3>', false);
     $this->put('/negocio/trabajadores/'.$this->trabajador->id, ['cargo' => 'Jefe'])->assertForbidden();
     $this->post('/negocio/trabajadores/invitar', ['codigo' => 'UABC23'])->assertForbidden();
     $this->post('/negocio/trabajadores/tareas', ['user_id' => $this->trabajador->id, 'titulo' => 'Algo'])->assertForbidden();
@@ -946,4 +963,20 @@ test('el comando de trabajadores de prueba llena cada negocio sin contar al due�
 
     $this->artisan('vitrina:trabajadores-de-prueba', ['--quitar' => true])->assertSuccessful();
     expect($this->negocio->miembrosActivos()->where('telefono', 'like', '320%')->count())->toBe(0);
+});
+
+test('un trabajador sin ningún permiso no entra al panel web; con uno, sí', function () {
+    Gestion::activar($this->negocio);
+    $this->get('/login')->assertOk();
+    $codigo = AccesoWeb::latest('id')->first()->codigo;
+    expect(fn () => AccesosWeb::aprobar($codigo, $this->trabajador))
+        ->toThrow(Illuminate\Validation\ValidationException::class, 'Todavía no tienes permisos para el panel web de tu negocio. Pídeselos al dueño.');
+    expect(Gestion::negociosConWeb($this->trabajador))->toBeEmpty();
+
+    // Un permiso de los módulos también le abre la web.
+    Gestion::definirModulos($this->negocio, ['personal']);
+    Gestion::guardarPermisos($this->negocio, $this->trabajador, ['personal.llegadas']);
+    expect(Gestion::negociosConWeb($this->trabajador))->toHaveCount(1);
+    entrarAlPanel($this, $this->trabajador);
+    $this->get('/negocio')->assertOk();
 });

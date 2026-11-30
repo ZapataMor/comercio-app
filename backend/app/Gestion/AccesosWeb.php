@@ -93,7 +93,11 @@ final class AccesosWeb
     {
         $acceso = self::pendiente($codigo);
         if (! self::puedeEntrar($user)) {
-            throw ValidationException::withMessages(['codigo' => 'Ninguno de tus negocios tiene el panel web activo. Pídeselo a Vitrina.']);
+            // Su negocio tiene la web, pero a él no le han dado ningún permiso.
+            $sinPermisos = $user->negociosActivos()->where('negocios.gestion_activa', true)->exists();
+            throw ValidationException::withMessages(['codigo' => $sinPermisos
+                ? 'Todavía no tienes permisos para el panel web de tu negocio. Pídeselos al dueño.'
+                : 'Ninguno de tus negocios tiene el panel web activo. Pídeselo a Vitrina.']);
         }
         $acceso->update(['estado' => 'aprobado', 'user_id' => $user->id, 'aprobado_at' => now()]);
 
