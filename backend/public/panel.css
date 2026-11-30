@@ -435,8 +435,13 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .semana-dia.si{background:var(--accent);color:#1F1B16}
 :root[data-mode="noche"] .semana-dia.si{color:#fff}
 .semana-dia.hoy{box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--strong)}
+/* Cada parte de la tarjeta ocupa una sola línea («…» si no cabe; el texto completo va en el title):
+   así días, sede y pie quedan a la misma altura en todas. */
+.trabajador-resumen,.trabajador-sede{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trabajador-resumen{width:100%;margin-top:2px;font-size:13px;color:var(--text)}
-.trabajador-pie{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.trabajador-pie{display:flex;align-items:center;flex-wrap:nowrap;gap:8px;margin-top:auto;padding-top:12px;border-top:1px solid var(--line)}
+.trabajador-pie .chip{flex-shrink:0}
+.trabajador-pie .chip:first-child{display:block;flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .trabajador-sede{font-size:12px;color:var(--muted)}
 .trabajador-tareas{margin-left:auto}
 .trabajadores-subtitulo{margin:28px 0 14px}

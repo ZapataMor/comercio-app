@@ -138,17 +138,18 @@
                                 @foreach(Horario::INICIALES as $d => $letra)
                                     <span @class(['semana-dia', 'si' => isset($h[$d]), 'hoy' => $d === $diaHoy]) title="{{ Horario::DIAS[$d] }}{{ isset($h[$d]) ? '' : ': descansa' }}" aria-hidden="true">{{ $letra }}</span>
                                 @endforeach
-                                <span class="trabajador-resumen">{{ Horario::resumen($h) }}</span>
+                                <span class="trabajador-resumen" title="{{ Horario::resumen($h) }}">{{ Horario::resumen($h) }}</span>
                             </span>
+                            {{-- La sede va en su propia línea (no en el pie): así el pie siempre ocupa una sola fila. --}}
+                            @if($variasSedes)<span class="trabajador-sede" title="{{ $sede?->nombre ?? 'Todas las sedes' }}">📍 {{ $sede?->nombre ?? 'Todas las sedes' }}</span>@endif
                             <span class="trabajador-pie">
                                 @if($h === null)
                                     <span class="chip">Sin días definidos</span>
                                 @elseif(Horario::trabaja($h, $hoy))
-                                    <span class="chip chip-exito">Hoy trabaja{{ $horasHoy ? ' · '.$horasHoy : '' }}</span>
+                                    <span class="chip chip-exito" title="Hoy trabaja{{ $horasHoy ? ' · '.$horasHoy : '' }}">Hoy trabaja{{ $horasHoy ? ' · '.$horasHoy : '' }}</span>
                                 @else
                                     <span class="chip">Hoy descansa</span>
                                 @endif
-                                @if($variasSedes)<span class="trabajador-sede">📍 {{ $sede?->nombre ?? 'Todas las sedes' }}</span>@endif
                                 @if($suyas->isNotEmpty())<span class="chip chip-acento trabajador-tareas">{{ $suyas->count() }} {{ $suyas->count() === 1 ? 'tarea' : 'tareas' }}</span>@endif
                             </span>
                         </button>
