@@ -355,13 +355,19 @@
                                     Llegó a las <strong>{{ Horario::hora($suya->entrada_at->format('H:i')) }}</strong>
                                     @if($tardeHoy > 0)<span class="chip">{{ $tardeHoy }} min tarde</span>@elseif($tardeHoy === 0)<span class="chip chip-exito">A tiempo</span>@endif
                                 </p>
-                                <p class="apagado">{{ $suya->salida_at ? 'Salió a las '.Horario::hora($suya->salida_at->format('H:i')).'.' : 'Todavía no marca la salida.' }}</p>
+                                <p class="apagado">{{ $suya->salida_at ? 'Salió a las '.Horario::hora($suya->salida_at->format('H:i')) : 'Todavía no marca la salida.' }}</p>
                             @elseif(Horario::trabaja($h, $hoy) || $h === null)
                                 <p class="apagado">Todavía no marca su llegada{{ ($e = Horario::leer($m->pivot->horario)[$diaHoy]['entrada'] ?? null) ? ' (entra a las '.Horario::hora($e).')' : '' }}.</p>
                             @else
                                 <p class="apagado">Hoy descansa.</p>
                             @endif
-                            <a class="enlace" href="{{ route('negocio.equipo', ['pestana' => 'llegadas']) }}">Ver las llegadas del día</a>
+                            <p class="llegada-ficha-acciones">
+                                <a class="enlace" href="{{ route('negocio.equipo', ['pestana' => 'llegadas']) }}">Ver las llegadas del día</a>
+                                @if($puedeCorregir)
+                                    <button type="button" class="enlace-boton" data-abrir="corregir-llegada"
+                                            data-corregir="{{ json_encode(['user_id' => $m->id, 'nombre' => trim($m->name.' '.$m->apellidos), 'fecha' => today()->toDateString(), 'entrada' => $suya?->entrada_at->format('H:i'), 'salida' => $suya?->salida_at?->format('H:i'), 'nuevo' => ! $suya]) }}">{{ $suya ? 'Corregir' : 'Agregar' }}</button>
+                                @endif
+                            </p>
                         </section>
                     @endisset
                     @isset($pestanasModulos['pagos'])
@@ -471,6 +477,48 @@
             <button type="button" class="modal-cerrar" data-cerrar aria-label="Cerrar">✕</button>
         </div>
         <div class="modal-edicion">@include('negocio._tarea_form', ['t' => null])</div>
+    </dialog>
+@endif
+
+@if($puedeCorregir)
+    {{-- Agregar o corregir una llegada. Lo llena panel-trabajadores.js con data-corregir. --}}
+    @php $usarOld = old('_formulario') === 'corregir-llegada'; $ov = fn ($campo) => $usarOld ? old($campo) : null; @endphp
+    <dialog class="modal modal-solo-edicion modal-mediano" id="corregir-llegada" aria-labelledby="corregir-llegada-titulo">
+        <div class="modal-cabeza">
+            <h2 id="corregir-llegada-titulo" data-corregir-titulo>Agregar una llegada</h2>
+            <button type="button" class="modal-cerrar" data-cerrar aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-edicion">
+            <form method="POST" class="formulario" action="{{ route('negocio.equipo.llegadas.corregir') }}" data-corregir-form>
+                @csrf
+                <input type="hidden" name="_formulario" value="corregir-llegada">
+                <label class="campo-panel ancho">Trabajador
+                    <select name="user_id" required>
+                        <option value="">Elige a quién</option>
+                        @foreach($todos as $p)<option value="{{ $p->id }}" @selected((string) $ov('user_id') === (string) $p->id)>{{ $p->name }} {{ $p->apellidos }}{{ $p->pivot->cargo ? ' · '.$p->pivot->cargo : '' }}</option>@endforeach
+                    </select>
+                </label>
+                <label class="campo-panel">Día
+                    <input type="date" name="fecha" required max="{{ today()->toDateString() }}" value="{{ $ov('fecha') ?? $diaLlegadas->toDateString() }}">
+                </label>
+                <span class="campo-panel" aria-hidden="true"></span>
+                <label class="campo-panel">Llegó a las
+                    <input type="time" name="entrada" required value="{{ $ov('entrada') }}">
+                </label>
+                {{-- La ayuda va debajo del campo: así «Llegó» y «Salió» quedan a la misma altura. --}}
+                <label class="campo-panel">Salió a las
+                    <input type="time" name="salida" value="{{ $ov('salida') }}">
+                    <span class="ayuda">Vacío si todavía no sale</span>
+                </label>
+                <label class="campo-panel ancho">Motivo <span class="ayuda">Queda en el historial con tu nombre</span>
+                    <input name="motivo" required maxlength="200" value="{{ $ov('motivo') }}" placeholder="Se le descargó el celular y no pudo marcar">
+                </label>
+                <div class="ancho botonera producto-form-acciones">
+                    <button class="boton boton-oscuro boton-chico">Guardar</button>
+                    <button type="button" class="enlace-boton" data-cerrar>Cancelar</button>
+                </div>
+            </form>
+        </div>
     </dialog>
 @endif
 @endsection

@@ -2411,7 +2411,27 @@ export type MiLlegada = {
   minutos_tarde: number | null;
   /** «mañana a las 7:30 a. m.» cuando hoy descansa. */
   vuelve: string | null;
+  /** Un día anterior (de esta semana) en el que no marcó la salida: se le pregunta a qué hora salió. */
+  olvido: SalidaOlvidada | null;
 };
+
+export type SalidaOlvidada = {
+  id: number;
+  /** «ayer» o «el viernes 27». */
+  dia: string;
+  /** Hora de llegada de ese día, como «7:24 a. m.». */
+  llegada: string;
+  /** La salida de su horario: «17:30» y «5:30 p. m.» (null si no tenía). */
+  salida_esperada: string | null;
+  salida_esperada_texto: string | null;
+  /** «07:24»: la salida tiene que ser después de esto. */
+  desde: string;
+};
+
+/** «Olvidé marcar la salida»: a qué hora salió ese día («17:30»). */
+export async function decirSalidaOlvidada(token: string, negocioId: number, llegadaId: number, hora: string): Promise<{ hoy: MiLlegada; message: string }> {
+  return authSend('POST', `/api/negocios/${negocioId}/mi-llegada/${llegadaId}/salida-olvidada`, token, { hora });
+}
 
 export async function getMiLlegada(token: string, negocioId: number): Promise<MiLlegada> {
   return (await authGet(`/api/negocios/${negocioId}/mi-llegada`, token)).hoy;

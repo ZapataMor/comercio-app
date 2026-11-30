@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Gestion\Horario;
 use App\Gestion\Llegadas;
 use App\Http\Controllers\Controller;
 use App\Models\Negocio;
@@ -28,6 +29,18 @@ class LlegadaController extends Controller
 
         return response()->json([
             'message' => $tarde ? "Llegaste {$tarde} min tarde. ¡Que te rinda el día!" : '¡Listo! Ya quedó tu llegada.',
+            'hoy' => Llegadas::hoyPara($negocio, $request->user()),
+        ]);
+    }
+
+    /** «Olvidé marcar la salida»: dice a qué hora salió un día anterior. */
+    public function salidaOlvidada(Request $request, Negocio $negocio, int $llegada): JsonResponse
+    {
+        $hora = $request->validate(['hora' => ['required', 'string']], ['hora.required' => 'Elige a qué hora saliste.'])['hora'];
+        $marcada = Llegadas::decirSalida($negocio, $request->user(), $llegada, $hora);
+
+        return response()->json([
+            'message' => 'Listo: saliste a las '.Horario::hora($marcada->salida_at->format('H:i')),
             'hoy' => Llegadas::hoyPara($negocio, $request->user()),
         ]);
     }

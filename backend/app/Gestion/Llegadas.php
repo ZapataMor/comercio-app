@@ -3,6 +3,7 @@
 namespace App\Gestion;
 
 use App\Models\Llegada;
+use App\Models\LlegadaCambio;
 use App\Models\Negocio;
 use App\Models\Sede;
 use App\Models\User;
@@ -70,7 +71,150 @@ final class Llegadas
             'salida' => $llegada?->salida_at ? Horario::hora($llegada->salida_at->format('H:i')) : null,
             'minutos_tarde' => $llegada?->minutosTarde(),
             'vuelve' => $descansa && ! $llegada ? self::proximoDia($horario, $ahora) : null,
+            'olvido' => self::datosOlvido(self::salidaOlvidada($negocio, $user, $ahora), $ahora),
         ];
+    }
+
+    /** Días hacia atrás en los que todavía se le pregunta por la salida que no marcó. */
+    public const DIAS_PARA_OLVIDO = 7;
+
+    /** La última llegada de días anteriores sin salida (si es de esta semana). */
+    public static function salidaOlvidada(Negocio $negocio, User $user, ?CarbonInterface $ahora = null): ?Llegada
+    {
+        $ahora ??= now();
+
+        return $negocio->llegadas()->where('user_id', $user->id)->whereNull('salida_at')
+            ->whereDate('fecha', '<', $ahora->toDateString())
+            ->whereDate('fecha', '>=', $ahora->copy()->subDays(self::DIAS_PARA_OLVIDO)->toDateString())
+            ->latest('fecha')->first();
+    }
+
+    /** Lo que muestra la app para preguntarle a qué hora salió. @return array<string, mixed>|null */
+    private static function datosOlvido(?Llegada $llegada, CarbonInterface $ahora): ?array
+    {
+        if (! $llegada) {
+            return null;
+        }
+        $dia = $llegada->fecha;
+
+        return [
+            'id' => $llegada->id,
+            'dia' => $dia->isSameDay($ahora->copy()->subDay()) ? 'ayer' : 'el '.mb_strtolower(Horario::DIAS[$dia->isoWeekday()]).' '.$dia->day,
+            'llegada' => Horario::hora($llegada->entrada_at->format('H:i')),
+            // «17:30» y «5:30 p. m.»: la salida de su horario, para ofrecerla primero.
+            'salida_esperada' => $llegada->salida_esperada,
+            'salida_esperada_texto' => Horario::hora($llegada->salida_esperada) ?: null,
+            // Desde qué hora puede decir que salió (después de llegar).
+            'desde' => $llegada->entrada_at->format('H:i'),
+        ];
+    }
+
+    /**
+     * «Olvidé marcar la salida»: el trabajador dice a qué hora salió un día
+     * anterior. Queda como puesta por él (el dueño lo ve) y en el historial.
+     */
+    public static function decirSalida(Negocio $negocio, User $user, int $llegadaId, string $hora, ?CarbonInterface $ahora = null): Llegada
+    {
+        $ahora ??= now();
+        abort_unless(self::miembro($negocio, $user) && Gestion::tieneModulo($negocio, 'personal'), 403, 'Este negocio no lleva las llegadas en Vitrina.');
+        $llegada = self::salidaOlvidada($negocio, $user, $ahora);
+        if (! $llegada || $llegada->id !== $llegadaId) {
+            throw ValidationException::withMessages(['hora' => 'Esa salida ya quedó o ya pasó mucho tiempo. Si hay que corregirla, díselo al dueño.']);
+        }
+        $salida = self::aHora($llegada->fecha, $hora, 'hora');
+        if ($salida->lte($llegada->entrada_at)) {
+            throw ValidationException::withMessages(['hora' => 'La salida debe ser después de tu llegada ('.Horario::hora($llegada->entrada_at->format('H:i')).').']);
+        }
+
+        $antes = $llegada->horas();
+        $llegada->update(['salida_at' => $salida, 'salida_origen' => 'trabajador']);
+        $llegada->cambios()->create(['user_id' => $user->id, 'tipo' => 'salida_olvidada', 'antes' => $antes, 'despues' => $llegada->horas()]);
+
+        return $llegada;
+    }
+
+    /**
+     * El dueño (o quien tenga «Corregir llegadas y salidas») agrega o corrige
+     * la llegada de un trabajador un día. El motivo es obligatorio y todo
+     * queda en el historial con quién lo hizo.
+     */
+    public static function corregir(Negocio $negocio, User $autor, int $trabajadorId, string $fecha, string $entrada, ?string $salida, string $motivo, ?CarbonInterface $ahora = null): Llegada
+    {
+        $ahora ??= now();
+        abort_unless(Gestion::tieneModulo($negocio, 'personal') && Gestion::puede($autor, $negocio, 'personal.corregir'), 403, 'No tienes permiso para corregir llegadas.');
+        $trabajador = self::trabajadores($negocio)->whereKey($trabajadorId)->first();
+        if (! $trabajador) {
+            throw ValidationException::withMessages(['user_id' => 'Esa persona no trabaja en el negocio.']);
+        }
+        if (! preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $fecha) || ! ($dia = Carbon::createFromFormat('Y-m-d', $fecha)?->startOfDay()) || $dia->format('Y-m-d') !== $fecha) {
+            throw ValidationException::withMessages(['fecha' => 'Elige un día válido.']);
+        }
+        if ($dia->gt($ahora->copy()->startOfDay())) {
+            throw ValidationException::withMessages(['fecha' => 'No se puede marcar un día que todavía no llega.']);
+        }
+        $desde = self::aHora($dia, $entrada, 'entrada');
+        $hasta = $salida !== null && $salida !== '' ? self::aHora($dia, $salida, 'salida') : null;
+        if ($desde->gt($ahora)) {
+            throw ValidationException::withMessages(['entrada' => 'La llegada no puede ser más tarde que ahora.']);
+        }
+        if ($hasta && $hasta->lte($desde)) {
+            throw ValidationException::withMessages(['salida' => 'La salida debe ser después de la llegada.']);
+        }
+        if ($hasta && $hasta->gt($ahora)) {
+            throw ValidationException::withMessages(['salida' => 'La salida no puede ser más tarde que ahora.']);
+        }
+        $motivo = trim($motivo);
+        if ($motivo === '') {
+            throw ValidationException::withMessages(['motivo' => 'Escribe el motivo: queda en el historial.']);
+        }
+
+        $llegada = $negocio->llegadas()->where('user_id', $trabajador->id)->whereDate('fecha', $dia->toDateString())->first();
+        $antes = $llegada?->horas();
+        if ($llegada) {
+            $llegada->fill(['entrada_at' => $desde, 'salida_at' => $hasta]);
+            if ($llegada->isDirty('entrada_at')) {
+                $llegada->origen = 'negocio';
+            }
+            if ($llegada->isDirty('salida_at')) {
+                $llegada->salida_origen = $hasta ? 'negocio' : null;
+            }
+            if (! $llegada->isDirty()) {
+                throw ValidationException::withMessages(['entrada' => 'No cambiaste nada.']);
+            }
+            $llegada->save();
+        } else {
+            $turno = Horario::leer($trabajador->pivot->horario)[$dia->isoWeekday()] ?? null;
+            $llegada = $negocio->llegadas()->create([
+                'user_id' => $trabajador->id,
+                'sede_id' => $trabajador->pivot->sede_id,
+                'fecha' => $dia->toDateString(),
+                'entrada_at' => $desde,
+                'salida_at' => $hasta,
+                'salida_origen' => $hasta ? 'negocio' : null,
+                'entrada_esperada' => $turno['entrada'] ?? null,
+                'salida_esperada' => $turno['salida'] ?? null,
+                'origen' => 'negocio',
+            ]);
+        }
+        $llegada->cambios()->create([
+            'user_id' => $autor->id,
+            'tipo' => $antes ? 'corregida' : 'agregada',
+            'antes' => $antes,
+            'despues' => $llegada->horas(),
+            'motivo' => mb_substr($motivo, 0, 200),
+        ]);
+
+        return $llegada;
+    }
+
+    /** «17:30» de ese día; error en $campo si no es una hora. */
+    private static function aHora(CarbonInterface $dia, string $hora, string $campo): Carbon
+    {
+        if (! preg_match('/\A([01]\d|2[0-3]):([0-5]\d)\z/', $hora)) {
+            throw ValidationException::withMessages([$campo => 'Escribe la hora completa (por ejemplo 5:30 p. m.).']);
+        }
+
+        return Carbon::parse($dia->toDateString().' '.$hora);
     }
 
     public static function marcarLlegada(Negocio $negocio, User $user, ?CarbonInterface $ahora = null): Llegada
@@ -80,7 +224,7 @@ final class Llegadas
         abort_unless($miembro && Gestion::tieneModulo($negocio, 'personal'), 403, 'Este negocio no lleva las llegadas en Vitrina.');
         $ya = $negocio->llegadas()->where('user_id', $user->id)->whereDate('fecha', $ahora->toDateString())->first();
         if ($ya) {
-            throw ValidationException::withMessages(['llegada' => 'Ya marcaste tu llegada hoy a las '.Horario::hora($ya->entrada_at->format('H:i')).'.']);
+            throw ValidationException::withMessages(['llegada' => 'Ya marcaste tu llegada hoy a las '.Horario::hora($ya->entrada_at->format('H:i'))]);
         }
         $hoy = Horario::leer($miembro->pivot->horario)[$ahora->isoWeekday()] ?? null;
 
@@ -104,9 +248,9 @@ final class Llegadas
             throw ValidationException::withMessages(['salida' => 'Primero marca tu llegada.']);
         }
         if ($llegada->salida_at) {
-            throw ValidationException::withMessages(['salida' => 'Ya marcaste tu salida a las '.Horario::hora($llegada->salida_at->format('H:i')).'.']);
+            throw ValidationException::withMessages(['salida' => 'Ya marcaste tu salida a las '.Horario::hora($llegada->salida_at->format('H:i'))]);
         }
-        $llegada->update(['salida_at' => $ahora]);
+        $llegada->update(['salida_at' => $ahora, 'salida_origen' => 'app']);
 
         return $llegada;
     }
@@ -125,7 +269,7 @@ final class Llegadas
         // si no, todos saldrían como «no vinieron».
         $primera = $negocio->llegadas()->min('fecha');
         $sinRegistro = ! $esHoy && (! $primera || $dia->lt(Carbon::parse($primera)->startOfDay()));
-        $llegadas = $negocio->llegadas()->whereDate('fecha', $dia->toDateString())->get()->keyBy('user_id');
+        $llegadas = $negocio->llegadas()->whereDate('fecha', $dia->toDateString())->with('cambios.autor')->get()->keyBy('user_id');
         $sedes = $negocio->sedes()->pluck('nombre', 'id');
 
         $filas = self::trabajadores($negocio)->orderBy('name')->get()
@@ -161,6 +305,21 @@ final class Llegadas
                     'minutos_tarde' => $tarde,
                     'sin_horario' => $horario === null,
                     'en_descanso' => $horario !== null && ! $turno,
+                    // Ya pasó el día y no marcó la salida.
+                    'sin_salida' => $llegada !== null && ! $llegada->salida_at && ! $esHoy,
+                    'salida_la_puso' => $llegada?->salida_origen === 'trabajador' ? 'trabajador' : null,
+                    // La última corrección del dueño (no la del trabajador): «Ismael: se le olvidó».
+                    'correccion' => ($c = $llegada?->cambios->firstWhere('tipo', '!=', 'salida_olvidada'))
+                        ? ($c->autor?->name ?? 'Alguien').' '.mb_strtolower(LlegadaCambio::TIPOS[$c->tipo] ?? 'La cambió').' el '.$c->created_at->format('d/m g:i a').($c->motivo ? ': '.$c->motivo : '')
+                        : null,
+                    // Para abrir el formulario de corrección ya lleno.
+                    'formulario' => [
+                        'user_id' => $m->id,
+                        'fecha' => $dia->toDateString(),
+                        'entrada' => $llegada?->entrada_at->format('H:i') ?? $entrada,
+                        'salida' => $llegada?->salida_at?->format('H:i') ?? ($llegada ? ($turno['salida'] ?? null) : null),
+                        'nuevo' => $llegada === null,
+                    ],
                 ];
             });
 

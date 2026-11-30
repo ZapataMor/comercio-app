@@ -255,6 +255,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         Route::get('/mi-llegada', [LlegadaController::class, 'hoy']);
         Route::post('/mi-llegada', [LlegadaController::class, 'llegada'])->middleware('throttle:20,1');
         Route::post('/mi-llegada/salida', [LlegadaController::class, 'salida'])->middleware('throttle:20,1');
+        Route::post('/mi-llegada/{llegada}/salida-olvidada', [LlegadaController::class, 'salidaOlvidada'])->whereNumber('llegada')->middleware('throttle:20,1');
 
         // Producción: registrar desde el teléfono que se hizo algo (se descuentan los materiales).
         Route::get('/produccion', [ProduccionController::class, 'index']);

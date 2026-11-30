@@ -166,7 +166,7 @@ final class Modulos
                 'grupo' => 'personal', 'nombre' => 'Personal',
                 'descripcion' => 'Llegadas y días trabajados de cada trabajador, como pestañas de Trabajadores.',
                 'depende_de' => [],
-                'permisos' => ['personal.llegadas' => 'Ver llegadas y días trabajados'],
+                'permisos' => ['personal.llegadas' => 'Ver llegadas y días trabajados', 'personal.corregir' => 'Corregir llegadas y salidas'],
                 'secciones' => ['Llegadas', 'Días trabajados', 'Pantalla de la sede'],
                 'en_app' => ['Marcar llegada'],
                 'estado' => 'en_construccion',

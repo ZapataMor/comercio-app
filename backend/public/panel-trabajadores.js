@@ -95,6 +95,27 @@
             return;
         }
 
+        // «Agregar» o «Corregir» una llegada: llena el formulario con el trabajador, el día y las horas.
+        const corregir = e.target.closest('[data-corregir]');
+        if (corregir) {
+            const form = document.querySelector('[data-corregir-form]');
+            if (form) {
+                let datos = {};
+                try { datos = JSON.parse(corregir.dataset.corregir); } catch { /* sin datos: formulario vacío */ }
+                form.reset();
+                form.querySelectorAll('.campo-error').forEach((el) => el.remove());
+                if (datos.user_id) form.elements.user_id.value = String(datos.user_id);
+                if (datos.fecha) form.elements.fecha.value = datos.fecha;
+                form.elements.entrada.value = datos.entrada || '';
+                form.elements.salida.value = datos.salida || '';
+                form.elements.motivo.value = '';
+                const titulo = document.querySelector('[data-corregir-titulo]');
+                if (titulo) {
+                    titulo.textContent = (datos.nuevo === false ? 'Corregir la llegada' : 'Agregar una llegada') + (datos.nombre ? ' de ' + datos.nombre : '');
+                }
+            }
+        }
+
         // «+ Asignarle una tarea» desde el modal de un trabajador: lo deja elegido.
         const para = e.target.closest('[data-para]');
         if (para) {

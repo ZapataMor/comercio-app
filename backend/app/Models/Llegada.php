@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Gestion\Llegadas;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * La llegada (y la salida) de un trabajador un día. Las reglas están en
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class Llegada extends Model
 {
-    protected $fillable = ['user_id', 'sede_id', 'fecha', 'entrada_at', 'salida_at', 'entrada_esperada', 'salida_esperada', 'origen'];
+    protected $fillable = ['user_id', 'sede_id', 'fecha', 'entrada_at', 'salida_at', 'salida_origen', 'entrada_esperada', 'salida_esperada', 'origen'];
 
     protected function casts(): array
     {
@@ -36,6 +37,18 @@ class Llegada extends Model
     public function sede(): BelongsTo
     {
         return $this->belongsTo(Sede::class);
+    }
+
+    /** Historial de correcciones, el más reciente primero. */
+    public function cambios(): HasMany
+    {
+        return $this->hasMany(LlegadaCambio::class)->latest('id');
+    }
+
+    /** {"entrada": "07:24", "salida": "17:30"|null}: lo que se guarda en el historial. @return array<string, ?string> */
+    public function horas(): array
+    {
+        return ['entrada' => $this->entrada_at->format('H:i'), 'salida' => $this->salida_at?->format('H:i')];
     }
 
     /**

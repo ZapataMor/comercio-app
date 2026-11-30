@@ -340,6 +340,8 @@ class EnVivo
             // Mi llegada: solo la ve quien marca; el tablero de la web se lee al abrir la pestaña.
             Api\LlegadaController::class.'@llegada' => null,
             Api\LlegadaController::class.'@salida' => null,
+            Api\LlegadaController::class.'@salidaOlvidada' => null,
+            Web\TrabajadoresController::class.'@corregirLlegada' => null,
             Web\PanelNegocioController::class.'@guardarSede' => null,
             // Materiales y herramientas todavía no se muestran en la app ni en otras pestañas.
             Web\InventarioController::class.'@guardar' => null,

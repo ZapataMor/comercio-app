@@ -28,17 +28,23 @@
             <a class="enlace" href="{{ $enlace(null) }}">Volver a hoy</a>
         @endunless
     </div>
-    @if($variasSedes)
-        <form method="GET" class="catalogo-filtros">
-            <input type="hidden" name="pestana" value="llegadas">
-            @unless($esHoy)<input type="hidden" name="dia" value="{{ $diaLlegadas->toDateString() }}">@endunless
-            <select name="sede" aria-label="Filtrar por sede" onchange="this.form.submit()">
-                <option value="">Todas las sedes</option>
-                @foreach($sedes as $s)<option value="{{ $s->id }}" @selected($sedeFiltro?->id === $s->id)>{{ $s->nombre }}</option>@endforeach
-            </select>
-            <noscript><button class="boton boton-claro boton-chico">Filtrar</button></noscript>
-        </form>
-    @endif
+    <div class="llegadas-acciones">
+        @if($variasSedes)
+            <form method="GET" class="catalogo-filtros">
+                <input type="hidden" name="pestana" value="llegadas">
+                @unless($esHoy)<input type="hidden" name="dia" value="{{ $diaLlegadas->toDateString() }}">@endunless
+                <select name="sede" aria-label="Filtrar por sede" onchange="this.form.submit()">
+                    <option value="">Todas las sedes</option>
+                    @foreach($sedes as $s)<option value="{{ $s->id }}" @selected($sedeFiltro?->id === $s->id)>{{ $s->nombre }}</option>@endforeach
+                </select>
+                <noscript><button class="boton boton-claro boton-chico">Filtrar</button></noscript>
+            </form>
+        @endif
+        @if($puedeCorregir)
+            <button type="button" class="boton boton-claro boton-chico" data-abrir="corregir-llegada"
+                    data-corregir="{{ json_encode(['fecha' => $diaLlegadas->toDateString(), 'nuevo' => true]) }}">+ Agregar llegada</button>
+        @endif
+    </div>
 </div>
 
 @if(! $hayAlguien)
@@ -68,7 +74,7 @@
                         <summary>Ver {{ $g[$grupo]->count() - $mostrar === 1 ? 'el que falta' : 'los '.($g[$grupo]->count() - $mostrar).' restantes' }}</summary>
                         <ul class="llegadas-lista">
                 @endif
-                <li>
+                <li class="llegada-item">
                     <button type="button" class="llegada-fila" data-abrir="trabajador-{{ $f['id'] }}" aria-haspopup="dialog">
                         <span class="panel-inicial" aria-hidden="true">{{ $f['inicial'] }}</span>
                         <span class="llegada-quien">
@@ -76,7 +82,12 @@
                             <span class="apagado">{{ collect([$f['cargo'], $variasSedes ? ($f['sede'] ?? 'Todas las sedes') : null])->filter()->join(' · ') ?: 'Trabajador' }}</span>
                         </span>
                         @if($grupo === 'llegaron')
-                            <span class="llegada-hora">{{ $f['llegada'] }}@if($f['salida'])<small>Salió {{ $f['salida'] }}</small>@endif</span>
+                            <span class="llegada-hora">
+                                {{ $f['llegada'] }}
+                                @if($f['salida'])<small>Salió {{ $f['salida'] }}{{ $f['salida_la_puso'] ? ' · la dijo después' : '' }}</small>
+                                @elseif($f['sin_salida'])<small class="llegada-sin-salida">Sin salida</small>@endif
+                            </span>
+                            @if($f['correccion'])<span class="chip" title="{{ $f['correccion'] }}">✎ Corregida</span>@endif
                             @if($f['minutos_tarde'] > 0)
                                 <span class="chip">{{ $f['minutos_tarde'] }} min tarde</span>
                             @elseif($f['minutos_tarde'] === 0)
@@ -92,6 +103,11 @@
                             <span class="chip chip-aviso">{{ $esHoy ? 'Sin marcar' : 'No marcó' }}</span>
                         @endif
                     </button>
+                    @if($puedeCorregir && $grupo !== 'por_llegar')
+                        <button type="button" class="enlace-boton llegada-corregir" data-abrir="corregir-llegada"
+                                data-corregir="{{ json_encode([...$f['formulario'], 'nombre' => $f['nombre']]) }}"
+                                aria-label="{{ $f['formulario']['nuevo'] ? 'Agregar la llegada de' : 'Corregir la llegada de' }} {{ $f['nombre'] }}">{{ $f['formulario']['nuevo'] ? 'Agregar' : 'Corregir' }}</button>
+                    @endif
                 </li>
                 @if($loop->last && $i >= $mostrar)
                         </ul>

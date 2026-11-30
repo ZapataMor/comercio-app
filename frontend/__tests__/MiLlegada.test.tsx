@@ -5,8 +5,8 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
-import MiLlegada from '../src/components/MiLlegada';
-import { getMiLlegada, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../src/api';
+import MiLlegada, { horasDespuesDe, textoHora } from '../src/components/MiLlegada';
+import { decirSalidaOlvidada, getMiLlegada, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../src/api';
 
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
@@ -19,12 +19,13 @@ jest.mock('../src/api', () => ({
   getMiLlegada: jest.fn(),
   marcarLlegada: jest.fn(),
   marcarSalida: jest.fn(),
+  decirSalidaOlvidada: jest.fn(),
 }));
 
 function hoy(extra: Partial<Hoy> = {}): Hoy {
   return {
     estado: 'por_marcar', sede: 'Fábrica', entrada_esperada: '7:30 a. m.', salida_esperada: '5:30 p. m.',
-    llegada: null, salida: null, minutos_tarde: null, vuelve: null, ...extra,
+    llegada: null, salida: null, minutos_tarde: null, vuelve: null, olvido: null, ...extra,
   };
 }
 
@@ -70,6 +71,29 @@ test('llegar tarde se dice sin regaños y si falla avisa', async () => {
   (marcarSalida as jest.Mock).mockRejectedValue(new Error('Sin conexión'));
   await act(async () => { boton('Marcar salida').props.onPress(); });
   expect(mockToast.error).toHaveBeenCalled();
+});
+
+test('si ayer no marcó la salida, le pregunta a qué hora salió', async () => {
+  const olvido = { id: 5, dia: 'ayer', llegada: '7:24 a. m.', salida_esperada: '17:30', salida_esperada_texto: '5:30 p. m.', desde: '07:24' };
+  (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ olvido }));
+  (decirSalidaOlvidada as jest.Mock).mockResolvedValue({ message: 'Listo: saliste a las 6:00 p. m.', hoy: hoy() });
+  await montar();
+  expect(textos()).toEqual(expect.arrayContaining(['Ayer no marcaste tu salida', 'Salí a las 5:30 p. m.', 'Otra hora', 'Marcar llegada']));
+
+  // «Otra hora» muestra las horas para tocar una; desaparece al guardarla.
+  await act(async () => { boton('Elegir otra hora').props.onPress(); });
+  expect(textos()).toContain('6:00 p. m.');
+  await act(async () => { boton('Salí a las 6:00 p. m.').props.onPress(); });
+  expect(decirSalidaOlvidada).toHaveBeenCalledWith('t', 7, 5, '18:00');
+  expect(textos()).not.toContain('Ayer no marcaste tu salida');
+});
+
+test('las horas se dicen como en el resto de la app', () => {
+  expect(textoHora('07:05')).toBe('7:05 a. m.');
+  expect(textoHora('00:30')).toBe('12:30 a. m.');
+  expect(textoHora('17:30')).toBe('5:30 p. m.');
+  expect(horasDespuesDe('22:40').slice(0, 3)).toEqual(['23:00', '23:30']);
+  expect(horasDespuesDe('07:24')[0]).toBe('07:30');
 });
 
 test('el día de descanso dice cuándo vuelve', async () => {

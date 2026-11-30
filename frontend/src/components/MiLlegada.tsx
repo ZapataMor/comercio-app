@@ -11,8 +11,8 @@
  * Solo se muestra si el negocio lleva las llegadas (negocio.marca_llegada).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
-import { getMiLlegada, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../api';
+import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { decirSalidaOlvidada, getMiLlegada, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../api';
 import { messageFromError } from '../formErrors';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
@@ -26,6 +26,74 @@ type Props = { token: string; negocioId: number };
 export function textoPuntualidad(hoy: Hoy): string | null {
   if (hoy.minutos_tarde === null) return null;
   return hoy.minutos_tarde > 0 ? `${hoy.minutos_tarde} min tarde` : 'A tiempo';
+}
+
+/** «17:30» → «5:30 p. m.» (como lo dice el servidor). */
+export function textoHora(hora: string): string {
+  const [h, m] = hora.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'a. m.' : 'p. m.'}`;
+}
+
+/** Horas para elegir a qué hora salió: cada media hora después de su llegada, hasta las 11:30 p. m. */
+export function horasDespuesDe(desde: string): string[] {
+  const [h, m] = desde.split(':').map(Number);
+  const horas: string[] = [];
+  for (let minutos = Math.floor((h * 60 + m) / 30) * 30 + 30; minutos < 24 * 60; minutos += 30) {
+    horas.push(`${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`);
+  }
+  return horas;
+}
+
+/**
+ * «Ayer no marcaste tu salida»: se ofrece primero la salida de su horario y,
+ * si no fue esa, las horas de la tarde para tocar una. Sin teclado.
+ */
+function AvisoOlvido({ olvido, ocupado, decir }: { olvido: NonNullable<Hoy['olvido']>; ocupado: boolean; decir: (hora: string) => void }) {
+  const styles = useStyles();
+  const [otraHora, setOtraHora] = useState(false);
+  const esperada = olvido.salida_esperada && olvido.salida_esperada > olvido.desde ? olvido.salida_esperada : null;
+  // La fila de horas arranca ya ubicada cerca de su hora de salida (no en la mañana).
+  const filaHoras = useRef<ScrollView>(null);
+
+  return (
+    <View style={styles.olvido}>
+      <Text style={styles.olvidoTitulo}>{olvido.dia === 'ayer' ? 'Ayer' : `El ${olvido.dia.replace(/^el /, '')}`} no marcaste tu salida</Text>
+      {/* Sin punto después de la hora: ya termina en «a. m.». */}
+      <Text style={styles.detalle}>Llegaste a las {olvido.llegada} ¿A qué hora saliste?</Text>
+      {!otraHora ? (
+        <View style={styles.olvidoBotones}>
+          {!!esperada && (
+            <PressableScale
+              style={styles.olvidoPrincipal}
+              disabled={ocupado}
+              accessibilityRole="button"
+              accessibilityLabel={`Salí a las ${textoHora(esperada)}`}
+              onPress={() => decir(esperada)}>
+              <Text style={styles.olvidoPrincipalTxt}>Salí a las {textoHora(esperada)}</Text>
+            </PressableScale>
+          )}
+          <PressableScale hitSlop={8} disabled={ocupado} accessibilityRole="button" accessibilityLabel="Elegir otra hora" onPress={() => setOtraHora(true)}>
+            <Text style={styles.enlace}>{esperada ? 'Otra hora' : 'Elegir la hora'}</Text>
+          </PressableScale>
+        </View>
+      ) : (
+        <ScrollView ref={filaHoras} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horas} accessibilityLabel="Horas de salida">
+          {horasDespuesDe(olvido.desde).map(hora => (
+            <PressableScale
+              key={hora}
+              onLayout={hora === esperada ? e => filaHoras.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 140), animated: false }) : undefined}
+              style={[styles.hora, hora === esperada && styles.horaEsperada]}
+              disabled={ocupado}
+              accessibilityRole="button"
+              accessibilityLabel={`Salí a las ${textoHora(hora)}`}
+              onPress={() => decir(hora)}>
+              <Text style={styles.horaTxt}>{textoHora(hora)}</Text>
+            </PressableScale>
+          ))}
+        </ScrollView>
+      )}
+    </View>
+  );
 }
 
 export default function MiLlegada({ token, negocioId }: Props) {
@@ -47,6 +115,21 @@ export default function MiLlegada({ token, negocioId }: Props) {
   useEffect(() => { setHoy(null); cargar(); }, [cargar]);
   usePolling(cargar, 60000);
 
+  async function decirSalida(hora: string) {
+    if (!hoy?.olvido) return;
+    setMarcando(true);
+    try {
+      const d = await decirSalidaOlvidada(token, negocioId, hoy.olvido.id, hora);
+      setHoy(d.hoy);
+      toast.exito('Salida guardada', d.message);
+    } catch (e) {
+      toast.error('No se pudo guardar', messageFromError(e));
+      cargar();
+    } finally {
+      setMarcando(false);
+    }
+  }
+
   async function marcar(que: 'llegada' | 'salida') {
     setMarcando(true);
     try {
@@ -66,6 +149,8 @@ export default function MiLlegada({ token, negocioId }: Props) {
 
   return (
     <View style={styles.tarjeta} accessibilityRole="summary">
+      {!!hoy.olvido && <AvisoOlvido olvido={hoy.olvido} ocupado={marcando} decir={decirSalida} />}
+
       {hoy.estado === 'por_marcar' && (
         <>
           <Text style={styles.titulo}>{hoy.entrada_esperada ? `Hoy entras a las ${hoy.entrada_esperada}` : 'Marca tu llegada'}</Text>
@@ -152,4 +237,14 @@ const useStyles = makeStyles((c, shadow) => ({
   botonSuave: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center' },
   botonSuaveTxt: { fontFamily: font.semibold, fontSize: 15, color: c.textStrong },
   enlace: { fontFamily: font.semibold, fontSize: 14, color: c.goldText, marginTop: 6 },
+  // Aviso de la salida olvidada: suave, arriba de la tarjeta.
+  olvido: { backgroundColor: c.accentSoft, borderRadius: radius.md, padding: 14, gap: 6 },
+  olvidoTitulo: { fontFamily: font.bold, fontSize: 15, color: c.textStrong },
+  olvidoBotones: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 4 },
+  olvidoPrincipal: { backgroundColor: c.brand, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 16 },
+  olvidoPrincipalTxt: { fontFamily: font.bold, fontSize: 14, color: c.onBrand },
+  horas: { gap: 8, paddingVertical: 4 },
+  hora: { borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 14 },
+  horaEsperada: { borderColor: c.accent },
+  horaTxt: { fontFamily: font.semibold, fontSize: 14, color: c.textStrong },
 }));

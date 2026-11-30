@@ -113,6 +113,86 @@ test('quien viene en su día de descanso sale en «Llegaron» sin sumar a «A ti
         ->and($tablero['grupos']['llegaron']->sole()['en_descanso'])->toBeTrue();
 });
 
+/** Entra al panel web como esa persona (código aprobado desde la app). */
+function entrarAlPanelLlegadas($test, User $user): void
+{
+    $test->get('/login')->assertOk();
+    AccesosWeb::aprobar(AccesoWeb::latest('id')->first()->codigo, $user);
+    $test->getJson('/login/estado')->assertJsonPath('estado', 'listo');
+}
+
+test('si olvidó marcar la salida, al otro día dice a qué hora salió', function () {
+    $this->travelTo(lunesALas('07:24'));
+    Llegadas::marcarLlegada($this->negocio, $this->trabajador);
+
+    $this->travelTo(Carbon::parse('2026-12-01 07:00')); // martes
+    $url = '/api/negocios/'.$this->negocio->id.'/mi-llegada';
+    $this->actingAs($this->trabajador)->getJson($url)->assertOk()
+        ->assertJsonPath('hoy.olvido.dia', 'ayer')
+        ->assertJsonPath('hoy.olvido.salida_esperada', '17:30')
+        ->assertJsonPath('hoy.olvido.salida_esperada_texto', '5:30 p. m.');
+    $id = $this->getJson($url)->json('hoy.olvido.id');
+
+    $this->postJson($url.'/'.$id.'/salida-olvidada', ['hora' => '07:00'])->assertUnprocessable()->assertJsonValidationErrors('hora');
+    $this->postJson($url.'/'.$id.'/salida-olvidada', ['hora' => '18:00'])->assertOk()->assertJsonPath('hoy.olvido', null);
+    $this->postJson($url.'/'.$id.'/salida-olvidada', ['hora' => '18:30'])->assertUnprocessable();
+
+    $llegada = $this->negocio->llegadas()->findOrFail($id);
+    expect($llegada->salida_at->format('Y-m-d H:i'))->toBe('2026-11-30 18:00')
+        ->and($llegada->salida_origen)->toBe('trabajador')
+        ->and($llegada->cambios()->sole()->only(['tipo', 'user_id', 'despues']))->toBe(['tipo' => 'salida_olvidada', 'user_id' => $this->trabajador->id, 'despues' => ['entrada' => '07:24', 'salida' => '18:00']]);
+    expect(Llegadas::tablero($this->negocio, lunesALas('00:00'))['grupos']['llegaron']->sole()['salida_la_puso'])->toBe('trabajador');
+});
+
+test('una salida olvidada de hace más de una semana ya no se pregunta', function () {
+    $this->travelTo(lunesALas('07:24'));
+    Llegadas::marcarLlegada($this->negocio, $this->trabajador);
+    $this->travelTo(Carbon::parse('2026-12-09 07:00'));
+    expect(Llegadas::hoyPara($this->negocio, $this->trabajador)['olvido'])->toBeNull();
+});
+
+test('el dueño agrega o corrige una llegada con motivo y queda en el historial', function () {
+    $this->travelTo(lunesALas('12:00'));
+    entrarAlPanelLlegadas($this, $this->dueno);
+
+    $this->get('/negocio/trabajadores?pestana=llegadas')->assertSee('+ Agregar llegada')->assertSee('id="corregir-llegada"', false);
+
+    // Sin motivo no se puede.
+    $this->post('/negocio/trabajadores/llegadas', ['user_id' => $this->trabajador->id, 'fecha' => '2026-11-30', 'entrada' => '07:40'])
+        ->assertSessionHasErrors('motivo');
+    $this->post('/negocio/trabajadores/llegadas', [
+        'user_id' => $this->trabajador->id, 'fecha' => '2026-11-30', 'entrada' => '07:40', 'motivo' => 'Se le descargó el celular',
+    ])->assertRedirect('/negocio/trabajadores?pestana=llegadas')->assertSessionHas('ok');
+
+    $llegada = $this->negocio->llegadas()->where('user_id', $this->trabajador->id)->sole();
+    expect($llegada->origen)->toBe('negocio')->and($llegada->minutosTarde())->toBe(10)
+        ->and($llegada->cambios()->sole()->only(['tipo', 'motivo', 'user_id']))->toBe(['tipo' => 'agregada', 'motivo' => 'Se le descargó el celular', 'user_id' => $this->dueno->id]);
+
+    // Corregir la misma: ahora con salida (no puede ser antes de la llegada ni después de ahora).
+    $corregir = fn (array $datos) => $this->post('/negocio/trabajadores/llegadas', ['user_id' => $this->trabajador->id, 'fecha' => '2026-11-30', 'motivo' => 'Ajuste', ...$datos]);
+    $corregir(['entrada' => '07:40', 'salida' => '07:00'])->assertSessionHasErrors('salida');
+    $corregir(['entrada' => '07:40', 'salida' => '13:00'])->assertSessionHasErrors('salida');
+    $corregir(['entrada' => '07:30', 'salida' => '11:45'])->assertSessionHasNoErrors();
+    expect($llegada->fresh()->salida_origen)->toBe('negocio')->and($llegada->cambios()->count())->toBe(2);
+
+    $this->get('/negocio/trabajadores?pestana=llegadas')->assertSee('✎ Corregida')->assertSee('Ismael la corrigió', false);
+    // Un día que no ha llegado, no.
+    $this->post('/negocio/trabajadores/llegadas', ['user_id' => $this->otro->id, 'fecha' => '2026-12-01', 'entrada' => '07:30', 'motivo' => 'x'])
+        ->assertSessionHasErrors('fecha');
+});
+
+test('solo corrige quien tiene el permiso', function () {
+    $this->travelTo(lunesALas('12:00'));
+    Gestion::guardarPermisos($this->negocio, $this->trabajador, ['personal.llegadas']);
+    entrarAlPanelLlegadas($this, $this->trabajador);
+
+    $this->get('/negocio/trabajadores?pestana=llegadas')->assertOk()->assertSee('No han llegado')->assertDontSee('+ Agregar llegada');
+    $this->post('/negocio/trabajadores/llegadas', ['user_id' => $this->otro->id, 'fecha' => '2026-11-30', 'entrada' => '07:30', 'motivo' => 'x'])->assertForbidden();
+
+    Gestion::guardarPermisos($this->negocio, $this->trabajador, ['personal.llegadas', 'personal.corregir']);
+    $this->post('/negocio/trabajadores/llegadas', ['user_id' => $this->otro->id, 'fecha' => '2026-11-30', 'entrada' => '07:30', 'motivo' => 'Lo vi llegar'])->assertSessionHas('ok');
+});
+
 test('la pestaña Llegadas muestra el tablero en la web', function () {
     $this->travelTo(lunesALas('07:50'));
     Llegadas::marcarLlegada($this->negocio, $this->otro);

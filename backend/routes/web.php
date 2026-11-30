@@ -143,6 +143,8 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/trabajadores/tareas/{tarea}', 'guardarTarea')->whereNumber('tarea')->name('equipo.tareas.guardar');
         Route::patch('/trabajadores/tareas/{tarea}/estado', 'estadoTarea')->whereNumber('tarea')->name('equipo.tareas.estado');
         Route::delete('/trabajadores/tareas/{tarea}', 'eliminarTarea')->whereNumber('tarea')->name('equipo.tareas.eliminar');
+        // Llegadas (módulo Personal): agregar o corregir una, con motivo.
+        Route::post('/trabajadores/llegadas', 'corregirLlegada')->name('equipo.llegadas.corregir');
         Route::put('/trabajadores/{miembro}', 'guardar')->whereNumber('miembro')->name('equipo.guardar');
         Route::delete('/trabajadores/{miembro}', 'quitar')->whereNumber('miembro')->name('equipo.quitar');
     });

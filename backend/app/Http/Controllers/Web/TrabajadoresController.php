@@ -88,6 +88,7 @@ class TrabajadoresController extends Controller
             'pestanasModulos' => $deModulos,
             'diaLlegadas' => $dia,
             'llegadas' => isset($deModulos['llegadas']) ? Llegadas::tablero($negocio, $dia, $sede) : null,
+            'puedeCorregir' => isset($deModulos['llegadas']) && Gestion::puede($user, $negocio, 'personal.corregir'),
             // Para la ficha de cada trabajador: cómo va hoy.
             'llegadasHoy' => isset($deModulos['llegadas']) ? $negocio->llegadas()->whereDate('fecha', today())->get()->keyBy('user_id') : collect(),
             'miembros' => $miembros,
@@ -232,6 +233,32 @@ class TrabajadoresController extends Controller
         }
 
         return redirect()->route('negocio.equipo', ['pestana' => 'tareas'])->with('ok', 'Se guardó la tarea «'.$modelo->titulo.'».');
+    }
+
+    /** Agregar o corregir la llegada de un trabajador un día (con motivo; queda en el historial). */
+    public function corregirLlegada(Request $request): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless(Gestion::tieneModulo($negocio, 'personal') && Gestion::puede($request->user(), $negocio, 'personal.corregir'), 403, 'No tienes permiso para corregir llegadas.');
+        $datos = $request->validate([
+            'user_id' => ['required', 'integer'],
+            'fecha' => ['required', 'string'],
+            'entrada' => ['required', 'string'],
+            'salida' => ['nullable', 'string'],
+            'motivo' => ['required', 'string', 'max:200'],
+        ], [
+            'user_id.required' => 'Elige el trabajador.',
+            'entrada.required' => 'Escribe la hora de llegada.',
+            'motivo.required' => 'Escribe el motivo: queda en el historial.',
+        ]);
+
+        $llegada = Llegadas::corregir($negocio, $request->user(), (int) $datos['user_id'], $datos['fecha'], $datos['entrada'], $datos['salida'] ?? null, $datos['motivo']);
+        $quien = $llegada->trabajador?->name ?? 'el trabajador';
+
+        return redirect()->route('negocio.equipo', array_filter([
+            'pestana' => 'llegadas',
+            'dia' => $llegada->fecha->isToday() ? null : $llegada->fecha->toDateString(),
+        ]))->with('ok', 'Quedó la llegada de '.$quien.'. El cambio queda en el historial.');
     }
 
     /** Pendiente, en curso o hecha. También la cambia el trabajador al que se le asignó. */
