@@ -177,6 +177,12 @@ class Negocio extends Model
         return $this->hasMany(InventarioArticulo::class);
     }
 
+    /** Cada herramienta física del inventario, con su hoja de vida. */
+    public function herramientas(): HasMany
+    {
+        return $this->hasMany(Herramienta::class);
+    }
+
     /** Lo que se hace, por etapas (Materiales y producción). */
     public function producciones(): HasMany
     {

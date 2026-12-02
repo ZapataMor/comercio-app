@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Gestion\Etapas;
 use App\Gestion\Gestion;
+use App\Gestion\Herramientas;
 use App\Gestion\Inventario;
 use App\Gestion\Modelos;
 use App\Models\InventarioArticulo;
@@ -93,6 +94,12 @@ class InventarioDePrueba extends Command
                     'referencia' => sprintf('GR-%03d', $i + 1),
                     'caracteristicas' => collect($rasgos)->map(fn ($valor, $nombre) => ['nombre' => $nombre, 'valor' => $valor])->values()->all(),
                 ]);
+                if ($articulo->esHerramienta()) {
+                    // Cada una con su código y su hoja de vida.
+                    Herramientas::agregar($articulo, (int) $cantidad, $quien, ['comprada_el' => today()->subMonths(4)->toDateString(), 'cada_dias' => 90]);
+
+                    continue;
+                }
                 // La existencia se arma con movimientos, de hace unos días a hoy.
                 $gastado = array_sum(array_map(fn ($m) => $m[0] === 'salida' ? $m[1] : 0, $movimientos));
                 $hace = count($movimientos) + 2;

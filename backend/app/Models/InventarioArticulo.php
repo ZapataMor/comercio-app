@@ -112,6 +112,12 @@ class InventarioArticulo extends Model
         return $this->tipo === 'herramienta';
     }
 
+    /** Si es herramienta: cada una de ellas (PUL-01, PUL-02…), con su hoja de vida. */
+    public function herramientas(): HasMany
+    {
+        return $this->hasMany(Herramienta::class, 'articulo_id')->orderBy('codigo');
+    }
+
     public function movimientos(): HasMany
     {
         return $this->hasMany(InventarioMovimiento::class, 'articulo_id');

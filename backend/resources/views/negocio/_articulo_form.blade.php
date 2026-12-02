@@ -25,17 +25,22 @@
         <div class="aviso aviso-error ancho" role="alert"><strong>Revisa estos datos</strong><ul>@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>
     @endif
 
-    <fieldset class="ancho">
-        <legend>¿Qué es?</legend>
-        <div class="articulo-tipos">
-            @foreach(InventarioArticulo::TIPOS as $t => $texto)
-                <label class="articulo-tipo-opcion">
-                    <input type="radio" name="tipo" value="{{ $t }}" @checked($tipoActual === $t) required>
-                    <span><strong>{{ $texto }}</strong><small>{{ InventarioArticulo::TIPOS_AYUDA[$t] }}</small></span>
-                </label>
-            @endforeach
-        </div>
-    </fieldset>
+    @if($a)
+        {{-- Ya creado no cambia de tipo: las herramientas llevan hoja de vida y los materiales, modelos. --}}
+        <input type="hidden" name="tipo" value="{{ $a->tipo }}">
+    @else
+        <fieldset class="ancho">
+            <legend>¿Qué es?</legend>
+            <div class="articulo-tipos">
+                @foreach(InventarioArticulo::TIPOS as $t => $texto)
+                    <label class="articulo-tipo-opcion">
+                        <input type="radio" name="tipo" value="{{ $t }}" @checked($tipoActual === $t) required>
+                        <span><strong>{{ $texto }}</strong><small>{{ InventarioArticulo::TIPOS_AYUDA[$t] }}</small></span>
+                    </label>
+                @endforeach
+            </div>
+        </fieldset>
+    @endif
 
     <label class="campo-panel ancho">Nombre<input name="nombre" required maxlength="150" value="{{ $v('nombre', $a?->nombre) }}" placeholder="Tubo cuadrado, lámina galvanizada, pintura anticorrosiva…"></label>
 
@@ -75,11 +80,15 @@
     </label>
     @if($a)
         <div class="campo-panel">Existencia
-            <p class="articulo-existencia-fija">{{ $a->cantidadTexto() }} <span class="ayuda">Cambia con entradas, salidas o un conteo.</span></p>
+            <p class="articulo-existencia-fija">{{ $a->cantidadTexto() }} <span class="ayuda">{{ $a->esHerramienta() ? 'Cambia al añadir las que llegan o dar una de baja.' : 'Cambia con entradas, salidas o un conteo.' }}</span></p>
         </div>
     @else
         <label class="campo-panel">¿Cuánto hay ahora?
             <span class="campo-unidad"><input name="cantidad" inputmode="decimal" required autocomplete="off" value="{{ $v('cantidad', '') }}" placeholder="0"><span data-unidad-texto>unidades</span></span>
+            <span class="ayuda" data-solo-herramienta>Cada herramienta recibe su código y su hoja de vida.</span>
+        </label>
+        <label class="campo-panel" data-solo-herramienta><span>Mantenimiento cada <span class="ayuda">días · opcional</span></span>
+            <input name="cada_dias" type="number" min="1" max="3650" value="{{ $v('cada_dias', '') }}" placeholder="90">
         </label>
     @endif
 

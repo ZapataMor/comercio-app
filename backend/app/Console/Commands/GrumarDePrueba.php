@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Gestion\Etapas;
 use App\Gestion\Gestion;
+use App\Gestion\Herramientas;
 use App\Gestion\Inventario;
 use App\Gestion\Modelos;
 use App\Models\Barrio;
@@ -374,6 +375,13 @@ class GrumarDePrueba extends Command
                 'caracteristicas' => collect($rasgos)->map(fn ($v, $k) => ['nombre' => $k, 'valor' => $v])->values()->all(),
                 'imagen' => $this->imagen($imagen, 'inventario/grumar/'.$imagen),
             ]);
+            if ($tipo === 'herramienta') {
+                // Cada herramienta con su código y su hoja de vida.
+                $this->herramientas($a, $clave, (int) $cantidad, $dueno, $trabajadores['fabrica']);
+                $articulos[$clave] = $a->fresh();
+
+                continue;
+            }
             // Existencia inicial de hace un mes, y alguna compra después.
             // Lo que se cuenta por unidades va en números enteros; kilos, galones o m², con un decimal.
             $redondear = fn (float $c) => in_array($unidad, ['kg', 'g', 'lb', 'm', 'cm', 'm2', 'l', 'ml', 'gal'], true) ? round($c, 1) : ceil($c);
@@ -385,6 +393,72 @@ class GrumarDePrueba extends Command
         }
 
         return $articulos;
+    }
+
+    /**
+     * Herramientas de la fábrica con su hoja de vida: compra, responsable,
+     * mantenimientos de los últimos meses y algún contratiempo (una dañada,
+     * una en el taller, una con el mantenimiento vencido y una de baja).
+     *
+     * @param  array<int, User>  $equipo  trabajadores de la fábrica
+     */
+    private function herramientas(InventarioArticulo $a, string $clave, int $n, User $dueno, array $equipo): void
+    {
+        // [cada cuántos días, hace cuántos días se compraron, letras del serial, costo de un mantenimiento]
+        [$cada, $hace, $serie, $costoMant] = [
+            'pulidora' => [60, 400, 'DWE', 35000],
+            'tronzadora' => [90, 520, 'MAK', 60000],
+            'soldador' => [120, 700, 'LIN', 90000],
+        ][$clave] ?? [90, 300, 'HER', 40000];
+        $compra = today()->subDays($hace);
+        $nuevas = Herramientas::agregar($a, $n, $dueno, ['comprada_el' => $compra->toDateString(), 'cada_dias' => $cada, 'costo' => $a->costo]);
+        $a->movimientos()->latest('id')->first()?->forceFill(['created_at' => $compra->copy()->setTime(9, 0), 'updated_at' => $compra->copy()->setTime(9, 0)])->saveQuietly();
+        $a->forceFill(['created_at' => $compra->copy()->setTime(9, 0)])->saveQuietly();
+
+        $trabajos = [
+            'pulidora' => ['Cambio de carbones y limpieza del motor.', 'Se cambió el disco de protección y se ajustó la guarda.', 'Lubricación del cabezal y revisión del cable.'],
+            'tronzadora' => ['Cambio del disco y alineación de la base.', 'Revisión de carbones y del interruptor.'],
+            'soldador' => ['Limpieza interna con aire y revisión de bornes.', 'Cambio de la pinza porta electrodo y del cable de masa.'],
+        ][$clave] ?? ['Limpieza y revisión general.'];
+
+        foreach ($nuevas->values() as $i => $h) {
+            $h->forceFill(['serial' => $serie.'-'.(23000 + $a->id * 37 + $i * 113), 'garantia_hasta' => $compra->copy()->addYear()])->save();
+            $h->forceFill(['created_at' => $compra->copy()->setTime(9, 0)])->saveQuietly();
+
+            // Mantenimientos preventivos cada «$cada» días hasta hace poco.
+            // La tercera herramienta de cada tipo se quedó sin el último: tiene el mantenimiento vencido.
+            $fecha = $compra->copy()->addDays($cada + $i * 3);
+            $k = 0;
+            while ($fecha->lt(today()->subDays($i === 2 ? $cada + 5 : 10))) {
+                Herramientas::mantenimiento($h, [
+                    'fecha' => $fecha->toDateString(), 'clase' => 'preventivo', 'descripcion' => $trabajos[$k % count($trabajos)],
+                    'costo' => $k % 3 === 2 ? $costoMant : null, 'hecho_por' => $k % 3 === 2 ? 'Taller Eléctrico La 15' : $equipo[0]->name,
+                ], $equipo[0]);
+                $fecha->addDays($cada);
+                $k++;
+            }
+
+            // Quién la tiene.
+            if (isset($equipo[$i + 1]) && $i < 3) {
+                $e = Herramientas::asignar($h, $equipo[$i + 1], $dueno);
+                $e->forceFill(['fecha' => $compra->copy()->addDays(2 + $i)])->save();
+            }
+        }
+
+        // Contratiempos para que se vea la hoja de vida completa.
+        $fecha = fn (int $dias) => today()->subDays($dias);
+        if ($clave === 'pulidora' && $nuevas->count() >= 5) {
+            $danada = $nuevas[3];
+            Herramientas::cambiarEstado($danada, 'danada', $equipo[0], 'Se le partió el cable y no enciende.', $fecha(4));
+            $baja = $nuevas[4];
+            Herramientas::nota($baja, 'Calienta mucho y huele a quemado al usarla más de 10 minutos.', $equipo[0])->forceFill(['fecha' => $fecha(70)])->save();
+            Herramientas::mantenimiento($baja, ['fecha' => $fecha(60)->toDateString(), 'clase' => 'reparacion', 'descripcion' => 'Se rebobinó el motor.', 'costo' => 120000, 'hecho_por' => 'Taller Eléctrico La 15'], $equipo[0]);
+            Herramientas::cambiarEstado($baja, 'baja', $dueno, 'Se cayó del andamio en la obra de la Calle 12 y se partió la carcasa: el arreglo cuesta más que una nueva.', $fecha(20));
+        }
+        if ($clave === 'tronzadora') {
+            $taller = $nuevas->first();
+            Herramientas::cambiarEstado($taller, 'mantenimiento', $equipo[0], 'Se llevó al Taller Eléctrico La 15 para cambiarle el inducido.', $fecha(2));
+        }
     }
 
     /** @return array<int, Producto> */

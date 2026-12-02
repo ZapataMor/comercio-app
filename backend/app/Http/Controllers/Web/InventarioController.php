@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Web;
 
 use App\Gestion\Gestion;
+use App\Gestion\Herramientas;
 use App\Gestion\Inventario;
 use App\Http\Controllers\Controller;
+use App\Models\Herramienta;
 use App\Models\InventarioArticulo;
 use App\Models\InventarioMovimiento;
 use App\Models\Negocio;
@@ -27,6 +29,9 @@ use Illuminate\View\View;
  * alerta, costo y proveedor. La existencia cambia con entradas, salidas y
  * ajustes por conteo, que quedan en el historial del artículo.
  *
+ * Las herramientas no se gastan: cada una (PUL-03) tiene su hoja de vida
+ * (HerramientasController) y su existencia es cuántas no están de baja.
+ *
  * Ver: cualquiera que pueda abrir el módulo. Cambiar: «inventario.editar»
  * (el dueño y el administrador del negocio lo tienen siempre).
  */
@@ -42,17 +47,23 @@ class InventarioController extends Controller
         $tipo = array_key_exists((string) $request->query('tipo'), InventarioArticulo::TIPOS) ? $request->query('tipo') : 'material';
         $buscar = trim((string) $request->query('buscar'));
         $categoria = trim((string) $request->query('categoria'));
-        $estado = in_array($request->query('estado'), ['bajos', 'agotados'], true) ? $request->query('estado') : null;
+        $esHerramienta = $tipo === 'herramienta';
+        $estados = $esHerramienta ? ['bajos', 'agotados', 'vencidos', 'fuera'] : ['bajos', 'agotados'];
+        $estado = in_array($request->query('estado'), $estados, true) ? $request->query('estado') : null;
         $sedes = $negocio->sedes()->where('activa', true)->orderByDesc('principal')->orderBy('nombre')->get();
         $sede = $sedes->count() > 1 ? $sedes->firstWhere('id', (int) $request->query('sede')) : null;
 
         $base = $negocio->articulosInventario();
+        $avisoHasta = today()->addDays(Herramienta::DIAS_AVISO)->toDateString();
         $articulos = (clone $base)->with(['sede', 'modelos:id,nombre', 'movimientos' => fn ($q) => $q->with('usuario')->latest('id')->limit(8)])
+            ->when($esHerramienta, fn ($q) => $q->with(['herramientas' => fn ($h) => $h->with('responsable:id,name')]))
             ->where('tipo', $tipo)
             ->when($categoria !== '', fn ($q) => $q->where('categoria', $categoria))
             ->when($sede, fn ($q) => $q->where('sede_id', $sede->id))
             ->when($estado === 'agotados', fn ($q) => $q->where('cantidad', '<=', 0))
             ->when($estado === 'bajos', fn ($q) => $q->where(fn ($w) => $w->where('cantidad', '<=', 0)->orWhere(fn ($m) => $m->whereNotNull('minimo')->whereColumn('cantidad', '<=', 'minimo'))))
+            ->when($estado === 'vencidos', fn ($q) => $q->whereHas('herramientas', fn ($h) => $h->where('estado', '!=', 'baja')->whereDate('proximo_mantenimiento', '<=', $avisoHasta)))
+            ->when($estado === 'fuera', fn ($q) => $q->whereHas('herramientas', fn ($h) => $h->whereIn('estado', ['mantenimiento', 'danada'])))
             ->when($buscar !== '', function ($q) use ($buscar) {
                 $como = '%'.addcslashes($buscar, '%_\\').'%';
                 $q->where(fn ($w) => $w->where('nombre', 'like', $como)->orWhere('referencia', 'like', $como)
@@ -64,7 +75,13 @@ class InventarioController extends Controller
         $todos = (clone $base)->get(['id', 'tipo', 'categoria', 'proveedor', 'cantidad', 'minimo', 'costo']);
         $delTipo = $todos->where('tipo', $tipo);
 
+        // Las herramientas, una por una: las que no se pueden usar y las que necesitan mantenimiento.
+        $herramientas = $esHerramienta ? $negocio->herramientas()->where('estado', '!=', 'baja')->get(['id', 'estado', 'proximo_mantenimiento']) : collect();
+
         return view('negocio.inventario', [
+            'herramientasActivas' => $herramientas->count(),
+            'herramientasFuera' => $herramientas->whereIn('estado', ['mantenimiento', 'danada'])->count(),
+            'herramientasMantenimiento' => $herramientas->filter(fn (Herramienta $h) => in_array($h->mantenimiento(), ['vencido', 'pronto'], true))->count(),
             'articulos' => $articulos,
             'total' => $delTipo->count(),
             'bajos' => $delTipo->filter(fn (InventarioArticulo $a) => $a->estado() !== 'ok')->count(),
@@ -96,6 +113,11 @@ class InventarioController extends Controller
             'minimo' => Inventario::leerNumero($request->input('minimo')),
             'costo' => filled($request->input('costo')) ? preg_replace('/\D/', '', (string) $request->input('costo')) : null,
         ]);
+        // Una vez creado no cambia de tipo: las herramientas tienen hoja de vida y los materiales, modelos.
+        if ($modelo) {
+            $request->merge(['tipo' => $modelo->tipo]);
+        }
+        $esHerramienta = $request->input('tipo') === 'herramienta';
         $datos = $request->validate([
             'nombre' => ['required', 'string', 'max:150'],
             'tipo' => ['required', Rule::in(array_keys(InventarioArticulo::TIPOS))],
@@ -104,7 +126,8 @@ class InventarioController extends Controller
             'referencia' => ['nullable', 'string', 'max:60'],
             'descripcion' => ['nullable', 'string', 'max:3000'],
             'proveedor' => ['nullable', 'string', 'max:120'],
-            'cantidad' => [$modelo ? 'nullable' : 'required', 'numeric', 'min:0', 'max:'.Inventario::MAXIMO],
+            'cantidad' => [$modelo ? 'nullable' : 'required', 'numeric', 'min:0', ...($esHerramienta ? ['integer', 'max:'.Herramientas::MAXIMO_POR_VEZ] : ['max:'.Inventario::MAXIMO])],
+            'cada_dias' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'minimo' => ['nullable', 'numeric', 'min:0', 'max:'.Inventario::MAXIMO],
             'costo' => ['nullable', 'integer', 'min:0', 'max:9999999999'],
             'sede_id' => ['nullable', 'integer', Rule::exists('sedes', 'id')->where('negocio_id', $negocio->id)->where('activa', true)],
@@ -116,12 +139,14 @@ class InventarioController extends Controller
         ], [
             'cantidad.required' => 'Escribe cuánto hay ahora (0 si todavía no hay).',
             'cantidad.numeric' => 'La cantidad debe ser un número, por ejemplo 12 o 2,5.',
+            'cantidad.integer' => 'Las herramientas se cuentan enteras: 1, 2, 3…',
+            'cantidad.max' => $esHerramienta ? 'Se pueden añadir hasta '.Herramientas::MAXIMO_POR_VEZ.' herramientas de una vez.' : 'Esa cantidad es demasiado grande.',
             'minimo.numeric' => 'El mínimo debe ser un número, por ejemplo 5 o 1,5.',
             'sede_id.exists' => 'Elige una sede activa del negocio.',
         ], [
             'nombre' => 'nombre', 'tipo' => 'tipo', 'unidad' => 'unidad', 'categoria' => 'categoría',
             'referencia' => 'referencia', 'descripcion' => 'descripción', 'proveedor' => 'proveedor',
-            'cantidad' => 'cantidad', 'minimo' => 'mínimo', 'costo' => 'costo', 'imagen' => 'imagen',
+            'cantidad' => 'cantidad', 'cada_dias' => 'cada cuántos días', 'minimo' => 'mínimo', 'costo' => 'costo', 'imagen' => 'imagen',
             'caracteristicas.*.nombre' => 'nombre de la característica', 'caracteristicas.*.valor' => 'valor de la característica',
         ]);
 
@@ -158,7 +183,10 @@ class InventarioController extends Controller
             }
             $nuevo = $negocio->articulosInventario()->create($campos);
             $inicial = round((float) $datos['cantidad'], 3);
-            if ($inicial > 0) {
+            if ($inicial > 0 && $nuevo->esHerramienta()) {
+                // Cada una con su código y su hoja de vida.
+                Herramientas::agregar($nuevo, (int) $inicial, $request->user(), array_filter(['cada_dias' => $datos['cada_dias'] ?? null, 'costo' => $campos['costo']]));
+            } elseif ($inicial > 0) {
                 Inventario::mover($nuevo, 'entrada', $inicial, $request->user(), 'Existencia inicial');
             }
 
@@ -177,6 +205,13 @@ class InventarioController extends Controller
         $this->verModulo($request);
         abort_unless($this->puedeEditar($request), 403, 'No tienes permiso para registrar movimientos.');
         $modelo = $negocio->articulosInventario()->findOrFail($articulo);
+        if ($modelo->esHerramienta()) {
+            $mensaje = 'Las herramientas no se gastan: añade las que llegan o da de baja la que ya no está desde su hoja de vida.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $mensaje, 'errors' => ['cantidad' => [$mensaje]]], 422);
+            }
+            throw ValidationException::withMessages(['cantidad' => $mensaje]);
+        }
 
         $request->merge(['cantidad' => Inventario::leerNumero($request->input('cantidad'))]);
         $datos = $request->validate([

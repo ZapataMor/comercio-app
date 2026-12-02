@@ -4,6 +4,7 @@ use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthWebController;
 use App\Http\Controllers\Web\GestionAdminController;
+use App\Http\Controllers\Web\HerramientasController;
 use App\Http\Controllers\Web\InventarioController;
 use App\Http\Controllers\Web\ModelosController;
 use App\Http\Controllers\Web\OperacionController;
@@ -162,6 +163,18 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/inventario/{articulo}', 'guardar')->whereNumber('articulo')->name('inventario.guardar');
         Route::delete('/inventario/{articulo}', 'eliminar')->whereNumber('articulo')->name('inventario.eliminar');
         Route::post('/inventario/{articulo}/movimientos', 'mover')->whereNumber('articulo')->name('inventario.mover');
+    });
+    // Herramientas con hoja de vida: cada una (PUL-03) con su estado,
+    // responsable, mantenimientos y lo que le ha pasado.
+    Route::middleware(NegocioWeb::class)->controller(HerramientasController::class)->group(function () {
+        Route::post('/inventario/{articulo}/herramientas', 'agregar')->whereNumber('articulo')->name('inventario.herramientas.agregar');
+        Route::get('/inventario/herramientas/{herramienta}', 'ver')->whereNumber('herramienta')->name('inventario.herramienta');
+        Route::put('/inventario/herramientas/{herramienta}', 'guardar')->whereNumber('herramienta')->name('inventario.herramienta.guardar');
+        Route::post('/inventario/herramientas/{herramienta}/estado', 'estado')->whereNumber('herramienta')->name('inventario.herramienta.estado');
+        Route::post('/inventario/herramientas/{herramienta}/responsable', 'asignar')->whereNumber('herramienta')->name('inventario.herramienta.asignar');
+        Route::post('/inventario/herramientas/{herramienta}/mantenimientos', 'mantenimiento')->whereNumber('herramienta')->name('inventario.herramienta.mantenimiento');
+        Route::post('/inventario/herramientas/{herramienta}/notas', 'nota')->whereNumber('herramienta')->name('inventario.herramienta.nota');
+        Route::delete('/inventario/herramientas/{herramienta}/eventos/{evento}', 'borrarEvento')->whereNumber(['herramienta', 'evento'])->name('inventario.herramienta.evento.borrar');
     });
     // La producción por etapas del mismo módulo: por hacer (con sus
     // materiales), terminada (ponerle nombre) y al catálogo.

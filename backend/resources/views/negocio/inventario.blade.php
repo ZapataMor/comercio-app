@@ -2,6 +2,7 @@
 @section('titulo', 'Materiales y producción')
 @section('contenido')
 @php
+    use App\Gestion\Herramientas;
     use App\Models\InventarioArticulo;
     use App\Models\InventarioMovimiento;
     $pesos = fn (?int $v) => $v === null ? null : '$ '.number_format($v, 0, ',', '.');
@@ -14,7 +15,11 @@
     <div>
         <span class="panel-ceja">Operación</span>
         <h1>Materiales y producción</h1>
-        <p>{{ $esHerramienta ? 'Lo que se usa y no se gasta: pulidoras, taladros, soldadores, moldes…' : 'Con lo que se fabrica y lo que se gasta al trabajar: tubos, láminas, pintura, soldadura, harina…' }} Toca una tarjeta para ver toda su información{{ $puedeEditar ? ', registrar entradas y salidas o editarla' : '' }}.</p>
+        @if($esHerramienta)
+            <p>Lo que se usa y no se gasta: pulidoras, taladros, soldadores, moldes… Cada una tiene su código y su hoja de vida: estado, quién la tiene y sus mantenimientos. Toca una tarjeta para ver las de ese tipo{{ $puedeEditar ? ' o añadir las que llegan' : '' }}.</p>
+        @else
+            <p>Con lo que se fabrica y lo que se gasta al trabajar: tubos, láminas, pintura, soldadura, harina… Toca una tarjeta para ver toda su información{{ $puedeEditar ? ', registrar entradas y salidas o editarla' : '' }}.</p>
+        @endif
     </div>
     @if($puedeEditar)
         <button type="button" class="boton boton-acento" data-abrir="articulo-nuevo">+ Añadir {{ $nuevoTexto }}</button>
@@ -24,11 +29,25 @@
 @include('negocio._materiales_pestanas', ['seccion' => $tipo])
 
 <div class="indicadores inventario-indicadores">
+@if($esHerramienta)
+    <div class="indicador"><p>Herramientas</p><strong>{{ number_format($herramientasActivas, 0, ',', '.') }}</strong>
+        <span class="indicador-nota">De {{ $total }} {{ $total === 1 ? 'tipo' : 'tipos' }}</span>
+    </div>
+    <div @class(['indicador', 'indicador-alerta' => $herramientasFuera > 0])>
+        <p>En mantenimiento o dañadas</p><strong>{{ $herramientasFuera }}</strong>
+        @if($herramientasFuera)<a class="indicador-enlace" href="{{ route('negocio.inventario', ['tipo' => 'herramienta', 'estado' => 'fuera']) }}">Ver cuáles</a>@endif
+    </div>
+    <div @class(['indicador', 'indicador-alerta' => $herramientasMantenimiento > 0])>
+        <p>Mantenimiento vencido o cerca</p><strong>{{ $herramientasMantenimiento }}</strong>
+        @if($herramientasMantenimiento)<a class="indicador-enlace" href="{{ route('negocio.inventario', ['tipo' => 'herramienta', 'estado' => 'vencidos']) }}">Ver cuáles</a>@endif
+    </div>
+@else
     <div class="indicador"><p>{{ InventarioArticulo::TIPOS_PLURAL[$tipo] }}</p><strong>{{ number_format($total, 0, ',', '.') }}</strong></div>
     <div @class(['indicador', 'indicador-alerta' => $bajos > 0])>
         <p>Por acabarse o agotados</p><strong>{{ $bajos }}</strong>
-        @if($bajos)<a class="indicador-enlace" href="{{ route('negocio.inventario', array_filter(['tipo' => $esHerramienta ? 'herramienta' : null, 'estado' => 'bajos'])) }}">Ver cuáles</a>@endif
+        @if($bajos)<a class="indicador-enlace" href="{{ route('negocio.inventario', ['estado' => 'bajos']) }}">Ver cuáles</a>@endif
     </div>
+@endif
     <div class="indicador"><p>Valor de lo que hay</p><strong class="indicador-dinero">{{ $conCosto ? $pesos($valorTotal) : '—' }}</strong>
         @if(! $conCosto && $total)<span class="indicador-nota">Ponle costo a los artículos para verlo.</span>@endif
     </div>
@@ -45,8 +64,12 @@
                     @foreach($categorias as $c)<option value="{{ $c }}" @selected($categoria === $c)>{{ $c }}</option>@endforeach
                 </select>
             @endif
-            <select name="estado" aria-label="Filtrar por existencias" onchange="this.form.submit()">
-                <option value="">Todas las existencias</option>
+            <select name="estado" aria-label="Filtrar por estado" onchange="this.form.submit()">
+                <option value="">{{ $esHerramienta ? 'Todas' : 'Todas las existencias' }}</option>
+                @if($esHerramienta)
+                    <option value="vencidos" @selected($estado === 'vencidos')>Mantenimiento vencido o cerca</option>
+                    <option value="fuera" @selected($estado === 'fuera')>Alguna en mantenimiento o dañada</option>
+                @endif
                 <option value="bajos" @selected($estado === 'bajos')>Por acabarse o agotados</option>
                 <option value="agotados" @selected($estado === 'agotados')>Solo agotados</option>
             </select>
@@ -66,7 +89,7 @@
             @if($total === 0)
                 <p class="inventario-vacio-titulo">Todavía no hay {{ $plural }}.</p>
                 @if($esHerramienta)
-                    <p class="apagado">Anota las pulidoras, taladros, soldadores y moldes del negocio para saber cuántos hay y en qué sede están.</p>
+                    <p class="apagado">Anota las pulidoras, taladros, soldadores y moldes del negocio. Cada una recibe su código y su hoja de vida para saber dónde está, quién la tiene y cuándo le toca mantenimiento.</p>
                 @else
                     <p class="apagado">Empieza por lo que más usas: tubos, láminas, pintura, soldadura… Cada material lleva las características que necesites (calibre, color, medida) y se cuenta en su unidad: unidades, kilos, metros, láminas o galones.</p>
                 @endif
@@ -105,7 +128,17 @@
                             <span data-unidad>{{ InventarioArticulo::nombreUnidad($a->unidad, $a->cantidad) }}</span>
                             @if($sedes->count() > 1 && $a->sede)<span class="articulo-sede">{{ $a->sede->nombre }}</span>@endif
                         </span>
-                        @if($puedeEditar)
+                        @if($a->esHerramienta())
+                            @php
+                                $activas = $a->herramientas->where('estado', '!=', 'baja');
+                                $fuera = $activas->whereIn('estado', ['mantenimiento', 'danada'])->count();
+                                $porMantener = $activas->filter(fn ($h) => $h->mantenimiento() === 'vencido')->count();
+                            @endphp
+                            <span class="articulo-herr-chips">
+                                @if($porMantener)<span class="chip chip-peligro" title="Con el mantenimiento vencido">{{ $porMantener }} por mantener</span>@endif
+                                @if($fuera)<span class="chip chip-aviso" title="En mantenimiento o dañadas">{{ $fuera }} fuera de uso</span>@endif
+                            </span>
+                        @elseif($puedeEditar)
                             <button type="button" class="articulo-usar" data-usar="{{ route('negocio.inventario.mover', $a->id) }}"
                                     aria-label="Se usó 1 {{ InventarioArticulo::nombreUnidad($a->unidad, 1) }} de {{ $a->nombre }}"
                                     title="Se usó 1 {{ InventarioArticulo::nombreUnidad($a->unidad, 1) }}" @disabled($a->cantidad < 1)>−</button>
@@ -148,7 +181,38 @@
                     </div>
                     @if($a->descripcion)<p class="detalle-descripcion">{{ $a->descripcion }}</p>@endif
 
-                    @if($puedeEditar)
+                    @if($puedeEditar && $a->esHerramienta())
+                        @php $hOld = old('_herramientas') === (string) $a->id; @endphp
+                        <form method="POST" action="{{ route('negocio.inventario.herramientas.agregar', $a->id) }}" class="movimiento-form herr-agregar">
+                            @csrf
+                            <input type="hidden" name="_herramientas" value="{{ $a->id }}">
+                            <h3>Llegaron más</h3>
+                            <div class="movimiento-campos">
+                                <label class="campo-panel">¿Cuántas?
+                                    <input name="cantidad" type="number" min="1" max="{{ Herramientas::MAXIMO_POR_VEZ }}" required value="{{ $hOld ? old('cantidad') : 1 }}">
+                                </label>
+                                <label class="campo-panel"><span>Compradas el <span class="ayuda">opcional</span></span>
+                                    <input name="comprada_el" type="date" max="{{ today()->toDateString() }}" value="{{ $hOld ? old('comprada_el') : today()->toDateString() }}">
+                                </label>
+                                <label class="campo-panel"><span>Costo de cada una <span class="ayuda">opcional</span></span>
+                                    <input name="costo" inputmode="numeric" autocomplete="off" value="{{ $hOld ? old('costo') : $a->costo }}" placeholder="289000">
+                                </label>
+                                <label class="campo-panel"><span>Mantenimiento cada <span class="ayuda">días · opcional</span></span>
+                                    <input name="cada_dias" type="number" min="1" max="3650" value="{{ $hOld ? old('cada_dias') : $a->herramientas->whereNotNull('cada_dias')->last()?->cada_dias }}" placeholder="90">
+                                </label>
+                            </div>
+                            @if($hOld && $errors->any())<p class="campo-error" role="alert">{{ $errors->first() }}</p>@endif
+                            <p class="ayuda">Cada una recibe su código ({{ Herramientas::prefijo($a->nombre) }}-…) y su hoja de vida, y se suman a la existencia.</p>
+                            <button class="boton boton-oscuro boton-chico">Añadir</button>
+                        </form>
+
+                        <div class="detalle-acciones">
+                            <button type="button" class="boton boton-claro boton-chico" data-editar>Editar</button>
+                            <form method="POST" action="{{ route('negocio.inventario.eliminar', $a->id) }}" data-confirmar="¿Eliminar «{{ $a->nombre }}»? También se borran sus {{ $a->herramientas->count() }} herramientas con su hoja de vida. Si una ya no está, mejor dala de baja desde su hoja de vida.">@csrf @method('DELETE')
+                                <button class="boton boton-chico boton-peligro">Eliminar</button>
+                            </form>
+                        </div>
+                    @elseif($puedeEditar)
                         <form method="POST" action="{{ route('negocio.inventario.mover', $a->id) }}" class="movimiento-form" data-movimiento>
                             @csrf
                             <input type="hidden" name="_movimiento" value="{{ $a->id }}">
@@ -180,6 +244,33 @@
                     @endif
                 </div>
             </div>
+
+            @if($a->esHerramienta())
+                <div class="articulo-movimientos herr-lista">
+                    <h3>Cada una con su hoja de vida</h3>
+                    @if($a->herramientas->isEmpty())
+                        <p class="apagado">Todavía no hay ninguna.{{ $puedeEditar ? ' Añade las que tiene el negocio en «Llegaron más».' : '' }}</p>
+                    @else
+                        <ul>
+                            @foreach($a->herramientas->sortBy(fn ($h) => ($h->deBaja() ? '1' : '0').$h->codigo) as $h)
+                                @php $m = $h->mantenimiento(); @endphp
+                                <li @class(['herr-fila', 'herr-baja' => $h->deBaja()])>
+                                    <a class="herr-enlace" href="{{ route('negocio.inventario.herramienta', $h->id) }}">
+                                        <span class="herr-codigo">{{ $h->codigo }}</span>
+                                        <span class="mov-texto">
+                                            <strong>{{ $h->deBaja() ? 'De baja' : ($h->responsable?->name ?? 'Sin responsable') }}</strong>
+                                            <small>{{ collect([$h->serial ? 'Serial '.$h->serial : null, $h->mantenimientoTexto()])->filter()->join(' · ') ?: 'Sin mantenimiento programado' }}</small>
+                                        </span>
+                                        @if($m === 'vencido')<span class="chip chip-peligro">Por mantener</span>@elseif($m === 'pronto')<span class="chip chip-aviso">Mantenimiento pronto</span>@endif
+                                        @unless($h->deBaja())<span class="chip {{ $h->estadoChip() }}">{{ $h->estadoTexto() }}</span>@endunless
+                                        <span class="herr-flecha" aria-hidden="true">›</span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            @endif
 
             <dl class="detalle-datos">
                 @if($rasgos)
@@ -267,6 +358,8 @@
 @if($errors->any() && old('_articulo'))
     {{-- Volvió con errores: reabrir el formulario de ese artículo. --}}
     <script>window.panelCatalogo && window.panelCatalogo.abrir('articulo-{{ preg_replace('/[^0-9a-z]/', '', old('_articulo')) }}', true);</script>
+@elseif($errors->any() && old('_herramientas'))
+    <script>window.panelCatalogo && window.panelCatalogo.abrir('articulo-{{ (int) old('_herramientas') }}');</script>
 @elseif($errors->any() && old('_movimiento'))
     <script>window.panelCatalogo && window.panelCatalogo.abrir('articulo-{{ (int) old('_movimiento') }}');</script>
 @endif
