@@ -212,9 +212,14 @@
         if (e.target.matches('[data-materiales-form]')) renumerarModelo(e.target);
     }, true);
 
-    document.querySelectorAll('[data-etapa-form]').forEach((form) => {
-        form.querySelectorAll('[data-etapa-material]').forEach(pintarFila);
-        pintarAviso(form);
-    });
-    document.querySelectorAll('[data-material-articulo]').forEach(ajustarUnidad);
+    // Al entrar y cada vez que llega contenido nuevo sin recargar (panel-parcial.js).
+    const iniciar = (raiz) => {
+        raiz.querySelectorAll('[data-etapa-form]').forEach((form) => {
+            form.querySelectorAll('[data-etapa-material]').forEach(pintarFila);
+            pintarAviso(form);
+        });
+        raiz.querySelectorAll('[data-material-articulo]').forEach(ajustarUnidad);
+    };
+    iniciar(document);
+    document.addEventListener('parcial:cargado', (e) => iniciar(e.target));
 })();

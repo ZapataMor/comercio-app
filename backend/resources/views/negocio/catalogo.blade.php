@@ -266,8 +266,6 @@
 @endsection
 
 @push('pie')
-<script>window.vitrinaEnVivo = {!! json_encode(['clave' => config('broadcasting.connections.reverb.key'), 'puerto' => 8080]) !!};</script>
-<script src="{{ asset('vendor/pusher-8.5.0.min.js') }}"></script>
 <script src="{{ asset('panel-catalogo.js') }}?v={{ filemtime(public_path('panel-catalogo.js')) }}"></script>
 @if($errors->any() && old('_producto'))
     {{-- Volvió con errores: reabrir el formulario de ese producto. --}}

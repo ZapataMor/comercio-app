@@ -1,5 +1,6 @@
 @extends('layouts.negocio')
 @section('titulo', 'Inventario y producción')
+@section('raiz', 'inventario.modelos')
 @section('contenido')
 @php
     use App\Gestion\Modelos;
@@ -133,8 +134,7 @@
 @endsection
 
 @push('pie')
-<script src="{{ asset('panel-catalogo.js') }}?v={{ filemtime(public_path('panel-catalogo.js')) }}"></script>
-<script src="{{ asset('panel-produccion.js') }}?v={{ filemtime(public_path('panel-produccion.js')) }}"></script>
+@include('negocio._inventario_scripts')
 @php $modeloOld = old('_modelo'); @endphp
 @if($errors->any() && $modeloOld)
     <script>window.panelCatalogo && window.panelCatalogo.abrir(@json('modelo-'.preg_replace('/[^0-9a-z]/', '', $modeloOld)), true);</script>

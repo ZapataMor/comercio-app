@@ -4,8 +4,10 @@
 // Los modales, la vista previa de la foto y las confirmaciones los maneja
 // panel-catalogo.js.
 (() => {
-    let listas = {};
-    try { listas = JSON.parse((document.getElementById('inv-listas-valores') || {}).textContent || '{}'); } catch (_) { /* sin sugerencias */ }
+    // Se leen cada vez: al cambiar de pestaña sin recargar llega otra lista.
+    const listas = () => {
+        try { return JSON.parse((document.getElementById('inv-listas-valores') || {}).textContent || '{}'); } catch (_) { return {}; }
+    };
 
     // ------------------------------------------------ Características
     // Los nombres de los campos se rehacen en orden antes de enviar, así las
@@ -19,7 +21,7 @@
     };
     const sugerirValores = (nombreInput) => {
         const valor = nombreInput.closest('.caracteristica-fila').querySelector('[data-car-valor]');
-        const lista = listas[nombreInput.value.trim().toLowerCase()];
+        const lista = listas()[nombreInput.value.trim().toLowerCase()];
         if (lista) valor.setAttribute('list', lista); else valor.removeAttribute('list');
     };
     const agregar = (caja, nombre) => {
@@ -75,6 +77,14 @@
         if (caja) renumerar(caja);
     }, true);
 
+    // Hoja de vida: dar de baja no se deshace, así que se confirma antes de enviar.
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!form.matches || !form.matches('[data-confirmar-baja]')) return;
+        const baja = form.querySelector('input[name="estado"][value="baja"]');
+        if (baja && baja.checked && !confirm(form.dataset.confirmarBaja)) e.preventDefault();
+    });
+
     // ------------------------------------------------ Unidad junto a las cantidades
     const ajustarUnidad = (select) => {
         const plural = (select.selectedOptions[0] || {}).dataset?.plural || '';
@@ -98,7 +108,7 @@
     };
 
     document.addEventListener('change', (e) => {
-        if (e.target.matches('[data-unidad]')) ajustarUnidad(e.target);
+        if (e.target.matches('select[data-unidad]')) ajustarUnidad(e.target);
         if (e.target.matches('[data-movimiento] input[name=tipo]')) ajustarMovimiento(e.target.closest('form'));
     });
 
@@ -146,7 +156,14 @@
         if (boton) usar(boton);
     });
 
-    document.querySelectorAll('[data-unidad]').forEach(ajustarUnidad);
-    document.querySelectorAll('[data-movimiento]').forEach(ajustarMovimiento);
-    document.querySelectorAll('[data-car-nombre]').forEach(sugerirValores);
+    // Al entrar y cada vez que la lista llega de nuevo (filtros, páginas o en
+    // vivo con panel-parcial.js): los modales nuevos quedan listos.
+    // (Solo los <select>: las tarjetas también tienen un <span data-unidad>.)
+    const iniciar = (raiz) => {
+        raiz.querySelectorAll('select[data-unidad]').forEach(ajustarUnidad);
+        raiz.querySelectorAll('[data-movimiento]').forEach(ajustarMovimiento);
+        raiz.querySelectorAll('[data-car-nombre]').forEach(sugerirValores);
+    };
+    iniciar(document);
+    document.addEventListener('parcial:cargado', (e) => iniciar(e.target));
 })();

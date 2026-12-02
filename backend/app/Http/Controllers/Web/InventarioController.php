@@ -12,9 +12,11 @@ use App\Models\InventarioMovimiento;
 use App\Models\Negocio;
 use App\Models\Produccion;
 use App\Support\FotoOptimizada;
+use App\Support\Parcial;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -39,7 +41,7 @@ class InventarioController extends Controller
 {
     public const POR_PAGINA = 48;
 
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
         $this->verModulo($request);
@@ -78,7 +80,15 @@ class InventarioController extends Controller
         // Las herramientas, una por una: las que no se pueden usar y las que necesitan mantenimiento.
         $herramientas = $esHerramienta ? $negocio->herramientas()->where('estado', '!=', 'baja')->get(['id', 'estado', 'proximo_mantenimiento']) : collect();
 
-        return view('negocio.inventario', [
+        // Filtros, páginas y cambios en vivo sin recargar (panel-parcial.js): con
+        // ?parcial= llega solo la lista o solo los indicadores, con los mismos datos.
+        $filtrado = $buscar !== '' || $categoria !== '' || $estado || $sede;
+        $nombres = $esHerramienta ? ['tipo de herramienta', 'tipos de herramienta'] : ['material', 'materiales'];
+        $de = fn (int $n) => $n.' '.($n === 1 ? $nombres[0] : $nombres[1]);
+
+        return Parcial::o($request, 'negocio.inventario', [
+            'filtrado' => $filtrado,
+            'cuentaTexto' => $filtrado ? $articulos->total().' de '.$de($delTipo->count()) : $de($delTipo->count()),
             'herramientasActivas' => $herramientas->count(),
             'herramientasFuera' => $herramientas->whereIn('estado', ['mantenimiento', 'danada'])->count(),
             'herramientasMantenimiento' => $herramientas->filter(fn (Herramienta $h) => in_array($h->mantenimiento(), ['vencido', 'pronto'], true))->count(),
@@ -98,6 +108,11 @@ class InventarioController extends Controller
             'sedeFiltro' => $sede,
             'sugerencias' => Inventario::sugerencias($negocio),
             'puedeEditar' => $this->puedeEditar($request),
+        ], [
+            'resultados' => 'negocio._inventario_resultados',
+            'resumen' => 'negocio._inventario_resumen',
+            // Las pestañas del módulo (Materiales, Herramientas, Producción, Modelos).
+            'pagina' => Parcial::PAGINA,
         ]);
     }
 

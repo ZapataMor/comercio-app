@@ -1,5 +1,6 @@
 @extends('layouts.negocio')
 @section('titulo', 'Inventario y producción')
+@section('raiz', 'inventario.produccion')
 @section('contenido')
 @php
     use App\Gestion\Etapas;
@@ -382,9 +383,7 @@
 @endsection
 
 @push('pie')
-<script src="{{ asset('panel-catalogo.js') }}?v={{ filemtime(public_path('panel-catalogo.js')) }}"></script>
-<script src="{{ asset('panel-inventario.js') }}?v={{ filemtime(public_path('panel-inventario.js')) }}"></script>
-<script src="{{ asset('panel-produccion.js') }}?v={{ filemtime(public_path('panel-produccion.js')) }}"></script>
+@include('negocio._inventario_scripts')
 @php
     $abrir = session('abrir')
         ?? (old('_produccion') ? 'produccion-'.(int) old('_produccion') : null)

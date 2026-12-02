@@ -1,5 +1,6 @@
 @extends('layouts.negocio')
 @section('titulo', $h->codigo.' · Hoja de vida')
+@section('raiz', 'inventario.herramienta.'.$h->id)
 @section('contenido')
 @php
     use App\Models\Herramienta;
@@ -14,7 +15,7 @@
 @endphp
 <header class="panel-encabezado panel-encabezado-fila">
     <div>
-        <span class="panel-ceja"><a class="enlace" href="{{ route('negocio.inventario', ['tipo' => 'herramienta']) }}">Herramientas</a> › {{ $a->nombre }}</span>
+        <span class="panel-ceja"><a class="enlace" href="{{ route('negocio.inventario', ['tipo' => 'herramienta']) }}" data-parcial-nav="pagina">Herramientas</a> › {{ $a->nombre }}</span>
         <h1>{{ $h->codigo }} <span class="herr-titulo-nombre">{{ $a->nombre }}</span></h1>
         <p>Hoja de vida: todo lo que le ha pasado a esta herramienta, desde que llegó{{ $h->deBaja() ? ' hasta que salió del negocio' : '' }}.</p>
     </div>
@@ -28,31 +29,13 @@
 @if($hermanas->count() > 1)
     <nav class="herr-hermanas" aria-label="Otras herramientas de {{ $a->nombre }}">
         @foreach($hermanas as $o)
-            <a href="{{ route('negocio.inventario.herramienta', $o->id) }}" @class(['chip', 'chip-enlace', 'chip-acento' => $o->id === $h->id, 'herr-hermana-baja' => $o->estado === 'baja']) @if($o->id === $h->id) aria-current="page" @endif>{{ $o->codigo }}</a>
+            <a href="{{ route('negocio.inventario.herramienta', $o->id) }}" data-parcial-nav="pagina" @class(['chip', 'chip-enlace', 'chip-acento' => $o->id === $h->id, 'herr-hermana-baja' => $o->estado === 'baja']) @if($o->id === $h->id) aria-current="page" @endif>{{ $o->codigo }}</a>
         @endforeach
     </nav>
 @endif
 
-<div class="indicadores herr-indicadores">
-    <div class="indicador"><p>Estado</p><strong class="herr-indicador-texto">{{ $h->estadoTexto() }}</strong>
-        @if($h->deBaja())<span class="indicador-nota">Desde el {{ $fecha($h->baja_at) }}</span>@endif
-    </div>
-    <div class="indicador"><p>La tiene</p><strong class="herr-indicador-texto">{{ $h->responsable?->name ?? 'Nadie' }}</strong>
-        @if($h->sede && $sedes->count() > 1)<span class="indicador-nota">{{ $h->sede->nombre }}</span>@endif
-    </div>
-    <div @class(['indicador', 'indicador-alerta' => in_array($m, ['vencido', 'pronto'], true)])><p>Próximo mantenimiento</p>
-        <strong class="herr-indicador-texto">{{ $h->proximo_mantenimiento && ! $h->deBaja() ? $fecha($h->proximo_mantenimiento) : '—' }}</strong>
-        <span class="indicador-nota">{{ match (true) {
-            $h->deBaja() => 'Está de baja',
-            in_array($m, ['vencido', 'pronto'], true) => $h->mantenimientoTexto(),
-            (bool) $h->cada_dias => 'Cada '.$h->cada_dias.' días',
-            default => 'Ponle «cada cuántos días» en sus datos',
-        } }}</span>
-    </div>
-    <div class="indicador"><p>Gastado en mantenimiento</p><strong class="indicador-dinero">{{ $pesos($gastoMantenimiento) }}</strong>
-        <span class="indicador-nota">{{ $mantenimientos === 1 ? '1 mantenimiento' : $mantenimientos.' mantenimientos' }}{{ $ultimoMantenimiento ? ' · el último el '.$fecha($ultimoMantenimiento->fecha) : '' }}</span>
-    </div>
-</div>
+{{-- Estado, responsable y mantenimiento: se refrescan solos si alguien cambia algo (panel-parcial.js). --}}
+<div data-parcial="resumen" data-parcial-vivo="inventario">@include('negocio._herramienta_resumen')</div>
 
 <div class="herr-cuerpo">
     <section class="bloque herr-ficha">
@@ -215,48 +198,10 @@
     @endif
 </div>
 
-<section class="bloque herr-vida">
-    <h2>Hoja de vida <span class="bloque-cuenta">{{ $h->eventos->count() }}</span></h2>
-    @if($h->eventos->isEmpty())
-        <p class="apagado">Todavía no tiene nada anotado.</p>
-    @else
-        <ol class="herr-linea">
-            @foreach($h->eventos as $e)
-                <li class="herr-evento herr-evento-{{ $e->tipo }}">
-                    <span class="herr-evento-signo" aria-hidden="true">{{ $e->signo() }}</span>
-                    <div class="herr-evento-cuerpo">
-                        <p class="herr-evento-titulo">
-                            <strong>{{ $e->titulo() }}</strong>
-                            @if($e->costo !== null && $e->tipo === 'mantenimiento')<span class="chip">{{ $pesos($e->costo) }}</span>@endif
-                            @if($e->tipo === 'mantenimiento' && $e->estado_despues)<span class="chip chip-exito">Quedó disponible</span>@endif
-                        </p>
-                        @if($e->descripcion)<p class="herr-evento-texto">{{ $e->descripcion }}</p>@endif
-                        <p class="herr-evento-pie">
-                            {{ $fecha($e->fecha) }}
-                            {{ $e->hecho_por ? ' · Lo hizo '.$e->hecho_por : '' }}
-                            {{ $e->usuario ? ' · Anotó '.$e->usuario->name : '' }}
-                        </p>
-                    </div>
-                    @if($puedeEditar && in_array($e->tipo, ['mantenimiento', 'nota'], true))
-                        <form method="POST" action="{{ route('negocio.inventario.herramienta.evento.borrar', [$h->id, $e->id]) }}" class="herr-evento-borrar" data-confirmar="¿Borrar este {{ $e->tipo === 'nota' ? 'apunte' : 'mantenimiento' }} de la hoja de vida?">
-                            @csrf @method('DELETE')
-                            <button class="enlace-boton" aria-label="Borrar">Borrar</button>
-                        </form>
-                    @endif
-                </li>
-            @endforeach
-        </ol>
-    @endif
-</section>
+{{-- La hoja de vida: se refresca sola si alguien anota algo desde otra pestaña o equipo. --}}
+<div data-parcial="historial" data-parcial-vivo="inventario">@include('negocio._herramienta_historial')</div>
 @endsection
 
 @push('pie')
-<script src="{{ asset('panel-catalogo.js') }}?v={{ filemtime(public_path('panel-catalogo.js')) }}"></script>
-<script>
-    // Dar de baja no se deshace: se confirma antes de enviar.
-    document.querySelectorAll('[data-confirmar-baja]').forEach((f) => f.addEventListener('submit', (e) => {
-        const baja = f.querySelector('input[name="estado"][value="baja"]');
-        if (baja && baja.checked && !confirm(f.dataset.confirmarBaja)) e.preventDefault();
-    }));
-</script>
+@include('negocio._inventario_scripts')
 @endpush

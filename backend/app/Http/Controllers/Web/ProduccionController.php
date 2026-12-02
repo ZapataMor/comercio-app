@@ -10,8 +10,10 @@ use App\Http\Controllers\Controller;
 use App\Models\InventarioArticulo;
 use App\Models\Negocio;
 use App\Models\Produccion;
+use App\Support\Parcial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -32,7 +34,7 @@ use Illuminate\View\View;
  */
 class ProduccionController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
         $this->verModulo($request);
@@ -41,7 +43,8 @@ class ProduccionController extends Controller
         $inicioMes = now()->startOfMonth();
         $delMes = $negocio->producciones()->whereNull('anulada_at')->whereNotIn('estado', [Produccion::POR_HACER])->where('terminada_at', '>=', $inicioMes);
 
-        return view('negocio.produccion', [
+        // Con ?parcial=pagina (las pestañas del módulo) llega solo el contenido, sin recargar.
+        return Parcial::o($request, 'negocio.produccion', [
             'porHacer' => (clone $abiertas)->where('estado', Produccion::POR_HACER)->with(['modelo', 'materiales', 'usuario', 'sede'])->latest('id')->get(),
             'terminadas' => (clone $abiertas)->where('estado', Produccion::TERMINADA)->with(['modelo', 'usuario', 'sede', 'categoria', 'movimientos.articulo'])->latest('terminada_at')->get(),
             'historial' => $negocio->producciones()->where(fn ($q) => $q->whereIn('estado', [Produccion::PUBLICADA, Produccion::ENCARGO, Produccion::PEDIDO])->orWhereNotNull('anulada_at'))
@@ -58,7 +61,7 @@ class ProduccionController extends Controller
             'pestana' => $request->query('pestana') === 'historial' ? 'historial' : 'proceso',
             'puedeProducir' => $this->puedeProducir($request),
             'puedePublicar' => $this->puedePublicar($request),
-        ]);
+        ], ['pagina' => Parcial::PAGINA]);
     }
 
     /** «Se hará»: de un modelo o sin modelo. */

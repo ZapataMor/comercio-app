@@ -12,7 +12,7 @@
         if (!modal.open) modal.showModal();
         modal.scrollTop = 0;
     };
-    window.panelCatalogo = { abrir };
+    window.panelCatalogo = { abrir, elegirPestana: (...a) => elegirPestana(...a) };
 
     document.addEventListener('click', (e) => {
         const abre = e.target.closest('[data-abrir]');
@@ -93,8 +93,14 @@
     };
 
     // ------------------------------------------------ Pestañas
-    const elegirPestana = (nombre) => {
-        document.querySelectorAll('[data-pestana]').forEach((b) => {
+    // nombre vacío o desconocido = la primera pestaña. Con sinHistorial (Atrás o
+    // Adelante, panel-parcial.js) no se toca la dirección.
+    const elegirPestana = (nombre, { sinHistorial = false } = {}) => {
+        const botones = [...document.querySelectorAll('[role="tab"][data-pestana]')];
+        if (!botones.length) return;
+        const primera = botones[0].dataset.pestana;
+        if (!botones.some((b) => b.dataset.pestana === nombre)) nombre = primera;
+        botones.forEach((b) => {
             const activa = b.dataset.pestana === nombre;
             b.setAttribute('aria-selected', activa ? 'true' : 'false');
             b.tabIndex = activa ? 0 : -1;
@@ -102,11 +108,12 @@
             if (panel) panel.hidden = !activa;
         });
         document.querySelectorAll('[data-solo-pestana]').forEach((el) => { el.hidden = el.dataset.soloPestana !== nombre; });
+        if (sinHistorial) return;
         const url = new URL(location.href);
         // La primera pestaña es la de siempre; las demás quedan en la dirección.
-        const primera = (document.querySelector('[data-pestana]') || {}).dataset?.pestana;
         if (nombre !== primera) url.searchParams.set('pestana', nombre); else url.searchParams.delete('pestana');
-        history.replaceState(null, '', url);
+        // Se conserva el estado de la entrada (lo usa panel-parcial.js para Atrás).
+        history.replaceState(history.state, '', url);
     };
     document.addEventListener('keydown', (e) => {
         const actual = e.target.closest && e.target.closest('[role="tab"]');
@@ -179,13 +186,14 @@
     };
     const iniciar = (raiz) => raiz.querySelectorAll('[data-tipo-producto]').forEach(ajustarTipo);
     iniciar(document);
+    document.addEventListener('parcial:cargado', (e) => iniciar(e.target));
 
     // ------------------------------------------------ En vivo
     // La parte marcada con data-vivo se vuelve a pedir y se cambia sola:
-    // - Catálogo (data-negocio): cuando avisa el canal público «catalogo»
-    //   (cambios en la app, en otra pestaña o aquí mismo).
-    // - Pedidos (data-vivo-intervalo): cada tantos milisegundos; su canal es
-    //   privado del equipo y la web no tiene cómo entrar a él.
+    // - Catálogo (data-negocio): con el aviso «catalogo» del canal del negocio
+    //   (panel-envivo.js): cambios en la app, en otra pestaña o aquí mismo.
+    // - Pedidos (data-vivo-intervalo): cada tantos milisegundos (hasta que su
+    //   lista pase a panel-parcial.js).
     // Si hay un modal abierto o se está escribiendo, espera a que termine.
     const vivo = document.querySelector('[data-vivo]');
     if (!vivo) return;
@@ -218,24 +226,13 @@
     document.addEventListener('focusout', () => { if (pendiente) setTimeout(() => { if (pendiente) refrescarLuego(); }, 50); });
 
     // Respaldo: al volver a la pestaña y cada minuto si no hay conexión en vivo.
-    let conectado = false;
+    const conectado = () => Boolean(window.panelEnVivo && window.panelEnVivo.conectado);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescarLuego(); });
-    setInterval(() => { if ((intervalo || !conectado) && !document.hidden) refrescarLuego(); }, intervalo || 60000);
+    setInterval(() => { if ((intervalo || !conectado()) && !document.hidden) refrescarLuego(); }, intervalo || 60000);
 
-    const config = window.vitrinaEnVivo;
-    if (!negocioId || !config || !config.clave || typeof window.Pusher !== 'function') return;
-    // Como la app: http://host:8000 -> ws://host:8080 (reverb:start);
-    // https://host[:p] -> wss://host[:p] (el proxy pasa /app a Reverb).
-    const tls = location.protocol === 'https:';
-    const puerto = tls ? Number(location.port || 443) : config.puerto;
-    try {
-        const pusher = new window.Pusher(config.clave, {
-            cluster: 'mt1', wsHost: location.hostname, wsPort: puerto, wssPort: puerto,
-            forceTLS: tls, enabledTransports: ['ws', 'wss'], disableStats: true,
-        });
-        pusher.connection.bind('state_change', (s) => { conectado = s.current === 'connected'; });
-        pusher.subscribe('catalogo').bind('cambio', (aviso) => {
-            if (aviso && aviso.tema === 'catalogo' && Number(aviso.negocio_id) === negocioId) refrescarLuego();
-        });
-    } catch (_) { /* sin Reverb queda el respaldo */ }
+    // Avisos del canal del negocio (panel-envivo.js, una sola conexión por página).
+    if (!negocioId || !window.panelEnVivo) return;
+    window.panelEnVivo.escuchar((aviso) => {
+        if (aviso.tema === '*' || (aviso.tema === 'catalogo' && Number(aviso.negocio_id) === negocioId)) refrescarLuego();
+    });
 })();

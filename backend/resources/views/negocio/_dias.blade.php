@@ -43,7 +43,7 @@
             <form method="GET" class="catalogo-filtros" data-parcial-form>
                 <input type="hidden" name="pestana" value="dias">
                 @unless($esMesActual)<input type="hidden" name="mes" value="{{ $mesDias->format('Y-m') }}">@endunless
-                <select name="sede" aria-label="Filtrar por sede" onchange="this.form.requestSubmit()">
+                <select name="sede" aria-label="Filtrar por sede">
                     <option value="">Todas las sedes</option>
                     @foreach($sedes as $s)<option value="{{ $s->id }}" @selected($sedeFiltro?->id === $s->id)>{{ $s->nombre }}</option>@endforeach
                 </select>

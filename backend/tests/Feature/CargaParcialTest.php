@@ -1,0 +1,210 @@
+<?php
+
+use App\Events\CambioEnVivo;
+use App\Gestion\AccesosWeb;
+use App\Gestion\Gestion;
+use App\Gestion\Herramientas;
+use App\Http\Controllers\Web\InventarioController;
+use App\Models\AccesoWeb;
+use App\Models\InventarioArticulo;
+use App\Models\Negocio;
+use App\Models\User;
+use App\Support\EnVivo;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
+
+// Carga parcial del panel web (public/panel-parcial.js y App\Support\Parcial):
+// con ?parcial= llega solo el pedazo, con los mismos filtros y permisos que la
+// página completa. Y el canal en vivo del panel, autorizado con la sesión.
+
+beforeEach(function () {
+    Notification::fake();
+    EnVivo::olvidar();
+    $this->dueno = User::factory()->create(['name' => 'Ismael']);
+    $this->negocio = $this->dueno->negocio()->create(['nombre' => 'Grumar', 'direccion' => 'Calle 10', 'barrio' => 'Centro']);
+    $this->trabajador = User::factory()->create(['name' => 'Ayudante']);
+    $this->negocio->miembros()->attach($this->trabajador->id, ['rol' => 'trabajador', 'activo' => true, ...array_fill_keys(Negocio::PERMISOS, false), 'gestionar_pedidos' => true]);
+    Gestion::activar($this->negocio);
+    Gestion::definirModulos($this->negocio, ['inventario']);
+});
+
+function entrarParcial($test, User $user): void
+{
+    $test->get('/login')->assertOk();
+    AccesosWeb::aprobar(AccesoWeb::latest('id')->first()->codigo, $user);
+    $test->getJson('/login/estado')->assertJsonPath('estado', 'listo');
+}
+
+function materialParcial(Negocio $negocio, string $nombre, array $datos = []): InventarioArticulo
+{
+    return $negocio->articulosInventario()->create($datos + ['nombre' => $nombre, 'tipo' => 'material', 'unidad' => 'unidad', 'cantidad' => 5]);
+}
+
+test('la lista del inventario llega sola, con sus modales y sin el resto de la página', function () {
+    materialParcial($this->negocio, 'Tubo cuadrado');
+    materialParcial($this->negocio, 'Lámina galvanizada');
+    entrarParcial($this, $this->dueno);
+
+    $r = $this->get('/negocio/inventario?buscar=tubo&parcial=resultados')->assertOk()->assertHeader('X-Parcial', 'resultados');
+    $r->assertSee('Tubo cuadrado')->assertDontSee('Lámina galvanizada')
+        ->assertSee('data-cuenta="1 de 2 materiales"', false)
+        ->assertSee('<dialog class="modal" id="articulo-', false)
+        // Ni la página, ni el menú, ni el formulario de filtros (no se pierde lo escrito).
+        ->assertDontSee('<html', false)->assertDontSee('panel-lateral', false)->assertDontSee('data-parcial-filtros', false);
+
+    // La página completa trae la misma lista dentro de su zona, el contador y el botón para quien no tiene JS.
+    $this->get('/negocio/inventario?buscar=tubo')->assertOk()
+        ->assertSee('data-parcial="resultados"', false)->assertSee('data-parcial-filtros="resultados"', false)
+        ->assertSee('aria-live="polite">1 de 2 materiales', false)->assertSee('sin-js', false)
+        ->assertDontSee('Lámina galvanizada');
+});
+
+test('sin resultados por los filtros se ofrece quitarlos; sin nada todavía, crear el primero', function () {
+    entrarParcial($this, $this->dueno);
+    $this->get('/negocio/inventario?parcial=resultados')->assertSee('Todavía no hay materiales')->assertSee('+ Añadir el primero')
+        ->assertDontSee('coincide con estos filtros');
+
+    materialParcial($this->negocio, 'Tubo cuadrado');
+    $this->get('/negocio/inventario?buscar=nada&parcial=resultados')->assertSee('Ningún material coincide con estos filtros.')
+        ->assertSee('Quitar filtros')->assertDontSee('+ Añadir el primero');
+});
+
+test('la paginación del pedazo no deja ?parcial= en los enlaces', function () {
+    foreach (range(1, InventarioController::POR_PAGINA + 1) as $i) {
+        materialParcial($this->negocio, 'Material '.str_pad((string) $i, 2, '0', STR_PAD_LEFT), ['categoria' => 'Tubos']);
+    }
+    entrarParcial($this, $this->dueno);
+
+    $html = $this->get('/negocio/inventario?categoria=Tubos&parcial=resultados')->assertOk()->getContent();
+    expect($html)->toContain('data-parcial-nav data-precargar')->toContain('categoria=Tubos')->not->toContain('parcial=');
+    $this->get('/negocio/inventario?categoria=Tubos&page=2&parcial=resultados')->assertSee('Material '.(InventarioController::POR_PAGINA + 1));
+});
+
+test('los indicadores llegan solos y «Ver cuáles» filtra sin recargar', function () {
+    materialParcial($this->negocio, 'Tubo', ['cantidad' => 0]);
+    entrarParcial($this, $this->dueno);
+
+    $this->get('/negocio/inventario?parcial=resumen')->assertOk()->assertHeader('X-Parcial', 'resumen')
+        ->assertSee('Por acabarse o agotados')->assertSee('data-parcial-nav="resultados"', false)
+        ->assertDontSee('data-parcial="resultados"', false);
+});
+
+test('un pedazo que no existe devuelve la página completa', function () {
+    entrarParcial($this, $this->dueno);
+
+    $this->get('/negocio/inventario?parcial=otra-cosa')->assertOk()->assertHeaderMissing('X-Parcial')->assertSee('<html', false);
+});
+
+test('el pedazo cumple los mismos permisos que la página completa', function () {
+    materialParcial($this->negocio, 'Tubo cuadrado');
+    entrarParcial($this, $this->trabajador);
+
+    // Sin «inventario.ver», tampoco el pedazo.
+    $this->get('/negocio/inventario?parcial=resultados')->assertForbidden();
+    $this->get('/negocio/inventario?parcial=resumen')->assertForbidden();
+
+    // Con «ver» sin «editar»: ni el «−» de la tarjeta ni los botones de edición.
+    Gestion::guardarPermisos($this->negocio, $this->trabajador, ['inventario.ver']);
+    $this->get('/negocio/inventario?parcial=resultados')->assertOk()->assertSee('Tubo cuadrado')
+        ->assertDontSee('data-usar=', false)->assertDontSee('data-editar', false)->assertDontSee('Registrar entrada');
+
+    Gestion::guardarPermisos($this->negocio, $this->trabajador, ['inventario.ver', 'inventario.editar']);
+    $this->get('/negocio/inventario?parcial=resultados')->assertSee('data-usar=', false)->assertSee('Registrar entrada');
+});
+
+test('la hoja de vida de una herramienta da sus indicadores y su historial por separado', function () {
+    $a = $this->negocio->articulosInventario()->create(['tipo' => 'herramienta', 'nombre' => 'Pulidora', 'unidad' => 'unidad']);
+    $h = Herramientas::agregar($a, 1, $this->dueno, [])->first();
+    entrarParcial($this, $this->dueno);
+
+    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=historial")->assertOk()->assertHeader('X-Parcial', 'historial')
+        ->assertSee('Hoja de vida')->assertDontSee('<html', false)->assertDontSee('Próximo mantenimiento');
+    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=resumen")->assertOk()->assertHeader('X-Parcial', 'resumen')
+        ->assertSee('Próximo mantenimiento')->assertDontSee('Hoja de vida <span', false);
+});
+
+test('las pestañas de Inventario y producción cambian la página entera sin recargar', function () {
+    materialParcial($this->negocio, 'Tubo cuadrado');
+    entrarParcial($this, $this->dueno);
+
+    // La página completa: zona «pagina» con su clave y su título, y pestañas que la cambian.
+    $this->get('/negocio/inventario')->assertOk()
+        ->assertSee('data-parcial="pagina"', false)
+        ->assertSee('data-parcial-raiz="inventario.material" data-parcial-titulo="Inventario y producción - Grumar"', false)
+        ->assertSee('data-parcial-nav="pagina" class="pestana"', false);
+
+    // Cada pestaña da solo su contenido (sin el menú), con su clave.
+    foreach ([
+        '/negocio/inventario?tipo=herramienta' => ['inventario.herramienta', 'Todavía no hay herramientas'],
+        '/negocio/inventario/produccion' => ['inventario.produccion', '+ Nueva producción'],
+        '/negocio/inventario/modelos' => ['inventario.modelos', 'Cada modelo dice qué gasta'],
+        '/negocio/inventario' => ['inventario.material', 'Tubo cuadrado'],
+    ] as $url => [$raiz, $texto]) {
+        $this->get($url.(str_contains($url, '?') ? '&' : '?').'parcial=pagina')->assertOk()->assertHeader('X-Parcial', 'pagina')
+            ->assertSee('data-parcial-raiz="'.$raiz.'"', false)->assertSee($texto)
+            ->assertDontSee('<html', false)->assertDontSee('panel-lateral', false)->assertDontSee('<script src=', false);
+    }
+
+    // La hoja de vida también: su título es el de la herramienta.
+    $a = $this->negocio->articulosInventario()->create(['tipo' => 'herramienta', 'nombre' => 'Pulidora', 'unidad' => 'unidad']);
+    $h = Herramientas::agregar($a, 1, $this->dueno, [])->first();
+    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=pagina")->assertOk()
+        ->assertSee('data-parcial-raiz="inventario.herramienta.'.$h->id.'" data-parcial-titulo="'.$h->codigo.' · Hoja de vida - Grumar"', false);
+});
+
+test('el cambio de pestaña sin recargar cumple los mismos permisos', function () {
+    entrarParcial($this, $this->trabajador);
+    foreach (['/negocio/inventario', '/negocio/inventario/produccion', '/negocio/inventario/modelos'] as $url) {
+        $this->get($url.'?parcial=pagina')->assertForbidden();
+    }
+
+    Gestion::guardarPermisos($this->negocio, $this->trabajador, ['inventario.ver']);
+    $this->get('/negocio/inventario/produccion?parcial=pagina')->assertOk()->assertDontSee('+ Nueva producción');
+    $this->get('/negocio/inventario?parcial=pagina')->assertOk()->assertDontSee('+ Añadir un material');
+});
+
+test('Llegadas y Días trabajados usan el módulo compartido', function () {
+    Gestion::definirModulos($this->negocio, ['inventario', 'personal']);
+    entrarParcial($this, $this->dueno);
+
+    $html = $this->get('/negocio/trabajadores?pestana=llegadas')->assertOk()->getContent();
+    expect($html)->toContain('data-parcial="llegadas"')->toContain('panel-parcial.js')
+        ->not->toContain('this.form.requestSubmit()')
+        // Trabajadores no cambia la página entera: no tiene zona «pagina».
+        ->not->toContain('data-parcial="pagina"');
+});
+
+test('lo que cambia en el inventario se avisa en vivo al canal del negocio', function () {
+    Event::fake([CambioEnVivo::class]);
+    $a = materialParcial($this->negocio, 'Tubo cuadrado');
+    entrarParcial($this, $this->dueno);
+
+    $this->post("/negocio/inventario/{$a->id}/movimientos", ['tipo' => 'entrada', 'cantidad' => 2])->assertSessionHas('ok');
+    EnVivo::enviar();
+
+    Event::assertDispatched(CambioEnVivo::class, fn (CambioEnVivo $e) => $e->tema === 'inventario'
+        && $e->canales === ['negocio.'.$this->negocio->id] && $e->datos === ['negocio_id' => $this->negocio->id]);
+});
+
+test('el panel autoriza con su sesión solo el canal del negocio que mira', function () {
+    // Reverb de mentiras: firma igual que el real, sin conectarse a nada.
+    config([
+        'broadcasting.default' => 'reverb',
+        'broadcasting.connections.reverb' => ['driver' => 'reverb', 'key' => 'clave', 'secret' => 'secreto', 'app_id' => '1', 'options' => ['host' => 'localhost', 'port' => 8080, 'scheme' => 'http', 'useTLS' => false]],
+    ]);
+    Broadcast::forgetDrivers();
+    require base_path('routes/channels.php');
+
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
+    $datos = fn (string $canal) => ['socket_id' => '123.456', 'channel_name' => $canal];
+
+    // Sin la sesión del panel, nada.
+    $this->post('/negocio/en-vivo/auth', $datos('private-negocio.'.$this->negocio->id))->assertRedirect('/login');
+
+    entrarParcial($this, $this->trabajador);
+    $this->post('/negocio/en-vivo/auth', $datos('private-negocio.'.$this->negocio->id))->assertOk()->assertJsonStructure(['auth']);
+    $this->post('/negocio/en-vivo/auth', $datos('private-negocio.'.$otro->id))->assertForbidden();
+    $this->post('/negocio/en-vivo/auth', $datos('private-admin'))->assertForbidden();
+    $this->post('/negocio/en-vivo/auth', $datos('private-usuario.'.$this->dueno->id))->assertForbidden();
+});

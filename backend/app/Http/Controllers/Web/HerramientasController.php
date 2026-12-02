@@ -9,8 +9,10 @@ use App\Models\Herramienta;
 use App\Models\HerramientaEvento;
 use App\Models\Negocio;
 use App\Models\User;
+use App\Support\Parcial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -25,14 +27,15 @@ use Illuminate\View\View;
  */
 class HerramientasController extends Controller
 {
-    public function ver(Request $request, int $herramienta): View
+    public function ver(Request $request, int $herramienta): View|Response
     {
         $negocio = $this->negocio($request);
         $this->verModulo($request);
         $h = $negocio->herramientas()->with(['articulo', 'responsable', 'sede', 'eventos.usuario'])->findOrFail($herramienta);
         $mantenimientos = $h->eventos->where('tipo', 'mantenimiento');
 
-        return view('negocio.herramienta', [
+        // Con ?parcial= (panel-parcial.js, en vivo) llegan solo los indicadores o la hoja de vida.
+        return Parcial::o($request, 'negocio.herramienta', [
             'h' => $h,
             'hermanas' => $h->articulo->herramientas()->get(['id', 'codigo', 'estado']),
             'mantenimientos' => $mantenimientos->count(),
@@ -42,6 +45,10 @@ class HerramientasController extends Controller
             'sedes' => $negocio->sedes()->where('activa', true)->orderByDesc('principal')->orderBy('nombre')->get(),
             'cuentas' => InventarioController::cuentas($negocio),
             'puedeEditar' => $this->puedeEditar($request),
+        ], [
+            'resumen' => 'negocio._herramienta_resumen',
+            'historial' => 'negocio._herramienta_historial',
+            'pagina' => Parcial::PAGINA,
         ]);
     }
 

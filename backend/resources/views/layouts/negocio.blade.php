@@ -11,6 +11,8 @@
     <link rel="stylesheet" href="{{ asset('panel.css') }}?v={{ filemtime(public_path('panel.css')) }}">
     {{-- Día de 5:00 a 17:59 y noche el resto, como la app. --}}
     <script src="{{ asset('web-theme.js') }}"></script>
+    {{-- Con JS: se ocultan los botones que solo hacen falta sin él (.sin-js), sin parpadeo. --}}
+    <script>document.documentElement.classList.add('con-js')</script>
     @stack('cabeza')
 </head>
 <body class="sitio panel">
@@ -60,10 +62,25 @@
         @if (session('ok'))<div class="aviso aviso-ok" role="status">{{ session('ok') }}</div>@endif
         @if (session('error'))<div class="aviso aviso-error" role="alert">{{ session('error') }}</div>@endif
         @if ($errors->any())<div role="alert" class="aviso aviso-error"><strong>Revisa estos datos</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
-        @yield('contenido')
+        @hasSection('raiz')
+            {{-- Las pestañas de la página (p. ej. Materiales, Herramientas, Producción, Modelos) la cambian sin recargar. --}}
+            <div data-parcial="pagina" data-parcial-quitar="#contenido > .aviso">
+                {!! \App\Support\Parcial::marca(html_entity_decode($__env->yieldContent('raiz'), ENT_QUOTES), html_entity_decode($__env->yieldContent('titulo', 'Panel'), ENT_QUOTES).' - '.(isset($negocioWeb) ? $negocioWeb->nombre : 'Vitrina')) !!}
+                @yield('contenido')
+            </div>
+        @else
+            @yield('contenido')
+        @endif
     </main>
 @isset($negocioWeb)
 </div>
+@endisset
+@isset($negocioWeb)
+    {{-- Cambios en vivo (canal privado del negocio, autorizado con la sesión) y carga parcial de listas. --}}
+    <script>window.vitrinaEnVivo = {!! json_encode(['clave' => config('broadcasting.connections.reverb.key'), 'puerto' => 8080, 'negocio' => $negocioWeb->id, 'auth' => route('negocio.envivo.auth')]) !!};</script>
+    @if(config('broadcasting.connections.reverb.key'))<script src="{{ asset('vendor/pusher-8.5.0.min.js') }}"></script>@endif
+    <script src="{{ asset('panel-envivo.js') }}?v={{ filemtime(public_path('panel-envivo.js')) }}"></script>
+    <script src="{{ asset('panel-parcial.js') }}?v={{ filemtime(public_path('panel-parcial.js')) }}"></script>
 @endisset
 @stack('pie')
 </body>

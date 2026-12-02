@@ -34,7 +34,8 @@ use Throwable;
  * a la API lo que tenga en pantalla. Canales:
  *  - catalogo            público: negocios, productos, reseñas, tarifa, barrios, propiedades.
  *  - usuario.{id}        privado: mis pedidos, citas, invitaciones, perfil, negocios.
- *  - negocio.{id}        privado, del equipo: pedidos, citas, equipo, catálogo.
+ *  - negocio.{id}        privado, del equipo: pedidos, citas, equipo, catálogo e
+ *                        inventario (este último solo lo escucha el panel web).
  *  - domiciliarios       privado: pedidos disponibles para tomar.
  *  - admin               privado: todo lo que ven los paneles del administrador.
  *
@@ -206,6 +207,15 @@ class EnVivo
         }
     }
 
+    /**
+     * Materiales, herramientas, producción o modelos: solo el panel web los
+     * muestra (las listas de Inventario y producción se refrescan solas).
+     */
+    public static function inventario(?int $negocioId): void
+    {
+        self::avisar(self::negocio($negocioId), 'inventario', ['negocio_id' => $negocioId]);
+    }
+
     public static function resenas(?int $negocioId): void
     {
         self::avisar([self::CATALOGO, self::negocio($negocioId), self::ADMIN], 'resenas', ['negocio_id' => $negocioId]);
@@ -261,6 +271,8 @@ class EnVivo
         $yo = fn (Request $r) => ($r->user() ?? $r->user('sanctum'))?->id;
         $json = fn (Response $res, string ...$claves) => data_get(json_decode((string) $res->getContent(), true), implode('.', $claves));
         $pedido = ['despues' => fn (Request $r) => self::pedido($id($r))];
+        // Web: el negocio que se mira; app: el de la ruta.
+        $inventario = ['despues' => fn (Request $r) => self::inventario($r->attributes->get('negocio_web')?->id ?? $negocioRuta($r))];
 
         return [
             // --- Sesión, dispositivos y lectura: no cambian lo que ven otros ---
@@ -331,11 +343,12 @@ class EnVivo
                 'despues' => fn (Request $r, Response $res, ?int $antes) => self::tareas($r->attributes->get('negocio_web')?->id, [$antes]),
             ],
             Api\TareaController::class.'@index' => null,
-            // Producción en la app: no cambia el catálogo (eso pasa al publicar en la web).
+            // Producción en la app: no cambia el catálogo (eso pasa al publicar en la web),
+            // pero sí lo que el panel web muestra en Inventario y producción.
             Api\ProduccionController::class.'@index' => null,
-            Api\ProduccionController::class.'@crear' => null,
-            Api\ProduccionController::class.'@guardar' => null,
-            Api\ProduccionController::class.'@cancelar' => null,
+            Api\ProduccionController::class.'@crear' => $inventario,
+            Api\ProduccionController::class.'@guardar' => $inventario,
+            Api\ProduccionController::class.'@cancelar' => $inventario,
             Api\TareaController::class.'@estado' => ['despues' => fn (Request $r) => self::tareas($negocioRuta($r), [$yo($r)])],
             // Mi llegada: solo la ve quien marca; el tablero de la web se lee al abrir la pestaña.
             Api\LlegadaController::class.'@llegada' => null,
@@ -346,26 +359,34 @@ class EnVivo
             Web\TrabajadoresController::class.'@avisoLlegadas' => null,
             Web\TrabajadoresController::class.'@quitarNovedad' => null,
             Web\PanelNegocioController::class.'@guardarSede' => null,
-            // Materiales y herramientas todavía no se muestran en la app ni en otras pestañas.
-            Web\InventarioController::class.'@guardar' => null,
-            Web\InventarioController::class.'@mover' => null,
-            Web\InventarioController::class.'@eliminar' => null,
-            // La hoja de vida de las herramientas solo se ve en la web.
-            Web\HerramientasController::class.'@agregar' => null,
-            Web\HerramientasController::class.'@guardar' => null,
-            Web\HerramientasController::class.'@estado' => null,
-            Web\HerramientasController::class.'@asignar' => null,
-            Web\HerramientasController::class.'@mantenimiento' => null,
-            Web\HerramientasController::class.'@nota' => null,
-            Web\HerramientasController::class.'@borrarEvento' => null,
-            Web\ProduccionController::class.'@crear' => null,
-            Web\ProduccionController::class.'@guardar' => null,
-            Web\ProduccionController::class.'@cancelar' => null,
-            // Publicar (o anular algo publicado) cambia las unidades del catálogo.
-            Web\ProduccionController::class.'@nombrar' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
-            Web\ProduccionController::class.'@anular' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
-            Web\ModelosController::class.'@guardar' => null,
-            Web\ModelosController::class.'@eliminar' => null,
+            // Materiales, herramientas (con su hoja de vida), producción y modelos: la
+            // app no los muestra; el panel web refresca sus listas en las demás pestañas.
+            Web\InventarioController::class.'@guardar' => $inventario,
+            Web\InventarioController::class.'@mover' => $inventario,
+            Web\InventarioController::class.'@eliminar' => $inventario,
+            Web\HerramientasController::class.'@agregar' => $inventario,
+            Web\HerramientasController::class.'@guardar' => $inventario,
+            Web\HerramientasController::class.'@estado' => $inventario,
+            Web\HerramientasController::class.'@asignar' => $inventario,
+            Web\HerramientasController::class.'@mantenimiento' => $inventario,
+            Web\HerramientasController::class.'@nota' => $inventario,
+            Web\HerramientasController::class.'@borrarEvento' => $inventario,
+            Web\ProduccionController::class.'@crear' => $inventario,
+            Web\ProduccionController::class.'@guardar' => $inventario,
+            Web\ProduccionController::class.'@cancelar' => $inventario,
+            // Publicar (o anular algo publicado) cambia también las unidades del catálogo.
+            Web\ProduccionController::class.'@nombrar' => ['despues' => function (Request $r) {
+                self::catalogo($r->attributes->get('negocio_web')?->id);
+                self::inventario($r->attributes->get('negocio_web')?->id);
+            }],
+            Web\ProduccionController::class.'@anular' => ['despues' => function (Request $r) {
+                self::catalogo($r->attributes->get('negocio_web')?->id);
+                self::inventario($r->attributes->get('negocio_web')?->id);
+            }],
+            Web\ModelosController::class.'@guardar' => $inventario,
+            Web\ModelosController::class.'@eliminar' => $inventario,
+            // La autorización del canal en vivo del panel web no cambia nada.
+            Web\EnVivoWebController::class.'@autorizar' => null,
             // Lo que se cambia en el panel web lo ven al instante la app y las demás pestañas.
             Web\PanelNegocioController::class.'@guardarTienda' => ['despues' => fn (Request $r) => self::datosNegocio($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@guardarCuenta' => null,

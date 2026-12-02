@@ -7,8 +7,10 @@ use App\Gestion\Inventario;
 use App\Gestion\Modelos;
 use App\Http\Controllers\Controller;
 use App\Models\Negocio;
+use App\Support\Parcial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -23,19 +25,20 @@ use Illuminate\View\View;
  */
 class ModelosController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
         $this->verModulo($request);
 
-        return view('negocio.modelos', [
+        // Con ?parcial=pagina (las pestañas del módulo) llega solo el contenido, sin recargar.
+        return Parcial::o($request, 'negocio.modelos', [
             'modelos' => $negocio->modelosProduccion()->with(['materiales', 'productos:id,nombre,modelo_id'])->withCount('producciones')->orderBy('nombre')->get(),
             'articulosInv' => ProduccionController::materiales($negocio),
             'productosCatalogo' => $negocio->productos()->orderBy('nombre')->get(['id', 'nombre', 'modelo_id']),
             'cuentas' => InventarioController::cuentas($negocio),
             'abrir' => $request->integer('abrir') ?: null,
             'puedeProducir' => $this->puedeProducir($request),
-        ]);
+        ], ['pagina' => Parcial::PAGINA]);
     }
 
     public function guardar(Request $request, ?int $modelo = null): RedirectResponse

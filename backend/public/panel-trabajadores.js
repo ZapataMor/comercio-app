@@ -156,83 +156,9 @@
         }
     });
 
-    // ------------------------------------------------ Llegadas y Días trabajados sin recargar
-    // Cada pestaña vive en un [data-parcial="llegadas|dias"]. Sus enlaces
-    // [data-parcial-nav] (cambiar de día o de mes, «Volver a hoy», elegir un
-    // trabajador) y sus filtros [data-parcial-form] (la sede) cambian solo ese
-    // pedazo: el servidor lo devuelve con ?parcial=… y la cabecera X-Parcial.
-    // Los enlaces [data-precargar] (día o mes anterior y siguiente) quedan
-    // precargados, así que el cambio es inmediato; un trabajador de la lista se
-    // precarga al pasar el mouse. Si algo falla (sin conexión, sesión vencida),
-    // se navega normal.
-    const cache = new Map();
-    const conParcial = (href, nombre) => {
-        const url = new URL(href, location.href);
-        url.searchParams.set('parcial', nombre);
-        return url.toString();
-    };
-    const traer = (href, nombre) => {
-        const url = conParcial(href, nombre);
-        if (!cache.has(url)) {
-            const pedido = fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                .then((r) => {
-                    // Solo el pedazo pedido: si llega otra cosa (p. ej. el login), no sirve.
-                    if (!r.ok || r.headers.get('X-Parcial') !== nombre) throw new Error('sin ' + nombre);
-                    return r.text();
-                });
-            pedido.catch(() => cache.delete(url));
-            cache.set(url, pedido);
-        }
-        return cache.get(url);
-    };
-    const precargar = (caja) => caja.querySelectorAll('[data-precargar]')
-        .forEach((a) => traer(a.href, caja.dataset.parcial).catch(() => {}));
-    const mostrar = async (caja, href, guardarEnHistorial) => {
-        caja.classList.add('cargando');
-        try {
-            caja.innerHTML = await traer(href, caja.dataset.parcial);
-            if (guardarEnHistorial) history.pushState({ parcial: caja.dataset.parcial }, '', href);
-            precargar(caja);
-        } catch {
-            location.href = href;
-        } finally {
-            caja.classList.remove('cargando');
-        }
-    };
-    document.addEventListener('click', (e) => {
-        const enlace = e.target.closest('[data-parcial] a[data-parcial-nav]');
-        // Con Ctrl, Cmd o Shift se respeta «abrir en otra pestaña».
-        if (!enlace || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-        e.preventDefault();
-        mostrar(enlace.closest('[data-parcial]'), enlace.href, true);
-    });
-    // El filtro de sede: arma la dirección con lo elegido y cambia sin recargar.
-    document.addEventListener('submit', (e) => {
-        const form = e.target.closest('[data-parcial] form[data-parcial-form]');
-        if (!form) return;
-        e.preventDefault();
-        const url = new URL(form.action || location.href, location.href);
-        url.search = new URLSearchParams(new FormData(form)).toString();
-        mostrar(form.closest('[data-parcial]'), url.toString(), true);
-    });
-    document.addEventListener('mouseover', (e) => {
-        const enlace = e.target.closest && e.target.closest('[data-parcial] .dias-lista a[data-parcial-nav]');
-        if (enlace) traer(enlace.href, enlace.closest('[data-parcial]').dataset.parcial).catch(() => {});
-    });
-    // Atrás y adelante del navegador también cambian sin recargar.
-    window.addEventListener('popstate', () => {
-        const caja = document.querySelector(`[data-parcial="${new URL(location.href).searchParams.get('pestana')}"]`);
-        if (caja) mostrar(caja, location.href, false);
-    });
-    // Precarga los vecinos de la pestaña que se ve (al entrar o al cambiar a ella).
-    const precargarVisible = () => document.querySelectorAll('[data-parcial]').forEach((caja) => {
-        const panel = caja.closest('[role="tabpanel"]');
-        if (!panel || !panel.hidden) precargar(caja);
-    });
-    precargarVisible();
-    document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-pestana]')) setTimeout(precargarVisible, 0);
-    });
+    // Llegadas y Días trabajados cambian sin recargar con panel-parcial.js:
+    // cada pestaña vive en un [data-parcial="llegadas|dias"] con sus enlaces
+    // [data-parcial-nav] y su filtro de sede [data-parcial-form].
 
     // ------------------------------------------------ Aviso cuando alguien no llega
     // Los chips de minutos se guardan al tocarlos, sin recargar.
@@ -253,7 +179,8 @@
             const json = await r.json().catch(() => ({}));
             if (!r.ok) throw new Error(json.message || 'No se pudo guardar.');
             if (estado) estado.textContent = json.message || 'Guardado.';
-            cache.clear();
+            // Lo precargado (otros días) ya no muestra el aviso nuevo.
+            if (window.panelParcial) window.panelParcial.olvidar();
         } catch (err) {
             if (estado) estado.textContent = (err && err.message) || 'No se pudo guardar. Revisa tu conexión.';
         }

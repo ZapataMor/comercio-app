@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthWebController;
+use App\Http\Controllers\Web\EnVivoWebController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
 use App\Http\Controllers\Web\InventarioController;
@@ -108,6 +109,8 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
 Route::prefix('negocio')->name('negocio.')->group(function () {
     Route::redirect('/entrar', '/login')->name('entrar');
     Route::post('/salir', [AccesoWebController::class, 'salir'])->name('salir');
+    // Cambios en vivo: autoriza con la sesión el canal privado del negocio que se mira.
+    Route::post('/en-vivo/auth', [EnVivoWebController::class, 'autorizar'])->middleware(NegocioWeb::class)->name('envivo.auth');
     Route::middleware(NegocioWeb::class)->controller(PanelNegocioController::class)->group(function () {
         Route::get('/elegir', 'elegir')->name('elegir');
         Route::post('/elegir', 'cambiar')->name('cambiar');

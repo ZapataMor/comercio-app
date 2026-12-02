@@ -95,7 +95,7 @@ test('se crea materia prima con características libres y la existencia inicial 
     $this->get('/negocio/inventario')->assertOk()
         ->assertSee('Lámina galvanizada')->assertSee('láminas')->assertSee('Ferretería El Tornillo')->assertSee('$ 1.062.500');
     $this->get('/negocio/inventario?buscar=1 x 2')->assertSee('Lámina galvanizada');
-    $this->get('/negocio/inventario?buscar=aluminio')->assertSee('Ningún artículo coincide');
+    $this->get('/negocio/inventario?buscar=aluminio')->assertSee('Ningún material coincide con estos filtros.')->assertSee('0 de 1 material');
 });
 
 test('entradas, salidas y conteos cambian la existencia y no la dejan negativa', function () {
