@@ -1,6 +1,7 @@
 // Catálogo del panel web: modales de producto (detalle y edición), switch de
 // disponible/agotado, pestañas Productos/Servicios, listas que se llenan uno
-// por uno y cambios en vivo (lo que se cambie en la app se ve aquí solo).
+// por uno y el refresco de Pedidos. Los filtros y los cambios en vivo del
+// catálogo los hace panel-parcial.js.
 // Mi tienda también lo usa para sus modales.
 (() => {
     const csrf = () => (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
@@ -88,7 +89,8 @@
         } finally {
             input.disabled = false;
             cambiando--;
-            refrescarLuego(); // el modal del producto también debe mostrar el estado nuevo
+            // El modal del producto también debe mostrar el estado nuevo (aunque no haya conexión en vivo).
+            if (window.panelParcial) window.panelParcial.refrescar('resultados');
         }
     };
 
@@ -188,17 +190,14 @@
     iniciar(document);
     document.addEventListener('parcial:cargado', (e) => iniciar(e.target));
 
-    // ------------------------------------------------ En vivo
-    // La parte marcada con data-vivo se vuelve a pedir y se cambia sola:
-    // - Catálogo (data-negocio): con el aviso «catalogo» del canal del negocio
-    //   (panel-envivo.js): cambios en la app, en otra pestaña o aquí mismo.
-    // - Pedidos (data-vivo-intervalo): cada tantos milisegundos (hasta que su
-    //   lista pase a panel-parcial.js).
+    // ------------------------------------------------ Pedidos en vivo
+    // Pedidos todavía vuelve a pedir su página cada tantos milisegundos
+    // (data-vivo-intervalo) y cambia la parte marcada con data-vivo. Las demás
+    // listas ya usan panel-parcial.js con los avisos de panel-envivo.js.
     // Si hay un modal abierto o se está escribiendo, espera a que termine.
     const vivo = document.querySelector('[data-vivo]');
     if (!vivo) return;
-    const negocioId = Number(vivo.dataset.negocio || 0);
-    const intervalo = Number(vivo.dataset.vivoIntervalo || 0);
+    const intervalo = Number(vivo.dataset.vivoIntervalo || 60000);
     let pendiente = false;
     let temporizador = null;
 
@@ -216,23 +215,14 @@
             if (ocupado()) { pendiente = true; return; }
             vivo.replaceChildren(...nuevo.childNodes);
             iniciar(vivo);
-        } catch (_) { /* sin conexión: se intenta en el próximo aviso */ }
+        } catch (_) { /* sin conexión: se intenta en la próxima vuelta */ }
     };
-    function refrescarLuego() {
+    const refrescarLuego = () => {
         clearTimeout(temporizador);
         temporizador = setTimeout(refrescar, 350);
-    }
+    };
     document.addEventListener('close', () => { if (pendiente) refrescarLuego(); }, true);
     document.addEventListener('focusout', () => { if (pendiente) setTimeout(() => { if (pendiente) refrescarLuego(); }, 50); });
-
-    // Respaldo: al volver a la pestaña y cada minuto si no hay conexión en vivo.
-    const conectado = () => Boolean(window.panelEnVivo && window.panelEnVivo.conectado);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescarLuego(); });
-    setInterval(() => { if ((intervalo || !conectado()) && !document.hidden) refrescarLuego(); }, intervalo || 60000);
-
-    // Avisos del canal del negocio (panel-envivo.js, una sola conexión por página).
-    if (!negocioId || !window.panelEnVivo) return;
-    window.panelEnVivo.escuchar((aviso) => {
-        if (aviso.tema === '*' || (aviso.tema === 'catalogo' && Number(aviso.negocio_id) === negocioId)) refrescarLuego();
-    });
+    setInterval(() => { if (!document.hidden) refrescarLuego(); }, intervalo);
 })();

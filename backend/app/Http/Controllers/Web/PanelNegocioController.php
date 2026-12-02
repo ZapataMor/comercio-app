@@ -22,10 +22,12 @@ use App\Support\EditorCuentaPago;
 use App\Support\EditorProducto;
 use App\Support\EditorServicio;
 use App\Support\FotoOptimizada;
+use App\Support\Parcial;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -180,7 +182,7 @@ class PanelNegocioController extends Controller
         }
     }
 
-    public function catalogo(Request $request): View
+    public function catalogo(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
         $buscar = trim((string) $request->query('buscar', ''));
@@ -204,8 +206,16 @@ class PanelNegocioController extends Controller
             $pestana = 'productos';
         }
 
-        return view('negocio.catalogo', [
-            'productos' => $query->paginate(24, ['*'], 'productos')->withQueryString(),
+        // Filtros, páginas y cambios en vivo sin recargar (panel-parcial.js): con
+        // ?parcial= llegan solo los productos o solo los servicios, con los mismos datos.
+        $productos = $query->paginate(24, ['*'], 'productos')->withQueryString();
+        $filtrado = $buscar !== '' || in_array($estado, ['disponibles', 'agotados'], true);
+        $de = fn (int $n) => $n.' '.($n === 1 ? 'producto' : 'productos');
+
+        return Parcial::o($request, 'negocio.catalogo', [
+            'productos' => $productos,
+            'filtrado' => $filtrado,
+            'cuentaTexto' => $filtrado ? $productos->total().' de '.$de($totalProductos) : $de($totalProductos),
             'totalProductos' => $totalProductos,
             'buscar' => $buscar,
             'estado' => $estado,
@@ -217,6 +227,9 @@ class PanelNegocioController extends Controller
             'tipos' => TipoProducto::orderBy('orden')->orderBy('nombre')->get(),
             'categoriasCatalogo' => CategoriaCatalogo::orderBy('nombre')->get(['id', 'nombre']),
             'modelosActivos' => $modelos,
+        ], [
+            'resultados' => 'negocio._catalogo_productos',
+            'servicios' => 'negocio._catalogo_servicios',
         ]);
     }
 
