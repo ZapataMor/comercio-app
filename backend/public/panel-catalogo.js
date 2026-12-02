@@ -1,7 +1,6 @@
 // Catálogo del panel web: modales de producto (detalle y edición), switch de
-// disponible/agotado, pestañas Productos/Servicios, listas que se llenan uno
-// por uno y el refresco de Pedidos. Los filtros y los cambios en vivo del
-// catálogo los hace panel-parcial.js.
+// disponible/agotado, pestañas Productos/Servicios y listas que se llenan uno
+// por uno. Los filtros y los cambios en vivo los hace panel-parcial.js.
 // Mi tienda también lo usa para sus modales.
 (() => {
     const csrf = () => (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
@@ -57,7 +56,6 @@
     });
 
     // ------------------------------------------------ Disponible / agotado
-    let cambiando = 0;
     const pintarEstado = (tarjeta, disponible) => {
         tarjeta.classList.toggle('agotado', !disponible);
         tarjeta.querySelectorAll('[data-estado-texto]').forEach((t) => { t.textContent = disponible ? 'Disponible' : 'Agotado'; });
@@ -69,7 +67,6 @@
         const disponible = input.checked;
         pintarEstado(tarjeta, disponible);
         input.disabled = true;
-        cambiando++;
         try {
             const datos = new FormData();
             datos.append('_method', 'PATCH');
@@ -88,7 +85,6 @@
             alert(err.message || 'No se pudo cambiar. Revisa tu conexión.');
         } finally {
             input.disabled = false;
-            cambiando--;
             // El modal del producto también debe mostrar el estado nuevo (aunque no haya conexión en vivo).
             if (window.panelParcial) window.panelParcial.refrescar('resultados');
         }
@@ -189,40 +185,4 @@
     const iniciar = (raiz) => raiz.querySelectorAll('[data-tipo-producto]').forEach(ajustarTipo);
     iniciar(document);
     document.addEventListener('parcial:cargado', (e) => iniciar(e.target));
-
-    // ------------------------------------------------ Pedidos en vivo
-    // Pedidos todavía vuelve a pedir su página cada tantos milisegundos
-    // (data-vivo-intervalo) y cambia la parte marcada con data-vivo. Las demás
-    // listas ya usan panel-parcial.js con los avisos de panel-envivo.js.
-    // Si hay un modal abierto o se está escribiendo, espera a que termine.
-    const vivo = document.querySelector('[data-vivo]');
-    if (!vivo) return;
-    const intervalo = Number(vivo.dataset.vivoIntervalo || 60000);
-    let pendiente = false;
-    let temporizador = null;
-
-    const ocupado = () => cambiando > 0 || document.querySelector('dialog[open]')
-        || (document.activeElement && vivo.contains(document.activeElement) && document.activeElement.matches('input:not([type=checkbox]),select,textarea'));
-
-    const refrescar = async () => {
-        if (ocupado()) { pendiente = true; return; }
-        pendiente = false;
-        try {
-            const r = await fetch(location.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
-            if (!r.ok || r.redirected) return;
-            const nuevo = new DOMParser().parseFromString(await r.text(), 'text/html').querySelector('[data-vivo]');
-            if (!nuevo) return;
-            if (ocupado()) { pendiente = true; return; }
-            vivo.replaceChildren(...nuevo.childNodes);
-            iniciar(vivo);
-        } catch (_) { /* sin conexión: se intenta en la próxima vuelta */ }
-    };
-    const refrescarLuego = () => {
-        clearTimeout(temporizador);
-        temporizador = setTimeout(refrescar, 350);
-    };
-    document.addEventListener('close', () => { if (pendiente) refrescarLuego(); }, true);
-    document.addEventListener('focusout', () => { if (pendiente) setTimeout(() => { if (pendiente) refrescarLuego(); }, 50); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescarLuego(); });
-    setInterval(() => { if (!document.hidden) refrescarLuego(); }, intervalo);
 })();

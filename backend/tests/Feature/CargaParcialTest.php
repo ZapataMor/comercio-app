@@ -8,8 +8,10 @@ use App\Http\Controllers\Web\InventarioController;
 use App\Models\AccesoWeb;
 use App\Models\InventarioArticulo;
 use App\Models\Negocio;
+use App\Models\Pedido;
 use App\Models\User;
 use App\Support\EnVivo;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
@@ -266,4 +268,86 @@ test('quien no puede cambiar el catálogo tampoco ve en el pedazo cómo cambiarl
 
     $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['modificar_inventario' => true]);
     $this->get('/negocio/catalogo?parcial=resultados')->assertSee('data-disponible=', false)->assertSee('data-editar', false);
+});
+
+// ------------------------------------------------------------ Pedidos
+
+function pedidoParcial(Negocio $negocio, string $estado, CarbonInterface $creado, string $cliente = 'Ana Cliente'): Pedido
+{
+    $p = Pedido::create([
+        'negocio_id' => $negocio->id, 'user_id' => User::factory()->create(['name' => $cliente])->id, 'estado' => $estado,
+        'metodo_pago' => 'efectivo', 'subtotal' => 32000, 'costo_domicilio' => 4000, 'total' => 36000,
+        'direccion_entrega' => 'Calle 20 #19-41', 'telefono_contacto' => '3007654321',
+    ]);
+    $p->forceFill(['created_at' => $creado])->save();
+    $p->items()->create(['nombre' => 'Almuerzo ejecutivo', 'precio' => 16000, 'cantidad' => 2]);
+
+    return $p;
+}
+
+test('los pedidos llegan solos, con cada filtro, sus modales y los días del calendario', function () {
+    $hoy = now()->setTime(12, 0);
+    $entregado = pedidoParcial($this->negocio, 'entregado', $hoy, 'Ana Cliente');
+    $cancelado = pedidoParcial($this->negocio, 'cancelado', $hoy->copy()->subDays(3), 'Beto Cliente');
+    entrarParcial($this, $this->dueno);
+
+    $this->get('/negocio/pedidos?estado=cancelados&parcial=resultados')->assertOk()->assertHeader('X-Parcial', 'resultados')
+        ->assertSee($cancelado->codigo)->assertDontSee($entregado->codigo)
+        ->assertSee('data-cuenta="1 de 2 pedidos"', false)
+        ->assertSee('<dialog class="modal" id="pedido-'.$cancelado->id.'"', false)
+        ->assertSee('data-actualiza="dias-con-pedidos"', false)
+        ->assertDontSee('<html', false)->assertDontSee('data-parcial-filtros', false)->assertDontSee('data-calendario-boton', false);
+
+    $this->get('/negocio/pedidos?dia='.$hoy->format('Y-m-d').'&parcial=resultados')
+        ->assertSee($entregado->codigo)->assertDontSee($cancelado->codigo)->assertSee('data-cuenta="1 de 2 pedidos"', false);
+    $this->get('/negocio/pedidos?buscar=beto&parcial=resultados')
+        ->assertSee($cancelado->codigo)->assertDontSee($entregado->codigo);
+    // Un día mal escrito no filtra (igual que la página completa).
+    $this->get('/negocio/pedidos?dia=no-es-fecha&parcial=resultados')
+        ->assertSee($cancelado->codigo)->assertSee($entregado->codigo)->assertSee('data-cuenta="2 pedidos"', false);
+
+    // La página completa: zona en vivo con sus temas, contador, el día como filtro y sin el refresco viejo.
+    $this->get('/negocio/pedidos?estado=entregados')->assertOk()
+        ->assertSee('data-parcial="resultados" data-parcial-vivo="pedidos tareas"', false)
+        ->assertSee('data-parcial-filtros="resultados"', false)
+        ->assertSee('aria-live="polite">1 de 2 pedidos', false)
+        ->assertSee('name="dia" value="" data-parcial-campo', false)
+        ->assertSee('panel-pedidos.js', false)
+        ->assertSee('sin-js', false)->assertDontSee('data-vivo', false)->assertDontSee('onchange="this.form.submit()"', false);
+});
+
+test('los pedidos distinguen «todavía no hay» de «ninguno coincide»', function () {
+    entrarParcial($this, $this->dueno);
+    $this->get('/negocio/pedidos?parcial=resultados')->assertSee('Todavía no hay pedidos.')
+        ->assertSee('data-cuenta="0 pedidos"', false)->assertDontSee('coincide con estos filtros');
+
+    pedidoParcial($this->negocio, 'entregado', now());
+    $this->get('/negocio/pedidos?estado=cancelados&parcial=resultados')->assertSee('Ningún pedido coincide con estos filtros.')
+        ->assertSee('Quitar filtros')->assertDontSee('Todavía no hay pedidos.');
+});
+
+test('la paginación de pedidos no deja ?parcial= y respeta los filtros', function () {
+    foreach (range(1, 31) as $i) {
+        pedidoParcial($this->negocio, 'entregado', now()->subMinutes($i));
+    }
+    entrarParcial($this, $this->dueno);
+
+    $html = $this->get('/negocio/pedidos?estado=entregados&parcial=resultados')->assertOk()->getContent();
+    expect($html)->toContain('data-parcial-nav data-precargar')->toContain('estado=entregados')->toContain('page=2')->not->toContain('parcial=');
+    expect(substr_count($this->get('/negocio/pedidos?estado=entregados&page=2&parcial=resultados')->getContent(), 'class="pedido"'))->toBe(1);
+});
+
+test('el pedazo de pedidos cumple los mismos permisos que la página', function () {
+    pedidoParcial($this->negocio, 'entregado', now());
+    // El trabajador con «gestionar pedidos» los ve.
+    entrarParcial($this, $this->trabajador);
+    $this->get('/negocio/pedidos?parcial=resultados')->assertOk()->assertHeader('X-Parcial', 'resultados');
+
+    // Entra al panel (inventario) pero sin permiso de pedidos: ni la página ni el pedazo.
+    $otro = User::factory()->create();
+    $this->negocio->miembros()->attach($otro->id, ['rol' => 'trabajador', 'activo' => true, ...array_fill_keys(Negocio::PERMISOS, false), 'modificar_inventario' => true]);
+    $this->post('/logout');
+    entrarParcial($this, $otro);
+    $this->get('/negocio/pedidos?parcial=resultados')->assertForbidden();
+    $this->get('/negocio/pedidos')->assertForbidden();
 });

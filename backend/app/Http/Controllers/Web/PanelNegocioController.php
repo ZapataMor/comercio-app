@@ -346,7 +346,7 @@ class PanelNegocioController extends Controller
         ];
     }
 
-    public function pedidos(Request $request): View
+    public function pedidos(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
         $user = $request->user();
@@ -380,20 +380,28 @@ class PanelNegocioController extends Controller
                 ->orWhereHas('cliente', fn ($c) => $c->where('name', 'like', '%'.$buscar.'%')));
         }
 
+        // Filtros, páginas y cambios en vivo sin recargar (panel-parcial.js): con
+        // ?parcial=resultados llegan solo las tarjetas, con los mismos datos.
         $pedidos = $query->paginate(30)->withQueryString();
+        $estado = in_array($estado, ['en_curso', 'entregados', 'cancelados'], true) ? $estado : null;
+        $filtrado = $estado || $dia || $buscar !== '';
+        $de = fn (int $n) => $n.' '.($n === 1 ? 'pedido' : 'pedidos');
+        $total = $filtrado ? $negocio->pedidos()->count() : $pedidos->total();
 
-        return view('negocio.pedidos', [
+        return Parcial::o($request, 'negocio.pedidos', [
             'pedidos' => $pedidos,
+            'filtrado' => $filtrado,
+            'cuentaTexto' => $filtrado ? $pedidos->total().' de '.$de($total) : $de($total),
             // A quién se le asignó cada pedido desde Trabajadores.
             'asignados' => $negocio->tareas()->whereIn('pedido_id', $pedidos->pluck('id'))->with('trabajador')->get()->groupBy('pedido_id'),
-            'estado' => in_array($estado, ['en_curso', 'entregados', 'cancelados'], true) ? $estado : null,
+            'estado' => $estado,
             'dia' => $dia,
             'buscar' => $buscar,
             // Para marcar en el calendario los días con pedidos (último año).
             'diasConPedidos' => $negocio->pedidos()->where('created_at', '>=', now()->subYear()->startOfDay())
                 ->selectRaw('DATE(created_at) as dia, COUNT(*) as total')->groupBy('dia')->pluck('total', 'dia')
                 ->mapWithKeys(fn ($total, $d) => [substr((string) $d, 0, 10) => (int) $total]),
-        ]);
+        ], ['resultados' => 'negocio._pedidos_resultados']);
     }
 
     public function agenda(Request $request): View

@@ -14,6 +14,9 @@
 //   - [data-actualiza="clave"] dentro de la zona: su texto pasa a los
 //     [data-actualizado="clave"] de afuera (p. ej. el total en una pestaña).
 //   - .sin-js: el botón «Buscar» para quien no tiene JS (con JS se oculta).
+//   - <input type="hidden" data-parcial-campo>: un oculto que es filtro (lo
+//     llena un control propio, como el calendario de Pedidos). Cuando Atrás o
+//     «Quitar filtros» lo cambian, el formulario recibe «parcial:sincronizado».
 //   - Zona «pagina» (la pone el layout si la vista tiene @section('raiz')):
 //     toda la página; sus pestañas llevan data-parcial-nav="pagina". Adentro,
 //     [data-parcial-raiz] dice qué página es y [data-parcial-titulo] su título.
@@ -85,8 +88,10 @@
         const region = document.querySelector(`[data-parcial-cuenta="${CSS.escape(caja.dataset.parcial)}"]`);
         if (cuenta && region && region.textContent !== cuenta.dataset.cuenta) region.textContent = cuenta.dataset.cuenta;
     };
-    // Lo que se ve en el formulario (sin vacíos), para armar la dirección.
-    const camposVisibles = (form) => [...form.elements].filter((c) => c.name && !c.disabled && c.type !== 'hidden' && c.type !== 'submit' && c.type !== 'button');
+    // Los campos que son filtros: los que se ven y los ocultos marcados con
+    // data-parcial-campo (p. ej. el día que elige un calendario propio).
+    const camposVisibles = (form) => [...form.elements].filter((c) => c.name && !c.disabled && c.type !== 'submit' && c.type !== 'button'
+        && (c.type !== 'hidden' || c.hasAttribute('data-parcial-campo')));
     const porDefecto = (campo, limpio) => {
         if (limpio.has(campo.name)) return limpio.getAll(campo.name);
         if (campo.tagName === 'SELECT') return campo.options.length ? [campo.options[0].value] : [''];
@@ -127,6 +132,8 @@
             } else c.value = valores[0] ?? '';
         });
         revisarQuitar(form);
+        // Para lo que pinta un campo por su cuenta (el botón del calendario).
+        form.dispatchEvent(new CustomEvent('parcial:sincronizado'));
     };
 
     // ------------------------------------------------ Mostrar un pedazo

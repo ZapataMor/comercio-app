@@ -747,7 +747,7 @@ test('los pedidos salen en tarjetas por día, con filtro, calendario y el detall
 
     $pagina = $this->get('/negocio/pedidos')->assertOk();
     // El calendario marca los días con pedidos.
-    preg_match("/data-dias='([^']*)'/", $pagina->getContent(), $m);
+    preg_match('/data-actualizado="dias-con-pedidos">([^<]*)</', $pagina->getContent(), $m);
     expect(json_decode(html_entity_decode($m[1] ?? ''), true))
         ->toBe([$cancelado->created_at->format('Y-m-d') => 1, $hoy->format('Y-m-d') => 1]);
     $pagina->assertSee('class="pedido"', false)->assertSeeInOrder(['Hoy', $entregado->codigo, $cancelado->codigo])
