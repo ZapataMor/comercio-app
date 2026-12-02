@@ -155,7 +155,7 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/trabajadores/{miembro}', 'guardar')->whereNumber('miembro')->name('equipo.guardar');
         Route::delete('/trabajadores/{miembro}', 'quitar')->whereNumber('miembro')->name('equipo.quitar');
     });
-    // Materiales y producción (módulo opcional «inventario»): materiales y
+    // Inventario y producción (módulo opcional «inventario»): materiales y
     // herramientas con características libres, existencias y movimientos.
     Route::middleware(NegocioWeb::class)->controller(InventarioController::class)->group(function () {
         Route::get('/inventario', 'index')->name('inventario');

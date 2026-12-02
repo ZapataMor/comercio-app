@@ -1,4 +1,4 @@
-// Materiales y producción del panel web:
+// Inventario y producción del panel web:
 // - Etapa «Por hacer»: − y + en cada material, «Añadir material», lo normal
 //   del modelo cuando cambia cuántas se hacen y aviso de lo que no alcanza.
 // - Modelos: filas de materiales predeterminados (agregar, quitar, unidad) y

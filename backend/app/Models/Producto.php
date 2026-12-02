@@ -104,7 +104,7 @@ class Producto extends Model
     }
 
     /**
-     * Modelo con el que se hace (Materiales y producción): sus materiales
+     * Modelo con el que se hace (Inventario y producción): sus materiales
      * predeterminados y, si es «con cada pedido», lo que se descuenta del
      * inventario cuando un pedido de este producto queda listo.
      */

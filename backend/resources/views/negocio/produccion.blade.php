@@ -1,5 +1,5 @@
 @extends('layouts.negocio')
-@section('titulo', 'Materiales y producción')
+@section('titulo', 'Inventario y producción')
 @section('contenido')
 @php
     use App\Gestion\Etapas;
@@ -15,7 +15,7 @@
 <header class="panel-encabezado panel-encabezado-fila">
     <div>
         <span class="panel-ceja">Operación</span>
-        <h1>Materiales y producción</h1>
+        <h1>Inventario y producción</h1>
         <p>Primero se anota lo que se hará, con sus materiales: los del modelo ya vienen puestos y se ajustan con − y +. Al terminarla se descuentan del inventario; luego se le pone nombre y precio para que llegue al catálogo.</p>
     </div>
     @if($puedeProducir)

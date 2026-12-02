@@ -183,7 +183,7 @@ class Negocio extends Model
         return $this->hasMany(Herramienta::class);
     }
 
-    /** Lo que se hace, por etapas (Materiales y producción). */
+    /** Lo que se hace, por etapas (Inventario y producción). */
     public function producciones(): HasMany
     {
         return $this->hasMany(Produccion::class);

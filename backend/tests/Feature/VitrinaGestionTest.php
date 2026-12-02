@@ -101,7 +101,7 @@ test('encender el panel crea la sede principal y queda en el registro de accione
 test('los módulos se encienden con sus dependencias y la plantilla suma los suyos', function () {
     Gestion::activar($this->negocio);
     $this->actingAs($this->super)->post('/admin/gestion/negocios/'.$this->negocio->id.'/modulos', ['modulos' => ['caja', 'facturacion']])
-        ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Materiales y producción') && str_contains($m, 'Cuentas'));
+        ->assertSessionHas('ok', fn ($m) => str_contains($m, 'Inventario y producción') && str_contains($m, 'Cuentas'));
     expect(Gestion::opcionalesEncendidos($this->negocio))->toEqualCanonicalizing(['inventario', 'caja', 'cuentas', 'facturacion']);
 
     $this->post('/admin/gestion/negocios/'.$this->negocio->id.'/modulos', ['modulos' => ['personal']]);

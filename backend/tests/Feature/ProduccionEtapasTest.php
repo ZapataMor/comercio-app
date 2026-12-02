@@ -21,7 +21,7 @@ use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
 
 /*
- * Materiales y producción: modelos con materiales predeterminados y la
+ * Inventario y producción: modelos con materiales predeterminados y la
  * producción por etapas (por hacer → ponerle nombre → catálogo).
  */
 beforeEach(function () {
@@ -83,7 +83,7 @@ function filasEtapa(array $filas): array
 test('un solo módulo con Materiales, Herramientas, Producción y Modelos', function () {
     entrarAMateriales($this, $this->dueno);
 
-    $this->get('/negocio')->assertSee('Materiales y producción')->assertDontSee('Producción y materiales');
+    $this->get('/negocio')->assertSee('Inventario y producción')->assertDontSee('Producción y materiales');
     $this->get('/negocio/inventario')->assertOk()->assertSee('Varilla 3/8')->assertDontSee('Pulidora')
         ->assertSee('/negocio/inventario/produccion')->assertSee('/negocio/inventario/modelos');
     $this->get('/negocio/inventario?tipo=herramienta')->assertOk()->assertSee('Pulidora')->assertDontSee('Varilla 3/8');
@@ -285,7 +285,7 @@ test('con cada pedido: el modelo del producto se descuenta al quedar listo y sol
     expect($pan->fresh()->cantidad)->toBe(0.0)->and(collect(Produccion::where('pedido_id', $otro->id)->sole()->faltantes)->pluck('falto', 'nombre')->all())->toEqual(['Carne molida' => 0.8, 'Pan' => 2]);
 });
 
-test('sin Materiales y producción, marcar listo no toca el inventario', function () {
+test('sin Inventario y producción, marcar listo no toca el inventario', function () {
     $pan = etapaArticulo($this->negocio, 'Pan', 'unidad', 10);
     $hamburguesa = $this->negocio->productos()->create(['nombre' => 'Hamburguesa', 'precio' => 18000, 'disponible' => true]);
     Modelos::guardar($this->negocio, null, ['nombre' => 'Hamburguesa', 'al_pedido' => true], [$pan->id => 1], [$hamburguesa->id]);

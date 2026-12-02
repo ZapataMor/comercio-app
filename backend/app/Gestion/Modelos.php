@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Modelos de lo que hace el negocio (Materiales y producción): cada uno con
+ * Modelos de lo que hace el negocio (Inventario y producción): cada uno con
  * los materiales que gasta una unidad. Son la base de una producción nueva
  * y, si se marcan «con cada pedido», lo que se descuenta del inventario cuando
  * un pedido de sus productos queda listo (ver Etapas::descontarPedido).
@@ -19,7 +19,7 @@ final class Modelos
 {
     public const MAX_MATERIALES = 40;
 
-    /** ¿El negocio tiene Materiales y producción? */
+    /** ¿El negocio tiene Inventario y producción? */
     public static function activo(Negocio $negocio): bool
     {
         return Gestion::tieneModulo($negocio, 'inventario');

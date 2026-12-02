@@ -115,7 +115,7 @@ class InventarioDePrueba extends Command
         if ($this->option('con-productos')) {
             $porReferencia = $negocio->articulosInventario()->whereIn('nombre', $nombres)->pluck('id', 'referencia');
             foreach (self::PRODUCTOS as $i => [$nombre, $precio, $receta]) {
-                $producto = $negocio->productos()->create(['nombre' => $nombre, 'precio' => $precio, 'disponible' => true, 'descripcion' => 'Producto de prueba de Materiales y producción.']);
+                $producto = $negocio->productos()->create(['nombre' => $nombre, 'precio' => $precio, 'disponible' => true, 'descripcion' => 'Producto de prueba de Inventario y producción.']);
                 $modelo = Modelos::guardar($negocio, null, ['nombre' => $nombre], collect($receta)->mapWithKeys(fn ($c, $ref) => [$porReferencia[$ref] => $c])->all(), [$producto->id]);
                 if ($i === 1) {
                     // Una por hacer, para ver la etapa 1 con sus materiales.

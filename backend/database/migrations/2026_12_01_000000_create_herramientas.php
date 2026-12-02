@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Herramientas con hoja de vida (Materiales y producción › Herramientas).
+ * Herramientas con hoja de vida (Inventario y producción › Herramientas).
  *
  * Un artículo de tipo «herramienta» (Pulidora 4 1/2") sigue siendo la
  * tarjeta del inventario y su existencia es cuántas hay; cada una de ellas

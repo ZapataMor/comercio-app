@@ -235,7 +235,7 @@ class ProduccionController extends Controller
 
     private function verModulo(Request $request): void
     {
-        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Materiales y producción no está activo para este negocio o no tienes permiso.');
+        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Inventario y producción no está activo para este negocio o no tienes permiso.');
     }
 
     private function exigirProducir(Request $request): void

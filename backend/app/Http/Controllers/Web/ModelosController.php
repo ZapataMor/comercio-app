@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Modelos de Materiales y producción: la base de lo que hace el negocio con
+ * Modelos de Inventario y producción: la base de lo que hace el negocio con
  * los materiales que gasta una unidad (una reja = 6 varillas y 1 galón de
  * pintura). Al empezar una producción con un modelo, esos materiales salen
  * ya puestos. Reglas en App\Gestion\Modelos.
@@ -99,7 +99,7 @@ class ModelosController extends Controller
 
     private function verModulo(Request $request): void
     {
-        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Materiales y producción no está activo para este negocio o no tienes permiso.');
+        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Inventario y producción no está activo para este negocio o no tienes permiso.');
     }
 
     private function puedeProducir(Request $request): bool

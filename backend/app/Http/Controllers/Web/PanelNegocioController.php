@@ -186,7 +186,7 @@ class PanelNegocioController extends Controller
         $buscar = trim((string) $request->query('buscar', ''));
         $estado = $request->query('estado');
 
-        // Con «Materiales y producción», cada producto dice de qué modelo se hace.
+        // Con «Inventario y producción», cada producto dice de qué modelo se hace.
         $modelos = Gestion::puedeVerModulo($request->user(), $negocio, 'inventario');
         $query = $negocio->productos()->with(['categoria', 'tipoProducto', 'categoriasCatalogo', ...($modelos ? ['modelo'] : [])])->orderBy('nombre');
         if ($buscar !== '') {

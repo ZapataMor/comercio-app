@@ -2451,7 +2451,7 @@ export async function marcarSalida(token: string, negocioId: number): Promise<{ 
   return authSend('POST', `/api/negocios/${negocioId}/mi-llegada/salida`, token);
 }
 
-/** Un material del negocio (Materiales y producción) para usar en una producción. */
+/** Un material del negocio (Inventario y producción) para usar en una producción. */
 export type ProduccionMaterial = {
   id: number;
   nombre: string;

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Algo que el negocio guarda (Materiales y producción): un material, con lo
+ * Algo que el negocio guarda (Inventario y producción): un material, con lo
  * que se fabrica o lo que se gasta al trabajar (tubos, láminas, pintura,
  * soldadura, harina…), o una herramienta. Se cuenta en su unidad y sus
  * características son libres (nombre y valor) para que sirva a cualquier

@@ -22,7 +22,7 @@ use Illuminate\Validation\ValidationException;
  * − y + y la marca terminada para que se descuenten. Ponerle nombre y
  * publicarla en el catálogo se hace en la web. Reglas en App\Gestion\Etapas.
  *
- * Solo con Materiales y producción encendido y el permiso
+ * Solo con Inventario y producción encendido y el permiso
  * «produccion.gestionar» (el dueño y el administrador lo tienen siempre).
  */
 class ProduccionController extends Controller

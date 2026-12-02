@@ -23,7 +23,7 @@ use Illuminate\View\View;
 
 /**
  * Materiales y herramientas del panel web (módulo opcional «inventario»,
- * «Materiales y producción»; la producción está en ProduccionController).
+ * «Inventario y producción»; la producción está en ProduccionController).
  * Cada artículo va en una tarjeta, con características libres (calibre, color, talla, sabor…), su
  * unidad (unidades, kilos, metros, láminas…), existencia, mínimo para la
  * alerta, costo y proveedor. La existencia cambia con entradas, salidas y
@@ -317,7 +317,7 @@ class InventarioController extends Controller
 
     private function verModulo(Request $request): void
     {
-        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Materiales y producción no está activo para este negocio o no tienes permiso.');
+        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Inventario y producción no está activo para este negocio o no tienes permiso.');
     }
 
     private function puedeEditar(Request $request): bool

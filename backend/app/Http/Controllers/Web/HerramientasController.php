@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /**
- * Herramientas con hoja de vida (Materiales y producción › Herramientas).
+ * Herramientas con hoja de vida (Inventario y producción › Herramientas).
  * La tarjeta de cada tipo (Pulidora 4 1/2") está en InventarioController;
  * aquí va cada herramienta (PUL-03): su página con la hoja de vida, añadir
  * las que llegan, estado, responsable, mantenimientos y notas.
@@ -227,7 +227,7 @@ class HerramientasController extends Controller
 
     private function verModulo(Request $request): void
     {
-        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Materiales y producción no está activo para este negocio o no tienes permiso.');
+        abort_unless(Gestion::puedeVerModulo($request->user(), $this->negocio($request), 'inventario'), 403, 'Inventario y producción no está activo para este negocio o no tienes permiso.');
     }
 
     private function puedeEditar(Request $request): bool

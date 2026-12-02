@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * La producción por etapas (Materiales y producción):
+ * La producción por etapas (Inventario y producción):
  *
  * 1. Por hacer: se dice qué se hará (de un modelo o sin modelo). Aparecen los
  *    materiales predeterminados del modelo; se ajustan con − y + y se añaden

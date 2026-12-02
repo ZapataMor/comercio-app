@@ -135,9 +135,9 @@ final class Modulos
                 'en_app' => [],
                 'estado' => 'disponible',
             ],
-            // La clave sigue siendo «inventario»; en la web se llama Materiales y producción.
+            // La clave sigue siendo «inventario»; en la web se llama Inventario y producción.
             'inventario' => [
-                'grupo' => 'operacion', 'nombre' => 'Materiales y producción',
+                'grupo' => 'operacion', 'nombre' => 'Inventario y producción',
                 'descripcion' => 'Materiales y herramientas con sus existencias, y la producción por etapas: lo que se hará con sus materiales, y su nombre para que llegue al catálogo.',
                 'depende_de' => [],
                 'permisos' => [

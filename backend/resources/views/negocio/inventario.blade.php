@@ -1,5 +1,5 @@
 @extends('layouts.negocio')
-@section('titulo', 'Materiales y producción')
+@section('titulo', 'Inventario y producción')
 @section('contenido')
 @php
     use App\Gestion\Herramientas;
@@ -14,7 +14,7 @@
 <header class="panel-encabezado panel-encabezado-fila">
     <div>
         <span class="panel-ceja">Operación</span>
-        <h1>Materiales y producción</h1>
+        <h1>Inventario y producción</h1>
         @if($esHerramienta)
             <p>Lo que se usa y no se gasta: pulidoras, taladros, soldadores, moldes… Cada una tiene su código y su hoja de vida: estado, quién la tiene y sus mantenimientos. Toca una tarjeta para ver las de ese tipo{{ $puedeEditar ? ' o añadir las que llegan' : '' }}.</p>
         @else

@@ -386,7 +386,7 @@ class NegocioController extends Controller
         ];
     }
 
-    /** ¿Ve «Producción» en la app? (Materiales y producción encendido y permiso produccion.gestionar) */
+    /** ¿Ve «Producción» en la app? (Inventario y producción encendido y permiso produccion.gestionar) */
     private static function puedeProducir(Negocio $negocio, User $user): bool
     {
         return Modelos::activo($negocio) && Gestion::puede($user, $negocio, 'produccion.gestionar');

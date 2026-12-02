@@ -848,7 +848,7 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 }
 @media (max-width:420px){.productos{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.producto-cuerpo{padding:10px 12px 12px}.producto-nombre{font-size:15px}.producto-precio{font-size:16px}.indicadores{gap:10px}.indicador{padding:16px}.indicador::after{width:60px;height:60px;right:-22px;top:-22px}.indicador strong{font-size:28px}}
 
-/* Materiales y producción: pestañas del módulo, etapas y modelos */
+/* Inventario y producción: pestañas del módulo, etapas y modelos */
 .modulo-pestanas{display:flex;flex-wrap:wrap;width:max-content;max-width:100%;margin:0 0 20px}
 .modulo-pestanas a.pestana{text-decoration:none;font-size:15px}
 .etapa-grupo + .etapa-grupo{margin-top:30px}

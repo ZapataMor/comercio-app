@@ -1,5 +1,5 @@
 /**
- * Producción (Materiales y producción de Vitrina Gestión) en la app: quien
+ * Producción (Inventario y producción de Vitrina Gestión) en la app: quien
  * está en el taller ve lo que está por hacer, empieza una producción de un
  * modelo (sus materiales salen ya puestos) o sin modelo, y la abre para
  * ajustar sus materiales y marcarla terminada. Ponerle nombre y llevarla al
@@ -109,7 +109,7 @@ export default function ProduccionScreen() {
         <View style={styles.aviso}>
           <Icon name="etiqueta" size={16} color={c.goldText} />
           <Text style={styles.avisoTxt}>
-            {datos.para_nombrar === 1 ? 'Hay 1 terminada' : `Hay ${datos.para_nombrar} terminadas`} esperando su nombre para ir al catálogo. Se les pone en la web: Materiales y producción › Producción.
+            {datos.para_nombrar === 1 ? 'Hay 1 terminada' : `Hay ${datos.para_nombrar} terminadas`} esperando su nombre para ir al catálogo. Se les pone en la web: Inventario y producción › Producción.
           </Text>
         </View>
       )}

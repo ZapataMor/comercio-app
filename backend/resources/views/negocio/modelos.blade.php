@@ -1,5 +1,5 @@
 @extends('layouts.negocio')
-@section('titulo', 'Materiales y producción')
+@section('titulo', 'Inventario y producción')
 @section('contenido')
 @php
     use App\Gestion\Modelos;
@@ -9,7 +9,7 @@
 <header class="panel-encabezado panel-encabezado-fila">
     <div>
         <span class="panel-ceja">Operación</span>
-        <h1>Materiales y producción</h1>
+        <h1>Inventario y producción</h1>
         <p>Cada modelo dice qué gasta una unidad: una reja, 6 varillas y 1 galón de pintura. Al anotar una producción de ese modelo, sus materiales salen ya puestos y solo se ajusta lo que cambió.</p>
     </div>
     @if($puedeProducir && $hayMateriales)
