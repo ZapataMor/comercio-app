@@ -208,3 +208,62 @@ test('el panel autoriza con su sesión solo el canal del negocio que mira', func
     $this->post('/negocio/en-vivo/auth', $datos('private-admin'))->assertForbidden();
     $this->post('/negocio/en-vivo/auth', $datos('private-usuario.'.$this->dueno->id))->assertForbidden();
 });
+
+// ------------------------------------------------------------------ Catálogo
+
+test('los productos del catálogo llegan solos, filtrados y con sus modales', function () {
+    $this->negocio->productos()->create(['nombre' => 'Bomper delantero', 'precio' => 350000]);
+    $this->negocio->productos()->create(['nombre' => 'Espejo lateral', 'precio' => 80000, 'disponible' => false]);
+    $this->negocio->servicios()->create(['nombre' => 'Instalación', 'descripcion' => 'Se instala en el taller', 'precio' => 50000, 'duracion_minutos' => 60]);
+    entrarParcial($this, $this->dueno);
+
+    $this->get('/negocio/catalogo?estado=agotados&parcial=resultados')->assertOk()->assertHeader('X-Parcial', 'resultados')
+        ->assertSee('Espejo lateral')->assertDontSee('Bomper delantero')
+        ->assertSee('data-cuenta="1 de 2 productos"', false)
+        ->assertSee('data-actualiza="total-productos">2<', false)
+        ->assertSee('<dialog class="modal" id="producto-', false)
+        ->assertDontSee('<html', false)->assertDontSee('data-parcial-filtros', false)->assertDontSee('Instalación');
+
+    $this->get('/negocio/catalogo?parcial=servicios')->assertOk()->assertHeader('X-Parcial', 'servicios')
+        ->assertSee('Instalación')->assertSee('data-actualiza="total-servicios">1<', false)->assertDontSee('Bomper delantero');
+
+    // La página completa: zonas con su tema en vivo, contador, botón sin JS y sin el refresco viejo.
+    $this->get('/negocio/catalogo?buscar=bomper')->assertOk()
+        ->assertSee('data-parcial="resultados" data-parcial-vivo="catalogo"', false)
+        ->assertSee('data-parcial="servicios" data-parcial-vivo="catalogo"', false)
+        ->assertSee('aria-live="polite" data-solo-pestana="productos" >1 de 2 productos', false)
+        ->assertSee('data-actualizado="total-productos">2<', false)
+        ->assertSee('sin-js', false)->assertDontSee('data-vivo ', false)->assertDontSee('onchange="this.form.submit()"', false);
+});
+
+test('el catálogo distingue «todavía no hay» de «ninguno coincide»', function () {
+    entrarParcial($this, $this->dueno);
+    $this->get('/negocio/catalogo?parcial=resultados')->assertSee('Todavía no hay productos.')->assertSee('+ Añadir el primero')
+        ->assertDontSee('coincide con estos filtros');
+
+    $this->negocio->productos()->create(['nombre' => 'Bomper delantero', 'precio' => 350000]);
+    $this->get('/negocio/catalogo?buscar=llanta&parcial=resultados')->assertSee('Ningún producto coincide con estos filtros.')
+        ->assertSee('Quitar filtros')->assertDontSee('+ Añadir el primero');
+});
+
+test('la paginación del catálogo no deja ?parcial= y respeta los filtros', function () {
+    foreach (range(1, 25) as $i) {
+        $this->negocio->productos()->create(['nombre' => 'Tornillo '.str_pad((string) $i, 2, '0', STR_PAD_LEFT), 'precio' => 1000]);
+    }
+    entrarParcial($this, $this->dueno);
+
+    $html = $this->get('/negocio/catalogo?buscar=tornillo&parcial=resultados')->assertOk()->getContent();
+    expect($html)->toContain('data-parcial-nav data-precargar')->toContain('buscar=tornillo')->toContain('productos=2')->not->toContain('parcial=');
+    $this->get('/negocio/catalogo?buscar=tornillo&productos=2&parcial=resultados')->assertSee('Tornillo 25')->assertDontSee('Tornillo 01');
+});
+
+test('quien no puede cambiar el catálogo tampoco ve en el pedazo cómo cambiarlo', function () {
+    $this->negocio->productos()->create(['nombre' => 'Bomper delantero', 'precio' => 350000]);
+    entrarParcial($this, $this->trabajador);
+
+    $this->get('/negocio/catalogo?parcial=resultados')->assertOk()->assertSee('Bomper delantero')
+        ->assertDontSee('data-disponible=', false)->assertDontSee('data-editar', false);
+
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['modificar_inventario' => true]);
+    $this->get('/negocio/catalogo?parcial=resultados')->assertSee('data-disponible=', false)->assertSee('data-editar', false);
+});

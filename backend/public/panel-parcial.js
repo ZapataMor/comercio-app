@@ -11,6 +11,8 @@
 //   - [data-precargar]: se pide antes de que lo toquen (página vecina).
 //   - [data-quitar-filtros] dentro del formulario: se ve solo si hay filtros.
 //   - [data-cuenta="12 herramientas"] dentro de la zona: el contador.
+//   - [data-actualiza="clave"] dentro de la zona: su texto pasa a los
+//     [data-actualizado="clave"] de afuera (p. ej. el total en una pestaña).
 //   - .sin-js: el botón «Buscar» para quien no tiene JS (con JS se oculta).
 //   - Zona «pagina» (la pone el layout si la vista tiene @section('raiz')):
 //     toda la página; sus pestañas llevan data-parcial-nav="pagina". Adentro,
@@ -117,7 +119,6 @@
     const sincronizar = (form, href) => {
         const params = new URL(href, location.href).searchParams;
         camposVisibles(form).forEach((c) => {
-            if (c === document.activeElement && c.type === 'search') return; // no tocar lo que se escribe
             const valores = params.getAll(c.name);
             if (c.type === 'checkbox' || c.type === 'radio') c.checked = valores.includes(c.value);
             else if (c.tagName === 'SELECT') {
@@ -180,6 +181,10 @@
             // «instant»: la página tiene desplazamiento suave y aquí no debe notarse nada.
             if (silencioso && (window.scrollX !== x || window.scrollY !== y)) window.scrollTo({ left: x, top: y, behavior: 'instant' });
             anunciar(caja);
+            caja.querySelectorAll('[data-actualiza]').forEach((fuente) => {
+                document.querySelectorAll(`[data-actualizado="${CSS.escape(fuente.dataset.actualiza)}"]`)
+                    .forEach((destino) => { if (destino.textContent !== fuente.textContent) destino.textContent = fuente.textContent; });
+            });
             if (!silencioso) {
                 formulariosDe(nombre).forEach((f) => revisarQuitar(f));
                 caja.querySelectorAll('form[data-parcial-filtros]').forEach(revisarQuitar);
