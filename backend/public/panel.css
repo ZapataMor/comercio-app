@@ -264,6 +264,8 @@ body.panel{min-height:100vh;font-size:15px}
 .modal{width:min(980px,calc(100vw - 32px));max-height:calc(100vh - 48px);padding:0;border:1px solid var(--line);border-radius:24px;background:var(--bg);color:var(--text);box-shadow:0 30px 80px #00000059;overflow-y:auto}
 /* Sin backdrop-filter: difuminar toda la pantalla en cada cuadro hacía que el modal se sintiera lento. */
 .modal::backdrop{background:#0d0b09c7}
+/* Con un modal abierto la página de fondo no se desplaza; el hueco de la barra evita que el contenido salte. */
+html:has(dialog:modal){overflow:hidden;scrollbar-gutter:stable}
 .modal[open]{animation:modal-entra .18s ease-out}
 @keyframes modal-entra{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
 .modal-cabeza{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 24px;background:var(--bg);border-bottom:1px solid var(--line)}
