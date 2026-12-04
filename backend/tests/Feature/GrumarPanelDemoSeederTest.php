@@ -3,6 +3,7 @@
 use App\Models\Cita;
 use App\Models\Negocio;
 use App\Models\Pedido;
+use App\Models\Resena;
 use App\Models\TareaTrabajo;
 use App\Models\User;
 use Database\Seeders\GrumarPanelDemoSeeder;
@@ -51,6 +52,15 @@ test('siembra pedidos de la semana, citas próximas y tareas hechas, y se puede 
             ->and($citas->pluck('profesional_id')->unique())->toHaveCount(3)
             ->and(TareaTrabajo::where('negocio_id', $this->negocio->id)->where('estado', 'hecha')->count())->toBe(6)
             ->and(TareaTrabajo::where('negocio_id', $this->negocio->id)->whereNotNull('pedido_id')->count())->toBe(1);
+
+        // Reseñas de la tienda (una por pedido entregado) y de sus productos: más de 30.
+        $entregados = $pedidos->where('estado', 'entregado')->pluck('id');
+        $resenas = Resena::where('negocio_id', $this->negocio->id)->get();
+        expect($resenas->whereNull('producto_id')->pluck('pedido_id')->sort()->values()->all())->toBe($entregados->sort()->values()->all())
+            ->and($resenas->count())->toBeGreaterThan(30)
+            // El promedio de la tienda se cuenta con las reseñas que hay, no con las de la vez anterior.
+            ->and($this->negocio->fresh()->resenas_total)->toBe($entregados->count())
+            ->and((float) $this->negocio->fresh()->resenas_promedio)->toBe(round((float) $resenas->whereNull('producto_id')->avg('estrellas'), 1));
     }
 
     expect(Pedido::find($ajeno->id))->not->toBeNull()->and(TareaTrabajo::find($propia->id))->not->toBeNull();

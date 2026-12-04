@@ -12,6 +12,7 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\User;
 use App\Support\EnVivo;
+use App\Support\Resenas;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\Event;
@@ -471,4 +472,25 @@ test('la agenda llega sola, pagina sin ?parcial= y cada trabajador ve solo sus c
 test('sin citas próximas la agenda lo dice', function () {
     entrarParcial($this, $this->dueno);
     $this->get('/negocio/agenda?parcial=resultados')->assertSee('No hay citas próximas.')->assertSee('data-cuenta="0 citas próximas"', false);
+});
+
+// ------------------------------------------------------------ Reseñas
+
+test('las reseñas llegan solas, paginan sin ?parcial= y el vacío lo explica', function () {
+    entrarParcial($this, $this->dueno);
+    $this->get('/negocio/resenas?parcial=resultados')->assertOk()->assertHeader('X-Parcial', 'resultados')
+        ->assertSee('Todavía no hay reseñas.')->assertSee('data-cuenta="0 reseñas"', false);
+
+    foreach (range(1, 31) as $i) {
+        $pedido = pedidoParcial($this->negocio, 'entregado', now()->subDays($i));
+        Resenas::guardar($pedido, ['estrellas' => 4, 'comentario' => 'Comentario '.$i], []);
+    }
+    $html = $this->get('/negocio/resenas?parcial=resultados')->assertOk()
+        ->assertSee('data-cuenta="31 reseñas"', false)->assertSee('Comentario 1')->assertDontSee('<html', false)->getContent();
+    expect($html)->toContain('data-parcial-nav data-precargar')->toContain('page=2')->not->toContain('parcial=');
+    expect(substr_count($this->get('/negocio/resenas?page=2&parcial=resultados')->getContent(), 'class="resena"'))->toBe(1);
+
+    $this->get('/negocio/resenas')->assertOk()
+        ->assertSee('data-parcial="resultados" data-parcial-vivo="resenas"', false)
+        ->assertSee('aria-live="polite">31 reseñas', false);
 });

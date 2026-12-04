@@ -5,16 +5,20 @@ namespace Database\Seeders;
 use App\Models\Cita;
 use App\Models\Negocio;
 use App\Models\Pedido;
+use App\Models\Producto;
+use App\Models\Resena;
 use App\Models\TareaTrabajo;
 use App\Models\User;
+use App\Support\Resenas;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
  * Datos para probar el panel web de Grumar: pedidos de la última semana (en
- * curso, entregados y cancelados), citas de los próximos días y tareas ya
- * hechas. Sirve para revisar filtros, paginación (más de 30 pedidos y citas),
+ * curso, entregados y cancelados), sus reseñas, citas de los próximos días y
+ * tareas ya hechas. Sirve para revisar filtros, paginación (más de 30 pedidos,
+ * citas y reseñas),
  * calendario, vacíos y el refresco en vivo sin inventar datos a mano.
  *
  * Las fechas son relativas a hoy: cada vez que se corre, borra lo que sembró
@@ -58,8 +62,9 @@ class GrumarPanelDemoSeeder extends Seeder
         $pedidos = $this->pedidos($negocio, $clientes);
         $citas = $this->citas($negocio, $clientes, $trabajadores);
         $tareas = $this->tareas($negocio, $trabajadores, $pedidos);
+        $resenas = $this->resenas($pedidos);
 
-        $this->command?->info("Grumar: {$pedidos->count()} pedidos, {$citas} citas y {$tareas} tareas de prueba.");
+        $this->command?->info("Grumar: {$pedidos->count()} pedidos, {$resenas} reseñas, {$citas} citas y {$tareas} tareas de prueba.");
     }
 
     /** @return Collection<int, User> */
@@ -81,10 +86,15 @@ class GrumarPanelDemoSeeder extends Seeder
         TareaTrabajo::where('negocio_id', $negocio->id)
             ->where(fn ($q) => $q->whereIn('pedido_id', $pedidos)->orWhereIn('titulo', self::TAREAS_HECHAS))
             ->delete();
+        // Sus reseñas se van con ellos: los promedios se vuelven a contar sin ellas.
+        $resenados = Resena::whereIn('pedido_id', $pedidos)->whereNotNull('producto_id')->pluck('producto_id')->unique();
+        Resena::whereIn('pedido_id', $pedidos)->delete();
         Pedido::whereIn('id', $pedidos)->each(function (Pedido $p) {
             $p->items()->delete();
             $p->delete();
         });
+        Resenas::recalcular($negocio);
+        Producto::whereIn('id', $resenados)->get()->each(fn (Producto $p) => Resenas::recalcular($p));
         Cita::where('negocio_id', $negocio->id)->whereIn('cliente_id', $ids)->delete();
     }
 
@@ -210,5 +220,36 @@ class GrumarPanelDemoSeeder extends Seeder
         }
 
         return count(self::TAREAS_HECHAS) + ($pedido ? 1 : 0);
+    }
+
+    /**
+     * Reseñas de los pedidos entregados: la de la tienda y la de cada producto,
+     * con el mismo servicio que usa la app (también recalcula los promedios).
+     * Se borran solas con sus pedidos al volver a sembrar.
+     */
+    private function resenas(Collection $pedidos): int
+    {
+        $comentarios = [
+            5 => ['Quedó perfecto y lo instalaron el mismo día.', 'Muy buen trabajo, la soldadura quedó limpia.', ''],
+            4 => ['Buen trabajo, se demoraron un poco en llegar.', 'Todo bien, el precio justo.'],
+            3 => ['Cumplieron, pero la pintura tuvo detalles.', ''],
+            2 => ['Llegaron tarde y tocó repetir una medida.'],
+        ];
+        $estrellas = [5, 5, 4, 5, 3, 4, 5, 2, 4, 5];
+        $total = 0;
+        foreach ($pedidos->where('estado', 'entregado')->values() as $i => $pedido) {
+            $opinion = function (int $k) use ($estrellas, $comentarios) {
+                $e = $estrellas[$k % count($estrellas)];
+
+                return ['estrellas' => $e, 'comentario' => $comentarios[$e][$k % count($comentarios[$e])] ?: null];
+            };
+            $productos = $pedido->items()->whereNotNull('producto_id')->pluck('producto_id')->unique()->values()
+                ->map(fn ($id, $k) => ['producto_id' => $id] + $opinion($i + $k + 3))->all();
+            Resenas::guardar($pedido, $opinion($i), $productos);
+            $pedido->resenas()->update(['created_at' => $pedido->entregado_at ?? $pedido->created_at]);
+            $total += 1 + count($productos);
+        }
+
+        return $total;
     }
 }

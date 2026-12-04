@@ -421,13 +421,20 @@ class PanelNegocioController extends Controller
         ], ['resultados' => 'negocio._agenda_resultados']);
     }
 
-    public function resenas(Request $request): View
+    public function resenas(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
+        // Las reseñas de un mismo pedido tienen la misma hora: el id desempata
+        // para que una reseña no salga en dos páginas (o en ninguna).
+        $resenas = Resena::where('negocio_id', $negocio->id)->latest()->latest('id')->paginate(30);
+        $n = $resenas->total();
 
-        return view('negocio.resenas', [
-            'resenas' => Resena::where('negocio_id', $negocio->id)->latest()->paginate(30),
-        ]);
+        // Páginas y reseñas nuevas sin recargar (panel-parcial.js): con
+        // ?parcial=resultados llega solo la lista, con la misma consulta.
+        return Parcial::o($request, 'negocio.resenas', [
+            'resenas' => $resenas,
+            'cuentaTexto' => $n.' '.($n === 1 ? 'reseña' : 'reseñas'),
+        ], ['resultados' => 'negocio._resenas_resultados']);
     }
 
     // --------------------------------------------------------------- Sedes
