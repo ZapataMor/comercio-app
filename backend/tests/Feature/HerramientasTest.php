@@ -94,7 +94,7 @@ test('un mantenimiento queda en la hoja de vida y calcula el próximo', function
     $this->post("/negocio/inventario/herramientas/{$h->id}/mantenimientos", [
         'fecha' => today()->subDays(2)->toDateString(), 'clase' => 'reparacion', 'descripcion' => 'Cable nuevo',
         'costo' => '$ 35.000', 'hecho_por' => 'Taller La 15', 'queda_lista' => '1',
-    ])->assertRedirect("/negocio/inventario/herramientas/{$h->id}?pestana=mantenimientos");
+    ])->assertRedirect("/negocio/inventario?tipo=herramienta&herramienta={$h->id}&pestana=mantenimientos");
 
     $h->refresh();
     $m = $h->mantenimientos()->first();
@@ -105,13 +105,13 @@ test('un mantenimiento queda en la hoja de vida y calcula el próximo', function
     $this->post("/negocio/inventario/herramientas/{$h->id}/mantenimientos", ['fecha' => today()->addDay()->toDateString(), 'clase' => 'preventivo', 'descripcion' => 'X'])
         ->assertSessionHasErrors('fecha');
 
-    $this->get("/negocio/inventario/herramientas/{$h->id}")->assertOk()
+    $this->get("/negocio/inventario?tipo=herramienta&herramienta={$h->id}")->assertOk()
         ->assertSee('PUL-01')->assertSee('Reparación')->assertSee('Cable nuevo')->assertSee('Lo hizo Taller La 15')
         ->assertSee('Pasó a «Dañada»')->assertSee('$ 35.000');
 
     // Borrar el mantenimiento vuelve a calcular el próximo desde la compra.
     $this->delete("/negocio/inventario/herramientas/{$h->id}/eventos/{$m->id}")->assertSessionHas('ok')
-        ->assertRedirect("/negocio/inventario/herramientas/{$h->id}?pestana=mantenimientos");
+        ->assertRedirect("/negocio/inventario?tipo=herramienta&herramienta={$h->id}&pestana=mantenimientos");
     expect($h->fresh()->mantenimientos()->count())->toBe(0);
     $alta = $h->eventos()->where('tipo', 'alta')->first();
     $this->delete("/negocio/inventario/herramientas/{$h->id}/eventos/{$alta->id}")->assertSessionHasErrors('evento');
@@ -164,7 +164,7 @@ test('el trabajador ve la hoja de vida con «ver» y solo anota con «editar»',
     Gestion::guardarPermisos($this->negocio, $this->trabajador, ['inventario.ver']);
     entrarParaHerramientas($this, $this->trabajador);
 
-    $this->get("/negocio/inventario/herramientas/{$h->id}")->assertOk()->assertSee('PUL-01')->assertDontSee('Anotar mantenimiento');
+    $this->get("/negocio/inventario?tipo=herramienta&herramienta={$h->id}")->assertOk()->assertSee('PUL-01')->assertDontSee('Anotar mantenimiento');
     $this->post("/negocio/inventario/herramientas/{$h->id}/notas", ['texto' => 'Hola'])->assertForbidden();
     $this->post("/negocio/inventario/{$h->articulo_id}/herramientas", ['cantidad' => 1])->assertForbidden();
 
@@ -180,6 +180,10 @@ test('no se toca la herramienta de otro negocio', function () {
     entrarParaHerramientas($this, $this->dueno);
 
     $this->get("/negocio/inventario/herramientas/{$h->id}")->assertNotFound();
+    $this->get("/negocio/inventario/herramientas/{$h->id}?imprimir=1")->assertNotFound();
+    // En la lista, una herramienta ajena no abre nada.
+    $this->get("/negocio/inventario?tipo=herramienta&herramienta={$h->id}")->assertOk()->assertDontSee('data-hoja-abierta', false)->assertDontSee('PUL-01');
+    $this->get("/negocio/inventario?tipo=herramienta&herramienta={$h->id}&parcial=hoja")->assertHeader('X-Parcial', 'hoja')->assertSee('ya no está')->assertDontSee('PUL-01');
     $this->post("/negocio/inventario/herramientas/{$h->id}/estado", ['estado' => 'danada', 'nota' => 'x'])->assertNotFound();
     $this->post("/negocio/inventario/{$ajena->id}/herramientas", ['cantidad' => 1])->assertNotFound();
 });
@@ -190,38 +194,60 @@ test('un material no recibe herramientas', function () {
     expect(Herramientas::prefijo('Équipo de soldar'))->toBe('EQU')->and(Herramientas::prefijo('3M'))->toBe('MXX')->and(Herramientas::prefijo('123'))->toBe('HER');
 });
 
-test('la hoja de vida va por etapas: una a la vez, y cada acción vuelve a la suya', function () {
+test('la hoja de vida se abre en un modal sobre Herramientas, por etapas, y cada acción vuelve a la suya', function () {
     entrarParaHerramientas($this, $this->dueno);
     $h = pulidoras($this->negocio, 1, ['cada_dias' => 60])->herramientas->first();
     Herramientas::mantenimiento($h, ['fecha' => today()->toDateString(), 'clase' => 'preventivo', 'descripcion' => 'Carbones nuevos'], $this->dueno);
     Herramientas::nota($h, 'Hace ruido al arrancar', $this->dueno);
     $url = "/negocio/inventario/herramientas/{$h->id}";
+    $hoja = "/negocio/inventario?tipo=herramienta&herramienta={$h->id}";
 
-    // Al entrar se ve la ficha; las otras etapas vienen escondidas, con sus totales en las pestañas.
-    $this->get($url)->assertOk()
-        ->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="bloque herr-etapa" >', false)
-        ->assertSee('id="etapa-mantenimientos" aria-labelledby="pestana-mantenimientos" class="bloque herr-etapa"  hidden', false)
-        ->assertSee('data-pestana="mantenimientos"', false)->assertSee('data-actualizado="herr-mantenimientos">1<', false)
-        ->assertSee('data-actualizado="herr-historial">3<', false);
+    // La lista lleva a la hoja dentro de la misma página, no a otra.
+    $this->get('/negocio/inventario?tipo=herramienta')->assertOk()
+        ->assertSee('href="'.e(url($hoja)).'" data-hoja="'.$h->id.'"', false)
+        ->assertSee('id="herramienta-hoja"', false)->assertDontSee('data-hoja-abierta', false);
+
+    // Con ?herramienta= llega abierta, en la ficha; las otras etapas vienen escondidas, con sus totales en las pestañas.
+    $this->get($hoja)->assertOk()
+        ->assertSee('data-hoja-abierta', false)->assertSee('data-hoja-volver="articulo-'.$h->articulo_id.'"', false)
+        ->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="herr-etapa" >', false)
+        ->assertSee('id="etapa-mantenimientos" aria-labelledby="pestana-mantenimientos" class="herr-etapa"  hidden', false)
+        ->assertSee('Mantenimientos <span class="bloque-cuenta">1</span>', false)
+        ->assertSee('Historial <span class="bloque-cuenta">3</span>', false);
 
     // ?pestana= abre otra etapa; una desconocida vuelve a la ficha.
-    $this->get("{$url}?pestana=mantenimientos")->assertSee('id="etapa-mantenimientos" aria-labelledby="pestana-mantenimientos" class="bloque herr-etapa" >', false)
-        ->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="bloque herr-etapa"  hidden', false);
-    $this->get("{$url}?pestana=otra")->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="bloque herr-etapa" >', false);
+    $this->get("{$hoja}&pestana=mantenimientos")->assertSee('id="etapa-mantenimientos" aria-labelledby="pestana-mantenimientos" class="herr-etapa" >', false)
+        ->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="herr-etapa"  hidden', false);
+    $this->get("{$hoja}&pestana=otra")->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="herr-etapa" >', false);
+
+    // La dirección vieja de la hoja lleva al modal.
+    $this->get($url)->assertRedirect($hoja);
+    $this->get("{$url}?pestana=uso")->assertRedirect("{$hoja}&pestana=uso");
 
     // Cada acción vuelve a su etapa.
-    $this->put($url, ['serial' => 'X1'])->assertRedirect($url);
-    $this->post("{$url}/responsable", ['user_id' => $this->trabajador->id])->assertRedirect("{$url}?pestana=uso");
-    $this->post("{$url}/estado", ['estado' => 'en_uso'])->assertRedirect("{$url}?pestana=uso");
-    $this->post("{$url}/notas", ['texto' => 'Otra'])->assertRedirect("{$url}?pestana=historial");
+    $this->put($url, ['serial' => 'X1'])->assertRedirect($hoja);
+    $this->post("{$url}/responsable", ['user_id' => $this->trabajador->id])->assertRedirect("{$hoja}&pestana=uso");
+    $this->post("{$url}/estado", ['estado' => 'en_uso'])->assertRedirect("{$hoja}&pestana=uso");
+    $this->post("{$url}/notas", ['texto' => 'Otra'])->assertRedirect("{$hoja}&pestana=historial");
+    // …y si venía de la lista con filtros, a esa misma lista.
+    $this->from("/negocio/inventario?tipo=herramienta&buscar=Pul&herramienta={$h->id}&pestana=ficha")->post("{$url}/notas", ['texto' => 'Otra más'])
+        ->assertRedirect("/negocio/inventario?tipo=herramienta&buscar=Pul&herramienta={$h->id}&pestana=historial");
 
-    // Si un formulario vuelve con errores, se abre en su etapa (aunque la dirección diga otra).
-    $this->from($url)->post("{$url}/estado", ['estado' => 'danada', '_form' => 'estado'])->assertSessionHasErrors('nota');
-    $this->get($url)->assertSee('id="etapa-uso" aria-labelledby="pestana-uso" class="bloque herr-etapa" >', false);
+    // Si un formulario vuelve con errores, la hoja se abre en su etapa, con el error adentro.
+    $this->from('/negocio/inventario?tipo=herramienta')->post("{$url}/estado", ['estado' => 'danada', '_form' => 'estado', '_herramienta' => $h->id])
+        ->assertRedirect('/negocio/inventario?tipo=herramienta')->assertSessionHasErrors('nota');
+    $this->get('/negocio/inventario?tipo=herramienta')->assertSee('data-hoja-abierta', false)
+        ->assertSee('id="etapa-uso" aria-labelledby="pestana-uso" class="herr-etapa" >', false)
+        ->assertSee('id="herr-cambiar-estado"  open', false);
 
-    // «Estado y uso» trae solo lo suyo; el historial, todo.
-    $etapas = $this->get("{$url}?parcial=etapas")->assertHeader('X-Parcial', 'etapas')->getContent();
+    // Sola (?parcial=hoja, al abrirla y en vivo): «Estado y uso» trae solo lo suyo; el historial, todo.
+    $etapas = $this->get("{$hoja}&parcial=hoja")->assertOk()->assertHeader('X-Parcial', 'hoja')
+        ->assertDontSee('<html', false)->assertSee('role="tablist"', false)->getContent();
     $uso = str($etapas)->between('id="etapa-uso"', 'id="etapa-historial"');
     expect((string) $uso)->toContain('Ahora la tiene Ayudante')->not->toContain('Carbones nuevos')->not->toContain('Hace ruido al arrancar')
         ->and((string) str($etapas)->after('id="etapa-historial"'))->toContain('Carbones nuevos', 'Hace ruido al arrancar', 'Ahora la tiene Ayudante');
+
+    // Impresa: todas las etapas, sin formularios ni botones.
+    $this->get("{$url}?imprimir=1")->assertOk()->assertSee('hoja-impresa', false)->assertSee('Carbones nuevos')
+        ->assertDontSee('<form', false)->assertDontSee('panel-lateral', false);
 });

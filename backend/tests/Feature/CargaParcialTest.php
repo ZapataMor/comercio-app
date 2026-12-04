@@ -117,16 +117,17 @@ test('el pedazo cumple los mismos permisos que la página completa', function ()
     $this->get('/negocio/inventario?parcial=resultados')->assertSee('data-usar=', false)->assertSee('Registrar entrada');
 });
 
-test('la hoja de vida de una herramienta da su resumen y sus etapas por separado', function () {
+test('la hoja de vida de una herramienta llega sola para su modal', function () {
     $a = $this->negocio->articulosInventario()->create(['tipo' => 'herramienta', 'nombre' => 'Pulidora', 'unidad' => 'unidad']);
     $h = Herramientas::agregar($a, 1, $this->dueno, [])->first();
     entrarParcial($this, $this->dueno);
 
-    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=etapas")->assertOk()->assertHeader('X-Parcial', 'etapas')
-        ->assertSee('id="etapa-ficha"', false)->assertSee('id="etapa-historial"', false)
-        ->assertDontSee('<html', false)->assertDontSee('herr-resumen', false)->assertDontSee('role="tablist"', false);
-    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=resumen")->assertOk()->assertHeader('X-Parcial', 'resumen')
-        ->assertSee('herr-resumen', false)->assertSee('La tiene')->assertDontSee('id="etapa-ficha"', false);
+    $this->get("/negocio/inventario?tipo=herramienta&herramienta={$h->id}&parcial=hoja")->assertOk()->assertHeader('X-Parcial', 'hoja')
+        ->assertSee('id="hoja-titulo"', false)->assertSee('id="etapa-ficha"', false)->assertSee('id="etapa-historial"', false)
+        ->assertSee('La tiene')->assertDontSee('<html', false)->assertDontSee('class="articulos"', false);
+    // Sin herramienta (o de Materiales) no hay hoja.
+    $this->get('/negocio/inventario?tipo=herramienta&parcial=hoja')->assertHeader('X-Parcial', 'hoja')->assertDontSee('id="hoja-titulo"', false);
+    $this->get("/negocio/inventario?herramienta={$h->id}")->assertOk()->assertDontSee('id="herramienta-hoja"', false);
 });
 
 test('las pestañas de Inventario y producción cambian la página entera sin recargar', function () {
@@ -150,12 +151,6 @@ test('las pestañas de Inventario y producción cambian la página entera sin re
             ->assertSee('data-parcial-raiz="'.$raiz.'"', false)->assertSee($texto)
             ->assertDontSee('<html', false)->assertDontSee('panel-lateral', false)->assertDontSee('<script src=', false);
     }
-
-    // La hoja de vida también: su título es el de la herramienta.
-    $a = $this->negocio->articulosInventario()->create(['tipo' => 'herramienta', 'nombre' => 'Pulidora', 'unidad' => 'unidad']);
-    $h = Herramientas::agregar($a, 1, $this->dueno, [])->first();
-    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=pagina")->assertOk()
-        ->assertSee('data-parcial-raiz="inventario.herramienta.'.$h->id.'" data-parcial-titulo="'.$h->codigo.' · Hoja de vida - Grumar"', false);
 });
 
 test('el cambio de pestaña sin recargar cumple los mismos permisos', function () {

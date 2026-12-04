@@ -41,7 +41,8 @@
 // - Primero se atenúa; si tarda más de 300 ms, esqueleto del mismo tamaño.
 // - En vivo (panel-envivo.js): si llega un aviso de un tema de la zona, se
 //   refresca en silencio sin mover el scroll; no mientras se escribe en el
-//   buscador ni con un modal abierto (queda pendiente para después), ni
+//   buscador ni con un modal abierto (queda pendiente para después; la zona
+//   que está dentro del modal abierto sí se refresca), ni
 //   mientras la zona tenga un campo a medio llenar (un motivo, una
 //   resolución): se perdería lo escrito.
 (() => {
@@ -335,7 +336,9 @@
 
     // ------------------------------------------------ En vivo
     const pendientes = new Set();
-    const ocupado = () => document.querySelector('dialog[open]') || document.hidden
+    // Con un modal abierto no se cambia lo de atrás; la zona que vive dentro
+    // del modal (la hoja de vida de una herramienta) sí se refresca.
+    const ocupado = (caja) => (document.querySelector('dialog[open]') && !caja.closest('dialog[open]')) || document.hidden
         || Date.now() - ultimaTecla < ESCRIBIENDO;
     // Un campo de la zona que ya no tiene lo que trajo el servidor (un motivo,
     // una resolución a medio escribir): refrescar lo borraría. Los filtros que
@@ -351,7 +354,7 @@
         return c.type !== 'hidden' && c.value !== c.defaultValue;
     });
     const refrescar = (caja) => {
-        if (ocupado() || caja.classList.contains('cargando') || editada(caja)) { pendientes.add(caja); return; }
+        if (ocupado(caja) || caja.classList.contains('cargando') || editada(caja)) { pendientes.add(caja); return; }
         pendientes.delete(caja);
         mostrar(caja, location.href, { silencioso: true, fresco: true });
     };
@@ -402,5 +405,7 @@
         mostrar: (nombre, href, opciones) => { const c = zona(nombre); if (c) mostrar(c, href || location.href, opciones); },
         refrescar: (nombre) => { const c = zona(nombre); if (c) { cache.clear(); refrescar(c); } },
         olvidar: () => cache.clear(),
+        // Pedir un pedazo antes de mostrarlo (al pasar el mouse por su enlace).
+        precargar: (nombre, href) => { if (zona(nombre)) pedir(href, nombre).catch(() => {}); },
     };
 })();

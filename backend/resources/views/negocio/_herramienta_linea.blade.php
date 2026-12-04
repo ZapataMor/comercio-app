@@ -32,6 +32,7 @@
                     @if($puedeEditar && in_array($e->tipo, ['mantenimiento', 'nota'], true))
                         <form method="POST" action="{{ route('negocio.inventario.herramienta.evento.borrar', [$h->id, $e->id]) }}" class="herr-evento-borrar" data-confirmar="¿Borrar este {{ $e->tipo === 'nota' ? 'apunte' : 'mantenimiento' }} de la hoja de vida?">
                             @csrf @method('DELETE')
+                            <input type="hidden" name="_herramienta" value="{{ $h->id }}">
                             <button class="enlace-boton" aria-label="Borrar {{ mb_strtolower($e->titulo()) }} del {{ $e->fecha->locale('es')->translatedFormat('j \d\e F') }}">Borrar</button>
                         </form>
                     @endif

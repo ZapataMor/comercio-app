@@ -187,7 +187,7 @@
                             @foreach($a->herramientas->sortBy(fn ($h) => ($h->deBaja() ? '1' : '0').$h->codigo) as $h)
                                 @php $m = $h->mantenimiento(); @endphp
                                 <li @class(['herr-fila', 'herr-baja' => $h->deBaja()])>
-                                    <a class="herr-enlace" href="{{ route('negocio.inventario.herramienta', $h->id) }}" data-parcial-nav="pagina">
+                                    <a class="herr-enlace" href="{{ route('negocio.inventario', ['tipo' => 'herramienta', 'herramienta' => $h->id]) }}" data-hoja="{{ $h->id }}">
                                         <span class="herr-codigo">{{ $h->codigo }}</span>
                                         <span class="mov-texto">
                                             <strong>{{ $h->deBaja() ? 'De baja' : ($h->responsable?->name ?? 'Sin responsable') }}</strong>

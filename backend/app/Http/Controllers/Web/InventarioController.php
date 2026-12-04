@@ -47,6 +47,15 @@ class InventarioController extends Controller
         $this->verModulo($request);
 
         $tipo = array_key_exists((string) $request->query('tipo'), InventarioArticulo::TIPOS) ? $request->query('tipo') : 'material';
+
+        // La hoja de vida de una herramienta va en un modal encima de la lista
+        // (?herramienta=; si volvió con errores, la del formulario). Con
+        // ?parcial=hoja llega solo ella: al abrirla y en vivo.
+        $hojaId = $tipo === 'herramienta' ? (int) ($request->query('herramienta') ?: $request->old('_herramienta')) : 0;
+        $hoja = $hojaId ? HerramientasController::hoja($request, $this->negocio($request), $hojaId, $this->puedeEditar($request)) : null;
+        if ($request->query('parcial') === 'hoja') {
+            return response()->view('negocio._herramienta_hoja', $hoja ?? ['h' => null])->header('X-Parcial', 'hoja');
+        }
         $buscar = trim((string) $request->query('buscar'));
         $categoria = trim((string) $request->query('categoria'));
         $esHerramienta = $tipo === 'herramienta';
@@ -108,6 +117,7 @@ class InventarioController extends Controller
             'sedeFiltro' => $sede,
             'sugerencias' => Inventario::sugerencias($negocio),
             'puedeEditar' => $this->puedeEditar($request),
+            'hoja' => $hoja,
         ], [
             'resultados' => 'negocio._inventario_resultados',
             'resumen' => 'negocio._inventario_resumen',

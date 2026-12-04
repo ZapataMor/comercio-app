@@ -66,6 +66,14 @@
     <div data-parcial="resultados" data-parcial-vivo="inventario">@include('negocio._inventario_resultados')</div>
 </section>
 
+@if($esHerramienta)
+    {{-- La hoja de vida de cada herramienta (PUL-01…): se abre encima del modal de su tipo y
+         «‹ Pulidora» vuelve a él (panel-inventario.js). Con ?herramienta= llega ya abierta. --}}
+    <dialog class="modal modal-hoja" id="herramienta-hoja" aria-labelledby="hoja-titulo" @if($hoja) data-hoja-abierta @endif>
+        <div data-parcial="hoja" data-parcial-vivo="inventario">@if($hoja)@include('negocio._herramienta_hoja', $hoja)@endif</div>
+    </dialog>
+@endif
+
 @if($puedeEditar)
     <dialog class="modal modal-solo-edicion" id="articulo-nuevo" aria-labelledby="articulo-nuevo-titulo">
         <div class="modal-cabeza">

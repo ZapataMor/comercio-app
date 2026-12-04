@@ -86,18 +86,114 @@
     });
 
     // Hoja de vida: el botón de arriba de una etapa («+ Anotar mantenimiento»,
-    // «Editar datos») abre su formulario y lleva el foco al primer campo, para
-    // que el formulario no esté abierto siempre y la etapa se lea tranquila.
+    // «Editar datos») abre su formulario (y cierra el otro de la misma etapa)
+    // y lleva el foco al primer campo; «Cancelar» lo cierra. Así la etapa se
+    // lee tranquila y no hay dos botones para lo mismo.
     document.addEventListener('click', (e) => {
+        const cerrar = e.target.closest && e.target.closest('[data-herr-cerrar]');
+        if (cerrar) {
+            const caja = cerrar.closest('details');
+            if (caja) { caja.querySelector('form').reset(); caja.open = false; }
+            return;
+        }
         const boton = e.target.closest && e.target.closest('[data-herr-abrir]');
         if (!boton) return;
         const caja = document.getElementById(boton.dataset.herrAbrir);
         if (!caja) return;
+        if (caja.open) { caja.open = false; return; }
+        const etapa = caja.closest('.herr-etapa');
+        if (etapa) etapa.querySelectorAll('details.herr-accion[open]').forEach((d) => { d.open = false; });
         caja.open = true;
         caja.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         const campo = caja.querySelector('textarea, input:not([type="hidden"]):not([type="radio"]), select');
         if (campo) campo.focus({ preventScroll: true });
     });
+
+    // ------------------------------------------------ Hoja de vida en su modal
+    // Al tocar PUL-01 en el modal de la Pulidora, su hoja de vida se abre
+    // encima, del mismo tamaño (el de la Pulidora queda abierto pero no se ve).
+    // «‹ Pulidora» vuelve a él; ✕, Esc o tocar afuera cierran los dos. La
+    // dirección lleva ?herramienta= mientras está abierta: se puede recargar o
+    // compartir, y los formularios vuelven a ella.
+    const hoja = () => document.getElementById('herramienta-hoja');
+    const dirHoja = (id) => {
+        const u = new URL(location.href);
+        u.searchParams.delete('pestana');
+        if (id) u.searchParams.set('herramienta', id); else u.searchParams.delete('herramienta');
+        return u;
+    };
+    const abrirHoja = (id, debajo) => {
+        const d = hoja();
+        if (!d || !window.panelParcial) return false;
+        const zona = d.querySelector('[data-parcial="hoja"]');
+        // Si era otra herramienta, no se ve la anterior mientras llega esta.
+        if (zona.dataset.herramienta !== String(id)) zona.innerHTML = '<div class="hoja-cargando" aria-hidden="true"></div>';
+        zona.dataset.herramienta = String(id);
+        if (debajo && debajo.open) { debajo.classList.add('modal-tapado'); d.classList.add('modal-encima'); d.dataset.debajo = debajo.id; }
+        if (!d.open) d.showModal();
+        d.scrollTop = 0;
+        const url = dirHoja(id);
+        history.replaceState(history.state, '', url);
+        window.panelParcial.mostrar('hoja', url.toString());
+        return true;
+    };
+    document.addEventListener('click', (e) => {
+        const a = e.target.closest && e.target.closest('a[data-hoja]');
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        if (abrirHoja(a.dataset.hoja, a.closest('dialog'))) e.preventDefault();
+    });
+    // Se pide antes de tocarla: al pasar el mouse ya está lista.
+    const precargarHoja = (e) => {
+        const a = e.target.closest && e.target.closest('a[data-hoja]');
+        if (a && window.panelParcial && window.panelParcial.precargar) window.panelParcial.precargar('hoja', dirHoja(a.dataset.hoja).toString());
+    };
+    document.addEventListener('mouseover', precargarHoja);
+    document.addEventListener('focusin', precargarHoja);
+    // Deja la hoja cerrada y la dirección sin ?herramienta=. Con «volver» el
+    // modal del tipo se vuelve a ver; si no (✕, Esc, afuera), se cierra también.
+    const soltarHoja = (d, volver) => {
+        const debajo = d.dataset.debajo && document.getElementById(d.dataset.debajo);
+        d.classList.remove('modal-encima');
+        delete d.dataset.debajo;
+        if (debajo) {
+            debajo.classList.remove('modal-tapado');
+            if (!volver && debajo.open) debajo.close();
+        }
+        history.replaceState(history.state, '', dirHoja(null));
+    };
+    document.addEventListener('click', (e) => {
+        const volver = e.target.closest && e.target.closest('[data-hoja-volver]');
+        if (!volver) return;
+        const d = hoja();
+        const tipo = document.getElementById(volver.dataset.hojaVolver);
+        soltarHoja(d, true);
+        d.close();
+        // Si se llegó directo (recargando), el modal del tipo no estaba abierto: se abre.
+        if (tipo && !tipo.open && window.panelCatalogo) window.panelCatalogo.abrir(tipo.id);
+    });
+    // «close» llega un momento después de cerrar: si ya se abrió otra, no se toca nada.
+    document.addEventListener('close', (e) => {
+        const d = e.target;
+        if (d && d.id === 'herramienta-hoja' && !d.open) soltarHoja(d, false);
+    }, true);
+    // Llegó con ?herramienta= (recargó o volvió de un formulario): se abre sobre el modal de su tipo.
+    const abrirAlCargar = () => {
+        const d = hoja();
+        if (!d || d.open || !d.hasAttribute('data-hoja-abierta')) return;
+        d.removeAttribute('data-hoja-abierta');
+        const volver = d.querySelector('[data-hoja-volver]');
+        const tipo = volver && document.getElementById(volver.dataset.hojaVolver);
+        if (tipo && window.panelCatalogo) window.panelCatalogo.abrir(tipo.id);
+        const zona = d.querySelector('[data-parcial="hoja"]');
+        const id = new URL(location.href).searchParams.get('herramienta');
+        if (id) zona.dataset.herramienta = id;
+        if (tipo && tipo.open) { tipo.classList.add('modal-tapado'); d.classList.add('modal-encima'); d.dataset.debajo = tipo.id; }
+        d.showModal();
+        const pestana = d.querySelector('.herr-pestanas [aria-selected="true"]');
+        if (pestana) verPestana(pestana);
+        const abierto = d.querySelector('details.herr-accion[open]');
+        if (abierto) abierto.scrollIntoView({ block: 'nearest' });
+    };
 
     // ------------------------------------------------ Unidad junto a las cantidades
     const ajustarUnidad = (select) => {
@@ -187,7 +283,7 @@
         const tab = e.target.closest && e.target.closest('.herr-pestanas [role="tab"]');
         if (tab) verPestana(tab);
     });
-    verPestana(document.querySelector('.herr-pestanas [aria-selected="true"]'));
+    abrirAlCargar();
 
     const iniciar = (raiz) => {
         raiz.querySelectorAll('select[data-unidad]').forEach(ajustarUnidad);

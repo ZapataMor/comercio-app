@@ -954,18 +954,40 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 @media (max-width:900px){
     .herr-agregar .movimiento-campos{grid-template-columns:minmax(0,1fr)}
 }
-/* Hoja de vida por etapas: arriba lo que se ve sin abrir nada; abajo, una etapa a la vez. */
-.herr-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin:14px 0 18px;padding:14px 20px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
-.herr-resumen-dato{display:flex;align-items:center;gap:10px;min-height:28px}
-.herr-resumen-dato small{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.herr-resumen-dato strong{color:var(--strong)}
-.herr-pestanas{margin-bottom:14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+/* Hoja de vida de una herramienta: un modal encima del de su tipo, del mismo tamaño. El de abajo
+   sigue abierto pero no se ve (ni su fondo: ::backdrop hereda visibility), así que oscurece solo el
+   de la hoja; «‹ Pulidora» lo vuelve a mostrar. Alto fijo para que no salte al cambiar de etapa. */
+.modal-hoja{height:min(860px,calc(100vh - 48px))}
+.modal.modal-tapado{visibility:hidden}
+.hoja-volver{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:60%;min-height:38px;padding:6px 14px 6px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--strong);font-family:inherit;font-size:14px;font-weight:600;line-height:1.2;text-align:left;cursor:pointer}
+.hoja-volver span{font-size:22px;line-height:1;color:var(--gold)}
+.hoja-volver:hover{border-color:var(--accent)}
+.hoja-cabeza-acciones{display:flex;align-items:center;gap:8px}
+.hoja-cuerpo{padding:22px 24px 28px}
+.hoja-cuerpo > .aviso{margin:0 0 16px}
+.hoja-titulo{margin-bottom:18px}
+.hoja-titulo .producto-categoria{margin:0 0 4px}
+.hoja-titulo h1,.hoja-titulo h2{margin:0;font-size:30px;line-height:1.15}
+.hoja-titulo h1 span,.hoja-titulo h2 span{margin-left:8px;font-size:.6em;font-weight:500;letter-spacing:0;color:var(--muted)}
+.hoja-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin-top:12px;font-size:14px;color:var(--text)}
+.hoja-resumen strong{color:var(--strong)}
+.hoja-cargando{height:360px;margin:24px;border-radius:18px;background:var(--surface2);animation:hoja-pulso 1.2s ease-in-out infinite alternate}
+@keyframes hoja-pulso{to{opacity:.55}}
+.hoja-vacia{padding:24px}
+/* Una etapa a la vez. Arriba, sus botones; el formulario se abre debajo y se cierra con «Cancelar». */
+.herr-pestanas{margin-bottom:16px;max-width:100%;overflow-x:auto;scrollbar-width:none}
 .herr-pestanas .pestana{min-height:44px;white-space:nowrap}
 .herr-etapa{animation:herr-aparece .16s ease-out}
 @keyframes herr-aparece{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.herr-etapa > .bloque-barra{margin-bottom:12px}
-.herr-etapa > .bloque-texto{margin:-4px 0 14px}
+.herr-barra{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-bottom:14px}
 .herr-etapa .herr-accion{margin-top:14px}
+/* Con JS el botón de arriba abre el formulario: el «+ …» propio del details sobra. */
+.con-js .herr-accion > summary{display:none}
+.con-js .herr-etapa .herr-accion{margin:0;padding:0;border:0}
+.con-js .herr-etapa .herr-accion[open]{margin:0 0 18px;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--surface)}
+.con-js .herr-accion .formulario{margin-top:0}
+/* Mientras se editan los datos, el formulario reemplaza a la ficha. */
+.con-js .herr-etapa:has(> .herr-accion-ficha[open]) :is(.herr-datos,.herr-barra){display:none}
 .herr-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:6px}
 .herr-cifra{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface2)}
 .herr-cifra small{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
@@ -973,27 +995,33 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .herr-cifra > span{font-size:13px;color:var(--muted)}
 .herr-cifra-alerta{border-color:#F0B37A;background:#FDF1E3}
 :root[data-mode="noche"] .herr-cifra-alerta{border-color:#7A5226;background:#3A2A18}
-.herr-acciones-fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:start}
 .herr-etapa .herr-subtitulo{margin:22px 0 4px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.herr-etapa > .herr-subtitulo:first-child{margin-top:0}
 .herr-etapa .herr-mes{margin:18px 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
 .herr-etapa .herr-mes:first-of-type{margin-top:16px}
 .herr-vacio{margin:16px 0 4px}
-@media (prefers-reduced-motion:reduce){.herr-etapa{animation:none}}
+@media (prefers-reduced-motion:reduce){.herr-etapa,.hoja-cargando{animation:none}}
 @media (max-width:700px){
-    .herr-resumen{gap:8px 18px;padding:12px 14px}
-    .herr-acciones-fila{grid-template-columns:minmax(0,1fr)}
+    .modal-hoja{height:calc(100vh - 32px)}
+    .hoja-cuerpo{padding:16px}
+    .hoja-titulo h2{font-size:24px}
     .herr-datos{grid-template-columns:110px minmax(0,1fr)}
 }
-/* Al imprimir sale la hoja de vida completa: todas las etapas, sin botones ni formularios. */
+/* Hoja de vida impresa (?imprimir=1): todas las etapas, sin botones ni formularios. El historial
+   ya trae todo, así que «Estado y uso» y la lista de mantenimientos no se repiten. */
+.hoja-impresa main{max-width:860px;margin:0 auto;padding:32px 24px}
+.hoja-impresa-pie{margin:0 0 18px;font-size:12px;color:var(--muted)}
+.hoja-impresa .herr-etapas [role="tabpanel"][hidden]{display:block!important}
+.hoja-impresa .herr-etapa{animation:none;break-inside:auto}
+.hoja-impresa .herr-etapa + .herr-etapa{margin-top:28px}
+.hoja-impresa .herr-etapa::before{display:block;margin-bottom:12px;padding-bottom:6px;border-bottom:1px solid var(--line);font:700 18px SitioSora,system-ui,sans-serif;color:var(--strong)}
+.hoja-impresa #etapa-ficha::before{content:"Ficha"}
+.hoja-impresa #etapa-mantenimientos::before{content:"Mantenimientos"}
+.hoja-impresa #etapa-historial::before{content:"Historial"}
+.hoja-impresa :is(#etapa-uso,#etapa-mantenimientos .herr-subtitulo,#etapa-mantenimientos .herr-linea,#etapa-mantenimientos .herr-mes,#etapa-mantenimientos .herr-vacio,.herr-barra,.herr-accion,.herr-evento-borrar){display:none!important}
+.hoja-impresa .herr-evento{break-inside:avoid}
 @media print{
-    .panel-lateral,.modulo-pestanas,.herr-botones,.herr-hermanas,.herr-pestanas,.herr-accion,.herr-evento-borrar,.bloque-barra .boton,.aviso,.saltar{display:none!important}
-    .panel-marco{display:block}
-    .herr-etapas [role="tabpanel"][hidden]{display:block!important}
-    /* El historial ya trae todo: «Estado y uso» y la lista de mantenimientos no se repiten. */
-    #etapa-uso,#etapa-mantenimientos .herr-linea,#etapa-mantenimientos .herr-mes,#etapa-mantenimientos .herr-vacio{display:none!important}
-    .herr-etapa{animation:none;break-inside:auto}
-    .herr-etapa + .herr-etapa{margin-top:16px}
-    .bloque,.herr-resumen{box-shadow:none}
+    .hoja-impresa main{padding:0}
 }
 
 /* ------------------------------------------------ Carga parcial (panel-parcial.js) */

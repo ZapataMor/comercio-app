@@ -9,10 +9,8 @@ use App\Models\Herramienta;
 use App\Models\HerramientaEvento;
 use App\Models\Negocio;
 use App\Models\User;
-use App\Support\Parcial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -20,25 +18,45 @@ use Illuminate\View\View;
 /**
  * Herramientas con hoja de vida (Inventario y producción › Herramientas).
  * La tarjeta de cada tipo (Pulidora 4 1/2") está en InventarioController;
- * aquí va cada herramienta (PUL-03): su página con la hoja de vida, añadir
- * las que llegan, estado, responsable, mantenimientos y notas.
+ * aquí va cada herramienta (PUL-03): su hoja de vida (un modal encima de la
+ * lista), añadir las que llegan, estado, responsable, mantenimientos y notas.
  *
  * Ver: cualquiera que pueda abrir el módulo. Cambiar: «inventario.editar».
  */
 class HerramientasController extends Controller
 {
-    public function ver(Request $request, int $herramienta): View|Response
+    /**
+     * La hoja de vida se abre en un modal encima de Herramientas (la arma
+     * InventarioController@index con ?herramienta=). Esta dirección queda
+     * para los enlaces viejos, que llevan allá, y para imprimirla (?imprimir=1).
+     */
+    public function ver(Request $request, int $herramienta): View|RedirectResponse
     {
         $negocio = $this->negocio($request);
         $this->verModulo($request);
-        $h = $negocio->herramientas()->with(['articulo', 'responsable', 'sede', 'eventos.usuario'])->findOrFail($herramienta);
+        $h = $negocio->herramientas()->findOrFail($herramienta);
+        if (! $request->boolean('imprimir')) {
+            return redirect()->to(self::url($h, self::etapaPedida($request)));
+        }
+        // Impresa no lleva botones ni formularios.
+        return view('negocio.herramienta_imprimir', self::hoja($request, $negocio, $h->id, false));
+    }
+
+    /**
+     * Todo lo que muestra la hoja de vida de una herramienta, o null si no es
+     * del negocio. La usan el modal (InventarioController@index) y la impresión.
+     */
+    public static function hoja(Request $request, Negocio $negocio, int $id, bool $puedeEditar): ?array
+    {
+        $h = $negocio->herramientas()->with(['articulo', 'responsable', 'sede', 'eventos.usuario'])->find($id);
+        if (! $h) {
+            return null;
+        }
         $mantenimientos = $h->eventos->where('tipo', 'mantenimiento');
 
-        // Con ?parcial= (panel-parcial.js, en vivo) llegan solo los chips de arriba o las etapas.
-        return Parcial::o($request, 'negocio.herramienta', [
+        return [
             'h' => $h,
-            'etapa' => $this->etapa($request),
-            'hermanas' => $h->articulo->herramientas()->get(['id', 'codigo', 'estado']),
+            'etapa' => self::etapaPedida($request),
             'listaMantenimientos' => $mantenimientos->values(),
             'listaUso' => $h->eventos->whereIn('tipo', self::EVENTOS_DE_USO)->values(),
             'mantenimientos' => $mantenimientos->count(),
@@ -46,13 +64,14 @@ class HerramientasController extends Controller
             'ultimoMantenimiento' => $mantenimientos->first(),
             'responsables' => $negocio->miembrosActivos()->orderBy('name')->get(['users.id', 'users.name']),
             'sedes' => $negocio->sedes()->where('activa', true)->orderByDesc('principal')->orderBy('nombre')->get(),
-            'cuentas' => InventarioController::cuentas($negocio),
-            'puedeEditar' => $this->puedeEditar($request),
-        ], [
-            'resumen' => 'negocio._herramienta_resumen',
-            'etapas' => 'negocio._herramienta_etapas',
-            'pagina' => Parcial::PAGINA,
-        ]);
+            'puedeEditar' => $puedeEditar,
+        ];
+    }
+
+    /** Dónde se ve la hoja de vida: Herramientas con su modal abierto en una etapa (la ficha no va en la dirección). */
+    public static function url(Herramienta $h, string $etapa = 'ficha'): string
+    {
+        return route('negocio.inventario', array_filter(['tipo' => 'herramienta', 'herramienta' => $h->id, 'pestana' => $etapa === 'ficha' ? null : $etapa]));
     }
 
     /**
@@ -78,7 +97,7 @@ class HerramientasController extends Controller
         'nota' => 'historial',
     ];
 
-    private function etapa(Request $request): string
+    private static function etapaPedida(Request $request): string
     {
         $formulario = $request->old('_form');
         if (is_string($formulario) && isset(self::ETAPA_DEL_FORMULARIO[$formulario])) {
@@ -89,10 +108,23 @@ class HerramientasController extends Controller
         return is_string($pedida) && isset(self::ETAPAS[$pedida]) ? $pedida : 'ficha';
     }
 
-    /** La hoja de vida abierta en una etapa (la ficha no va en la dirección: es la de siempre). */
+    /**
+     * Después de anotar algo se vuelve a la hoja de vida, en su etapa. Si se
+     * venía de Herramientas con filtros (u otra página de la lista), se vuelve
+     * a esa misma dirección con el modal abierto.
+     */
     private function volverA(Herramienta $h, string $etapa): RedirectResponse
     {
-        return redirect()->route('negocio.inventario.herramienta', array_filter(['herramienta' => $h->id, 'pestana' => $etapa === 'ficha' ? null : $etapa]));
+        $antes = parse_url(url()->previous());
+        parse_str($antes['query'] ?? '', $consulta);
+        $esLista = ($antes['path'] ?? '') === parse_url(route('negocio.inventario'), PHP_URL_PATH);
+        if (! $esLista || (int) ($consulta['herramienta'] ?? 0) !== $h->id) {
+            return redirect()->to(self::url($h, $etapa));
+        }
+        // Los filtros que traía (buscar, categoría, página…) se quedan; la etapa es la de la acción.
+        $filtros = array_diff_key($consulta, array_flip(['tipo', 'herramienta', 'pestana', 'parcial']));
+
+        return redirect()->to(route('negocio.inventario', ['tipo' => 'herramienta', ...$filtros, 'herramienta' => $h->id, 'pestana' => $etapa === 'ficha' ? null : $etapa]));
     }
 
     /** Llegaron más herramientas de este tipo. */
