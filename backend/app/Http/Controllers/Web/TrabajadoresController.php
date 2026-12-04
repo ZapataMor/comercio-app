@@ -16,6 +16,7 @@ use App\Notifications\TareaAsignada;
 use App\Support\EquipoNegocio;
 use App\Support\ErrorEquipo;
 use App\Support\ExcelSimple;
+use App\Support\Parcial;
 use App\Support\Push;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -89,7 +90,7 @@ class TrabajadoresController extends Controller
         }
 
         // Llegadas y Días trabajados sin recargar: solo el pedazo de la pestaña
-        // (panel-trabajadores.js lo cambia en la página).
+        // (panel-parcial.js lo cambia en la página).
         $comunes = [
             'sedes' => $sedes,
             'sedeFiltro' => $sede,
@@ -106,25 +107,35 @@ class TrabajadoresController extends Controller
                 ->header('X-Parcial', 'llegadas');
         }
 
-        return view('negocio.trabajadores', [
+        // La lista de trabajadores, la de tareas y los indicadores también
+        // cambian sin recargar (filtros y avisos en vivo «equipo» y «tareas»).
+        // Sus pedazos no necesitan Llegadas ni Días trabajados: se calculan solo
+        // para la página completa.
+        $pedazos = [
+            'resumen' => 'negocio._trabajadores_resumen',
+            'trabajadores' => 'negocio._trabajadores_lista',
+            'tareas' => 'negocio._trabajadores_tareas',
+        ];
+        $esPedazo = is_string($request->query('parcial')) && isset($pedazos[$request->query('parcial')]);
+        $contar = fn (int $n, string $uno, string $varios) => $n.' '.($n === 1 ? $uno : $varios);
+        $filtradoTareas = $estado !== 'pendientes' || $de;
+
+        return Parcial::o($request, 'negocio.trabajadores', [
+            ...$comunes,
             'pestana' => in_array($pestana, ['tareas', ...array_keys($deModulos)], true) ? $pestana : 'trabajadores',
             'pestanasModulos' => $deModulos,
-            'diaLlegadas' => $dia,
-            'llegadas' => isset($deModulos['llegadas']) ? Llegadas::tablero($negocio, $dia, $sede) : null,
-            'puedeCorregir' => isset($deModulos['llegadas']) && Gestion::puede($user, $negocio, 'personal.corregir'),
-            // Días trabajados: la lista del mes y el calendario de quien se eligió (el primero si no).
-            ...$this->diasTrabajados($request, $negocio, $sede, isset($deModulos['dias'])),
             // Para la ficha de cada trabajador: cómo va hoy.
             'llegadasHoy' => isset($deModulos['llegadas']) ? $negocio->llegadas()->whereDate('fecha', today())->get()->keyBy('user_id') : collect(),
             'miembros' => $miembros,
+            'cuentaTrabajadores' => $sede ? $miembros->count().' de '.$contar($todos->count(), 'trabajador', 'trabajadores') : $contar($todos->count(), 'trabajador', 'trabajadores'),
             'todos' => $todos,
             'totalTrabajadores' => $todos->count(),
             'invitaciones' => $negocio->invitaciones()->where('estado', InvitacionTrabajo::PENDIENTE)->with(['invitado', 'sede'])->latest()->get(),
-            'sedes' => $sedes,
-            'sedeFiltro' => $sede,
             'tareas' => $tareas,
             'estado' => $estado,
             'trabajadorFiltro' => $de,
+            'filtradoTareas' => $filtradoTareas,
+            'cuentaTareas' => $contar($tareas->count(), 'tarea', 'tareas'),
             // Para la tarjeta y el modal de cada trabajador, sin importar el filtro.
             'tareasDe' => $negocio->tareas()->where('estado', '!=', 'hecha')->with('pedido')
                 ->orderByRaw('fecha IS NULL')->orderBy('fecha')->orderByDesc('urgente')->get()->groupBy('user_id'),
@@ -132,9 +143,14 @@ class TrabajadoresController extends Controller
             'fechas' => $this->fechas(),
             'pedidosEnCurso' => $negocio->pedidos()->whereIn('estado', Pedido::EN_CURSO)->with('cliente')->latest()->limit(60)->get(),
             'asignables' => Gestion::permisosAsignables($negocio),
-            'administra' => $negocio->administra($user),
             'puedeAsignar' => $this->puedeAsignar($request),
-        ]);
+            ...($esPedazo ? [] : [
+                'diaLlegadas' => $dia,
+                'llegadas' => isset($deModulos['llegadas']) ? Llegadas::tablero($negocio, $dia, $sede) : null,
+                // Días trabajados: la lista del mes y el calendario de quien se eligió (el primero si no).
+                ...$this->diasTrabajados($request, $negocio, $sede, isset($deModulos['dias'])),
+            ]),
+        ], $pedazos);
     }
 
     /** Vista previa antes de invitar: de quién es el código. */

@@ -156,9 +156,10 @@
         }
     });
 
-    // Llegadas y Días trabajados cambian sin recargar con panel-parcial.js:
-    // cada pestaña vive en un [data-parcial="llegadas|dias"] con sus enlaces
-    // [data-parcial-nav] y su filtro de sede [data-parcial-form].
+    // Las listas cambian sin recargar con panel-parcial.js: Trabajadores y
+    // Tareas con sus filtros [data-parcial-filtros], y Llegadas y Días
+    // trabajados con sus enlaces [data-parcial-nav] y su filtro de sede
+    // [data-parcial-form]. Los indicadores son la zona «resumen».
 
     // ------------------------------------------------ Aviso cuando alguien no llega
     // Los chips de minutos se guardan al tocarlos, sin recargar.
@@ -188,4 +189,7 @@
 
     iniciarHorarios(document);
     iniciarTareas(document);
+    // Las fichas y las tareas llegan sin recargar (panel-parcial.js): sus
+    // formularios de edición se preparan igual que al abrir la página.
+    document.addEventListener('parcial:cargado', (e) => { iniciarHorarios(e.target); iniciarTareas(e.target); });
 })();

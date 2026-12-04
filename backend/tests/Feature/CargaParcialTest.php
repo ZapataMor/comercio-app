@@ -351,3 +351,81 @@ test('el pedazo de pedidos cumple los mismos permisos que la página', function 
     $this->get('/negocio/pedidos?parcial=resultados')->assertForbidden();
     $this->get('/negocio/pedidos')->assertForbidden();
 });
+
+// ------------------------------------------------------------ Trabajadores y tareas
+
+test('los trabajadores llegan solos, filtrados por sede y con su ficha', function () {
+    $norte = $this->negocio->sedes()->create(['nombre' => 'Norte']);
+    $sur = $this->negocio->sedes()->create(['nombre' => 'Sur']);
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['sede_id' => $norte->id]);
+    $soldador = User::factory()->create(['name' => 'Soldador']);
+    $this->negocio->miembros()->attach($soldador->id, ['rol' => 'trabajador', 'activo' => true, ...array_fill_keys(Negocio::PERMISOS, false), 'sede_id' => $sur->id]);
+    entrarParcial($this, $this->dueno);
+
+    $this->get('/negocio/trabajadores?sede='.$sur->id.'&parcial=trabajadores')->assertOk()->assertHeader('X-Parcial', 'trabajadores')
+        ->assertSee('data-abrir="trabajador-'.$soldador->id.'"', false)->assertDontSee('data-abrir="trabajador-'.$this->trabajador->id.'"', false)
+        ->assertSee('data-cuenta="1 de 2 trabajadores"', false)
+        ->assertSee('<dialog class="modal modal-mediano" id="trabajador-'.$soldador->id.'"', false)
+        ->assertSee('Editar sede, días y permisos')
+        ->assertDontSee('<html', false)->assertDontSee('data-parcial-filtros', false)->assertDontSee('id="tarea-nueva"', false);
+
+    // Una sede sin nadie: se dice y se ofrece ver todas.
+    $vacia = $this->negocio->sedes()->create(['nombre' => 'Centro']);
+    $this->get('/negocio/trabajadores?sede='.$vacia->id.'&parcial=trabajadores')
+        ->assertSee('Nadie trabaja en Centro todavía.')->assertSee('Ver todas las sedes')->assertSee('data-cuenta="0 de 2 trabajadores"', false);
+
+    // La página completa: zonas con sus temas en vivo, filtros sin recargar y totales que se actualizan.
+    $this->get('/negocio/trabajadores')->assertOk()
+        ->assertSee('data-parcial="resumen" data-parcial-vivo="equipo tareas"', false)
+        ->assertSee('data-parcial="trabajadores" data-parcial-vivo="equipo tareas"', false)
+        ->assertSee('data-parcial="tareas" data-parcial-vivo="tareas equipo"', false)
+        ->assertSee('data-parcial-filtros="trabajadores"', false)->assertSee('data-parcial-filtros="tareas"', false)
+        ->assertSee('data-actualizado="total-trabajadores">2<', false)
+        ->assertSee('sin-js', false)->assertDontSee('onchange="this.form.submit()"', false)->assertDontSee('<noscript>', false);
+});
+
+test('las tareas llegan solas con sus filtros y los modales que abre la ficha de cada trabajador', function () {
+    $pendiente = $this->negocio->tareas()->create(['user_id' => $this->trabajador->id, 'titulo' => 'Ordenar la bodega']);
+    $hecha = $this->negocio->tareas()->create(['user_id' => $this->trabajador->id, 'titulo' => 'Barrer', 'estado' => 'hecha', 'hecha_at' => now()]);
+    entrarParcial($this, $this->dueno);
+
+    $this->get('/negocio/trabajadores?pestana=tareas&estado=hechas&parcial=tareas')->assertOk()->assertHeader('X-Parcial', 'tareas')
+        ->assertSee('class="tarea-abrir" data-abrir="tarea-'.$hecha->id.'"', false)
+        ->assertDontSee('class="tarea-abrir" data-abrir="tarea-'.$pendiente->id.'"', false)
+        // La pendiente no está en la lista, pero su modal sí: la ficha del trabajador la abre.
+        ->assertSee('id="tarea-'.$pendiente->id.'"', false)
+        ->assertSee('data-cuenta="1 tarea"', false)
+        ->assertDontSee('<html', false)->assertDontSee('data-parcial-filtros', false);
+
+    $this->get('/negocio/trabajadores?pestana=tareas&parcial=tareas')
+        ->assertSee('class="tarea-abrir" data-abrir="tarea-'.$pendiente->id.'"', false)->assertSee('data-cuenta="1 tarea"', false);
+
+    // Los indicadores y los totales de las pestañas viajan juntos.
+    $this->get('/negocio/trabajadores?parcial=resumen')->assertOk()->assertHeader('X-Parcial', 'resumen')
+        ->assertSee('data-actualiza="total-trabajadores">1<', false)->assertSee('data-actualiza="total-pendientes">1<', false)
+        ->assertSee('Tareas pendientes')->assertDontSee('<html', false);
+});
+
+test('Trabajadores y Tareas distinguen «todavía no hay» de «ninguna coincide»', function () {
+    entrarParcial($this, $this->dueno);
+    $this->get('/negocio/trabajadores?pestana=tareas&parcial=tareas')->assertSee('No hay tareas por hacer.')->assertSee('+ Asignar la primera')
+        ->assertDontSee('coincide con estos filtros');
+    $this->get('/negocio/trabajadores?pestana=tareas&estado=hechas&parcial=tareas')->assertSee('Ninguna tarea coincide con estos filtros.')
+        ->assertSee('Quitar filtros')->assertDontSee('+ Asignar la primera');
+
+    $this->negocio->miembros()->detach($this->trabajador->id);
+    $this->get('/negocio/trabajadores?parcial=trabajadores')->assertSee('Todavía no hay trabajadores.')->assertSee('+ Asociar el primero');
+});
+
+test('quien no administra tampoco ve en los pedazos cómo cambiar el equipo', function () {
+    $suya = $this->negocio->tareas()->create(['user_id' => $this->trabajador->id, 'titulo' => 'Ordenar la bodega']);
+    $ajena = $this->negocio->tareas()->create(['user_id' => $this->dueno->id, 'titulo' => 'Pagar el arriendo']);
+    entrarParcial($this, $this->trabajador);
+
+    $this->get('/negocio/trabajadores?parcial=trabajadores')->assertOk()
+        ->assertDontSee('Editar sede, días y permisos')->assertDontSee('<h3>Permisos</h3>', false)->assertDontSee('+ Asignarle una tarea');
+    $tareas = $this->get('/negocio/trabajadores?pestana=tareas&parcial=tareas')->assertOk()->assertDontSee('Eliminar')->getContent();
+    // Solo marca las suyas.
+    expect($tareas)->toContain('/negocio/trabajadores/tareas/'.$suya->id.'/estado')
+        ->not->toContain('/negocio/trabajadores/tareas/'.$ajena->id.'/estado');
+});
