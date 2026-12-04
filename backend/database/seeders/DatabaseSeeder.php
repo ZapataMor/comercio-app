@@ -60,6 +60,10 @@ class DatabaseSeeder extends Seeder
         // trabajadores (3300000001 a 21), catálogo, inventario y producción.
         $this->call(GrumarDemoSeeder::class);
 
+        // Pedidos de la semana, citas de los próximos días y tareas hechas de
+        // Grumar, para probar los filtros y la paginación del panel web.
+        $this->call(GrumarPanelDemoSeeder::class);
+
         // Insumos y recetas «con cada pedido» en dos restaurantes.
         $this->comando('vitrina:recetas-restaurante-de-prueba', ['negocio' => 'El Rincón Paisa']);
         $this->comando('vitrina:recetas-restaurante-de-prueba', ['negocio' => 'La Fonda Antioqueña']);

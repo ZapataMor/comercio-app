@@ -6,6 +6,7 @@ use App\Gestion\Gestion;
 use App\Gestion\Herramientas;
 use App\Http\Controllers\Web\InventarioController;
 use App\Models\AccesoWeb;
+use App\Models\Cita;
 use App\Models\InventarioArticulo;
 use App\Models\Negocio;
 use App\Models\Pedido;
@@ -428,4 +429,46 @@ test('quien no administra tampoco ve en los pedazos cómo cambiar el equipo', fu
     // Solo marca las suyas.
     expect($tareas)->toContain('/negocio/trabajadores/tareas/'.$suya->id.'/estado')
         ->not->toContain('/negocio/trabajadores/tareas/'.$ajena->id.'/estado');
+});
+
+// ------------------------------------------------------------ Agenda
+
+function citaParcial(Negocio $negocio, User $profesional, string $cliente, $inicio): Cita
+{
+    return Cita::create([
+        'negocio_id' => $negocio->id, 'servicio_nombre' => 'Corte', 'cliente_id' => User::factory()->create()->id, 'cliente_nombre' => $cliente,
+        'profesional_id' => $profesional->id, 'origen' => 'app', 'estado' => 'confirmada',
+        'inicio' => $inicio, 'fin' => $inicio->copy()->addMinutes(30), 'confirmar_antes_de' => now()->addHour(),
+    ]);
+}
+
+test('la agenda llega sola, pagina sin ?parcial= y cada trabajador ve solo sus citas', function () {
+    citaParcial($this->negocio, $this->dueno, 'Cliente del dueño', now()->addDay());
+    citaParcial($this->negocio, $this->trabajador, 'Cliente del ayudante', now()->addDays(2));
+    citaParcial($this->negocio, $this->dueno, 'Cliente de ayer', now()->subDay());
+    entrarParcial($this, $this->dueno);
+
+    $this->get('/negocio/agenda?parcial=resultados')->assertOk()->assertHeader('X-Parcial', 'resultados')
+        ->assertSee('Cliente del dueño')->assertSee('Cliente del ayudante')->assertDontSee('Cliente de ayer')
+        ->assertSee('data-cuenta="2 citas próximas"', false)->assertDontSee('<html', false);
+    $this->get('/negocio/agenda')->assertOk()
+        ->assertSee('data-parcial="resultados" data-parcial-vivo="citas"', false)
+        ->assertSee('aria-live="polite">2 citas próximas', false);
+
+    foreach (range(1, 30) as $i) {
+        citaParcial($this->negocio, $this->dueno, 'Cliente '.$i, now()->addDays(3)->addMinutes($i));
+    }
+    $html = $this->get('/negocio/agenda?parcial=resultados')->getContent();
+    expect($html)->toContain('data-parcial-nav data-precargar')->toContain('page=2')->not->toContain('parcial=');
+
+    // El trabajador: solo las suyas, también en el pedazo.
+    $this->post('/logout');
+    entrarParcial($this, $this->trabajador);
+    $this->get('/negocio/agenda?parcial=resultados')->assertOk()
+        ->assertSee('Cliente del ayudante')->assertDontSee('Cliente del dueño')->assertSee('data-cuenta="1 cita próxima"', false);
+});
+
+test('sin citas próximas la agenda lo dice', function () {
+    entrarParcial($this, $this->dueno);
+    $this->get('/negocio/agenda?parcial=resultados')->assertSee('No hay citas próximas.')->assertSee('data-cuenta="0 citas próximas"', false);
 });

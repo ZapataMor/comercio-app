@@ -6,24 +6,8 @@
     <h1>Agenda</h1>
 </header>
 <section class="bloque">
-    <div class="tabla-scroll">
-        <table class="tabla">
-            <thead><tr><th>Fecha</th><th>Servicio</th><th>Cliente</th><th>Profesional</th><th>Estado</th></tr></thead>
-            <tbody>
-            @forelse($citas as $c)
-                <tr>
-                    <td class="fuerte">{{ $c->inicio?->format('d/m/Y H:i') }}</td>
-                    <td>{{ $c->servicio_nombre }}</td>
-                    <td>{{ $c->cliente_nombre }}</td>
-                    <td>{{ $c->profesional?->name ?? '—' }}</td>
-                    <td><span class="chip">{{ ucfirst($c->estado) }}</span></td>
-                </tr>
-            @empty
-                <tr><td colspan="5" class="vacia">Sin citas próximas.</td></tr>
-            @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $citas->links('negocio._paginas') }}
+    <p class="resultados-cuenta" data-parcial-cuenta="resultados" aria-live="polite">{{ $cuentaTexto }}</p>
+    {{-- Solo esta parte cambia al pasar de página o cuando se reserva, confirma o cancela una cita (panel-parcial.js). --}}
+    <div data-parcial="resultados" data-parcial-vivo="citas">@include('negocio._agenda_resultados')</div>
 </section>
 @endsection

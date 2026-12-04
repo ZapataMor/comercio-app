@@ -404,16 +404,21 @@ class PanelNegocioController extends Controller
         ], ['resultados' => 'negocio._pedidos_resultados']);
     }
 
-    public function agenda(Request $request): View
+    public function agenda(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
+        $citas = Cita::where('negocio_id', $negocio->id)->where('inicio', '>=', now()->startOfDay())
+            // Cada trabajador ve sus citas; el dueño y el administrador, todas (como en la app).
+            ->when(! $negocio->administra($request->user()), fn ($q) => $q->where('profesional_id', $request->user()->id))
+            ->with('profesional')->orderBy('inicio')->paginate(30);
+        $n = $citas->total();
 
-        return view('negocio.agenda', [
-            'citas' => Cita::where('negocio_id', $negocio->id)->where('inicio', '>=', now()->startOfDay())
-                // Cada trabajador ve sus citas; el dueño y el administrador, todas (como en la app).
-                ->when(! $negocio->administra($request->user()), fn ($q) => $q->where('profesional_id', $request->user()->id))
-                ->with('profesional')->orderBy('inicio')->paginate(30),
-        ]);
+        // Páginas y cambios en vivo sin recargar (panel-parcial.js): con
+        // ?parcial=resultados llega solo la tabla, con la misma consulta.
+        return Parcial::o($request, 'negocio.agenda', [
+            'citas' => $citas,
+            'cuentaTexto' => $n.' '.($n === 1 ? 'cita próxima' : 'citas próximas'),
+        ], ['resultados' => 'negocio._agenda_resultados']);
     }
 
     public function resenas(Request $request): View
