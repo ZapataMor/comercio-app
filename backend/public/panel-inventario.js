@@ -85,6 +85,20 @@
         if (baja && baja.checked && !confirm(form.dataset.confirmarBaja)) e.preventDefault();
     });
 
+    // Hoja de vida: el botón de arriba de una etapa («+ Anotar mantenimiento»,
+    // «Editar datos») abre su formulario y lleva el foco al primer campo, para
+    // que el formulario no esté abierto siempre y la etapa se lea tranquila.
+    document.addEventListener('click', (e) => {
+        const boton = e.target.closest && e.target.closest('[data-herr-abrir]');
+        if (!boton) return;
+        const caja = document.getElementById(boton.dataset.herrAbrir);
+        if (!caja) return;
+        caja.open = true;
+        caja.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        const campo = caja.querySelector('textarea, input:not([type="hidden"]):not([type="radio"]), select');
+        if (campo) campo.focus({ preventScroll: true });
+    });
+
     // ------------------------------------------------ Unidad junto a las cantidades
     const ajustarUnidad = (select) => {
         const plural = (select.selectedOptions[0] || {}).dataset?.plural || '';
@@ -159,6 +173,22 @@
     // Al entrar y cada vez que la lista llega de nuevo (filtros, páginas o en
     // vivo con panel-parcial.js): los modales nuevos quedan listos.
     // (Solo los <select>: las tarjetas también tienen un <span data-unidad>.)
+    // Hoja de vida en el celular: las etapas no caben, así que la elegida
+    // (al entrar con ?pestana= o al tocarla medio tapada) se trae a la vista.
+    const verPestana = (tab) => {
+        const fila = tab && tab.closest('.herr-pestanas');
+        if (!fila || fila.scrollWidth <= fila.clientWidth) return;
+        const izquierda = tab.offsetLeft - fila.offsetLeft;
+        if (izquierda < fila.scrollLeft || izquierda + tab.offsetWidth > fila.scrollLeft + fila.clientWidth) {
+            fila.scrollLeft = izquierda - (fila.clientWidth - tab.offsetWidth) / 2;
+        }
+    };
+    document.addEventListener('click', (e) => {
+        const tab = e.target.closest && e.target.closest('.herr-pestanas [role="tab"]');
+        if (tab) verPestana(tab);
+    });
+    verPestana(document.querySelector('.herr-pestanas [aria-selected="true"]'));
+
     const iniciar = (raiz) => {
         raiz.querySelectorAll('select[data-unidad]').forEach(ajustarUnidad);
         raiz.querySelectorAll('[data-movimiento]').forEach(ajustarMovimiento);

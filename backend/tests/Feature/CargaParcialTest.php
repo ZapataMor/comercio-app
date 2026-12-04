@@ -117,15 +117,16 @@ test('el pedazo cumple los mismos permisos que la página completa', function ()
     $this->get('/negocio/inventario?parcial=resultados')->assertSee('data-usar=', false)->assertSee('Registrar entrada');
 });
 
-test('la hoja de vida de una herramienta da sus indicadores y su historial por separado', function () {
+test('la hoja de vida de una herramienta da su resumen y sus etapas por separado', function () {
     $a = $this->negocio->articulosInventario()->create(['tipo' => 'herramienta', 'nombre' => 'Pulidora', 'unidad' => 'unidad']);
     $h = Herramientas::agregar($a, 1, $this->dueno, [])->first();
     entrarParcial($this, $this->dueno);
 
-    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=historial")->assertOk()->assertHeader('X-Parcial', 'historial')
-        ->assertSee('Hoja de vida')->assertDontSee('<html', false)->assertDontSee('Próximo mantenimiento');
+    $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=etapas")->assertOk()->assertHeader('X-Parcial', 'etapas')
+        ->assertSee('id="etapa-ficha"', false)->assertSee('id="etapa-historial"', false)
+        ->assertDontSee('<html', false)->assertDontSee('herr-resumen', false)->assertDontSee('role="tablist"', false);
     $this->get("/negocio/inventario/herramientas/{$h->id}?parcial=resumen")->assertOk()->assertHeader('X-Parcial', 'resumen')
-        ->assertSee('Próximo mantenimiento')->assertDontSee('Hoja de vida <span', false);
+        ->assertSee('herr-resumen', false)->assertSee('La tiene')->assertDontSee('id="etapa-ficha"', false);
 });
 
 test('las pestañas de Inventario y producción cambian la página entera sin recargar', function () {

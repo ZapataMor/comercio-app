@@ -34,10 +34,13 @@ class HerramientasController extends Controller
         $h = $negocio->herramientas()->with(['articulo', 'responsable', 'sede', 'eventos.usuario'])->findOrFail($herramienta);
         $mantenimientos = $h->eventos->where('tipo', 'mantenimiento');
 
-        // Con ?parcial= (panel-parcial.js, en vivo) llegan solo los indicadores o la hoja de vida.
+        // Con ?parcial= (panel-parcial.js, en vivo) llegan solo los chips de arriba o las etapas.
         return Parcial::o($request, 'negocio.herramienta', [
             'h' => $h,
+            'etapa' => $this->etapa($request),
             'hermanas' => $h->articulo->herramientas()->get(['id', 'codigo', 'estado']),
+            'listaMantenimientos' => $mantenimientos->values(),
+            'listaUso' => $h->eventos->whereIn('tipo', self::EVENTOS_DE_USO)->values(),
             'mantenimientos' => $mantenimientos->count(),
             'gastoMantenimiento' => (int) $mantenimientos->sum('costo'),
             'ultimoMantenimiento' => $mantenimientos->first(),
@@ -47,9 +50,49 @@ class HerramientasController extends Controller
             'puedeEditar' => $this->puedeEditar($request),
         ], [
             'resumen' => 'negocio._herramienta_resumen',
-            'historial' => 'negocio._herramienta_historial',
+            'etapas' => 'negocio._herramienta_etapas',
             'pagina' => Parcial::PAGINA,
         ]);
+    }
+
+    /**
+     * Las etapas de la hoja de vida, para no mostrar todo de golpe: la ficha,
+     * los mantenimientos, su estado y quién la tiene, y el historial completo.
+     */
+    public const ETAPAS = [
+        'ficha' => 'Ficha',
+        'mantenimientos' => 'Mantenimientos',
+        'uso' => 'Estado y uso',
+        'historial' => 'Historial',
+    ];
+
+    /** Lo que sale en «Estado y uso»: cuándo llegó, sus cambios de estado, quién la tuvo y su baja. */
+    private const EVENTOS_DE_USO = ['alta', 'estado', 'asignacion', 'baja'];
+
+    /** En qué etapa va cada formulario: si vuelve con errores, se abre en la suya. */
+    private const ETAPA_DEL_FORMULARIO = [
+        'datos' => 'ficha',
+        'mantenimiento' => 'mantenimientos',
+        'estado' => 'uso',
+        'responsable' => 'uso',
+        'nota' => 'historial',
+    ];
+
+    private function etapa(Request $request): string
+    {
+        $formulario = $request->old('_form');
+        if (is_string($formulario) && isset(self::ETAPA_DEL_FORMULARIO[$formulario])) {
+            return self::ETAPA_DEL_FORMULARIO[$formulario];
+        }
+        $pedida = $request->query('pestana');
+
+        return is_string($pedida) && isset(self::ETAPAS[$pedida]) ? $pedida : 'ficha';
+    }
+
+    /** La hoja de vida abierta en una etapa (la ficha no va en la dirección: es la de siempre). */
+    private function volverA(Herramienta $h, string $etapa): RedirectResponse
+    {
+        return redirect()->route('negocio.inventario.herramienta', array_filter(['herramienta' => $h->id, 'pestana' => $etapa === 'ficha' ? null : $etapa]));
     }
 
     /** Llegaron más herramientas de este tipo. */
@@ -117,7 +160,7 @@ class HerramientasController extends Controller
         }
         $h->save();
 
-        return redirect()->route('negocio.inventario.herramienta', $h->id)->with('ok', 'Se guardaron los datos de '.$h->codigo.'.');
+        return $this->volverA($h, 'ficha')->with('ok', 'Se guardaron los datos de '.$h->codigo.'.');
     }
 
     public function estado(Request $request, int $herramienta): RedirectResponse
@@ -132,7 +175,7 @@ class HerramientasController extends Controller
 
         Herramientas::cambiarEstado($h, $datos['estado'], $request->user(), $datos['nota'] ?? null);
 
-        return redirect()->route('negocio.inventario.herramienta', $h->id)->with('ok', $h->codigo.' quedó «'.$h->estadoTexto().'».'.($h->deBaja() ? ' Ya no cuenta en la existencia.' : ''));
+        return $this->volverA($h, 'uso')->with('ok', $h->codigo.' quedó «'.$h->estadoTexto().'».'.($h->deBaja() ? ' Ya no cuenta en la existencia.' : ''));
     }
 
     public function asignar(Request $request, int $herramienta): RedirectResponse
@@ -154,7 +197,7 @@ class HerramientasController extends Controller
 
         Herramientas::asignar($h, $responsable, $request->user(), $datos['nota'] ?? null);
 
-        return redirect()->route('negocio.inventario.herramienta', $h->id)
+        return $this->volverA($h, 'uso')
             ->with('ok', $responsable ? $h->codigo.' quedó a cargo de '.$responsable->name.'.' : $h->codigo.' ya no la tiene nadie.');
     }
 
@@ -179,7 +222,7 @@ class HerramientasController extends Controller
 
         $e = Herramientas::mantenimiento($h, $datos, $request->user());
 
-        return redirect()->route('negocio.inventario.herramienta', $h->id)
+        return $this->volverA($h, 'mantenimientos')
             ->with('ok', 'Quedó anotad'.($e->clase === 'reparacion' ? 'a la reparación' : 'o el mantenimiento '.mb_strtolower(HerramientaEvento::CLASES[$e->clase])).' de '.$h->codigo.'.'
                 .($h->proximo_mantenimiento ? ' El próximo: '.$h->proximo_mantenimiento->locale('es')->translatedFormat('j \d\e F').'.' : ''));
     }
@@ -193,7 +236,7 @@ class HerramientasController extends Controller
 
         Herramientas::nota($h, $datos['texto'], $request->user());
 
-        return redirect()->route('negocio.inventario.herramienta', $h->id)->with('ok', 'Se anotó en la hoja de vida de '.$h->codigo.'.');
+        return $this->volverA($h, 'historial')->with('ok', 'Se anotó en la hoja de vida de '.$h->codigo.'.');
     }
 
     public function borrarEvento(Request $request, int $herramienta, int $evento): RedirectResponse
@@ -205,7 +248,7 @@ class HerramientasController extends Controller
 
         Herramientas::borrarEvento($h, $e);
 
-        return redirect()->route('negocio.inventario.herramienta', $h->id)->with('ok', 'Se borró de la hoja de vida.');
+        return $this->volverA($h, $e->tipo === 'mantenimiento' ? 'mantenimientos' : 'historial')->with('ok', 'Se borró de la hoja de vida.');
     }
 
     // ------------------------------------------------------------- Apoyo

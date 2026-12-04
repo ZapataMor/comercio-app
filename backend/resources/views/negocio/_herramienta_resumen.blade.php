@@ -1,26 +1,28 @@
-{{-- Indicadores de la hoja de vida de una herramienta (pedazo «resumen» de HerramientasController@ver). --}}
+{{--
+    Lo que se ve de una herramienta sin abrir nada (pedazo «resumen» de
+    HerramientasController@ver): su estado, quién la tiene y si le toca
+    mantenimiento. El detalle de cada cosa está en su etapa.
+--}}
 @php
-    $pesos = fn (?int $v) => $v === null ? null : '$ '.number_format($v, 0, ',', '.');
     $fecha = fn ($f) => $f?->locale('es')->translatedFormat('j M Y');
     $m = $h->mantenimiento();
 @endphp
-<div class="indicadores herr-indicadores">
-    <div class="indicador"><p>Estado</p><strong class="herr-indicador-texto">{{ $h->estadoTexto() }}</strong>
-        @if($h->deBaja())<span class="indicador-nota">Desde el {{ $fecha($h->baja_at) }}</span>@endif
-    </div>
-    <div class="indicador"><p>La tiene</p><strong class="herr-indicador-texto">{{ $h->responsable?->name ?? 'Nadie' }}</strong>
-        @if($h->sede && $sedes->count() > 1)<span class="indicador-nota">{{ $h->sede->nombre }}</span>@endif
-    </div>
-    <div @class(['indicador', 'indicador-alerta' => in_array($m, ['vencido', 'pronto'], true)])><p>Próximo mantenimiento</p>
-        <strong class="herr-indicador-texto">{{ $h->proximo_mantenimiento && ! $h->deBaja() ? $fecha($h->proximo_mantenimiento) : '—' }}</strong>
-        <span class="indicador-nota">{{ match (true) {
-            $h->deBaja() => 'Está de baja',
-            in_array($m, ['vencido', 'pronto'], true) => $h->mantenimientoTexto(),
-            (bool) $h->cada_dias => 'Cada '.$h->cada_dias.' días',
-            default => 'Ponle «cada cuántos días» en sus datos',
-        } }}</span>
-    </div>
-    <div class="indicador"><p>Gastado en mantenimiento</p><strong class="indicador-dinero">{{ $pesos($gastoMantenimiento) }}</strong>
-        <span class="indicador-nota">{{ $mantenimientos === 1 ? '1 mantenimiento' : $mantenimientos.' mantenimientos' }}{{ $ultimoMantenimiento ? ' · el último el '.$fecha($ultimoMantenimiento->fecha) : '' }}</span>
-    </div>
+<div class="herr-resumen">
+    <span class="herr-resumen-dato"><small>Estado</small><span class="chip {{ $h->estadoChip() }}">{{ $h->estadoTexto() }}</span></span>
+    @if($h->deBaja())
+        <span class="herr-resumen-dato"><small>Desde</small><strong>{{ $fecha($h->baja_at) }}</strong></span>
+    @else
+        <span class="herr-resumen-dato"><small>La tiene</small><strong>{{ $h->responsable?->name ?? 'Nadie' }}</strong></span>
+        <span class="herr-resumen-dato"><small>Mantenimiento</small>
+            @if($m === 'vencido')
+                <span class="chip chip-peligro">{{ $h->mantenimientoTexto() }}</span>
+            @elseif($m === 'pronto')
+                <span class="chip chip-aviso">{{ $h->mantenimientoTexto() }}</span>
+            @elseif($h->proximo_mantenimiento)
+                <strong>{{ $fecha($h->proximo_mantenimiento) }}</strong>
+            @else
+                <span class="apagado">Sin programar</span>
+            @endif
+        </span>
+    @endif
 </div>

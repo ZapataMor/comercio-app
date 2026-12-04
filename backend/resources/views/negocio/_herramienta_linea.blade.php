@@ -1,15 +1,19 @@
-{{-- La hoja de vida de una herramienta, lo más nuevo arriba (pedazo «historial» de HerramientasController@ver). --}}
+{{--
+    Línea de tiempo de una herramienta, lo más nuevo arriba y agrupada por mes
+    para que se lea por partes. $eventos: los de la etapa; $vacio: qué decir
+    si no hay ninguno.
+--}}
 @php
     $pesos = fn (?int $v) => $v === null ? null : '$ '.number_format($v, 0, ',', '.');
-    $fecha = fn ($f) => $f?->locale('es')->translatedFormat('j M Y');
+    $meses = $eventos->groupBy(fn ($e) => $e->fecha->format('Y-m'));
 @endphp
-<section class="bloque herr-vida">
-    <h2>Hoja de vida <span class="bloque-cuenta">{{ $h->eventos->count() }}</span></h2>
-    @if($h->eventos->isEmpty())
-        <p class="apagado">Todavía no tiene nada anotado.</p>
-    @else
+@if($eventos->isEmpty())
+    <p class="apagado herr-vacio">{{ $vacio }}</p>
+@else
+    @foreach($meses as $eventosDelMes)
+        <h3 class="herr-mes">{{ \Illuminate\Support\Str::ucfirst($eventosDelMes->first()->fecha->locale('es')->translatedFormat('F Y')) }}</h3>
         <ol class="herr-linea">
-            @foreach($h->eventos as $e)
+            @foreach($eventosDelMes as $e)
                 <li class="herr-evento herr-evento-{{ $e->tipo }}">
                     <span class="herr-evento-signo" aria-hidden="true">{{ $e->signo() }}</span>
                     <div class="herr-evento-cuerpo">
@@ -20,7 +24,7 @@
                         </p>
                         @if($e->descripcion)<p class="herr-evento-texto">{{ $e->descripcion }}</p>@endif
                         <p class="herr-evento-pie">
-                            {{ $fecha($e->fecha) }}
+                            <time datetime="{{ $e->fecha->toDateString() }}">{{ $e->fecha->locale('es')->translatedFormat('j \d\e F') }}</time>
                             {{ $e->hecho_por ? ' · Lo hizo '.$e->hecho_por : '' }}
                             {{ $e->usuario ? ' · Anotó '.$e->usuario->name : '' }}
                         </p>
@@ -28,11 +32,11 @@
                     @if($puedeEditar && in_array($e->tipo, ['mantenimiento', 'nota'], true))
                         <form method="POST" action="{{ route('negocio.inventario.herramienta.evento.borrar', [$h->id, $e->id]) }}" class="herr-evento-borrar" data-confirmar="¿Borrar este {{ $e->tipo === 'nota' ? 'apunte' : 'mantenimiento' }} de la hoja de vida?">
                             @csrf @method('DELETE')
-                            <button class="enlace-boton" aria-label="Borrar">Borrar</button>
+                            <button class="enlace-boton" aria-label="Borrar {{ mb_strtolower($e->titulo()) }} del {{ $e->fecha->locale('es')->translatedFormat('j \d\e F') }}">Borrar</button>
                         </form>
                     @endif
                 </li>
             @endforeach
         </ol>
-    @endif
-</section>
+    @endforeach
+@endif

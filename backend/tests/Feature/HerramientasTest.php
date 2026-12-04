@@ -94,7 +94,7 @@ test('un mantenimiento queda en la hoja de vida y calcula el próximo', function
     $this->post("/negocio/inventario/herramientas/{$h->id}/mantenimientos", [
         'fecha' => today()->subDays(2)->toDateString(), 'clase' => 'reparacion', 'descripcion' => 'Cable nuevo',
         'costo' => '$ 35.000', 'hecho_por' => 'Taller La 15', 'queda_lista' => '1',
-    ])->assertRedirect("/negocio/inventario/herramientas/{$h->id}");
+    ])->assertRedirect("/negocio/inventario/herramientas/{$h->id}?pestana=mantenimientos");
 
     $h->refresh();
     $m = $h->mantenimientos()->first();
@@ -110,7 +110,8 @@ test('un mantenimiento queda en la hoja de vida y calcula el próximo', function
         ->assertSee('Pasó a «Dañada»')->assertSee('$ 35.000');
 
     // Borrar el mantenimiento vuelve a calcular el próximo desde la compra.
-    $this->delete("/negocio/inventario/herramientas/{$h->id}/eventos/{$m->id}")->assertSessionHas('ok');
+    $this->delete("/negocio/inventario/herramientas/{$h->id}/eventos/{$m->id}")->assertSessionHas('ok')
+        ->assertRedirect("/negocio/inventario/herramientas/{$h->id}?pestana=mantenimientos");
     expect($h->fresh()->mantenimientos()->count())->toBe(0);
     $alta = $h->eventos()->where('tipo', 'alta')->first();
     $this->delete("/negocio/inventario/herramientas/{$h->id}/eventos/{$alta->id}")->assertSessionHasErrors('evento');
@@ -187,4 +188,40 @@ test('un material no recibe herramientas', function () {
     $m = $this->negocio->articulosInventario()->create(['tipo' => 'material', 'nombre' => 'Tubo', 'unidad' => 'unidad']);
     expect(fn () => Herramientas::agregar($m, 1))->toThrow(ValidationException::class);
     expect(Herramientas::prefijo('Équipo de soldar'))->toBe('EQU')->and(Herramientas::prefijo('3M'))->toBe('MXX')->and(Herramientas::prefijo('123'))->toBe('HER');
+});
+
+test('la hoja de vida va por etapas: una a la vez, y cada acción vuelve a la suya', function () {
+    entrarParaHerramientas($this, $this->dueno);
+    $h = pulidoras($this->negocio, 1, ['cada_dias' => 60])->herramientas->first();
+    Herramientas::mantenimiento($h, ['fecha' => today()->toDateString(), 'clase' => 'preventivo', 'descripcion' => 'Carbones nuevos'], $this->dueno);
+    Herramientas::nota($h, 'Hace ruido al arrancar', $this->dueno);
+    $url = "/negocio/inventario/herramientas/{$h->id}";
+
+    // Al entrar se ve la ficha; las otras etapas vienen escondidas, con sus totales en las pestañas.
+    $this->get($url)->assertOk()
+        ->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="bloque herr-etapa" >', false)
+        ->assertSee('id="etapa-mantenimientos" aria-labelledby="pestana-mantenimientos" class="bloque herr-etapa"  hidden', false)
+        ->assertSee('data-pestana="mantenimientos"', false)->assertSee('data-actualizado="herr-mantenimientos">1<', false)
+        ->assertSee('data-actualizado="herr-historial">3<', false);
+
+    // ?pestana= abre otra etapa; una desconocida vuelve a la ficha.
+    $this->get("{$url}?pestana=mantenimientos")->assertSee('id="etapa-mantenimientos" aria-labelledby="pestana-mantenimientos" class="bloque herr-etapa" >', false)
+        ->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="bloque herr-etapa"  hidden', false);
+    $this->get("{$url}?pestana=otra")->assertSee('id="etapa-ficha" aria-labelledby="pestana-ficha" class="bloque herr-etapa" >', false);
+
+    // Cada acción vuelve a su etapa.
+    $this->put($url, ['serial' => 'X1'])->assertRedirect($url);
+    $this->post("{$url}/responsable", ['user_id' => $this->trabajador->id])->assertRedirect("{$url}?pestana=uso");
+    $this->post("{$url}/estado", ['estado' => 'en_uso'])->assertRedirect("{$url}?pestana=uso");
+    $this->post("{$url}/notas", ['texto' => 'Otra'])->assertRedirect("{$url}?pestana=historial");
+
+    // Si un formulario vuelve con errores, se abre en su etapa (aunque la dirección diga otra).
+    $this->from($url)->post("{$url}/estado", ['estado' => 'danada', '_form' => 'estado'])->assertSessionHasErrors('nota');
+    $this->get($url)->assertSee('id="etapa-uso" aria-labelledby="pestana-uso" class="bloque herr-etapa" >', false);
+
+    // «Estado y uso» trae solo lo suyo; el historial, todo.
+    $etapas = $this->get("{$url}?parcial=etapas")->assertHeader('X-Parcial', 'etapas')->getContent();
+    $uso = str($etapas)->between('id="etapa-uso"', 'id="etapa-historial"');
+    expect((string) $uso)->toContain('Ahora la tiene Ayudante')->not->toContain('Carbones nuevos')->not->toContain('Hace ruido al arrancar')
+        ->and((string) str($etapas)->after('id="etapa-historial"'))->toContain('Carbones nuevos', 'Hace ruido al arrancar', 'Ahora la tiene Ayudante');
 });

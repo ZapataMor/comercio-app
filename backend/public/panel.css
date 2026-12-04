@@ -927,21 +927,14 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .herr-hermanas{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 4px}
 .herr-hermanas .chip{text-decoration:none}
 .herr-hermana-baja{text-decoration:line-through!important;opacity:.6}
-.herr-indicadores{margin-top:16px}
-.indicador strong.herr-indicador-texto{font-size:24px;line-height:1.15}
-.herr-cuerpo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
-.herr-cuerpo .bloque + .bloque{margin-top:0}
 .herr-datos{margin-top:0;grid-template-columns:150px minmax(0,1fr)}
 .herr-accion{border-top:1px solid var(--line);padding:12px 0}
-.herr-ficha .herr-accion{margin-top:16px}
-.herr-acciones h2 + .herr-accion{border-top:0;padding-top:0}
 .herr-accion summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;color:var(--strong);list-style:none}
 .herr-accion summary::-webkit-details-marker{display:none}
 .herr-accion summary::before{content:"+";display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:var(--surface2);color:var(--gold);font-weight:700}
 .herr-accion[open] summary::before{content:"−"}
 .herr-accion .formulario{margin-top:14px}
 .herr-clases,.herr-estados{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.herr-vida{margin-top:16px}
 .herr-linea{list-style:none;margin:0;padding:0;position:relative}
 .herr-linea::before{content:"";position:absolute;left:15px;top:8px;bottom:8px;width:2px;background:var(--line)}
 .herr-evento{position:relative;display:flex;align-items:flex-start;gap:14px;padding:10px 0}
@@ -959,16 +952,48 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .herr-evento-borrar{margin-top:6px}
 .herr-evento-borrar .enlace-boton{font-size:13px;color:var(--muted)}
 @media (max-width:900px){
-    .herr-cuerpo{grid-template-columns:minmax(0,1fr)}
     .herr-agregar .movimiento-campos{grid-template-columns:minmax(0,1fr)}
 }
+/* Hoja de vida por etapas: arriba lo que se ve sin abrir nada; abajo, una etapa a la vez. */
+.herr-resumen{display:flex;flex-wrap:wrap;align-items:center;gap:10px 28px;margin:14px 0 18px;padding:14px 20px;border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+.herr-resumen-dato{display:flex;align-items:center;gap:10px;min-height:28px}
+.herr-resumen-dato small{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.herr-resumen-dato strong{color:var(--strong)}
+.herr-pestanas{margin-bottom:14px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.herr-pestanas .pestana{min-height:44px;white-space:nowrap}
+.herr-etapa{animation:herr-aparece .16s ease-out}
+@keyframes herr-aparece{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.herr-etapa > .bloque-barra{margin-bottom:12px}
+.herr-etapa > .bloque-texto{margin:-4px 0 14px}
+.herr-etapa .herr-accion{margin-top:14px}
+.herr-cifras{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:6px}
+.herr-cifra{display:flex;flex-direction:column;gap:4px;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:var(--surface2)}
+.herr-cifra small{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.herr-cifra strong{font:700 20px/1.2 SitioSora,system-ui,sans-serif;color:var(--strong)}
+.herr-cifra > span{font-size:13px;color:var(--muted)}
+.herr-cifra-alerta{border-color:#F0B37A;background:#FDF1E3}
+:root[data-mode="noche"] .herr-cifra-alerta{border-color:#7A5226;background:#3A2A18}
+.herr-acciones-fila{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:start}
+.herr-etapa .herr-subtitulo{margin:22px 0 4px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.herr-etapa .herr-mes{margin:18px 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
+.herr-etapa .herr-mes:first-of-type{margin-top:16px}
+.herr-vacio{margin:16px 0 4px}
+@media (prefers-reduced-motion:reduce){.herr-etapa{animation:none}}
+@media (max-width:700px){
+    .herr-resumen{gap:8px 18px;padding:12px 14px}
+    .herr-acciones-fila{grid-template-columns:minmax(0,1fr)}
+    .herr-datos{grid-template-columns:110px minmax(0,1fr)}
+}
+/* Al imprimir sale la hoja de vida completa: todas las etapas, sin botones ni formularios. */
 @media print{
-    .panel-lateral,.modulo-pestanas,.herr-botones,.herr-hermanas,.herr-acciones,.herr-accion,.herr-evento-borrar,.aviso,.saltar{display:none!important}
+    .panel-lateral,.modulo-pestanas,.herr-botones,.herr-hermanas,.herr-pestanas,.herr-accion,.herr-evento-borrar,.bloque-barra .boton,.aviso,.saltar{display:none!important}
     .panel-marco{display:block}
-    .herr-cuerpo{grid-template-columns:minmax(0,1fr)}
-    .bloque,.indicador{box-shadow:none;break-inside:avoid}
-    .indicador:first-child{background:var(--surface);border-color:var(--line)}
-    .indicador:first-child p,.indicador:first-child strong{color:var(--strong)}
+    .herr-etapas [role="tabpanel"][hidden]{display:block!important}
+    /* El historial ya trae todo: «Estado y uso» y la lista de mantenimientos no se repiten. */
+    #etapa-uso,#etapa-mantenimientos .herr-linea,#etapa-mantenimientos .herr-mes,#etapa-mantenimientos .herr-vacio{display:none!important}
+    .herr-etapa{animation:none;break-inside:auto}
+    .herr-etapa + .herr-etapa{margin-top:16px}
+    .bloque,.herr-resumen{box-shadow:none}
 }
 
 /* ------------------------------------------------ Carga parcial (panel-parcial.js) */
