@@ -9,7 +9,8 @@
     <h2 class="text-xl font-bold">Usuarios</h2>
 </div>
 
-<form class="filters" method="GET"><input type="hidden" name="rol" value="{{ $rolActual }}"><label>Buscar usuario<input name="buscar" value="{{ request('buscar') }}" placeholder="Nombre, usuario, correo o teléfono"></label><button>Buscar</button></form>
+{{-- Buscar dentro del tipo que se ve: el rol oculto sigue a la pestaña (panel-parcial.js). --}}
+<form class="filters" method="GET" action="{{ route('admin.usuarios') }}" data-parcial-filtros="usuarios"><input type="hidden" name="rol" value="{{ $rolActual }}"><label>Buscar usuario<input type="search" name="buscar" value="{{ request('buscar') }}" placeholder="Nombre, usuario, correo o teléfono" maxlength="100"></label><button class="sin-js">Buscar</button></form>
 {{-- Crear nuevo usuario --}}
 <div class="bg-white rounded-2xl shadow p-5 mb-5">
     <details @if ($errors->any()) open @endif>
@@ -54,43 +55,8 @@
     </details>
 </div>
 
-{{-- Pestañas por TIPO de usuario --}}
-<div class="flex flex-wrap gap-2 mb-4">
-    @foreach ($roles as $rol)
-        <a href="{{ route('admin.usuarios', ['rol' => $rol]) }}"
-           class="px-3 py-1.5 rounded-lg text-sm {{ $rol === $rolActual ? 'bg-indigo-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50' }}">
-            {{ $tipos[$rol] }}
-            <span class="ml-1 text-xs {{ $rol === $rolActual ? 'text-indigo-100' : 'text-slate-400' }}">{{ $conteos[$rol] }}</span>
-        </a>
-    @endforeach
+<p class="resultados-cuenta" data-parcial-cuenta="usuarios" aria-live="polite">{{ $cuentaTexto }}</p>
+<div data-parcial="usuarios" data-parcial-vivo="usuarios perfil">
+    @include('admin._usuarios-lista')
 </div>
-
-{{-- Lista del tipo seleccionado --}}
-<div class="bg-white rounded-2xl shadow divide-y">
-    @forelse ($usuarios as $u)
-        <div class="flex items-center justify-between p-4 gap-3">
-            <div class="min-w-0">
-                <p class="font-medium truncate"><a href="{{ route('admin.usuario', $u) }}">{{ $u->nombre_completo }}</a> @if($u->suspendido_at)<span class="badge">Suspendido</span>@endif</p>
-                <p class="text-slate-500 text-sm truncate">{{ $u->username ?? $u->email }}</p>
-            </div>
-            <form method="POST" action="{{ route('admin.usuarios.rol', $u->id) }}" class="flex flex-wrap items-center gap-2" data-confirm="¿Confirmas el cambio de rol de esta cuenta?">
-                @csrf
-                @method('PUT')
-                <select name="rol" class="rounded-lg border border-slate-300 px-2 py-1.5 text-sm">
-                    @foreach ($roles as $rol)
-                        <option value="{{ $rol }}" @selected($u->tipoCuenta() === $rol)>{{ $tipos[$rol] }}</option>
-                    @endforeach
-                </select>
-                <input name="motivo" aria-label="Motivo del cambio de rol" placeholder="Motivo del cambio" required maxlength="255"><button class="text-sm bg-slate-800 hover:bg-slate-900 text-white rounded-lg px-3 py-1.5">Guardar</button>
-            </form>
-        </div>
-    @empty
-        <p class="text-slate-400 text-sm p-4">No hay usuarios de tipo «{{ $tipos[$rolActual] }}».</p>
-    @endforelse
-</div>
-
-<p class="text-slate-400 text-xs mt-3">
-    Nota: por seguridad, no puedes quitarte a ti mismo el rol de administrador.
-</p>
-{{ $usuarios->links() }}
 @endsection

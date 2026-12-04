@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 
 /**
- * Cambios en vivo para el panel web del negocio (panel-envivo.js).
+ * Cambios en vivo para el panel web del negocio y el del administrador (panel-envivo.js).
  *
  * La app autoriza sus canales privados con su token en /api/broadcasting/auth;
  * la web no tiene token, así que usa su sesión (con NegocioWeb: código
@@ -25,6 +25,19 @@ class EnVivoWebController extends Controller
     {
         $negocio = $request->attributes->get('negocio_web');
         abort_unless($negocio && $request->input('channel_name') === 'private-'.EnVivo::negocio($negocio->id), 403);
+
+        return Broadcast::auth($request);
+    }
+
+    /**
+     * Panel del administrador: solo el canal «admin» (la regla de
+     * routes/channels.php vuelve a pedir el rol). Una cuenta suspendida no
+     * escucha nada, igual que no puede entrar al panel (AdminWeb).
+     */
+    public function autorizarAdmin(Request $request)
+    {
+        abort_if($request->user()->suspendido_at !== null, 403);
+        abort_unless($request->input('channel_name') === 'private-'.EnVivo::ADMIN, 403);
 
         return Broadcast::auth($request);
     }

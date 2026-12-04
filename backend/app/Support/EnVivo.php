@@ -387,6 +387,7 @@ class EnVivo
             Web\ModelosController::class.'@eliminar' => $inventario,
             // La autorización del canal en vivo del panel web no cambia nada.
             Web\EnVivoWebController::class.'@autorizar' => null,
+            Web\EnVivoWebController::class.'@autorizarAdmin' => null,
             // Lo que se cambia en el panel web lo ven al instante la app y las demás pestañas.
             Web\PanelNegocioController::class.'@guardarTienda' => ['despues' => fn (Request $r) => self::datosNegocio($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@guardarCuenta' => null,

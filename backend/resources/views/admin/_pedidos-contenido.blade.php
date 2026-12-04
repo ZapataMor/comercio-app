@@ -1,12 +1,25 @@
-<form class="filters">
-@if(isset($contextoNegocio))<input type="hidden" name="seccion" value="pedidos">@endif
-<label>Código<input name="buscar" value="{{ request('buscar') }}" maxlength="100"></label>
-<label>Estado<select name="estado">@foreach(['en_curso'=>'En curso','todos'=>'Todos', ...\App\Models\Pedido::ESTADO_LABEL] as $v=>$l)<option value="{{ $v }}" @selected(request('estado','en_curso')===$v)>{{ $l }}</option>@endforeach</select></label>
+{{--
+    Pedidos del administrador: la lista global (admin.pedidos) y la sección
+    «Pedidos» de la ficha de un negocio ($contextoNegocio). Los filtros se
+    aplican al escribir o al cambiar (panel-parcial.js) y solo se cambia la
+    zona «resultados»; el botón «Filtrar» queda para quien no tiene JS.
+--}}
+@php
+    $enNegocio = isset($contextoNegocio);
+    // En la ficha del negocio se ven todos por defecto; en la lista global, los que están en curso.
+    $estados = $enNegocio
+        ? ['todos' => 'Todos', 'en_curso' => 'En curso', ...\App\Models\Pedido::ESTADO_LABEL]
+        : ['en_curso' => 'En curso', 'todos' => 'Todos', ...\App\Models\Pedido::ESTADO_LABEL];
+    $limpio = $enNegocio ? route('admin.negocio', [$contextoNegocio, 'seccion' => 'pedidos']) : route('admin.pedidos');
+@endphp
+<form class="filters" method="GET" action="{{ $enNegocio ? route('admin.negocio', $contextoNegocio) : route('admin.pedidos') }}" data-parcial-filtros="resultados">
+@if($enNegocio)<input type="hidden" name="seccion" value="pedidos">@endif
+<label>Código<input type="search" name="buscar" value="{{ request('buscar') }}" maxlength="100"></label>
+<label>Estado<select name="estado">@foreach($estados as $v=>$l)<option value="{{ $v }}" @selected(request('estado', $enNegocio ? 'todos' : 'en_curso')===$v)>{{ $l }}</option>@endforeach</select></label>
 <label>Desde<input type="date" name="desde" value="{{ request('desde') }}"></label><label>Hasta<input type="date" name="hasta" value="{{ request('hasta') }}"></label>
-@if(request('negocio'))<input type="hidden" name="negocio" value="{{ request('negocio') }}">@endif
-<label>Fecha según<select name="fecha"><option value="creacion" @selected(request('fecha')!=='resultado')>Creación</option><option value="resultado" @selected(request('fecha')==='resultado')>Entrega / cancelación</option></select></label><label>Demoras<select name="demorados"><option value="0">Todos</option><option value="1" @selected(request('demorados')==='1')>30 min o más sin cambios</option></select></label><button>Filtrar</button><a href="{{ isset($contextoNegocio) ? route('admin.negocio', [$contextoNegocio, 'seccion'=>'pedidos']) : route('admin.pedidos') }}">Limpiar</a></form>
-<p>Fechas según {{ request('fecha')==='resultado'?'entrega o cancelación (creación para pedidos en curso)':'creación del pedido' }}. {{ $total }} resultados · Total de entregados en esta selección: $ {{ number_format($ventas,0,',','.') }} COP</p>
-<p><a class="button" href="{{ isset($contextoNegocio) ? route('admin.negocio.exportar', ['negocio'=>$contextoNegocio->id, ...request()->only(['estado','buscar','desde','hasta','demorados','fecha'])]) : route('admin.exportar', request()->only(['estado','buscar','desde','hasta','negocio','demorados','fecha'])) }}">Descargar CSV para Excel</a></p>
-<div class="table-wrap"><table><thead><tr><th>Pedido / fecha</th><th>Negocio / cliente</th><th>Estado</th><th>Domiciliario</th><th>Total COP</th></tr></thead><tbody>
-@forelse($pedidos as $p)<tr><td><a href="{{ isset($contextoNegocio) ? route('admin.negocio.pedido', [$contextoNegocio,$p]) : route('admin.pedido',$p) }}">{{ $p->codigo }}</a><small>{{ $p->created_at->format('d/m/Y H:i') }}</small></td><td>{{ $p->nombreNegocio() }}<small>{{ $p->cliente?->nombre_completo }}</small></td><td>{{ $p->estadoLabel() }}@if(in_array($p->estado,\App\Models\Pedido::EN_CURSO))<small>{{ (int)$p->updated_at->diffInMinutes(now()) }} min sin cambios</small>@endif</td><td>{{ $p->domiciliario?->nombre_completo ?? 'Sin asignar' }}</td><td>$ {{ number_format($p->total,0,',','.') }}</td></tr>
-@empty<tr><td colspan="5">No hay pedidos con estos filtros.</td></tr>@endforelse</tbody></table></div>{{ $pedidos->links() }}
+@if(request('negocio') && ! $enNegocio)<input type="hidden" name="negocio" value="{{ request('negocio') }}">@endif
+<label>Fecha según<select name="fecha"><option value="creacion" @selected(request('fecha')!=='resultado')>Creación</option><option value="resultado" @selected(request('fecha')==='resultado')>Entrega / cancelación</option></select></label><label>Demoras<select name="demorados"><option value="0">Todos</option><option value="1" @selected(request('demorados')==='1')>30 min o más sin cambios</option></select></label><button class="sin-js">Filtrar</button><a href="{{ $limpio }}" data-parcial-nav="resultados" data-quitar-filtros @unless($filtrado) hidden @endunless>Quitar filtros</a></form>
+<p class="resultados-cuenta" data-parcial-cuenta="resultados" aria-live="polite">{{ $cuentaTexto }}</p>
+<div data-parcial="resultados" data-parcial-vivo="pedidos">
+    @include('admin._pedidos-resultados')
+</div>

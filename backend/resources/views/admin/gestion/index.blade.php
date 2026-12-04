@@ -7,33 +7,22 @@
 
 <section class="card">
     <h2>Negocios</h2>
-    <form method="GET" class="action-form" style="flex-direction:row;flex-wrap:wrap;gap:8px;align-items:end">
-        <label>Buscar<input name="q" value="{{ $buscar }}" maxlength="80" placeholder="Nombre del negocio"></label>
+    {{-- Se busca al escribir; solo cambia la zona «negocios» (panel-parcial.js). --}}
+    <form method="GET" action="{{ route('admin.gestion') }}" class="action-form" style="flex-direction:row;flex-wrap:wrap;gap:8px;align-items:end" data-parcial-filtros="negocios">
+        <label>Buscar<input type="search" name="q" value="{{ $buscar }}" maxlength="80" placeholder="Nombre del negocio"></label>
         <label>Mostrar
             <select name="filtro">
                 <option value="">Todos</option>
                 <option value="con-panel" @selected(request('filtro') === 'con-panel')>Solo con panel web</option>
             </select>
         </label>
-        <button>Filtrar</button>
+        <button class="sin-js">Filtrar</button>
+        <a href="{{ route('admin.gestion') }}" data-parcial-nav="negocios" data-quitar-filtros @unless($filtrado) hidden @endunless>Quitar filtros</a>
     </form>
-    <div class="table-wrap"><table>
-        <thead><tr><th>Negocio</th><th>Panel web</th><th>Plantilla</th><th>Módulos opcionales</th><th>Sedes</th></tr></thead>
-        <tbody>
-        @forelse($negocios as $n)
-            <tr>
-                <td><a href="{{ route('admin.gestion.negocio', $n) }}">{{ $n->nombre }}</a><br><span class="muted">{{ $n->user?->nombre_completo }}</span></td>
-                <td>@if($n->gestion_activa)<span class="badge">Encendido</span>@else <span class="muted">Apagado</span>@endif</td>
-                <td>{{ $n->plantillaGestion?->nombre ?? '—' }}</td>
-                <td>{{ $n->modulos_activos }}</td>
-                <td>{{ $n->sedes_activas }}</td>
-            </tr>
-        @empty
-            <tr><td colspan="5">No hay negocios con ese filtro.</td></tr>
-        @endforelse
-        </tbody>
-    </table></div>
-    {{ $negocios->links() }}
+    <p class="resultados-cuenta" data-parcial-cuenta="negocios" aria-live="polite">{{ $cuentaTexto }}</p>
+    <div data-parcial="negocios">
+        @include('admin.gestion._negocios')
+    </div>
 </section>
 
 <section class="card">

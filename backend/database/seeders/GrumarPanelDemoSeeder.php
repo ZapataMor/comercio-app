@@ -5,10 +5,13 @@ namespace Database\Seeders;
 use App\Models\Cita;
 use App\Models\Negocio;
 use App\Models\Pedido;
+use App\Models\PedidoReporte;
 use App\Models\Producto;
 use App\Models\Resena;
+use App\Models\ResenaReporte;
 use App\Models\TareaTrabajo;
 use App\Models\User;
+use App\Support\ModeracionResenas;
 use App\Support\Resenas;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
@@ -17,12 +20,14 @@ use Illuminate\Support\Collection;
 /**
  * Datos para probar el panel web de Grumar: pedidos de la última semana (en
  * curso, entregados y cancelados), sus reseñas, citas de los próximos días y
- * tareas ya hechas. Sirve para revisar filtros, paginación (más de 30 pedidos,
- * citas y reseñas),
+ * tareas ya hechas. También lo que revisa el administrador: reportes de esos
+ * pedidos (pendientes y atendidos) y reseñas reportadas. Sirve para revisar
+ * filtros, paginación (más de 30 pedidos, citas y reseñas; más de 20 reportes),
  * calendario, vacíos y el refresco en vivo sin inventar datos a mano.
  *
  * Las fechas son relativas a hoy: cada vez que se corre, borra lo que sembró
- * antes (lo de sus clientes de prueba y sus tareas) y lo vuelve a crear, así
+ * antes (lo de sus clientes de prueba y sus tareas; los reportes se van con
+ * sus pedidos y reseñas) y lo vuelve a crear, así
  * «Hoy» y «Ayer» siempre tienen pedidos. No toca nada más de Grumar.
  *
  *   php artisan db:seed --class=GrumarPanelDemoSeeder
@@ -63,8 +68,11 @@ class GrumarPanelDemoSeeder extends Seeder
         $citas = $this->citas($negocio, $clientes, $trabajadores);
         $tareas = $this->tareas($negocio, $trabajadores, $pedidos);
         $resenas = $this->resenas($pedidos);
+        $reportes = $this->reportesPedidos($pedidos);
+        $reportadas = $this->reportesResenas($negocio, $clientes);
 
         $this->command?->info("Grumar: {$pedidos->count()} pedidos, {$resenas} reseñas, {$citas} citas y {$tareas} tareas de prueba.");
+        $this->command?->info("Administrador: {$reportes} reportes de pedidos y {$reportadas} reseñas reportadas.");
     }
 
     /** @return Collection<int, User> */
@@ -88,6 +96,9 @@ class GrumarPanelDemoSeeder extends Seeder
             ->delete();
         // Sus reseñas se van con ellos: los promedios se vuelven a contar sin ellas.
         $resenados = Resena::whereIn('pedido_id', $pedidos)->whereNotNull('producto_id')->pluck('producto_id')->unique();
+        // Los reportes se borrarían en cascada; se borran a mano por si la base no revisa llaves foráneas.
+        ResenaReporte::whereIn('resena_id', Resena::whereIn('pedido_id', $pedidos)->select('id'))->delete();
+        PedidoReporte::whereIn('pedido_id', $pedidos)->delete();
         Resena::whereIn('pedido_id', $pedidos)->delete();
         Pedido::whereIn('id', $pedidos)->each(function (Pedido $p) {
             $p->items()->delete();
@@ -251,5 +262,53 @@ class GrumarPanelDemoSeeder extends Seeder
         }
 
         return $total;
+    }
+
+    /**
+     * Reportes de incumplimiento en los pedidos que ya terminaron (como los
+     * que hace el cliente desde la app): más de 20 pendientes para ver la
+     * paginación del administrador, y los 8 más viejos ya atendidos.
+     */
+    private function reportesPedidos(Collection $pedidos): int
+    {
+        $motivos = [
+            'negocio' => ['La reja llegó con un lado más corto que la medida acordada.', 'Me cobraron la instalación aparte y no me lo habían dicho.', 'La pintura se peló a los pocos días.'],
+            'domiciliario' => ['El domiciliario llegó dos horas tarde y sin avisar.', 'La puerta llegó rayada por cómo la cargaron.', 'No quiso subir el pedido al segundo piso.'],
+        ];
+        $admin = User::where('email', 'admin@demo.co')->value('id');
+        $terminados = $pedidos->reject(fn (Pedido $p) => in_array($p->estado, Pedido::EN_CURSO, true))->sortBy('created_at')->values();
+        foreach ($terminados as $i => $pedido) {
+            $objetivo = $i % 3 === 2 ? 'domiciliario' : 'negocio';
+            $reporte = PedidoReporte::registrar($pedido, $objetivo, 'reporte_usuario', $motivos[$objetivo][$i % 3], $pedido->user_id);
+            $atendido = $i < 8;
+            $reporte->forceFill([
+                'created_at' => $pedido->created_at->copy()->addHours(3),
+                'resuelto_at' => $atendido ? $pedido->created_at->copy()->addDay() : null,
+                'resuelto_por' => $atendido ? $admin : null,
+                'resolucion' => $atendido ? 'Se habló con el negocio y el cliente; quedó acordado el arreglo sin costo.' : null,
+            ])->save();
+        }
+
+        return $terminados->count();
+    }
+
+    /**
+     * Seis reseñas de la tienda reportadas por otros clientes de prueba (nunca
+     * por su autor), para la lista «Reportadas» de la moderación.
+     */
+    private function reportesResenas(Negocio $negocio, Collection $clientes): int
+    {
+        $motivos = array_keys(ModeracionResenas::MOTIVOS_REPORTE);
+        $resenas = Resena::where('negocio_id', $negocio->id)->whereNull('producto_id')
+            ->whereIn('user_id', $clientes->pluck('id'))->orderBy('id')->limit(6)->get();
+        foreach ($resenas as $i => $resena) {
+            $otros = $clientes->where('id', '!=', $resena->user_id)->values();
+            // Las dos primeras con dos reportes: la lista ordena por cuántos tiene.
+            foreach ($otros->take($i < 2 ? 2 : 1) as $k => $quien) {
+                ResenaReporte::firstOrCreate(['resena_id' => $resena->id, 'user_id' => $quien->id], ['motivo' => $motivos[($i + $k) % count($motivos)]]);
+            }
+        }
+
+        return $resenas->count();
     }
 }

@@ -1,12 +1,15 @@
 // Cambios en vivo del panel web (Reverb, con el cliente de Pusher).
 //
-// Una sola conexión por página, al canal privado del negocio que se mira
-// (negocio.{id}). La web no tiene el token de la app: se autoriza con la
-// sesión en /negocio/en-vivo/auth (EnVivoWebController), que solo firma ese
-// canal. Por ahí llegan pedidos, citas, equipo, tareas, catálogo e
+// Una sola conexión por página, al canal privado que se mira: el del negocio
+// (negocio.{id}) en su panel, o «admin» en el panel del administrador. La web
+// no tiene el token de la app: se autoriza con la sesión (EnVivoWebController
+// en /negocio/en-vivo/auth o /admin/en-vivo/auth), que solo firma ese canal.
+// Por ahí llegan pedidos, citas, equipo, tareas, catálogo e
 // inventario; cada aviso dice solo QUÉ cambió ({ tema, negocio_id, … }) y
 // quien lo escucha vuelve a pedir lo que muestra (con sus permisos).
 //
+// Configuración (la pone el layout): window.vitrinaEnVivo = { clave, puerto,
+// auth, canal } (o { negocio } en vez de canal: negocio.{id}).
 // Uso: window.panelEnVivo.escuchar((aviso) => { … }).
 // Al reconectarse después de un corte se avisa { tema: '*' }: pudo cambiar
 // cualquier cosa mientras no había conexión.
@@ -27,7 +30,8 @@
     };
 
     const config = window.vitrinaEnVivo;
-    if (!config || !config.clave || !config.negocio || typeof window.Pusher !== 'function') return;
+    const canal = config && (config.canal || (config.negocio ? 'negocio.' + config.negocio : null));
+    if (!config || !config.clave || !canal || typeof window.Pusher !== 'function') return;
 
     const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
     // Como la app: http://host:8000 -> ws://host:8080 (reverb:start);
@@ -48,6 +52,6 @@
             if (conectado && estuvoConectado) avisar({ tema: '*' });
             if (conectado) estuvoConectado = true;
         });
-        pusher.subscribe('private-negocio.' + config.negocio).bind('cambio', avisar);
+        pusher.subscribe('private-' + canal).bind('cambio', avisar);
     } catch (_) { /* sin Reverb queda el respaldo de cada página */ }
 })();

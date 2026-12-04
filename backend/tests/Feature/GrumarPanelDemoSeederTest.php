@@ -3,6 +3,7 @@
 use App\Models\Cita;
 use App\Models\Negocio;
 use App\Models\Pedido;
+use App\Models\PedidoReporte;
 use App\Models\Resena;
 use App\Models\TareaTrabajo;
 use App\Models\User;
@@ -61,6 +62,15 @@ test('siembra pedidos de la semana, citas próximas y tareas hechas, y se puede 
             // El promedio de la tienda se cuenta con las reseñas que hay, no con las de la vez anterior.
             ->and($this->negocio->fresh()->resenas_total)->toBe($entregados->count())
             ->and((float) $this->negocio->fresh()->resenas_promedio)->toBe(round((float) $resenas->whereNull('producto_id')->avg('estrellas'), 1));
+
+        // Para el administrador: un reporte por pedido terminado, más de 20 pendientes y 8 atendidos.
+        $reportes = PedidoReporte::whereIn('pedido_id', $pedidos->pluck('id'))->get();
+        expect($reportes)->toHaveCount($pedidos->reject(fn ($p) => in_array($p->estado, Pedido::EN_CURSO, true))->count())
+            ->and($reportes->whereNull('resuelto_at')->count())->toBeGreaterThan(20)
+            ->and($reportes->whereNotNull('resuelto_at')->count())->toBe(8)
+            // Seis reseñas reportadas, nunca por su autor.
+            ->and(Resena::reportadas()->count())->toBe(6)
+            ->and(Resena::reportadas()->with('reportes')->get()->every(fn ($r) => $r->reportes->doesntContain('user_id', $r->user_id)))->toBeTrue();
     }
 
     expect(Pedido::find($ajeno->id))->not->toBeNull()->and(TareaTrabajo::find($propia->id))->not->toBeNull();

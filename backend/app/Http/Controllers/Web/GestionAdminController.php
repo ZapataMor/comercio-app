@@ -10,8 +10,10 @@ use App\Models\AccesoWeb;
 use App\Models\Negocio;
 use App\Models\PlantillaGestion;
 use App\Models\TipoNegocio;
+use App\Support\Parcial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -24,7 +26,7 @@ use Illuminate\View\View;
  */
 class GestionAdminController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request): View|Response
     {
         $buscar = trim((string) $request->query('q', ''));
         $negocios = Negocio::query()
@@ -36,12 +38,17 @@ class GestionAdminController extends Controller
             ->orderByDesc('gestion_activa')->orderBy('nombre')
             ->paginate(25)->withQueryString();
 
-        return view('admin.gestion.index', [
+        $n = $negocios->total();
+
+        // La búsqueda y la paginación cambian solo la tabla de negocios (panel-parcial.js).
+        return Parcial::o($request, 'admin.gestion.index', [
             'negocios' => $negocios,
             'buscar' => $buscar,
+            'filtrado' => $buscar !== '' || $request->query('filtro') === 'con-panel',
+            'cuentaTexto' => $n.' '.($n === 1 ? 'negocio' : 'negocios'),
             'plantillas' => PlantillaGestion::withCount('negocios')->orderBy('nombre')->get(),
             'grupos' => Modulos::porGrupo(),
-        ]);
+        ], ['negocios' => 'admin.gestion._negocios']);
     }
 
     public function negocio(Negocio $negocio): View

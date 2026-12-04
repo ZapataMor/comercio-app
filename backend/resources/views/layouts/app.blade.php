@@ -10,7 +10,11 @@
     <script src="{{ asset('web-theme.js') }}" defer></script>
     <script src="https://cdn.tailwindcss.com"></script>
 @if(request()->routeIs('admin.*'))
-<link rel="stylesheet" href="{{ asset('admin.css') }}">
+{{-- El canal en vivo se autoriza con un POST que lleva este token. --}}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+{{-- Antes de pintar: con JS los filtros se aplican solos y el botón «Filtrar» sobra (.sin-js). --}}
+<script>document.documentElement.classList.add('con-js')</script>
+<link rel="stylesheet" href="{{ asset('admin.css') }}?v={{ filemtime(public_path('admin.css')) }}">
 <script src="{{ asset('admin.js') }}" defer></script>
 @endif
 </head>
@@ -61,6 +65,15 @@
         @if ($errors->any())<div role="alert" class="card admin-error"><strong>Revisa estos datos</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
         @yield('contenido')
     </main>
+
+@if(request()->routeIs('admin.*'))
+    {{-- Cambios en vivo (canal privado «admin», autorizado con la sesión) y carga parcial de listas. --}}
+    <script>window.vitrinaEnVivo = {!! json_encode(['clave' => config('broadcasting.connections.reverb.key'), 'puerto' => 8080, 'canal' => \App\Support\EnVivo::ADMIN, 'auth' => route('admin.envivo.auth')]) !!};</script>
+    @if(config('broadcasting.connections.reverb.key'))<script src="{{ asset('vendor/pusher-8.5.0.min.js') }}"></script>@endif
+    <script src="{{ asset('panel-envivo.js') }}?v={{ filemtime(public_path('panel-envivo.js')) }}"></script>
+    <script src="{{ asset('panel-parcial.js') }}?v={{ filemtime(public_path('panel-parcial.js')) }}"></script>
+    @stack('pie')
+@endif
 
 </body>
 </html>

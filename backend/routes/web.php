@@ -62,6 +62,11 @@ Route::post('/login', [AuthWebController::class, 'login'])->middleware('throttle
 Route::post('/logout', [AuthWebController::class, 'logout'])->name('logout');
 
 // --- Zona del ADMINISTRADOR (sesión + rol administrador) ---
+// Cambios en vivo del panel: autoriza con la sesión el canal «admin». Va fuera
+// del grupo de AdminWeb porque ese registra cada POST como acción del
+// administrador, y suscribirse no es una acción (la suspensión la revisa el controlador).
+Route::post('/admin/en-vivo/auth', [EnVivoWebController::class, 'autorizarAdmin'])
+    ->middleware(['auth', 'auth.session', 'role:administrador'])->name('admin.envivo.auth');
 Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminController::class, 'index'])->name('panel');
     Route::get('/usuarios', [AdminController::class, 'usuarios'])->name('usuarios');

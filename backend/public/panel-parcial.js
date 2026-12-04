@@ -17,6 +17,10 @@
 //   - <input type="hidden" data-parcial-campo>: un oculto que es filtro (lo
 //     llena un control propio, como el calendario de Pedidos). Cuando Atrás o
 //     «Quitar filtros» lo cambian, el formulario recibe «parcial:sincronizado».
+//   - Un oculto sin esa marca (p. ej. el rol de la pestaña de Usuarios) no
+//     cuenta como filtro, pero sigue a la dirección cuando ella lo trae.
+//   - <details id="…"> abierto dentro de la zona: sigue abierto tras un
+//     refresco en vivo.
 //   - Zona «pagina» (la pone el layout si la vista tiene @section('raiz')):
 //     toda la página; sus pestañas llevan data-parcial-nav="pagina". Adentro,
 //     [data-parcial-raiz] dice qué página es y [data-parcial-titulo] su título.
@@ -37,7 +41,9 @@
 // - Primero se atenúa; si tarda más de 300 ms, esqueleto del mismo tamaño.
 // - En vivo (panel-envivo.js): si llega un aviso de un tema de la zona, se
 //   refresca en silencio sin mover el scroll; no mientras se escribe en el
-//   buscador ni con un modal abierto (queda pendiente para después).
+//   buscador ni con un modal abierto (queda pendiente para después), ni
+//   mientras la zona tenga un campo a medio llenar (un motivo, una
+//   resolución): se perdería lo escrito.
 (() => {
     const ESPERA_TEXTO = 300;     // ms sin teclear antes de buscar
     const ESPERA_ESQUELETO = 300; // ms antes de cambiar el atenuado por el esqueleto
@@ -123,6 +129,9 @@
     // el formulario muestra lo que dice la dirección.
     const sincronizar = (form, href) => {
         const params = new URL(href, location.href).searchParams;
+        // Un oculto que no es filtro (la pestaña en la que se busca) toma el valor si la dirección lo trae.
+        [...form.elements].filter((c) => c.type === 'hidden' && c.name && !c.hasAttribute('data-parcial-campo') && params.has(c.name))
+            .forEach((c) => { c.value = params.get(c.name); });
         camposVisibles(form).forEach((c) => {
             const valores = params.getAll(c.name);
             if (c.type === 'checkbox' || c.type === 'radio') c.checked = valores.includes(c.value);
@@ -176,7 +185,10 @@
             if (turno !== caja.parcialTurno) return; // llegó tarde: ya se pidió otra cosa
             const x = window.scrollX;
             const y = window.scrollY;
+            // En un refresco en vivo, lo que se tenía abierto para leer (un historial) sigue abierto.
+            const abiertos = silencioso ? [...caja.querySelectorAll('details[id][open]')].map((d) => d.id) : [];
             caja.innerHTML = html;
+            abiertos.forEach((id) => { const d = document.getElementById(id); if (d && caja.contains(d)) d.open = true; });
             if (!silencioso && caja.dataset.parcialQuitar) {
                 // Al cambiar de página, los avisos de la anterior («Se guardó…») ya no aplican.
                 document.querySelectorAll(caja.dataset.parcialQuitar).forEach((el) => el.remove());
@@ -325,8 +337,21 @@
     const pendientes = new Set();
     const ocupado = () => document.querySelector('dialog[open]') || document.hidden
         || Date.now() - ultimaTecla < ESCRIBIENDO;
+    // Un campo de la zona que ya no tiene lo que trajo el servidor (un motivo,
+    // una resolución a medio escribir): refrescar lo borraría. Los filtros que
+    // viajan con la zona no cuentan: se aplican al cambiar.
+    const editada = (caja) => [...caja.querySelectorAll('input, textarea, select')].some((c) => {
+        if (c.disabled || !c.name || c.closest('form[data-parcial-form], form[data-parcial-filtros]')) return false;
+        if (c.type === 'checkbox' || c.type === 'radio') return c.checked !== c.defaultChecked;
+        if (c.tagName === 'SELECT') {
+            // Sin «selected» en el HTML, lo que trae el servidor es la primera opción.
+            const marcada = [...c.options].findIndex((o) => o.defaultSelected);
+            return c.multiple ? [...c.options].some((o) => o.selected !== o.defaultSelected) : c.selectedIndex !== Math.max(marcada, 0);
+        }
+        return c.type !== 'hidden' && c.value !== c.defaultValue;
+    });
     const refrescar = (caja) => {
-        if (ocupado() || caja.classList.contains('cargando')) { pendientes.add(caja); return; }
+        if (ocupado() || caja.classList.contains('cargando') || editada(caja)) { pendientes.add(caja); return; }
         pendientes.delete(caja);
         mostrar(caja, location.href, { silencioso: true, fresco: true });
     };

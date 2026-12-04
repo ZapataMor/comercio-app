@@ -1,0 +1,1 @@
+@if($ubicaciones->isEmpty())No hay ubicaciones registradas para estos resultados.@elseif($negocios->total() > $ubicaciones->count()){{ $negocios->total() - $ubicaciones->count() }} negocios sin ubicación válida en el mapa. Puedes consultarlos en las tarjetas.@endif

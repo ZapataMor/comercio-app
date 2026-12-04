@@ -9,9 +9,11 @@ use App\Models\PedidoReporte;
 use App\Models\User;
 use App\Support\UbicacionDomiciliario;
 use App\Support\CuentaPorAdmin;
+use App\Support\Parcial;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -21,14 +23,18 @@ use Illuminate\Validation\Rule;
  */
 class AdminController extends Controller
 {
-    public function reportes(Request $request): View
+    public function reportes(Request $request): View|Response
     {
         $estado = $request->validate(['estado' => ['sometimes', Rule::in(['pendientes', 'resueltos', 'todos'])]])['estado'] ?? 'pendientes';
         $reportes = PedidoReporte::with(['pedido.cliente', 'pedido.negocio', 'pedido.domiciliario'])
             ->when($estado !== 'todos', fn ($q) => $estado === 'resueltos' ? $q->whereNotNull('resuelto_at') : $q->whereNull('resuelto_at'))
             ->oldest()->orderBy('id')->paginate(20)->withQueryString();
 
-        return view('admin.reportes', compact('reportes', 'estado'));
+        $n = $reportes->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'reporte' : 'reportes').(['pendientes' => $n === 1 ? ' pendiente' : ' pendientes', 'resueltos' => $n === 1 ? ' resuelto' : ' resueltos'][$estado] ?? '');
+
+        // Las pestañas y la paginación cambian solo la zona «reportes» (panel-parcial.js).
+        return Parcial::o($request, 'admin.reportes', compact('reportes', 'estado', 'cuentaTexto'), ['reportes' => 'admin._reportes-lista']);
     }
 
     public function resolverReporte(Request $request, int $id): RedirectResponse
@@ -45,16 +51,17 @@ class AdminController extends Controller
     private const ROLES = ['administrador', 'usuario', 'domiciliario'];
 
     /** Tablero con números generales. */
-    public function index(): View
+    public function index(Request $request): View|Response
     {
         $stats = app(\App\Http\Controllers\Api\AdminController::class)->stats()->getData(true);
         $stats['demorados'] = Pedido::whereIn('estado', Pedido::EN_CURSO)->where('updated_at', '<=', now()->subMinutes(30))->count();
 
-        return view('admin.index', compact('stats'));
+        // «Actualizar» y los cambios en vivo vuelven a pedir solo los números.
+        return Parcial::o($request, 'admin.index', compact('stats'), ['resumen' => 'admin._resumen']);
     }
 
     /** Lista de usuarios filtrada POR TIPO (rol), con pestañas. */
-    public function usuarios(Request $request): View
+    public function usuarios(Request $request): View|Response
     {
         $roles = self::ROLES;
 
@@ -75,7 +82,11 @@ class AdminController extends Controller
         $usuarios = User::deTipo($rolActual)->when($request->buscar, fn ($q, $v) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$v.'%')->orWhere('username', 'like', '%'.$v.'%')->orWhere('email', 'like', '%'.$v.'%')->orWhere('telefono', 'like', '%'.$v.'%')))->orderBy('name')->paginate(25)->withQueryString();
         $tipos = User::TIPOS;
 
-        return view('admin.usuarios', compact('usuarios', 'roles', 'rolActual', 'conteos', 'tipos'));
+        $n = $usuarios->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'cuenta' : 'cuentas').' de tipo «'.$tipos[$rolActual].'»';
+
+        // La búsqueda, las pestañas por tipo y la paginación cambian solo la zona «usuarios».
+        return Parcial::o($request, 'admin.usuarios', compact('usuarios', 'roles', 'rolActual', 'conteos', 'tipos', 'cuentaTexto'), ['usuarios' => 'admin._usuarios-lista']);
     }
 
     /**
@@ -164,7 +175,7 @@ class AdminController extends Controller
     }
 
     /** Vista global de todos los negocios. */
-    public function negocios(Request $request): View
+    public function negocios(Request $request): View|Response
     {
         $request->validate(['buscar' => ['nullable', 'string', 'max:100']]);
         $query = Negocio::query()
@@ -182,6 +193,11 @@ class AdminController extends Controller
         $negocios = $query->with('user')->withCount('productos')->orderBy('nombre')
             ->paginate(25)->withQueryString();
 
-        return view('admin.negocios', compact('negocios', 'ubicaciones'));
+        $filtrado = filled($request->buscar) || $request->boolean('abiertos');
+        $n = $negocios->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'negocio' : 'negocios');
+
+        // Los filtros cambian la zona «resultados»: tarjetas, paginación y los puntos del mapa.
+        return Parcial::o($request, 'admin.negocios', compact('negocios', 'ubicaciones', 'filtrado', 'cuentaTexto'), ['resultados' => 'admin._negocios-resultados']);
     }
 }

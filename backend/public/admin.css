@@ -33,3 +33,45 @@ body.admin-shell{--bg:#f3f5f8;--surface:#fff;--text:#243347;--strong:#20372f;--m
 @media(max-width:760px){.admin-shell .negocio-ficha-header{align-items:flex-start;flex-direction:column;padding:18px}.negocio-info-grid{grid-template-columns:1fr}.negocio-portada{width:100%;height:200px}.negocio-tabs a{font-size:12px;padding:9px}.negocio-foto-grande{height:240px}}
 
 .admin-shell .negocio-ficha-header{color:#243347!important;--onheader:#243347}.admin-shell .negocio-ficha-header p{color:#475569!important}
+
+/* ------------------------------------------------ Carga parcial (panel-parcial.js) */
+/* Con JS los filtros se aplican al escribir o al cambiar: el botón «Filtrar» queda solo para quien no lo tiene. */
+.con-js .sin-js{display:none!important}
+[data-quitar-filtros][hidden]{display:none!important}
+.admin-shell .filters [data-quitar-filtros]{align-self:center;color:#176e59;font-weight:600;font-size:14px}
+.resultados-cuenta{margin:0 0 12px;font-size:14px;color:#64748b}
+.resultados-cuenta:empty{display:none}
+[data-parcial]{position:relative}
+[data-parcial]:focus{outline:none}
+[data-parcial]:focus-visible{outline:2px solid #176e59;outline-offset:6px;border-radius:12px}
+/* 1) Atenuado al instante: se sigue viendo lo anterior, sin saltos. */
+[data-parcial].cargando{cursor:progress}
+[data-parcial].cargando>*{opacity:.5;transition:opacity .15s ease;pointer-events:none}
+/* 2) Si tarda más de 300 ms: esqueleto encima, del mismo tamaño que lo que había. */
+[data-parcial].cargando-esqueleto>*{opacity:0}
+[data-parcial].cargando-esqueleto::before{content:"";position:absolute;inset:0;min-height:120px;border-radius:14px;pointer-events:none;
+    background:
+        linear-gradient(100deg,transparent 35%,#ffffffbf 50%,transparent 65%) 0 0/250% 100% no-repeat,
+        repeating-linear-gradient(to bottom,#e5eaef 0 56px,transparent 56px 70px);
+    animation:esqueleto-brillo 1.2s linear infinite}
+@keyframes esqueleto-brillo{from{background-position:150% 0,0 0}to{background-position:-100% 0,0 0}}
+@media (prefers-reduced-motion:reduce){
+    [data-parcial].cargando>*{transition:none}
+    [data-parcial].cargando-esqueleto::before{animation:none}
+}
+/* Vacío por filtros: dice que no hay coincidencias y ofrece quitarlos (distinto de «todavía no hay nada»). */
+.vacio-filtros{display:flex;flex-direction:column;align-items:center;gap:10px;padding:32px 20px;text-align:center}
+.vacio-filtros p{margin:0}
+.vacio-filtros a{color:#176e59;font-weight:600}
+/* Paginación (negocio._paginas, la misma del panel del negocio). */
+.admin-shell .paginas{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:18px 0;font-size:14px;color:#64748b}
+.admin-shell .paginas>div{display:flex;gap:8px}
+.admin-shell .paginas a,.admin-shell .paginas .boton-pagina{border:1px solid #cbd5e1;border-radius:8px;padding:8px 14px;background:#fff;color:#176e59;font-weight:600;text-decoration:none}
+.admin-shell .paginas a:hover{border-color:#176e59}
+.admin-shell .paginas .boton-pagina{color:#94a3b8;cursor:default}
+/* Pestañas que cambian la lista (rol de usuario, estado del reporte). */
+.admin-pestanas{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.admin-pestanas a{background:#fff;border:1px solid #dde5e9;border-radius:9px;padding:8px 14px;font-size:13px;font-weight:600;color:#475569;text-decoration:none}
+.admin-pestanas a span{margin-left:4px;color:#94a3b8;font-weight:500}
+.admin-shell .admin-pestanas a.selected{background:#176e59;color:#fff;border-color:#176e59}
+.admin-shell .admin-pestanas a.selected span{color:#d1ece4}

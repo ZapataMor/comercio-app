@@ -11,6 +11,7 @@ use App\Models\Pedido;
 use App\Models\Resena;
 use App\Models\User;
 use App\Support\ModeracionResenas;
+use App\Support\Parcial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -50,7 +51,25 @@ class OperacionController extends Controller
         $ventas = (clone $query)->where('estado', 'entregado')->sum('total');
         $pedidos = $query->oldest()->orderBy('id')->paginate(25)->withQueryString();
 
-        return view('admin.pedidos', compact('pedidos', 'total', 'ventas'));
+        // Con ?parcial=resultados llega solo la lista (panel-parcial.js), con los mismos datos.
+        return Parcial::o($request, 'admin.pedidos', compact('pedidos', 'total', 'ventas') + $this->resumenPedidos($request, $total, 'en_curso'),
+            ['resultados' => 'admin._pedidos-resultados']);
+    }
+
+    /**
+     * Si hay filtros puestos (para «Quitar filtros» y el vacío que lo ofrece)
+     * y el contador que se anuncia. El estado por defecto cambia: en curso en
+     * la lista global, todos en la ficha del negocio.
+     *
+     * @return array{filtrado: bool, cuentaTexto: string}
+     */
+    private function resumenPedidos(Request $request, int $total, string $estadoPorDefecto): array
+    {
+        $filtrado = filled($request->input('buscar')) || filled($request->input('desde')) || filled($request->input('hasta'))
+            || $request->boolean('demorados') || $request->input('fecha') === 'resultado'
+            || ($request->input('estado') ?: $estadoPorDefecto) !== $estadoPorDefecto;
+
+        return ['filtrado' => $filtrado, 'cuentaTexto' => $total.' '.($total === 1 ? 'pedido' : 'pedidos')];
     }
 
     public function pedido(Pedido $pedido)
@@ -77,11 +96,12 @@ class OperacionController extends Controller
         }, 'pedidos-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function usuario(User $usuario)
+    public function usuario(Request $request, User $usuario)
     {
-        $pedidos = Pedido::where(fn ($q) => $q->where('user_id', $usuario->id)->orWhere('domiciliario_id', $usuario->id))->latest()->paginate(20);
+        $pedidos = Pedido::where(fn ($q) => $q->where('user_id', $usuario->id)->orWhere('domiciliario_id', $usuario->id))->latest()->latest('id')->paginate(20);
 
-        return view('admin.usuario', compact('usuario', 'pedidos'));
+        // La paginación de sus pedidos cambia solo esa lista.
+        return Parcial::o($request, 'admin.usuario', compact('usuario', 'pedidos'), ['pedidos' => 'admin._usuario-pedidos']);
     }
 
     public function negocio(Request $request, Negocio $negocio)
@@ -101,6 +121,7 @@ class OperacionController extends Controller
             $data['total'] = (clone $query)->count();
             $data['ventas'] = (clone $query)->where('estado', 'entregado')->sum('total');
             $data['pedidos'] = $query->latest()->orderByDesc('id')->paginate(20)->withQueryString();
+            $data += $this->resumenPedidos($request, $data['total'], 'todos');
         } elseif ($seccion === 'resenas') {
             $filtro = $request->validate(['filtro' => ['nullable', Rule::in(['todas', 'reportadas', 'ocultas'])]])['filtro'] ?? 'todas';
             $query = Resena::where('negocio_id', $negocio->id)->with(['user', 'negocio', 'producto' => fn ($q) => $q->withTrashed(), 'moderaciones.admin', 'reportes']);
@@ -111,13 +132,21 @@ class OperacionController extends Controller
                 $query->whereNotNull('oculta_at');
             }
             $pagina = $query->latest()->orderByDesc('id')->paginate(20);
-            $data += ['filtro' => $filtro, 'resenas' => $pagina->getCollection()->map(fn ($r) => ModeracionResenas::paraAdmin($r))->all(), 'pagina' => $pagina->currentPage(), 'ultima_pagina' => $pagina->lastPage()];
+            $data += ['filtro' => $filtro, 'resenas' => $pagina->getCollection()->map(fn ($r) => ModeracionResenas::paraAdmin($r))->all(), 'pagina' => $pagina->currentPage(), 'ultima_pagina' => $pagina->lastPage(),
+                'cuentaTexto' => self::cuentaResenas($pagina->total(), $filtro)];
         } elseif ($seccion === 'reputacion') {
             $data += app(Api\AdminReputacionController::class)->show('negocio', $negocio->id)->getData(true);
             $data += ['tipo' => 'negocio', 'id' => $negocio->id];
         }
 
-        return view('admin.negocio', $data);
+        // Las pestañas cambian la zona «seccion»; los filtros de Pedidos y Reseñas, su «resultados».
+        $pedazos = ['seccion' => 'admin._negocio-seccion'] + match ($seccion) {
+            'pedidos' => ['resultados' => 'admin._pedidos-resultados'],
+            'resenas' => ['resultados' => 'admin._resenas-resultados'],
+            default => [],
+        };
+
+        return Parcial::o($request, 'admin.negocio', $data, $pedazos);
     }
 
     public function negocioPedido(Negocio $negocio, Pedido $pedido)
@@ -135,9 +164,11 @@ class OperacionController extends Controller
         return $this->exportar($request);
     }
 
-    public function configuracion()
+    public function configuracion(Request $request)
     {
-        return view('admin.configuracion', ['tarifa' => Ajuste::tarifaDomicilio(), 'barrios' => Barrio::with('creador')->orderBy('aprobado')->orderBy('nombre')->paginate(30)]);
+        // La paginación de los barrios cambia solo esa tabla; la tarifa queda como está.
+        return Parcial::o($request, 'admin.configuracion', ['tarifa' => Ajuste::tarifaDomicilio(), 'barrios' => Barrio::with('creador')->orderBy('aprobado')->orderBy('nombre')->orderBy('id')->paginate(30)],
+            ['barrios' => 'admin._barrios']);
     }
 
     /** Categorías globales del catálogo: crear, renombrar, ocultar y borrar. */
@@ -153,12 +184,37 @@ class OperacionController extends Controller
 
     public function resenas(Request $request)
     {
-        return view('admin.resenas', app(Api\AdminResenaController::class)->index($request)->getData(true));
+        $data = app(Api\AdminResenaController::class)->index($request)->getData(true);
+        // El contador de la lista que se ve (la API ya trae cuántas hay reportadas y ocultas).
+        $total = match ($data['filtro']) {
+            'reportadas' => $data['reportadas'],
+            'ocultas' => $data['ocultas'],
+            default => Resena::count(),
+        };
+        $data['cuentaTexto'] = self::cuentaResenas($total, $data['filtro']);
+
+        return Parcial::o($request, 'admin.resenas', $data, ['resultados' => 'admin._resenas-resultados']);
+    }
+
+    /** «3 reseñas reportadas», «1 reseña oculta», «12 reseñas». */
+    private static function cuentaResenas(int $total, string $filtro): string
+    {
+        $texto = $total.' '.($total === 1 ? 'reseña' : 'reseñas');
+
+        return $texto.match ($filtro) {
+            'reportadas' => $total === 1 ? ' reportada' : ' reportadas',
+            'ocultas' => $total === 1 ? ' oculta' : ' ocultas',
+            default => '',
+        };
     }
 
     public function reputacion(Request $request)
     {
-        return view('admin.reputacion', app(Api\AdminReputacionController::class)->index($request)->getData(true));
+        $data = app(Api\AdminReputacionController::class)->index($request)->getData(true);
+        $n = count($data['sujetos']);
+        $data['cuentaTexto'] = $n.' '.($data['tipo'] === 'negocio' ? ($n === 1 ? 'negocio' : 'negocios') : ($n === 1 ? 'domiciliario' : 'domiciliarios'));
+
+        return Parcial::o($request, 'admin.reputacion', $data, ['resultados' => 'admin._reputacion-lista']);
     }
 
     public function reputacionDetalle(string $tipo, int $id)
@@ -176,8 +232,10 @@ class OperacionController extends Controller
             ->select('admin_acciones.*', 'users.name as administrador')
             ->when($request->buscar, fn ($q, $v) => $q->where(fn ($q) => $q->where('accion', 'like', '%'.$v.'%')->orWhere('recurso', 'like', '%'.$v.'%')->orWhere('users.name', 'like', '%'.$v.'%')))
             ->orderByDesc('admin_acciones.id')->paginate(30)->withQueryString();
+        $n = $acciones->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'acción' : 'acciones');
 
-        return view('admin.auditoria', compact('acciones'));
+        return Parcial::o($request, 'admin.auditoria', compact('acciones', 'cuentaTexto'), ['resultados' => 'admin._auditoria-lista']);
     }
 
     // Adaptador web: todas las mutaciones conservan las reglas de la API.
