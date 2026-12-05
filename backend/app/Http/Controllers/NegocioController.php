@@ -13,6 +13,7 @@ use App\Models\TipoNegocio;
 use App\Models\User;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
+use App\Support\AprobacionNegocios;
 use App\Support\EliminarNegocio;
 use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
@@ -76,6 +77,8 @@ class NegocioController extends Controller
                 'permisos' => $n->permisosPara($user),
                 'puede_producir' => self::puedeProducir($n, $user),
                 'marca_llegada' => Llegadas::puedeMarcar($n, $user),
+                // En revisión, rechazado (con el motivo) o aprobado (público).
+                'aprobacion' => AprobacionNegocios::paraDueno($n),
             ]);
 
         return response()->json([
@@ -120,15 +123,38 @@ class NegocioController extends Controller
         $data['categoria'] = $categorias[0] ?? null;
 
         // Se crea ligado al usuario autenticado: imposible crearlo para otro.
-        $negocio = $request->user()->negocio()->create($data);
+        // Queda en revisión (aprobado_at = null a propósito, ver Negocio::booted):
+        // arma su catálogo, pero sale al público cuando el administrador lo apruebe.
+        $negocio = $request->user()->negocio()->make($data);
+        $negocio->aprobado_at = null;
+        $negocio->save();
         Barrio::registrarSiEsNuevo($data['barrio'], $request->user()->id);
         $this->sincronizarCategorias($negocio, $categorias);
 
         $this->guardarImagen($request, $negocio);
+        AprobacionNegocios::avisarAdministradores($negocio);
 
         return response()->json([
             'negocio' => $this->conRol($negocio, Negocio::ROL_PROPIETARIO),
+            'message' => 'Tu negocio quedó en revisión. Mientras tanto sube tus productos: cuando lo aprobemos aparecerá al público.',
         ], 201);
+    }
+
+    /**
+     * El dueño corrigió lo que pidió el administrador y lo manda a revisar
+     * otra vez.
+     */
+    public function pedirRevision(Request $request, Negocio $negocio): JsonResponse
+    {
+        if (! $negocio->administra($request->user())) {
+            return $this->sinAcceso();
+        }
+        $negocio = AprobacionNegocios::pedirRevision($negocio);
+
+        return response()->json([
+            'negocio' => $this->conRol($negocio, $negocio->miembrosActivos()->whereKey($request->user()->id)->first()?->pivot->rol),
+            'message' => 'Listo, lo revisaremos de nuevo. Te avisamos cuando esté publicado.',
+        ]);
     }
 
     /**
@@ -383,6 +409,7 @@ class NegocioController extends Controller
             'rol' => $rol, 'permisos' => $negocio->permisosPara(request()->user()),
             'puede_producir' => request()->user() ? self::puedeProducir($negocio, request()->user()) : false,
             'marca_llegada' => request()->user() ? Llegadas::puedeMarcar($negocio, request()->user()) : false,
+            'aprobacion' => AprobacionNegocios::paraDueno($negocio),
         ];
     }
 

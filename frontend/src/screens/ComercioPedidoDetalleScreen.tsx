@@ -29,6 +29,7 @@ import MotivoCancelacion from '../components/MotivoCancelacion';
 import { RevisarPago } from '../components/PagoTransferencia';
 import { DevolucionNegocio } from '../components/Devolucion';
 import ReportarPedido from '../components/ReportarPedido';
+import BotonSoporte from '../components/BotonSoporte';
 import { NivelBadge } from '../components/Reputacion';
 import { useNegocio } from '../NegocioContext';
 import { RootStackParamList } from '../navTypes';
@@ -514,6 +515,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         </PressableScale>
       )}
       <ReportarPedido id={pedido.id} objetivos={pedido.domiciliario ? ['cliente', 'domiciliario'] : ['cliente']} />
+      <BotonSoporte mensaje={`Hola, soy del negocio y necesito ayuda con el pedido #${pedido.codigo} de Vitrina.`} />
     </ScrollTeclado>
   );
 }

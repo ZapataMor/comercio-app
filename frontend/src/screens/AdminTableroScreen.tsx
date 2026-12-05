@@ -175,6 +175,17 @@ export default function AdminTableroScreen({ navigation }: Props) {
         </View>
       </FadeInView>
 
+      {stats?.negocios_por_aprobar ? (
+        <FadeInView delay={20}>
+          <PressableScale style={styles.item} onPress={() => navigation.navigate('AdminNegocios', { porRevisar: true })}>
+            <Icon name="tienda" size={24} color={c.goldText} style={styles.itemEmoji} />
+            <Text style={styles.itemTitulo}>
+              {stats.negocios_por_aprobar === 1 ? '1 negocio nuevo por revisar' : `${stats.negocios_por_aprobar} negocios nuevos por revisar`}
+            </Text>
+            <Icon name="chevron" size={20} color={c.chevron} />
+          </PressableScale>
+        </FadeInView>
+      ) : null}
       <FadeInView delay={20}>
         <PressableScale style={styles.item} onPress={() => navigation.navigate('AdminReportes')}>
           <Icon name="alerta" size={24} color={c.accent} style={styles.itemEmoji} />
@@ -224,7 +235,7 @@ export default function AdminTableroScreen({ navigation }: Props) {
         </PressableScale>
       </FadeInView>
       <FadeInView delay={140}>
-        <PressableScale style={styles.item} onPress={() => navigation.navigate('AdminNegocios')}>
+        <PressableScale style={styles.item} onPress={() => navigation.navigate('AdminNegocios', undefined)}>
           <Icon name="tienda" size={24} color={c.accent} style={styles.itemEmoji} />
           <Text style={styles.itemTitulo}>Todos los negocios</Text>
           <Icon name="chevron" size={20} color={c.chevron} />

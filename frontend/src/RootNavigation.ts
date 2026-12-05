@@ -94,8 +94,14 @@ function navigateFromData(data: PushData, user: Usuario) {
     return;
   }
 
-  if (data.tipo === 'invitacion_trabajo') {
+  if (data.tipo === 'invitacion_trabajo' || data.tipo === 'negocio_aprobacion') {
     navigationRef.navigate('MisNegocios');
+    return;
+  }
+
+  // Un negocio nuevo espera la revisión del administrador.
+  if (data.tipo === 'negocio_por_aprobar' && roles.includes('administrador')) {
+    navigationRef.navigate('AdminNegocios', { porRevisar: true });
     return;
   }
 

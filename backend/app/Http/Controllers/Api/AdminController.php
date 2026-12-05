@@ -10,6 +10,7 @@ use App\Models\PedidoReporte;
 use App\Models\Producto;
 use App\Models\Resena;
 use App\Models\User;
+use App\Support\AprobacionNegocios;
 use App\Support\Busqueda;
 use App\Support\HorarioNegocio;
 use App\Support\UbicacionDomiciliario;
@@ -62,6 +63,8 @@ class AdminController extends Controller
             // Vetados por baja confiabilidad (revisar en Reputación).
             'domiciliarios_vetados' => User::whereNotNull('domiciliario_vetado_at')->count(),
             'negocios_vetados' => Negocio::whereNotNull('vetado_at')->count(),
+            // Negocios nuevos esperando revisión (revisar en Negocios).
+            'negocios_por_aprobar' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
             // Reseñas con reportes sin atender (revisar en Reseñas).
             'resenas_reportadas' => Resena::reportadas()->count(),
         ]);
@@ -225,13 +228,22 @@ class AdminController extends Controller
         return response()->json(['domiciliarios' => $domiciliarios]);
     }
 
-    /** Todos los negocios (visión global): 30 por página y `?buscar=` por nombre. */
+    /**
+     * Todos los negocios (visión global): 30 por página y `?buscar=` por nombre.
+     * `?aprobacion=pendiente|rechazado|aprobado` filtra por la revisión; los
+     * pendientes salen del más antiguo al más nuevo (el que más lleva esperando).
+     */
     public function negocios(Request $request): JsonResponse
     {
+        $request->validate(['aprobacion' => ['nullable', 'in:pendiente,rechazado,aprobado']]);
         $buscar = trim((string) $request->get('buscar', ''));
+        $aprobacion = $request->get('aprobacion');
         $pagina = Negocio::with('user')
             ->withCount('productos')
             ->when($buscar !== '', fn ($q) => Busqueda::contieneTodos($q, 'negocios.busqueda', Busqueda::terminos($buscar)))
+            ->when($aprobacion === 'pendiente', fn ($q) => $q->whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->oldest())
+            ->when($aprobacion === 'rechazado', fn ($q) => $q->whereNull('aprobado_at')->whereNotNull('rechazado_at'))
+            ->when($aprobacion === 'aprobado', fn ($q) => $q->whereNotNull('aprobado_at'))
             ->orderBy('nombre')
             ->paginate(30);
 
@@ -244,12 +256,41 @@ class AdminController extends Controller
             'estado_texto' => HorarioNegocio::estadoTexto($n),
             'vetado' => $n->vetado_at !== null,
             'archivado' => $n->archivado_at !== null,
+            'aprobacion' => $n->estadoAprobacion(),
+            'rechazo_motivo' => $n->aprobado_at === null ? $n->rechazo_motivo : null,
+            'creado' => $n->created_at?->format('d/m/Y H:i'),
+            'direccion' => $n->direccion,
+            'barrio' => $n->barrio,
+            'telefono' => $n->telefono,
+            'categoria' => $n->categoria,
+            'imagen' => $n->imagen ? '/storage/'.$n->imagen : null,
         ])->values();
 
         return response()->json([
             'negocios' => $negocios,
             'pagina' => $pagina->currentPage(),
             'ultima_pagina' => $pagina->lastPage(),
+            'por_aprobar' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
         ]);
+    }
+
+    /** Publica un negocio nuevo después de revisarlo. */
+    public function aprobarNegocio(Request $request, Negocio $negocio): JsonResponse
+    {
+        AprobacionNegocios::aprobar($negocio, $request->user());
+
+        return response()->json(['message' => "«{$negocio->nombre}» quedó publicado. Le avisamos al dueño."]);
+    }
+
+    /** No se publica: el dueño recibe el motivo para corregir y pedir otra revisión. */
+    public function rechazarNegocio(Request $request, Negocio $negocio): JsonResponse
+    {
+        $motivo = $request->validate(['motivo' => ['required', 'string', 'min:5', 'max:255']], [
+            'motivo.required' => 'Escribe qué debe corregir el dueño.',
+            'motivo.min' => 'Explica un poco más qué debe corregir.',
+        ])['motivo'];
+        AprobacionNegocios::rechazar($negocio, trim($motivo));
+
+        return response()->json(['message' => "Le pedimos al dueño de «{$negocio->nombre}» que lo corrija."]);
     }
 }

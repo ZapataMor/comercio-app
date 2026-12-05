@@ -29,4 +29,13 @@ return [
     // de entrega. Opcionales mientras se prueba; en producción poner true y
     // cambiar también FOTOS_OBLIGATORIAS en frontend/src/components/FotosDireccion.tsx.
     'fotos_entrega_obligatorias' => (bool) env('FOTOS_ENTREGA_OBLIGATORIAS', false),
+
+    // Soporte por WhatsApp: número con indicativo (573001234567). Vacío, la app
+    // no muestra el botón. Horario de oficina: fuera de él la app avisa que la
+    // respuesta llega al volver (ver App\Support\Soporte).
+    'soporte_whatsapp' => env('VITRINA_SOPORTE_WHATSAPP', ''),
+    'soporte_dias' => [1, 2, 3, 4, 5], // ISO: 1 = lunes … 7 = domingo
+    'soporte_desde' => '08:00',
+    'soporte_hasta' => '18:00',
+    'soporte_horario' => 'Lunes a viernes de 8:00 a. m. a 6:00 p. m.',
 ];

@@ -89,7 +89,7 @@ export type RootStackParamList = {
   // Admin
   AdminTablero: undefined;
   AdminUsuarios: undefined;
-  AdminNegocios: undefined;
+  AdminNegocios: { porRevisar?: boolean } | undefined;
   // Pedidos en curso y cierre manual de los que se atascan.
   AdminPedidos: undefined;
   AdminReportes: undefined;

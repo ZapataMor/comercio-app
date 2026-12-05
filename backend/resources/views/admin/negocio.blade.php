@@ -11,6 +11,22 @@
         @if($negocio->archivado_at)<span class="badge">Archivado</span>@endif
         @if($negocio->desactivado_at)<span class="badge">Desactivado</span>@endif
         @if($negocio->vetado_at)<span class="badge">Vetado</span>@endif
+        @if($negocio->aprobado_at === null)
+            {{-- Revisión: no lo ve el público hasta aprobarlo. --}}
+            <div class="card revision-negocio">
+                @if($negocio->rechazado_at)
+                    <p><strong>Esperando corrección.</strong> Le pediste: {{ $negocio->rechazo_motivo }}</p>
+                @else
+                    <p><strong>En revisión.</strong> El público todavía no lo ve. Revisa sus datos y su catálogo.</p>
+                @endif
+                @include('admin._accion', ['accion'=>'aprobar-negocio', 'id'=>$negocio->id, 'label'=>'Aprobar y publicar', 'confirmar'=>'¿Publicar «'.$negocio->nombre.'»? Lo verán todos los clientes.'])
+                @unless($negocio->rechazado_at)
+                    <details><summary>Pedir corrección</summary>
+                        @include('admin._accion', ['accion'=>'rechazar-negocio', 'id'=>$negocio->id, 'motivo'=>true, 'label'=>'Enviar al dueño', 'confirmar'=>'¿Pedir al dueño que corrija su negocio?'])
+                    </details>
+                @endunless
+            </div>
+        @endif
     </div>
 </header>
 {{--

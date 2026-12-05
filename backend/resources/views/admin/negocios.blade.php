@@ -4,6 +4,10 @@
 @include('admin._nav')
 
 <h1>Negocios</h1>
+@php $nuevos = $porAprobar->whereNull('rechazado_at')->count(); @endphp
+@if($nuevos > 0)
+    <p class="card revision-negocio"><strong>{{ $nuevos }} {{ $nuevos === 1 ? 'negocio nuevo espera' : 'negocios nuevos esperan' }} tu revisión.</strong> <a href="#por-aprobar-titulo">Revisar ahora ↓</a></p>
+@endif
 <section class="negocios-map-section" aria-label="Ubicación de los negocios">
     <div id="mapa-negocios" aria-label="Mapa de negocios"></div>
     <div class="negocios-map-footer">

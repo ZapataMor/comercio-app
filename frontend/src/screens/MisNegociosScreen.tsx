@@ -16,6 +16,7 @@ import { ActivityIndicator, RefreshControl, ScrollView, Share, Text, TouchableOp
 import { aceptarInvitacion, getAccesoWeb, getInvitaciones, InvitacionRecibida, rechazarInvitacion } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
+import AvisoRevisionNegocio from '../components/AvisoRevisionNegocio';
 import Icon from '../components/Icon';
 import { messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
@@ -162,6 +163,7 @@ export default function MisNegociosScreen({ navigation }: Props) {
                     <Text style={styles.rol}>{n.rol === 'propietario' ? 'Propietario' : 'Trabajador'}</Text>
                 <Text style={styles.itemSub}>{n.desactivado ? 'Desactivado' : n.estado_texto ?? (n.activo ? 'Abierto' : 'Cerrado')}</Text>
                   </View>
+                  <AvisoRevisionNegocio negocio={n} compacto />
                 </View>
                 {esActivo ? (
                   <Icon name="check" size={20} color={c.success} />

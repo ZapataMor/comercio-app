@@ -41,6 +41,7 @@ import { useConfirmar } from '../components/Confirmacion';
 import FieldError from '../components/FieldError';
 import Icon, { IconName } from '../components/Icon';
 import VerificarTelefono from '../components/VerificarTelefono';
+import DomiciliariosBloqueados from '../components/DomiciliariosBloqueados';
 import { FieldErrors, fieldErrorsFromError, messageFromError } from '../formErrors';
 import { elegirCuentaGoogle, googleDisponible } from '../google';
 import { useNegocio } from '../NegocioContext';
@@ -414,6 +415,8 @@ export default function MiInformacionScreen(_props: Props) {
             ))}
           </FadeInView>
         )}
+
+        <DomiciliariosBloqueados />
 
         <FadeInView delay={120}>
           <Objetivo id="info.editar">

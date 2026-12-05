@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
+use App\Support\Soporte;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,6 +19,7 @@ class AjusteController extends Controller
     {
         return response()->json([
             'tarifa_domicilio' => Ajuste::tarifaDomicilio(),
+            'soporte' => Soporte::datos(),
         ]);
     }
 

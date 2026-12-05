@@ -22,6 +22,7 @@ import { ScrollTeclado } from '../components/EspacioTeclado';
 import { DesplazableTutorial, Objetivo, useDesplazableTutorial } from '../tutorial/Objetivo';
 import MiLlegada from '../components/MiLlegada';
 import MisTareas from '../components/MisTareas';
+import AvisoRevisionNegocio from '../components/AvisoRevisionNegocio';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -129,7 +130,11 @@ function HeaderEstadoNegocio() {
       await setAbierto(v);
       toast.exito(
         v ? 'Negocio abierto' : 'Negocio cerrado',
-        v ? 'Ahora apareces en Explorar.' : 'Oculto para los clientes.',
+        !v
+          ? 'Oculto para los clientes.'
+          : negocio?.aprobacion && negocio.aprobacion.estado !== 'aprobado'
+            ? 'Los clientes te verán cuando aprobemos tu negocio.'
+            : 'Ahora apareces en Explorar.',
       );
     } catch (e) {
       toast.error('No se pudo cambiar', e instanceof Error ? e.message : 'Error');
@@ -423,6 +428,8 @@ export default function HomeScreen({ navigation, route }: Props) {
 
       {tienePanel && (
         <>
+          {/* En revisión o con corrección pedida: los clientes aún no lo ven. */}
+          {!!negocio && <AvisoRevisionNegocio negocio={negocio} />}
           {/* Lo primero que ve el trabajador al abrir la app: su llegada y lo que le toca hacer. */}
           {!!negocio?.marca_llegada && <MiLlegada token={token} negocioId={negocio.id} />}
           {!!negocio && <MisTareas token={token} negocioId={negocio.id} siempre={negocio.rol !== 'propietario'} />}

@@ -283,6 +283,9 @@ class EnVivo
             Api\GoogleController::class.'@restablecerClave' => null,
             Api\DeviceTokenController::class.'@store' => null,
             Api\DeviceTokenController::class.'@destroy' => null,
+            // Bloquear domiciliarios: el bloqueado nunca se entera.
+            Api\BloqueoDomiciliarioController::class.'@store' => null,
+            Api\BloqueoDomiciliarioController::class.'@destroy' => null,
             Api\RecuperarClaveController::class.'@enviarCodigo' => null,
             Api\RecuperarClaveController::class.'@restablecer' => null,
             Api\TelefonoController::class.'@codigoRegistro' => null,
@@ -453,6 +456,7 @@ class EnVivo
             }],
             NegocioController::class.'@update' => ['despues' => fn (Request $r) => self::datosNegocio($negocioRuta($r))],
             NegocioController::class.'@confirmarCierre' => ['despues' => fn (Request $r) => self::datosNegocio($negocioRuta($r))],
+            NegocioController::class.'@pedirRevision' => ['despues' => fn (Request $r) => self::datosNegocio($negocioRuta($r))],
             NegocioController::class.'@desactivacion' => [
                 'antes' => fn (Request $r) => self::miembros($negocioRuta($r)),
                 'despues' => function (Request $r, Response $res, array $miembros) use ($negocioRuta) {
@@ -609,6 +613,8 @@ class EnVivo
                         break;
                     case 'tarifa': self::avisar([self::CATALOGO, self::ADMIN], 'ajustes');
                         break;
+                    case 'aprobar-negocio': case 'rechazar-negocio': self::datosNegocio($id);
+                        break;
                     case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
                         break;
                     case 'ocultar': case 'restaurar': self::resenas(Resena::whereKey($id)->value('negocio_id'));
@@ -637,6 +643,9 @@ class EnVivo
                 self::perfil(self::idUsuarioRuta($r));
                 self::datosNegocio(null);
             }],
+            // Aprobación de negocios: el catálogo, el equipo del negocio y el panel.
+            Api\AdminController::class.'@aprobarNegocio' => ['despues' => fn (Request $r) => self::datosNegocio($negocioRuta($r))],
+            Api\AdminController::class.'@rechazarNegocio' => ['despues' => fn (Request $r) => self::datosNegocio($negocioRuta($r))],
             Web\AdminController::class.'@storeUsuario' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
             Web\AdminController::class.'@updateRol' => ['despues' => fn (Request $r) => self::perfil(self::idUsuarioRuta($r))],
             Api\AdminPedidoController::class.'@cerrar' => $pedido,

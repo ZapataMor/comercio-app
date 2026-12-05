@@ -6,13 +6,54 @@
 <span hidden data-cuenta="{{ $cuentaTexto }}"></span>
 <span hidden data-actualiza="mapa-cuenta">{{ $ubicaciones->count() }} negocios en el mapa · {{ $negocios->total() }} en total</span>
 <span hidden data-actualiza="mapa-estado">@include('admin._negocios-mapa-estado')</span>
+@if($porAprobar->isNotEmpty())
+    {{-- Revisión: nadie más los ve hasta aprobarlos (ver Support\AprobacionNegocios). --}}
+    <section class="por-aprobar" aria-labelledby="por-aprobar-titulo">
+        <h2 id="por-aprobar-titulo">Por revisar ({{ $porAprobar->whereNull('rechazado_at')->count() }})</h2>
+        <p class="muted">Negocios nuevos que todavía no ve el público. Revisa los datos y el catálogo antes de publicarlos.</p>
+        <div class="negocios-cards">
+            @foreach($porAprobar as $n)
+                <article class="negocio-card">
+                    <div class="negocio-card-top">
+                        <span class="negocio-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($n->nombre, 0, 1)) }}</span>
+                        @if($n->rechazado_at)
+                            <span class="negocio-estado cerrado">Esperando corrección</span>
+                        @else
+                            <span class="negocio-estado revision">En revisión</span>
+                        @endif
+                    </div>
+                    <h3><a href="{{ route('admin.negocio', $n) }}">{{ $n->nombre }}</a></h3>
+                    <p class="muted">{{ $n->tiposNegocio->pluck('nombre')->join(' · ') ?: $n->categoria }}</p>
+                    <p class="muted">{{ $n->direccion ?: 'Sin dirección registrada' }}@if($n->barrio) · {{ $n->barrio }}@endif</p>
+                    <dl>
+                        <dt>Propietario</dt><dd>{{ $n->user?->nombre_completo ?? 'Sin propietario' }}@if($n->telefono) · {{ $n->telefono }}@endif</dd>
+                        <dt>Catálogo</dt><dd>{{ $n->productos_count }} productos</dd>
+                        <dt>Creado</dt><dd>{{ $n->created_at->diffForHumans() }}</dd>
+                        @if($n->rechazado_at)<dt>Le pediste corregir</dt><dd>{{ $n->rechazo_motivo }}</dd>@endif
+                    </dl>
+                    <a href="{{ route('admin.negocio', $n) }}">Revisar negocio →</a>
+                    @include('admin._accion', ['accion'=>'aprobar-negocio', 'id'=>$n->id, 'label'=>'Aprobar y publicar', 'confirmar'=>'¿Publicar «'.$n->nombre.'»? Lo verán todos los clientes.'])
+                    @unless($n->rechazado_at)
+                        <details><summary>Pedir corrección</summary>
+                            @include('admin._accion', ['accion'=>'rechazar-negocio', 'id'=>$n->id, 'motivo'=>true, 'label'=>'Enviar al dueño', 'confirmar'=>'¿Pedir al dueño que corrija su negocio?'])
+                        </details>
+                    @endunless
+                </article>
+            @endforeach
+        </div>
+    </section>
+@endif
 <h2>Todos los negocios ({{ $negocios->total() }})</h2>
 <div class="negocios-cards">
     @forelse($negocios as $n)
         <article class="negocio-card">
             <div class="negocio-card-top">
                 <span class="negocio-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($n->nombre, 0, 1)) }}</span>
-                <span class="negocio-estado {{ $n->activo ? 'abierto' : 'cerrado' }}">{{ $n->activo ? 'Abierto' : 'Cerrado' }}</span>
+                @if($n->aprobado_at === null)
+                    <span class="negocio-estado revision">{{ $n->rechazado_at ? 'Esperando corrección' : 'En revisión' }}</span>
+                @else
+                    <span class="negocio-estado {{ $n->activo ? 'abierto' : 'cerrado' }}">{{ $n->activo ? 'Abierto' : 'Cerrado' }}</span>
+                @endif
             </div>
             <h3><a href="{{ route('admin.negocio', $n) }}">{{ $n->nombre }}</a></h3>
             <p class="muted">{{ $n->direccion ?: 'Sin dirección registrada' }}@if($n->barrio) · {{ $n->barrio }}@endif</p>

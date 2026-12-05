@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
+use App\Models\BloqueoDomiciliario;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\ReputacionEvento;
@@ -83,8 +84,7 @@ class PedidoController extends Controller
         // El negocio debe estar abierto (y no vetado por baja confiabilidad ni
         // archivado porque su único dueño eliminó la cuenta).
         $negocio = Negocio::where('activo', true)
-            ->whereNull('vetado_at')
-            ->whereNull('archivado_at')->whereNull('desactivado_at')
+            ->publicos()
             ->find($datos['negocio_id']);
         if (! $negocio) {
             return response()->json(['message' => 'Ese negocio no está disponible.'], 422);
@@ -428,6 +428,9 @@ class PedidoController extends Controller
                 ? Reputacion::resumen(Reputacion::NEGOCIO, $pedido->negocio)
                 : null,
             'domiciliario' => $pedido->domiciliario?->nombre_completo,
+            // ¿Ya lo bloqueé? (desde aquí se bloquea; se desbloquea en el perfil).
+            'domiciliario_bloqueado' => $pedido->domiciliario_id !== null
+                && BloqueoDomiciliario::existe($request->user()->id, $pedido->domiciliario_id),
             // El teléfono del domiciliario solo mientras lleva el pedido.
             'domiciliario_telefono' => in_array($pedido->estado, Pedido::EN_RUTA, true)
                 ? $pedido->domiciliario?->telefono

@@ -57,8 +57,16 @@ solo en local.
       sesión se ven negocios, productos, reseñas, propiedades y la tarifa; la
       cuenta se pide al agregar al carrito, agendar, reportar o publicar
       (`useExigirCuenta`) y al entrar se vuelve a lo que se estaba viendo.
-- [ ] **Bloquear usuarios**: por las reseñas (contenido de usuarios) Apple pide
-      reportar *y* bloquear; reportar ya existe, bloquear no.
+- [x] **Bloquear usuarios** (resuelto el 5 de diciembre de 2026): los usuarios
+      no se ven entre sí; el cliente bloquea al domiciliario desde un pedido
+      (lista en Mi información). El bloqueado deja de recibir las ofertas de ese
+      cliente, no puede tomar sus pedidos y deja de ver los que le llevó.
+      Decisión: un negocio no bloquea clientes. Si Apple insiste por las
+      reseñas, ocultar las reseñas de un autor bloqueado.
+- [x] **Aprobación de negocios** (resuelto el 5 de diciembre de 2026): el
+      negocio nuevo y sus productos quedan en revisión, invisibles al público,
+      hasta que el administrador lo aprueba (app y panel web); si pide
+      corrección, el dueño ve el motivo y pide otra revisión.
 
 ## 2. No bloquean la tienda, pero van antes de operar con gente real
 - [x] **Transferencia sin verificar** (resuelto el 20 de noviembre de 2026): el
@@ -67,10 +75,12 @@ solo en local.
       solo ve «No cobrar» con el pago confirmado. La devolución de un pedido
       cancelado ya tiene estados (solicitada → devuelta → recibida, no
       recibida o rechazada), desde el 21 de noviembre.
-- [ ] **Botón de ayuda** en el pedido hacia un soporte de Vitrina (puede ser un
-      WhatsApp atendido por una persona).
+- [ ] **Botón de ayuda**: hecho el 5 de diciembre de 2026 (en el pedido y en
+      el menú del perfil, horario L–V 8 a. m.–6 p. m.), pero sigue oculto hasta
+      poner el número en `VITRINA_SOPORTE_WHATSAPP` del `.env` de producción.
 - [ ] **Aprobación de domiciliarios**: hoy cualquier cliente se activa solo
-      (`AuthController::hacerseDomiciliario`).
+      (`AuthController::hacerseDomiciliario`). Pospuesto: luego habrá un
+      administrador que maneje los domiciliarios.
 - [ ] **Copias de seguridad automáticas** de la base y de las fotos, con una
       restauración probada.
 - [ ] **Dependencias**: probar el APK release tras la subida del CLI/Metro y

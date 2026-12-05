@@ -112,6 +112,8 @@ export type EventoReputacion = {
 
 export type Negocio = {
   permisos?: PermisosNegocio;
+  /** Revisión del administrador (solo en «mis negocios»): rechazado trae el motivo. */
+  aprobacion?: { estado: EstadoAprobacion; motivo: string | null };
   /** ¿Ve «Producción»? (módulo de Vitrina Gestión encendido y permiso para registrar lo que se hace). */
   puede_producir?: boolean;
   /** ¿Ve la tarjeta para marcar su llegada? (módulo Personal encendido y es trabajador del negocio). */
@@ -1582,6 +1584,8 @@ export type AdminStats = {
   domiciliarios_vetados?: number;
   negocios_vetados?: number;
   resenas_reportadas?: number;
+  /** Negocios nuevos esperando la revisión del administrador. */
+  negocios_por_aprobar?: number;
   /** Pesos cobrados en pedidos entregados (incluye domicilio). */
   ventas_hoy?: number;
   ventas_mes?: number;
@@ -1626,7 +1630,18 @@ export type AdminNegocio = {
   vetado?: boolean;
   /** Su único dueño eliminó la cuenta: ya no se ve en la app. */
   archivado?: boolean;
+  /** Revisión del administrador: el público solo ve los aprobados. */
+  aprobacion?: EstadoAprobacion;
+  rechazo_motivo?: string | null;
+  creado?: string | null;
+  direccion?: string | null;
+  barrio?: string | null;
+  telefono?: string | null;
+  categoria?: string | null;
+  imagen?: string | null;
 };
+
+export type EstadoAprobacion = 'pendiente' | 'rechazado' | 'aprobado';
 
 /** Domiciliario en el mapa del administrador. */
 export type DomiciliarioMapa = {
@@ -1713,10 +1728,39 @@ export async function cambiarRol(token: string, id: number, rol: string): Promis
   await authSend('PUT', `/api/admin/usuarios/${id}/rol`, token, { rol });
 }
 
-/** Todos los negocios, 30 por página, con búsqueda por nombre. */
-export async function getAdminNegocios(token: string, buscar = '', pagina = 1): Promise<Pagina<AdminNegocio>> {
-  const d = await authGet(`/api/admin/negocios?buscar=${encodeURIComponent(buscar)}&page=${pagina}`, token);
-  return { items: (d.negocios ?? []) as AdminNegocio[], pagina: d.pagina ?? 1, ultima_pagina: d.ultima_pagina ?? 1 };
+/** Todos los negocios (o solo los por revisar), 30 por página, con búsqueda por nombre. */
+export async function getAdminNegocios(
+  token: string,
+  buscar = '',
+  pagina = 1,
+  aprobacion?: EstadoAprobacion,
+): Promise<Pagina<AdminNegocio> & { por_aprobar: number }> {
+  const filtro = aprobacion ? `&aprobacion=${aprobacion}` : '';
+  const d = await authGet(`/api/admin/negocios?buscar=${encodeURIComponent(buscar)}&page=${pagina}${filtro}`, token);
+  return {
+    items: (d.negocios ?? []) as AdminNegocio[],
+    pagina: d.pagina ?? 1,
+    ultima_pagina: d.ultima_pagina ?? 1,
+    por_aprobar: d.por_aprobar ?? 0,
+  };
+}
+
+/** Publica un negocio nuevo; devuelve el mensaje del servidor. */
+export async function aprobarNegocio(token: string, id: number): Promise<string> {
+  const d = await authSend('PUT', `/api/admin/negocios/${id}/aprobar`, token);
+  return d.message as string;
+}
+
+/** No lo publica: el dueño recibe el motivo para corregirlo. */
+export async function rechazarNegocio(token: string, id: number, motivo: string): Promise<string> {
+  const d = await authSend('PUT', `/api/admin/negocios/${id}/rechazar`, token, { motivo });
+  return d.message as string;
+}
+
+/** El dueño ya corrigió lo que le pidieron: vuelve a la revisión. */
+export async function pedirRevisionNegocio(token: string, negocioId: number): Promise<string> {
+  const d = await authSend('POST', `/api/negocios/${negocioId}/revision`, token);
+  return d.message as string;
 }
 
 /** Barrio sugerido por un cliente, pendiente de que el admin lo apruebe. */
@@ -2190,6 +2234,8 @@ export type SeguimientoPedido = {
   negocio_telefono?: string | null;
   negocio_reputacion?: Reputacion | null;
   domiciliario: string | null;
+  /** ¿Ya bloqueé a este domiciliario? */
+  domiciliario_bloqueado?: boolean;
   /** Solo mientras el domiciliario lleva el pedido. */
   domiciliario_telefono?: string | null;
   /** Se lo doy al domiciliario al recibir el pedido (solo mientras me lo llevan). */
@@ -2325,7 +2371,42 @@ export async function cancelarMiPedido(token: string, id: number, motivo?: strin
   await authSend('POST', `/api/pedidos/${id}/cancelar`, token, { motivo: motivo || null });
 }
 
+// ---------- Domiciliarios bloqueados ----------
+
+/** Un domiciliario que bloqueé (solo el nombre que vi en el pedido). */
+export type BloqueoDomiciliario = { id: number; nombre: string; desde: string | null };
+
+/** Bloquea al domiciliario de un pedido mío: no vuelve a llevarme pedidos ni ve los que me llevó. */
+export async function bloquearDomiciliario(token: string, pedidoId: number): Promise<string> {
+  const d = await authSend('POST', `/api/pedidos/${pedidoId}/bloquear-domiciliario`, token);
+  return d.message as string;
+}
+
+export async function getBloqueosDomiciliario(token: string): Promise<BloqueoDomiciliario[]> {
+  const d = await authGet('/api/bloqueos', token);
+  return (d.bloqueos ?? []) as BloqueoDomiciliario[];
+}
+
+export async function desbloquearDomiciliario(token: string, id: number): Promise<string> {
+  const d = await authSend('DELETE', `/api/bloqueos/${id}`, token);
+  return d.message as string;
+}
+
 // ---------- Ajustes de la plataforma ----------
+
+/** Soporte de Vitrina por WhatsApp (sin número, la app no muestra el botón). */
+export type Soporte = { whatsapp: string | null; horario: string; en_horario: boolean };
+
+/** Lee el soporte; también sin sesión (token vacío). */
+export async function getSoporte(token: string): Promise<Soporte> {
+  const d = await authGet('/api/ajustes', token);
+  const s = d?.soporte ?? {};
+  return {
+    whatsapp: typeof s.whatsapp === 'string' && s.whatsapp ? s.whatsapp : null,
+    horario: typeof s.horario === 'string' ? s.horario : '',
+    en_horario: !!s.en_horario,
+  };
+}
 
 /** Tarifa de domicilio vigente (COP), para mostrar el total en el checkout. */
 export async function getTarifaDomicilio(token: string): Promise<number> {

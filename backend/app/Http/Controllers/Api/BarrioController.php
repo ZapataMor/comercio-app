@@ -37,7 +37,7 @@ class BarrioController extends Controller
         ])['nombre']));
 
         $puntos = Negocio::query()
-            ->whereNull('vetado_at')->whereNull('archivado_at')->whereNull('desactivado_at')
+            ->publicos()
             ->whereNotNull('lat')->whereNotNull('lng')
             ->whereRaw('LOWER(barrio) = ?', [$nombre])
             ->get(['lat', 'lng'])

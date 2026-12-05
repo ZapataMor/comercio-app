@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\BloqueoDomiciliario;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
 use App\Models\User;
@@ -51,6 +52,8 @@ class DomiciliarioController extends Controller
             ->whereNull('domiciliario_id')
             // También es cliente: su propio pedido no lo reparte él.
             ->where('user_id', '!=', $yo->id)
+            // Los clientes que me bloquearon no existen para mí.
+            ->sinClientesQueBloquean($yo->id)
             ->with(['negocio', 'items'])
             ->latest()
             ->get();
@@ -101,6 +104,9 @@ class DomiciliarioController extends Controller
      */
     public function entregas(Request $request): JsonResponse
     {
+        // Quien me bloqueó: el pedido que llevo ahora sigue igual; de los ya
+        // entregados (que siguen por el dinero con el negocio) no veo quién es.
+        $this->bloqueadores = BloqueoDomiciliario::clientesQueBloquean($request->user()->id)->pluck('user_id')->all();
         $pedidos = Pedido::where('domiciliario_id', $request->user()->id)
             ->where(fn ($q) => $q->whereIn('estado', Pedido::EN_RUTA)->orWhere(fn ($q) => $q->efectivoPendiente())
                 // Sigue a la vista mientras el negocio le deba el domicilio.
@@ -121,6 +127,8 @@ class DomiciliarioController extends Controller
     {
         $pagina = Pedido::where('domiciliario_id', $request->user()->id)
             ->where('estado', 'entregado')
+            // Lo que le llevé a quien me bloqueó deja de aparecer.
+            ->sinClientesQueBloquean($request->user()->id)
             ->with(['negocio', 'cliente', 'items'])
             ->latest('entregado_at')
             ->latest('id')
@@ -195,6 +203,7 @@ class DomiciliarioController extends Controller
                 ->where('estado', 'listo')
                 ->whereNull('domiciliario_id')
                 ->where('user_id', '!=', $request->user()->id)
+                ->sinClientesQueBloquean($request->user()->id)
                 ->update([
                     'estado' => 'tomado',
                     'domiciliario_id' => $request->user()->id,
@@ -442,6 +451,9 @@ class DomiciliarioController extends Controller
     }
 
     /** Forma JSON de un pedido para la app. */
+    /** @var int[] clientes que bloquearon al domiciliario (ver entregas()). */
+    private array $bloqueadores = [];
+
     private function map(Pedido $p): array
     {
         return [
@@ -496,7 +508,9 @@ class DomiciliarioController extends Controller
                 // El negocio fue eliminado: del historial solo queda su nombre.
                 'nombre' => $p->negocio_nombre, 'direccion' => null, 'telefono' => null, 'lat' => null, 'lng' => null,
             ] : null),
-            'cliente' => $p->relationLoaded('cliente') && $p->cliente ? ['name' => $p->cliente->nombre_completo] : null,
+            'cliente' => $p->relationLoaded('cliente') && $p->cliente
+                && (in_array($p->estado, Pedido::EN_RUTA, true) || ! in_array($p->user_id, $this->bloqueadores, true))
+                ? ['name' => $p->cliente->nombre_completo] : null,
             'items' => $p->items->map(fn ($i) => ['nombre' => $i->nombre, 'unidad_medida' => $i->unidad_medida, 'cantidad' => $i->cantidad]),
         ];
     }

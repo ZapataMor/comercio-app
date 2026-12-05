@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AdminCategoriaController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminPedidoController;
 use App\Http\Controllers\Api\AdminReputacionController;
+use App\Http\Controllers\Api\BloqueoDomiciliarioController;
 use App\Http\Controllers\Api\AdminResenaController;
 use App\Http\Controllers\Api\AjusteController;
 use App\Http\Controllers\Api\BarrioController;
@@ -198,6 +199,8 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         Route::put('/', [NegocioController::class, 'update']);
         Route::delete('/', [NegocioController::class, 'destroy']);
         Route::put('/desactivacion', [NegocioController::class, 'desactivacion']);
+        // Rechazado por el administrador: el dueño corrigió y pide otra revisión.
+        Route::post('/revision', [NegocioController::class, 'pedirRevision']);
 
         Route::get('/servicios', [ServicioController::class, 'index']);
         Route::post('/servicios', [ServicioController::class, 'store']);
@@ -305,6 +308,10 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/pedidos/{id}/comprobante', [ApiPedidoController::class, 'comprobante'])->whereNumber('id');
     Route::put('/pedidos/{id}/ajuste', [PedidoIncidenciaController::class, 'ajustar']);
     Route::post('/pedidos/{id}/reporte', [PedidoReporteController::class, 'store']);
+    // Bloquear al domiciliario de un pedido mío; ver y quitar mis bloqueos.
+    Route::post('/pedidos/{id}/bloquear-domiciliario', [BloqueoDomiciliarioController::class, 'store'])->whereNumber('id');
+    Route::get('/bloqueos', [BloqueoDomiciliarioController::class, 'index']);
+    Route::delete('/bloqueos/{id}', [BloqueoDomiciliarioController::class, 'destroy'])->whereNumber('id');
     // Al terminar: ¿el negocio y el domiciliario cumplieron? (reputación).
     Route::post('/pedidos/{id}/calificacion', [ApiPedidoController::class, 'calificar']);
     // Estrellas y comentario públicos de la tienda y de lo que compró.
@@ -323,6 +330,9 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         Route::put('/usuarios/{usuario}/suspender', [AdminController::class, 'suspender']);
         Route::put('/usuarios/{usuario}/reactivar', [AdminController::class, 'reactivar']);
         Route::get('/negocios', [AdminController::class, 'negocios']);
+        // Revisión de negocios nuevos: publicar o pedir que corrijan.
+        Route::put('/negocios/{negocio}/aprobar', [AdminController::class, 'aprobarNegocio'])->whereNumber('negocio');
+        Route::put('/negocios/{negocio}/rechazar', [AdminController::class, 'rechazarNegocio'])->whereNumber('negocio');
         // Pedidos en curso y cierre manual de los que se atascan.
         Route::get('/pedidos', [AdminPedidoController::class, 'index']);
         Route::get('/reportes', [PedidoReporteController::class, 'index']);

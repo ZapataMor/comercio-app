@@ -19,6 +19,8 @@ import ResenarPedido from '../components/ResenarPedido';
 import AjustarPedido from '../components/AjustarPedido';
 import { PagarTransferencia } from '../components/PagoTransferencia';
 import ReportarPedido from '../components/ReportarPedido';
+import BotonSoporte from '../components/BotonSoporte';
+import BloquearDomiciliario from '../components/BloquearDomiciliario';
 import { messageFromError } from '../formErrors';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { RootStackParamList } from '../navTypes';
@@ -530,6 +532,15 @@ export default function PedidoDetalleScreen({ route }: Props) {
         <Text style={styles.cardTitulo}>¿Problemas con tu pedido?</Text>
         <Text style={styles.lineaTxt}>Si algo no salió como esperabas, cuéntanos y lo revisamos.</Text>
         <ReportarPedido id={pedido.id} objetivos={pedido.domiciliario ? ['negocio', 'domiciliario'] : ['negocio']} />
+        {!!pedido.domiciliario && (
+          <BloquearDomiciliario
+            pedidoId={pedido.id}
+            domiciliario={pedido.domiciliario}
+            bloqueado={!!pedido.domiciliario_bloqueado}
+            onBloqueado={() => cargarPedido()}
+          />
+        )}
+        <BotonSoporte mensaje={`Hola, necesito ayuda con mi pedido #${pedido.codigo} de Vitrina.`} />
       </View>
     </ScrollTeclado>
     </DesplazableTutorial>

@@ -15,6 +15,7 @@ use App\Support\Parcial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class OperacionController extends Controller
 {
@@ -242,13 +243,32 @@ class OperacionController extends Controller
     public function accion(Request $request, string $accion, int $id = 0)
     {
         $request->validate(['motivo' => ['nullable', 'string', 'max:255']]);
-        $response = match ($accion) {
+        try {
+            $response = $this->ejecutar($request, $accion, $id);
+        } catch (HttpException $e) {
+            // Otro administrador se adelantó (p. ej. ya aprobó el negocio).
+            if ($e->getStatusCode() !== 409) {
+                throw $e;
+            }
+
+            return back()->with('error', $e->getMessage());
+        }
+        $request->attributes->set('admin_accion_ok', $response->getStatusCode() < 400);
+
+        return back()->with($response->getStatusCode() < 400 ? 'ok' : 'error', $response->getData(true)['message'] ?? 'Guardado.');
+    }
+
+    private function ejecutar(Request $request, string $accion, int $id)
+    {
+        return match ($accion) {
             'suspender' => app(Api\AdminController::class)->suspender($request, User::findOrFail($id)),
             'reactivar' => app(Api\AdminController::class)->reactivar(User::findOrFail($id)),
             'cerrar' => app(Api\AdminPedidoController::class)->cerrar($request, $id),
             'tarifa' => app(Api\AjusteController::class)->actualizar($request),
             'aprobar-barrio' => app(Api\BarrioController::class)->aprobar($id),
             'rechazar-barrio' => app(Api\BarrioController::class)->rechazar($id),
+            'aprobar-negocio' => app(Api\AdminController::class)->aprobarNegocio($request, Negocio::findOrFail($id)),
+            'rechazar-negocio' => app(Api\AdminController::class)->rechazarNegocio($request, Negocio::findOrFail($id)),
             'crear-categoria' => app(Api\AdminCategoriaController::class)->store($request),
             'editar-categoria' => app(Api\AdminCategoriaController::class)->update($request, $id),
             'eliminar-categoria' => app(Api\AdminCategoriaController::class)->destroy($id),
@@ -259,9 +279,6 @@ class OperacionController extends Controller
             'vetar', 'levantar-veto' => $this->veto($request, $accion, $id),
             default => abort(404),
         };
-        $request->attributes->set('admin_accion_ok', $response->getStatusCode() < 400);
-
-        return back()->with($response->getStatusCode() < 400 ? 'ok' : 'error', $response->getData(true)['message'] ?? 'Guardado.');
     }
 
     private function veto(Request $request, string $accion, int $id)

@@ -452,6 +452,12 @@ class Pedido extends Model
             && $this->dinero_estado !== 'recibido';
     }
 
+    /** Quita los pedidos de los clientes que bloquearon a este domiciliario. */
+    public function scopeSinClientesQueBloquean($query, int $domiciliarioId)
+    {
+        return $query->whereNotIn('user_id', BloqueoDomiciliario::clientesQueBloquean($domiciliarioId));
+    }
+
     public function scopeEfectivoPendiente($query)
     {
         return $query->where('metodo_pago', 'efectivo')->where('estado', 'entregado')

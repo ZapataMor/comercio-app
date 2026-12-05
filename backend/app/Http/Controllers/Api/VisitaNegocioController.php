@@ -25,7 +25,7 @@ class VisitaNegocioController extends Controller
     /** El cliente entró a ver la tienda. */
     public function registrar(Request $request, int $id): JsonResponse
     {
-        $negocio = Negocio::whereNull('vetado_at')->whereNull('archivado_at')->whereNull('desactivado_at')->find($id);
+        $negocio = Negocio::publicos()->find($id);
 
         if (! $negocio) {
             return response()->json(['message' => 'Negocio no encontrado.'], 404);

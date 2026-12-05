@@ -280,7 +280,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
       // Crear deja el negocio nuevo como activo.
       await (eraNuevo ? crear : guardar)(input, imagenUri ?? undefined);
       if (eraNuevo) {
-        toast.exito('Negocio creado', 'Ya puedes gestionar tu tienda.');
+        toast.exito('Negocio creado', 'Quedó en revisión. Sube tus productos: cuando lo aprobemos aparecerá al público.');
         salirSinPreguntar();
         navigation.navigate('Home');
       } else {

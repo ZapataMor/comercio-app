@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Buscable;
 use App\Support\Busqueda;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -65,6 +66,8 @@ class Negocio extends Model
             'lng' => 'float',
             'gestion_activa' => 'boolean',
             'gestion_activada_at' => 'datetime',
+            'aprobado_at' => 'datetime',
+            'rechazado_at' => 'datetime',
         ];
     }
 
@@ -86,6 +89,16 @@ class Negocio extends Model
      */
     protected static function booted(): void
     {
+        // Aprobación del administrador: el negocio que crea un usuario desde la
+        // app llega con aprobado_at = null puesto a propósito (NegocioController)
+        // y queda en revisión. Los que crean seeders, comandos y pruebas sin
+        // tocar el campo nacen aprobados.
+        static::creating(function (Negocio $negocio) {
+            if (! array_key_exists('aprobado_at', $negocio->getAttributes())) {
+                $negocio->aprobado_at = now();
+            }
+        });
+
         static::created(function (Negocio $negocio) {
             $negocio->miembros()->syncWithoutDetaching([
                 $negocio->user_id => ['rol' => self::ROL_PROPIETARIO, 'activo' => true],
@@ -246,6 +259,24 @@ class Negocio extends Model
     public function tiposNegocio(): BelongsToMany
     {
         return $this->belongsToMany(TipoNegocio::class, 'negocio_tipo_negocio');
+    }
+
+    /**
+     * Lo que ve el público: aprobado por el administrador, sin veto, sin
+     * archivar y sin desactivar. `$tabla` sirve cuando la consulta une tablas.
+     */
+    public function scopePublicos(Builder $query, string $tabla = 'negocios'): Builder
+    {
+        return $query->whereNotNull($tabla.'.aprobado_at')
+            ->whereNull($tabla.'.vetado_at')
+            ->whereNull($tabla.'.archivado_at')
+            ->whereNull($tabla.'.desactivado_at');
+    }
+
+    /** pendiente (en revisión), rechazado o aprobado. */
+    public function estadoAprobacion(): string
+    {
+        return $this->aprobado_at !== null ? 'aprobado' : ($this->rechazado_at !== null ? 'rechazado' : 'pendiente');
     }
 
     /** ¿Vetado por baja reputación? No aparece ni recibe pedidos. */

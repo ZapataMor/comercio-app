@@ -44,8 +44,7 @@ class CatalogoController extends Controller
         $query = Negocio::query()
             // Los vetados por baja confiabilidad y los archivados (su único
             // dueño eliminó la cuenta) no se muestran.
-            ->whereNull('vetado_at')
-            ->whereNull('archivado_at')->whereNull('desactivado_at')
+            ->publicos()
             ->with('tiposNegocio')
             ->withCount(['productos' => fn ($q) => $q->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
         $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
@@ -147,8 +146,7 @@ class CatalogoController extends Controller
     public function mapa(): JsonResponse
     {
         $negocios = Negocio::query()
-            ->whereNull('vetado_at')
-            ->whereNull('archivado_at')->whereNull('desactivado_at')
+            ->publicos()
             ->whereNotNull('lat')
             ->whereNotNull('lng')
             ->with('tiposNegocio')
@@ -181,7 +179,7 @@ class CatalogoController extends Controller
         $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
         $tipos = TipoNegocio::query()
             ->whereHas('negocios', function ($q) use ($seccion) {
-                $q->whereNull('vetado_at')->whereNull('archivado_at')->whereNull('desactivado_at');
+                $q->publicos();
                 if ($seccion) {
                     $q->whereHas($seccion, fn ($items) => $items->where('disponible', true));
                 }
@@ -209,13 +207,13 @@ class CatalogoController extends Controller
                 ->join('productos', 'productos.id', '=', 'categoria_catalogo_producto.producto_id')
                 ->join('negocios', 'negocios.id', '=', 'productos.negocio_id')
                 ->whereNull('productos.deleted_at')->where('productos.disponible', true)->where('productos.precio', '>', 0)
-                ->whereNull('negocios.vetado_at')->whereNull('negocios.archivado_at')->whereNull('negocios.desactivado_at')
+                ->whereNotNull('negocios.aprobado_at')->whereNull('negocios.vetado_at')->whereNull('negocios.archivado_at')->whereNull('negocios.desactivado_at')
                 ->distinct()->pluck('categoria_catalogo_id')->flip();
             $tipos = DB::table('tipos_negocio')
                 ->whereExists(fn ($q) => $q->from('negocio_tipo_negocio')
                     ->join('negocios', 'negocios.id', '=', 'negocio_tipo_negocio.negocio_id')
                     ->whereColumn('negocio_tipo_negocio.tipo_negocio_id', 'tipos_negocio.id')
-                    ->whereNull('negocios.vetado_at')->whereNull('negocios.archivado_at')->whereNull('negocios.desactivado_at'))
+                    ->whereNotNull('negocios.aprobado_at')->whereNull('negocios.vetado_at')->whereNull('negocios.archivado_at')->whereNull('negocios.desactivado_at'))
                 ->pluck('busqueda')->flip();
             $categorias = $categorias->filter(fn (CategoriaCatalogo $c) => $conProductos->has($c->id)
                 || collect(self::clavesTipo($c))->contains(fn ($clave) => $tipos->has($clave)));
@@ -306,7 +304,7 @@ class CatalogoController extends Controller
         $productos = Producto::query()
             ->where('disponible', true)->where('precio', '>', 0)
             ->whereHas('negocio', function ($q) use ($tipoNegocioId, $abierto) {
-                $q->whereNull('vetado_at')->whereNull('archivado_at')->whereNull('desactivado_at');
+                $q->publicos();
                 if ($abierto) {
                     $q->where('activo', true);
                 }
@@ -358,7 +356,7 @@ class CatalogoController extends Controller
      */
     public function estado(int $id): JsonResponse
     {
-        $negocio = Negocio::whereNull('vetado_at')->whereNull('archivado_at')->whereNull('desactivado_at')->find($id);
+        $negocio = Negocio::publicos()->find($id);
 
         if (! $negocio) {
             return response()->json(['message' => 'Negocio no encontrado.'], 404);
@@ -377,7 +375,7 @@ class CatalogoController extends Controller
     /** Detalle de un negocio + sus productos disponibles. */
     public function show(int $id): JsonResponse
     {
-        $negocio = Negocio::with('tiposNegocio')->whereNull('vetado_at')->whereNull('archivado_at')->whereNull('desactivado_at')->find($id);
+        $negocio = Negocio::with('tiposNegocio')->publicos()->find($id);
 
         if (! $negocio) {
             return response()->json(['message' => 'Negocio no encontrado.'], 404);

@@ -193,11 +193,17 @@ class AdminController extends Controller
         $negocios = $query->with('user')->withCount('productos')->orderBy('nombre')
             ->paginate(25)->withQueryString();
 
+        // Revisión: los nuevos esperan al administrador (los más viejos primero)
+        // y los rechazados, a que el dueño corrija y pida otra revisión.
+        $porAprobar = Negocio::whereNull('aprobado_at')->whereNull('archivado_at')
+            ->with(['user', 'tiposNegocio'])->withCount('productos')
+            ->orderByRaw('rechazado_at is not null')->oldest()->get();
+
         $filtrado = filled($request->buscar) || $request->boolean('abiertos');
         $n = $negocios->total();
         $cuentaTexto = $n.' '.($n === 1 ? 'negocio' : 'negocios');
 
         // Los filtros cambian la zona «resultados»: tarjetas, paginación y los puntos del mapa.
-        return Parcial::o($request, 'admin.negocios', compact('negocios', 'ubicaciones', 'filtrado', 'cuentaTexto'), ['resultados' => 'admin._negocios-resultados']);
+        return Parcial::o($request, 'admin.negocios', compact('negocios', 'ubicaciones', 'filtrado', 'cuentaTexto', 'porAprobar'), ['resultados' => 'admin._negocios-resultados']);
     }
 }

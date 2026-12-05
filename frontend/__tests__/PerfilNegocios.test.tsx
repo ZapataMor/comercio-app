@@ -22,6 +22,7 @@ jest.mock('../src/api', () => ({
   desactivarNegocio: jest.fn(async () => ({})),
   eliminarNegocio: jest.fn(async () => {}),
   eliminarCuenta: jest.fn(async () => {}),
+  getBloqueosDomiciliario: jest.fn(async () => []),
 }));
 
 let pantalla: ReactTestRenderer.ReactTestRenderer;

@@ -38,6 +38,7 @@ import HeaderTurno from './HeaderTurno';
 import Icon, { IconName } from './Icon';
 import MenuDesplegable, { Elegir, OpcionMenu } from './MenuDesplegable';
 import { Objetivo } from '../tutorial/Objetivo';
+import { useSoporte } from '../useSoporte';
 import { useTutorial } from '../tutorial/contexto';
 
 type Modulo = {
@@ -115,6 +116,7 @@ const contacto = (u: Usuario) => u.email || u.telefono || '';
  * renglones (se llama al abrir el menú o el panel).
  */
 export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
+  const soporte = useSoporte();
   const styles = useStyles();
   const { c } = useTheme();
   const { auth, cuentas, actualizarUsuario, cambiarCuenta, agregarCuenta, salir, salirDeTodas } = useAuth();
@@ -236,6 +238,15 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
           negocios.length > 0 && <ReembolsosPerfil />,
           // Guías paso a paso (la misma lista de «¿No sabes cómo hacer algo?»).
           <OpcionMenu icono="ayuda" titulo="¿Cómo se usa?" detalle="Guías paso a paso" onPress={() => elegir(abrirAyuda)} />,
+          // Soporte de Vitrina por WhatsApp (sin número configurado no aparece).
+          soporte.disponible && (
+            <OpcionMenu
+              icono="whatsapp"
+              titulo="Soporte"
+              detalle={soporte.horario || 'Escríbenos por WhatsApp'}
+              onPress={() => elegir(() => soporte.abrir())}
+            />
+          ),
           <OpcionMenu
             icono="salir"
             titulo="Cerrar sesión"
