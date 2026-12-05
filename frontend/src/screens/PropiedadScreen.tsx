@@ -48,7 +48,8 @@ export default function PropiedadScreen({ navigation, route }: Props) {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { auth } = useAuth();
-  const token = auth!.token;
+  // Sin cuenta también se ve (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const [propiedad, setPropiedad] = useState<Propiedad | null>(null);
   const [error, setError] = useState<string | null>(null);
 

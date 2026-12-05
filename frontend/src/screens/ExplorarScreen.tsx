@@ -100,6 +100,8 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   const { c } = useTheme();
   const styles = useStyles();
   const { auth } = useAuth();
+  // Sin cuenta también se explora (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const { alDesplazar, espacioAbajo } = useDesplazarCatalogo();
   const [negocios, setNegocios] = useState<NegocioLista[]>([]);
   // Categorías de las pestañas: las globales en Productos, los tipos de negocio en Servicios.
@@ -123,27 +125,26 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   const filas = useMemo(() => filasListado(negocios), [negocios]);
 
   useLectura(() => {
-    if (!auth?.token) return;
     let vigente = true;
     setOpciones([]);
     const peticion: Promise<Opcion[]> =
-      seccion === 'productos' ? getCategoriasCatalogo(auth.token, 'filtro') : getTiposNegocio(auth.token, seccion);
+      seccion === 'productos' ? getCategoriasCatalogo(token, 'filtro') : getTiposNegocio(token, seccion);
     peticion.then(o => { if (vigente) setOpciones(o); }).catch(() => {});
     return () => { vigente = false; };
-  }, [auth, seccion]);
+  }, [token, seccion]);
 
   /** Una página del catálogo con la pestaña elegida. */
   const pedirPagina = useCallback(
     (n: number) =>
       getNegocios(
-        auth!.token,
+        token,
         undefined,
         n,
         seccion === 'servicios' ? filtroId : null,
         seccion,
         { abierto: false, categoriaCatalogoId: seccion === 'productos' ? filtroId : null, porNombre: false },
       ),
-    [auth, seccion, filtroId],
+    [token, seccion, filtroId],
   );
 
   const cargar = useCallback(

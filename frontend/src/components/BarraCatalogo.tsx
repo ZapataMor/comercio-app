@@ -17,6 +17,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { Animated, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../AuthContext';
 import { avisarDesplazamiento, encogida } from '../encogerAlDesplazar';
+import { irAEntrar } from '../RootNavigation';
 import { SeccionCatalogo } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
@@ -67,6 +68,7 @@ export default function BarraCatalogo({
   const { c } = useTheme();
   const styles = useStyles();
   const teclado = useTecladoAbierto();
+  const conCuenta = !!useAuth().auth;
   const indice = Math.max(0, SECCIONES.findIndex(s => s.valor === seccion));
   // Ancho de la barra (medido) y posición de la píldora: va de un ícono al otro.
   const [ancho, setAncho] = useState(0);
@@ -134,11 +136,30 @@ export default function BarraCatalogo({
             </Pressable>
           );
         })}
-        <Objetivo id="perfil.menu" style={styles.pestanaPerfil}>
-          <PestanaPerfil />
-        </Objetivo>
+        {/* Sin cuenta, en lugar de «Mi perfil» va «Entrar». */}
+        {conCuenta ? (
+          <Objetivo id="perfil.menu" style={styles.pestanaPerfil}>
+            <PestanaPerfil />
+          </Objetivo>
+        ) : (
+          <PestanaEntrar />
+        )}
       </Objetivo>
     </Animated.View>
+  );
+}
+
+/** Quien explora sin cuenta: lleva al login y, al entrar, vuelve aquí. */
+function PestanaEntrar() {
+  const { c } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable style={styles.pestana} accessibilityRole="button" accessibilityLabel="Entrar o crear cuenta" onPress={irAEntrar}>
+      <View style={styles.marca}>
+        <Icon name="usuario" size={24} color={c.textStrong} strokeWidth={1.9} />
+        <NombrePestana texto="Entrar" activa={false} />
+      </View>
+    </Pressable>
   );
 }
 

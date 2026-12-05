@@ -11,10 +11,10 @@ import { useEnVivo } from './usePolling';
  */
 export function useTarifaDomicilio(): number | null {
   const { auth } = useAuth();
-  const token = auth?.token;
+  // Sin cuenta también se consulta (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const [tarifa, setTarifa] = useState<number | null>(null);
   const cargar = useCallback(() => {
-    if (!token) return;
     getTarifaDomicilio(token)
       .then(setTarifa)
       .catch(() => setTarifa(null));

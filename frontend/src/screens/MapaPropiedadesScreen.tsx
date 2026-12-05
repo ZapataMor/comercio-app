@@ -44,7 +44,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { auth } = useAuth();
-  const token = auth!.token;
+  // Sin cuenta también se ve (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const mapa = useRef<MapaRef>(null);
   const [propiedades, setPropiedades] = useState<PropiedadResumen[]>([]);
   const [cargando, setCargando] = useState(true);

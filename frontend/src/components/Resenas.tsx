@@ -28,6 +28,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
+import { useExigirCuenta } from '../useExigirCuenta';
 import { PressableScale } from './anim';
 import Icon from './Icon';
 import { useBloqueConTeclado } from './EspacioTeclado';
@@ -168,6 +169,7 @@ function ReportarResena({ resenaId, yaReportada }: { resenaId: number; yaReporta
   const styles = useStyles();
   const { auth } = useAuth();
   const toast = useToast();
+  const exigirCuenta = useExigirCuenta();
   const [abierto, setAbierto] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [reportada, setReportada] = useState(yaReportada);
@@ -193,7 +195,7 @@ function ReportarResena({ resenaId, yaReportada }: { resenaId: number; yaReporta
       <PressableScale
         style={styles.accion}
         hitSlop={8}
-        onPress={() => setAbierto(true)}
+        onPress={() => exigirCuenta('Para reportar una reseña entra con tu celular o crea tu cuenta.') && setAbierto(true)}
         accessibilityRole="button"
         accessibilityLabel="Reportar esta reseña">
         <Text style={styles.accionTxt}>Reportar</Text>
@@ -305,7 +307,8 @@ export function ResenasDeProducto({
   const { c } = useTheme();
   const styles = useStyles();
   const { auth } = useAuth();
-  const token = auth!.token;
+  // Sin cuenta también se leen (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const [datos, setDatos] = useState<PaginaResenas | null>(null);
   const [fallo, setFallo] = useState(false);
 

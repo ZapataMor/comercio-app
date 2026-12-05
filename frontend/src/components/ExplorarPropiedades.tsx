@@ -20,6 +20,7 @@ import {
 } from 'react-native';
 import { getPropiedades, imagenUrl, PropiedadResumen, TipoPropiedad } from '../api';
 import { useAuth } from '../AuthContext';
+import { useExigirCuenta } from '../useExigirCuenta';
 import { RootStackParamList } from '../navTypes';
 import { datosClave, haceCuantoPublicada, periodoPrecio, pesos, TIPOS_PROPIEDAD, tipoPropiedad } from '../propiedades';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -39,7 +40,9 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   const styles = useStyles();
   const { alDesplazar, espacioAbajo } = useDesplazarCatalogo();
   const { auth } = useAuth();
-  const token = auth!.token;
+  // Sin cuenta también se ve (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
+  const exigirCuenta = useExigirCuenta();
   const [propiedades, setPropiedades] = useState<PropiedadResumen[]>([]);
   const [tipo, setTipo] = useState<TipoPropiedad | null>(null);
   const [busqueda, setBusqueda] = useState('');
@@ -180,7 +183,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
             ))}
           </ScrollView>
 
-          <PressableScale style={styles.publicar} scaleTo={0.98} onPress={() => navigation.navigate('MisPropiedades')}>
+          <PressableScale style={styles.publicar} scaleTo={0.98} onPress={() => exigirCuenta('Para publicar una propiedad entra con tu celular o crea tu cuenta.') && navigation.navigate('MisPropiedades')}>
             <View style={styles.publicarIcono}>
               <Icon name="casa" size={20} color={c.accent} strokeWidth={2} />
             </View>

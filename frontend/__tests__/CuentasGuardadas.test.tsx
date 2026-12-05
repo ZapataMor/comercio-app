@@ -48,7 +48,7 @@ async function montar(conLogin = false) {
     app = ReactTestRenderer.create(
       <AuthProvider>
         <Sonda />
-        {conLogin ? <LoginScreen {...({ navigation: { navigate: jest.fn(), isFocused: () => true } } as any)} /> : null}
+        {conLogin ? <LoginScreen {...({ navigation: { navigate: jest.fn(), isFocused: () => true, canGoBack: () => false, replace: jest.fn() } } as any)} /> : null}
       </AuthProvider>,
     );
   });

@@ -23,8 +23,8 @@ function clienteAutenticado(): User
     return $user;
 }
 
-test('la busqueda de productos exige autenticacion', function () {
-    $this->getJson('/api/productos?buscar=arroz')->assertStatus(401);
+test('la busqueda de productos se puede usar sin cuenta', function () {
+    $this->getJson('/api/productos?buscar=arroz')->assertOk()->assertJsonPath('productos', []);
 });
 
 test('sin texto la busqueda de productos devuelve lista vacia', function () {

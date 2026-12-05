@@ -24,6 +24,7 @@ import OfertaPedido from './src/components/OfertaPedido';
 import { AppDesenfocable } from './src/components/Desenfoque';
 import EspacioTeclado from './src/components/EspacioTeclado';
 import { FlyToCartProvider } from './src/components/FlyToCart';
+import BotonEntrar from './src/components/BotonEntrar';
 import HeaderPerfil from './src/components/HeaderPerfil';
 import HeaderVitrina from './src/components/HeaderVitrina';
 import { CapaMenus } from './src/components/MenuDesplegable';
@@ -31,7 +32,7 @@ import { VitrinaHeaderLogo } from './src/components/Logo';
 import SplashVitrina from './src/components/SplashVitrina';
 import { NegocioProvider, useNegocio } from './src/NegocioContext';
 import { configurarMensajesForeground } from './src/pushNotifications';
-import { navigationRef, procesarNotificacionPendiente, rutaInicio } from './src/RootNavigation';
+import { abrirDestinoTrasEntrar, navigationRef, procesarNotificacionPendiente, rutaInicio } from './src/RootNavigation';
 import { ToastProvider } from './src/Toast';
 import BotonAyuda from './src/tutorial/BotonAyuda';
 import { RaizTutorial } from './src/tutorial/Objetivo';
@@ -117,7 +118,7 @@ function Navegacion({ listo }: { listo: boolean }) {
   const { c, modo, login } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { auth, cargando, porCompletar } = useAuth();
+  const { auth, cargando, porCompletar, agregando, recordadas } = useAuth();
   const roles = auth?.user.roles ?? [];
   // Ruta actual: la barra flotante del cliente decide con ella qué mostrar.
   const [ruta, setRuta] = React.useState<ReturnType<typeof navigationRef.getCurrentRoute>>();
@@ -133,8 +134,15 @@ function Navegacion({ listo }: { listo: boolean }) {
 
   // Con la sesión abierta, antes de la app: la cuenta recién registrada ve
   // una vez «Completa tu cuenta» (correo o celular, opcionales).
-  const fase = !auth ? 'acceso' : porCompletar === auth.user.id ? 'completar' : 'app';
-  const inicial = fase === 'acceso' ? 'Login' : fase === 'completar' ? 'CompletarCuenta' : rutaInicio(auth!.user);
+  // Sin sesión se explora el catálogo (Apple y la gente lo esperan): la cuenta
+  // se pide al pedir, agendar, reportar o publicar (ver useExigirCuenta).
+  // Arranca en el login solo al agregar otra cuenta o si en este teléfono ya
+  // hubo una (sale en «Continuar como»).
+  const fase = !auth ? 'invitado' : porCompletar === auth.user.id ? 'completar' : 'app';
+  const inicial =
+    fase === 'invitado'
+      ? agregando || recordadas.length > 0 ? 'Login' : 'Explorar'
+      : fase === 'completar' ? 'CompletarCuenta' : rutaInicio(auth!.user);
   // Pantallas que llegan hasta el borde de abajo y dejan ellas mismas el
   // espacio de la barra de navegación del sistema (mapas, login, la barra fija
   // de la propiedad). Las demás terminan encima de esa barra.
@@ -160,6 +168,8 @@ function Navegacion({ listo }: { listo: boolean }) {
           onReady={() => {
             actualizarRuta();
             procesarNotificacionPendiente(auth?.user);
+            // Entró desde el catálogo sin cuenta: vuelve a lo que estaba viendo.
+            if (fase === 'app') abrirDestinoTrasEntrar(auth?.user);
           }}
           onStateChange={actualizarRuta}>
       <Stack.Navigator
@@ -176,12 +186,32 @@ function Navegacion({ listo }: { listo: boolean }) {
           // de las listas, porque Android 15+ dibuja la app debajo de ella.
           contentStyle: { backgroundColor: c.bg, paddingBottom: insets.bottom },
           // "Mi perfil" (la persona, no el negocio) visible en todos los roles.
-          headerRight: fase === 'app' ? () => <HeaderPerfil /> : undefined,
+          headerRight: fase === 'app' ? () => <HeaderPerfil /> : fase === 'invitado' ? () => <BotonEntrar /> : undefined,
         }}>
         {fase === 'completar' ? (
           <Stack.Screen name="CompletarCuenta" component={CompletarCuentaScreen} options={accesoOpciones} />
         ) : !auth ? (
           <>
+            {/* Catálogo a la vista sin cuenta: lo mismo que mira el cliente,
+                sin carrito ni pedidos. Arriba, «Entrar» (en Explorar va en la
+                barra de abajo, en lugar de «Mi perfil»). */}
+            <Stack.Screen
+              name="Explorar"
+              component={ExplorarScreen}
+              // Sin fundido: desde el login llega con replace y el fundido de
+              // react-native-screens deja un velo claro encima.
+              options={{ title: 'Vitrina', headerTitle: tituloVitrina, headerRight: () => null, freezeOnBlur: true, animation: 'none', ...bordeABorde }}
+            />
+            <Stack.Screen name="Buscar" component={BuscarScreen} options={{ title: 'Buscar', headerShown: false, animation: 'none' }} />
+            <Stack.Screen
+              name="Negocio"
+              component={NegocioScreen}
+              options={({ route }) => ({ title: route.params.nombre, headerTitle: tituloVitrina })}
+            />
+            <Stack.Screen name="Resenas" component={ResenasScreen} options={{ title: 'Reseñas' }} />
+            <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
+            <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
+            <Stack.Screen name="Propiedad" component={PropiedadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
             {/* Las tres pantallas de acceso comparten fondo y tarjeta
                 (EscenaAcceso): sin animación de pantalla el fondo no se mueve
                 y solo cambia lo de la tarjeta. */}

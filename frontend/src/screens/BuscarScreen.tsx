@@ -106,6 +106,8 @@ export default function BuscarScreen({ navigation, route }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { auth } = useAuth();
+  // Sin cuenta también se busca (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const seccion = route.params?.seccion ?? 'productos';
 
   const [busqueda, setBusqueda] = useState('');
@@ -148,13 +150,12 @@ export default function BuscarScreen({ navigation, route }: Props) {
   );
 
   useLectura(() => {
-    if (!auth?.token) return;
     let vigente = true;
     const peticion: Promise<Opcion[]> =
-      seccion === 'productos' ? getCategoriasCatalogo(auth.token, 'filtro') : getTiposNegocio(auth.token, seccion);
+      seccion === 'productos' ? getCategoriasCatalogo(token, 'filtro') : getTiposNegocio(token, seccion);
     peticion.then(o => { if (vigente) setOpciones(o); }).catch(() => {});
     return () => { vigente = false; };
-  }, [auth, seccion]);
+  }, [token, seccion]);
 
   // El teclado sale cuando la pantalla ya está puesta: abrirlo mientras se
   // monta cambia el alto de toda la app a la vez y se trababa.
@@ -206,14 +207,14 @@ export default function BuscarScreen({ navigation, route }: Props) {
       const tipoId = seccion === 'servicios' ? filtroId : null;
       return Promise.all([
         plan.negocios
-          ? getNegocios(auth!.token, texto || undefined, 1, tipoId, seccion, filtros).then(p => p.negocios)
+          ? getNegocios(token, texto || undefined, 1, tipoId, seccion, filtros).then(p => p.negocios)
           : Promise.resolve([] as NegocioLista[]),
         plan.productos
-          ? buscarProductos(auth!.token, texto, null, plan.todosProductos, filtros)
+          ? buscarProductos(token, texto, null, plan.todosProductos, filtros)
           : Promise.resolve([] as ProductoConNegocio[]),
       ]).then(([halladosNegocios, hallados]) => ({ plan, negocios: halladosNegocios, hallados }));
     },
-    [auth, seccion, modo, filtroId, soloAbiertos],
+    [token, seccion, modo, filtroId, soloAbiertos],
   );
 
   const cargar = useCallback(

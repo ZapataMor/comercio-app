@@ -601,12 +601,16 @@ export async function getCentroBarrio(nombre: string): Promise<Coordenadas | nul
   }
 }
 
-/** GET autenticado con el token Sanctum. Lanza ApiError con el código HTTP. */
+/**
+ * GET con el token Sanctum. Lanza ApiError con el código HTTP. Con token vacío
+ * va sin sesión: así lee el catálogo quien explora sin cuenta (el servidor deja
+ * ver negocios, productos, reseñas y propiedades sin entrar).
+ */
 async function authGet(path: string, token: string): Promise<any> {
   let res: Response;
   try {
     res = await solicitar(`${API_URL}${path}`, {
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      headers: token ? { Accept: 'application/json', Authorization: `Bearer ${token}` } : { Accept: 'application/json' },
     });
   } catch (error) {
     if (error instanceof ErrorRed) throw error;
@@ -614,7 +618,7 @@ async function authGet(path: string, token: string): Promise<any> {
   }
   const data = await res.json().catch(() => ({} as any));
   if (!res.ok) {
-    if (res.status === 401) onTokenRechazado?.(token);
+    if (res.status === 401 && token) onTokenRechazado?.(token);
     const errors = validationErrors(data);
     throw new ApiError(firstValidationMessage(errors) ?? data?.message ?? 'Error en la petición.', res.status, errors);
   }

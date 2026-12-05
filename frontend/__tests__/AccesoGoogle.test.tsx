@@ -47,13 +47,13 @@ function Sonda() {
 }
 
 let app: ReactTestRenderer.ReactTestRenderer | undefined;
-let navigation: { navigate: jest.Mock; goBack: jest.Mock; isFocused: () => boolean };
+let navigation: { navigate: jest.Mock; goBack: jest.Mock; isFocused: () => boolean; canGoBack: () => boolean; replace: jest.Mock };
 
 beforeEach(async () => {
   jest.clearAllMocks();
   await AsyncStorage.clear();
   disponibleMock.mockReturnValue(true);
-  navigation = { navigate: jest.fn(), goBack: jest.fn(), isFocused: () => true };
+  navigation = { navigate: jest.fn(), goBack: jest.fn(), isFocused: () => true, canGoBack: () => false, replace: jest.fn() };
 });
 afterEach(async () => {
   if (app) await act(async () => app!.unmount());

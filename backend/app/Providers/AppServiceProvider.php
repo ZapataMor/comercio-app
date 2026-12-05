@@ -105,6 +105,17 @@ class AppServiceProvider extends ServiceProvider
         // Lecturas públicas sin sesión (lista de barrios).
         RateLimiter::for('publico', fn (Request $r) => Limit::perMinute(60)->by('publico|'.$r->ip()));
 
+        // Catálogo a la vista sin cuenta: con sesión cuenta por persona; sin
+        // ella, por IP, con margen porque los operadores móviles ponen a
+        // muchos clientes detrás de la misma IP.
+        RateLimiter::for('catalogo', function (Request $r) use ($respuesta) {
+            $user = $r->user('sanctum');
+
+            return $user
+                ? Limit::perMinute(120)->by('catalogo|u'.$user->id)->response($respuesta)
+                : Limit::perMinute(300)->by('catalogo|ip|'.$r->ip())->response($respuesta);
+        });
+
         // GPS del domiciliario: moviéndose, la app lo manda cada ~2 s (30 por
         // minuto) para que el cliente lo vea avanzar seguido; esto deja margen
         // y frena un celular que se quede enviando en bucle.

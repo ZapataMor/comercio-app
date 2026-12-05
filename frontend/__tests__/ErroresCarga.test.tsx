@@ -10,7 +10,7 @@ import { reintentarRed } from '../src/red';
 
 const mockAuth = { token: 'token', user: { id: 7 } };
 jest.mock('../src/AuthContext', () => ({ useAuth: () => ({ auth: mockAuth }) }));
-jest.mock('@react-navigation/native', () => ({ useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]) }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useFocusEffect: (effect: () => void) => require('react').useEffect(effect, [effect]) }));
 jest.mock('../src/usePolling', () => ({ usePolling: jest.fn() }));
 jest.mock('../src/api', () => ({ ...jest.requireActual('../src/api'), getMisPedidos: jest.fn(), getPedido: jest.fn() }));
 let root: ReactTestRenderer.ReactTestRenderer;

@@ -21,7 +21,8 @@ export default function ResenasScreen({ route }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const { auth } = useAuth();
-  const token = auth!.token;
+  // Sin cuenta también se ve (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const { negocioId, productoId, titulo } = route.params;
   const [resumen, setResumen] = useState<ResumenResenas | null>(null);
   const [resenas, setResenas] = useState<ResenaPublica[]>([]);

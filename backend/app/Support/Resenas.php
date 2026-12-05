@@ -75,7 +75,7 @@ class Resenas
      * @param  bool  $reportada  quien mira ya la reportó
      * @param  bool  $esPropietario  quien mira es dueño de la tienda reseñada
      */
-    public static function publica(Resena $resena, User $yo, bool $reportada, bool $esPropietario): array
+    public static function publica(Resena $resena, ?User $yo, bool $reportada, bool $esPropietario): array
     {
         return [
             'id' => $resena->id,
@@ -84,7 +84,7 @@ class Resenas
             'comentario' => $resena->comentario,
             'fecha' => $resena->created_at->format('d/m/Y'),
             'respuesta' => self::respuesta($resena),
-            'propia' => $resena->user_id === $yo->id,
+            'propia' => $yo !== null && $resena->user_id === $yo->id,
             'reportada' => $reportada,
             'puede_responder' => $esPropietario && $resena->respuesta === null,
         ];

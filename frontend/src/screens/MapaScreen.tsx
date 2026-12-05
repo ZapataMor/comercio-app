@@ -60,10 +60,12 @@ export default function MapaScreen({ navigation, route }: Props) {
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { auth } = useAuth();
-  const token = auth!.token;
+  // Sin cuenta también se ve el mapa de negocios (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const admin = !!route.params?.admin;
-  // Solo el cliente tiene la pantalla de la tienda (catálogo y carrito).
-  const puedeVerTienda = auth!.user.roles.includes('usuario');
+  // Solo el cliente tiene la pantalla de la tienda (catálogo y carrito); quien
+  // explora sin cuenta también la abre.
+  const puedeVerTienda = !auth || auth.user.roles.includes('usuario');
 
   const mapa = useRef<MapaRef>(null);
   const [negocios, setNegocios] = useState<NegocioMapa[]>([]);
@@ -81,7 +83,7 @@ export default function MapaScreen({ navigation, route }: Props) {
 
   // El cliente ve su casa (la dirección principal con punto)...
   useLectura(() => {
-    if (!esCliente) return;
+    if (!esCliente || !token) return;
     getClienteDirecciones(token)
       .then(lista => {
         const conPunto = lista.filter(d => d.lat != null && d.lng != null);

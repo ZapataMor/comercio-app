@@ -52,8 +52,32 @@ test('el estado no muestra negocios vetados ni archivados', function (string $co
     $this->getJson("/api/negocios/{$negocio->id}/estado")->assertNotFound();
 })->with(['vetado_at', 'archivado_at']);
 
-test('el listado de negocios exige autenticacion', function () {
-    $this->getJson('/api/negocios')->assertStatus(401);
+test('sin cuenta se explora el catálogo pero no se pide', function () {
+    $negocio = User::factory()->create()->negocio()->create(['nombre' => 'La Espiga', 'activo' => true]);
+    $producto = $negocio->productos()->create(['nombre' => 'Pan', 'precio' => 2000]);
+
+    $this->getJson('/api/negocios')->assertOk()->assertJsonPath('negocios.0.nombre', 'La Espiga');
+    $this->getJson('/api/negocios/mapa')->assertOk();
+    $this->getJson('/api/tipos-negocio')->assertOk();
+    $this->getJson('/api/categorias-catalogo')->assertOk();
+    $this->getJson("/api/negocios/{$negocio->id}")->assertOk()->assertJsonPath('productos.0.nombre', 'Pan');
+    $this->getJson("/api/negocios/{$negocio->id}/estado")->assertOk()->assertJsonPath('activo', true);
+    $this->getJson("/api/negocios/{$negocio->id}/resenas")->assertOk()->assertJsonPath('resumen.total', 0);
+    $this->getJson('/api/ajustes')->assertOk()->assertJsonStructure(['tarifa_domicilio']);
+
+    // Pedir, guardar el carrito, contar la visita o ver lo propio sigue pidiendo cuenta.
+    $this->postJson('/api/pedidos', ['negocio_id' => $negocio->id, 'items' => [['producto_id' => $producto->id, 'cantidad' => 1]]])
+        ->assertUnauthorized();
+    $this->postJson("/api/negocios/{$negocio->id}/visita")->assertUnauthorized();
+    $this->getJson("/api/negocios/{$negocio->id}/recetas-preferidas")->assertUnauthorized();
+    $this->getJson('/api/negocios/mios')->assertUnauthorized();
+});
+
+test('sin cuenta el catálogo tiene su propio límite por IP', function () {
+    for ($i = 0; $i < 300; $i++) {
+        $this->getJson('/api/tipos-negocio')->assertOk();
+    }
+    $this->getJson('/api/tipos-negocio')->assertStatus(429);
 });
 
 test('el listado incluye todos los negocios, abiertos y cerrados', function () {

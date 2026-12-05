@@ -89,7 +89,8 @@ class PropiedadController extends Controller
     public function show(Request $request, int $id): JsonResponse
     {
         $propiedad = Propiedad::findOrFail($id);
-        $mia = $propiedad->user_id === $request->user()->id;
+        // Sin cuenta también se ve (catálogo a la vista): el token es opcional.
+        $mia = $propiedad->user_id === $request->user('sanctum')?->id;
         abort_unless($mia || Propiedad::query()->publicadas()->whereKey($id)->exists(), 404, 'Esta propiedad ya no está publicada.');
 
         return response()->json(['propiedad' => $this->detalle($propiedad, $mia)]);

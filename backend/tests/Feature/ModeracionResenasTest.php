@@ -55,6 +55,18 @@ function moderarPublicas(Negocio $negocio, ?int $productoId = null)
     return test()->getJson("/api/negocios/{$negocio->id}/resenas".($productoId ? "?producto_id={$productoId}" : ''))->assertOk();
 }
 
+test('sin cuenta se leen las reseñas; con sesión se marca la propia', function () {
+    $lista = moderarPublicas($this->negocio)->json('resenas');
+    expect($lista)->toHaveCount(2)
+        ->and(collect($lista)->pluck('propia')->unique()->all())->toBe([false])
+        ->and(collect($lista)->pluck('puede_responder')->unique()->all())->toBe([false]);
+
+    // Con el token en la cabecera (la ruta no exige sesión, pero la lee).
+    $token = $this->ana->createToken('app')->plainTextToken;
+    $lista = $this->withToken($token)->getJson("/api/negocios/{$this->negocio->id}/resenas")->assertOk()->json('resenas');
+    expect(collect($lista)->firstWhere('id', $this->mala->id)['propia'])->toBeTrue();
+});
+
 // --- Ocultar y restaurar ---
 
 test('una reseña oculta no sale en la lista pública ni cuenta en el promedio', function () {

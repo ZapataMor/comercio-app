@@ -10,7 +10,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import App from '../App';
 import { Usuario } from '../src/api';
 import { useAuth } from '../src/AuthContext';
-import { navigationRef } from '../src/RootNavigation';
+import { irAEntrar, navigationRef } from '../src/RootNavigation';
 
 let mockSesion: ReturnType<typeof useAuth>;
 
@@ -23,6 +23,7 @@ jest.mock('../src/screens/LoginScreen', () => mockPantalla);
 jest.mock('../src/screens/ExplorarScreen', () => mockPantalla);
 jest.mock('../src/screens/HomeScreen', () => mockPantalla);
 jest.mock('../src/screens/EntregasScreen', () => mockPantalla);
+jest.mock('../src/screens/NegocioScreen', () => mockPantalla);
 
 // Sin dispositivo no llegan las medidas de la pantalla y la app no se pintaría.
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -84,7 +85,8 @@ test.each([
   ['el domiciliario que también es comerciante', ambos, 'Entregas'],
 ])('%s, al iniciar sesión', async (_quien, user, esperada) => {
   await abrirApp();
-  expect(rutaActual()).toBe('Login');
+  // Sin cuenta se abre el catálogo; la cuenta se pide al comprar.
+  expect(rutaActual()).toBe('Explorar');
 
   await entrar(user);
   expect(rutaActual()).toBe(esperada);
@@ -108,10 +110,33 @@ test('quien entra después de otro no hereda la pantalla de la cuenta anterior',
   expect(rutaActual()).toBe('Home');
 
   await salir();
-  expect(rutaActual()).toBe('Login');
+  expect(rutaActual()).toBe('Explorar');
 
   await entrar(cliente);
   expect(rutaActual()).toBe('Explorar');
+});
+
+test('sin cuenta mira una tienda, entra y vuelve a esa tienda', async () => {
+  await abrirApp();
+  await yEsperar(() => navigationRef.navigate('Negocio', { id: 7, nombre: 'La Espiga' }));
+  await yEsperar(() => irAEntrar());
+  expect(rutaActual()).toBe('Login');
+
+  await entrar(cliente);
+  expect(rutaActual()).toBe('Negocio');
+  expect(navigationRef.getCurrentRoute()?.params).toEqual({ id: 7, nombre: 'La Espiga' });
+  // Debajo queda Explorar: «atrás» no sale de la app.
+  expect(navigationRef.canGoBack()).toBe(true);
+});
+
+test('el comerciante que entra desde una tienda también vuelve a ella', async () => {
+  await abrirApp();
+  await yEsperar(() => navigationRef.navigate('Negocio', { id: 7, nombre: 'La Espiga' }));
+  await yEsperar(() => irAEntrar());
+
+  // El comerciante también es cliente (rol usuario): tiene la pantalla Negocio.
+  await entrar(comerciante);
+  expect(rutaActual()).toBe('Negocio');
 });
 
 test('al cambiar de cuenta sin cerrar sesión, cada una arranca en su pantalla', async () => {

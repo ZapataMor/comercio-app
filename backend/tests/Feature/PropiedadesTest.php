@@ -161,8 +161,15 @@ it('al eliminar la cuenta sus propiedades dejan de publicarse', function () {
     expect(Propiedad::count())->toBe(0);
 });
 
-it('exige iniciar sesión', function () {
-    $this->getJson('/api/propiedades')->assertUnauthorized();
+it('sin cuenta se ven las publicadas, pero publicar exige iniciar sesión', function () {
+    $propiedad = publicarPropiedad(User::factory()->create());
+
+    $this->getJson('/api/propiedades')->assertOk()->assertJsonPath('propiedades.0.id', $propiedad->id);
+    $this->getJson('/api/propiedades/mapa')->assertOk();
+    $this->getJson('/api/propiedades/opciones')->assertOk();
+    $this->getJson("/api/propiedades/{$propiedad->id}")->assertOk()->assertJsonPath('propiedad.es_mia', false);
+
+    $this->getJson('/api/propiedades/mias')->assertUnauthorized();
     $this->postJson('/api/propiedades', [])->assertUnauthorized();
 });
 

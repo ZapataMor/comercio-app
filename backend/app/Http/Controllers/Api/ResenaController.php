@@ -39,9 +39,10 @@ class ResenaController extends Controller
         $total = (int) $conteo->sum();
         $pagina = (clone $resenas)->with('user')->latest()->latest('id')->paginate(20);
 
-        $yo = $request->user();
-        $esPropietario = $negocio->administra($yo);
-        $reportadas = ResenaReporte::where('user_id', $yo->id)
+        // Ruta sin cuenta: si llega un token, se marca lo mío y lo que reporté.
+        $yo = $request->user('sanctum');
+        $esPropietario = $yo !== null && $negocio->administra($yo);
+        $reportadas = ResenaReporte::where('user_id', $yo?->id)
             ->whereIn('resena_id', collect($pagina->items())->pluck('id'))
             ->pluck('resena_id')
             ->flip();

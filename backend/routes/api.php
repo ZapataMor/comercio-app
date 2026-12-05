@@ -75,6 +75,39 @@ Route::get('/barrios', [BarrioController::class, 'index'])->middleware('throttle
 // Más o menos dónde queda un barrio (para abrir ahí el mapa de la dirección).
 Route::get('/barrios/centro', [BarrioController::class, 'centro'])->middleware('throttle:publico');
 
+// --- Catálogo a la vista sin cuenta ---
+// Quien abre la app sin entrar puede explorar negocios, productos, reseñas y
+// propiedades; la cuenta se pide al pedir, agendar o publicar. Si llega un
+// token válido, los controladores lo leen con $request->user('sanctum').
+Route::middleware('throttle:catalogo')->group(function () {
+    Route::get('/tipos-negocio', [CatalogoController::class, 'tiposNegocio']);
+    // Tipos globales de producto (Comida, Medicamento...) con la config del
+    // formulario de creación (atributos y sugerencias).
+    Route::get('/tipos-producto', [CatalogoController::class, 'tiposProducto']);
+    // Categorías globales (Comida, Bebidas...): filtros de la búsqueda y
+    // opciones del formulario de producto. Las crea el administrador.
+    Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
+    Route::get('/negocios', [CatalogoController::class, 'index']);
+    // Negocios con su pin, para el mapa (sin paginar).
+    Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
+    // Búsqueda de productos (por relevancia) con el negocio que los vende.
+    Route::get('/productos', [CatalogoController::class, 'buscarProductos']);
+    // Catálogo público de UN negocio.
+    Route::get('/negocios/{id}', [CatalogoController::class, 'show'])->whereNumber('id');
+    // Solo si está abierto: lo que la app refresca cada pocos segundos.
+    Route::get('/negocios/{id}/estado', [CatalogoController::class, 'estado'])->whereNumber('id');
+    // Reseñas de la tienda o, con ?producto_id=, de uno de sus productos.
+    Route::get('/negocios/{id}/resenas', [ResenaController::class, 'index'])->whereNumber('id');
+    // Propiedades publicadas: casas en venta o alquiler y patios para eventos.
+    Route::get('/propiedades', [PropiedadController::class, 'index']);
+    Route::get('/propiedades/mapa', [PropiedadController::class, 'mapa']);
+    Route::get('/propiedades/opciones', [PropiedadController::class, 'opciones']);
+    // whereNumber: «/propiedades/mias» (con sesión) no se toma como un id.
+    Route::get('/propiedades/{id}', [PropiedadController::class, 'show'])->whereNumber('id');
+    // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
+    Route::get('/ajustes', [AjusteController::class, 'publicos']);
+});
+
 // Rutas que requieren un token Sanctum válido.
 Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -119,30 +152,14 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/device-tokens', [DeviceTokenController::class, 'store']);
     Route::delete('/device-tokens', [DeviceTokenController::class, 'destroy']);
 
-    // --- Catálogo público (cliente): explorar negocios y ver productos ---
-    Route::get('/tipos-negocio', [CatalogoController::class, 'tiposNegocio']);
-    // Tipos globales de producto (Comida, Medicamento...) con la config del
-    // formulario de creación (atributos y sugerencias).
-    Route::get('/tipos-producto', [CatalogoController::class, 'tiposProducto']);
-    // Categorías globales (Comida, Bebidas...): filtros de la búsqueda y
-    // opciones del formulario de producto. Las crea el administrador.
-    Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
-    Route::get('/negocios', [CatalogoController::class, 'index']);
-    // Negocios con su pin, para el mapa (sin paginar).
-    Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
+    // --- Catálogo (las lecturas van arriba, sin cuenta) ---
     // «Cómo llegar» dentro de la app: ruta por calles con sus indicaciones.
     Route::post('/ruta', RutaController::class)->middleware('throttle:rutas');
-    // Búsqueda de productos (por relevancia) con el negocio que los vende.
-    Route::get('/productos', [CatalogoController::class, 'buscarProductos']);
 
     // --- Propiedades: casas en venta o alquiler y patios para eventos ---
     // Cualquier persona publica las suyas; el cliente las ve en «Propiedades».
-    Route::get('/propiedades', [PropiedadController::class, 'index']);
-    Route::get('/propiedades/mapa', [PropiedadController::class, 'mapa']);
-    Route::get('/propiedades/opciones', [PropiedadController::class, 'opciones']);
     Route::get('/propiedades/mias', [PropiedadController::class, 'mias']);
     Route::post('/propiedades', [PropiedadController::class, 'store']);
-    Route::get('/propiedades/{id}', [PropiedadController::class, 'show']);
     Route::put('/propiedades/{id}', [PropiedadController::class, 'update']);
     Route::put('/propiedades/{id}/disponibilidad', [PropiedadController::class, 'disponibilidad']);
     // Las fotos se suben de a una (varias juntas pasan del límite de la petición).
@@ -164,16 +181,10 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/negocios/mios/{negocio}', [NegocioController::class, 'show'])->whereNumber('negocio');
     Route::post('/negocios', [NegocioController::class, 'store']);
 
-    // Catálogo público de UN negocio (cliente).
-    Route::get('/negocios/{id}', [CatalogoController::class, 'show'])->whereNumber('id');
-    // Solo si está abierto: lo que la app refresca cada pocos segundos.
-    Route::get('/negocios/{id}/estado', [CatalogoController::class, 'estado'])->whereNumber('id');
     // El cliente entró a ver la tienda: cuenta para las visitas del negocio.
     Route::post('/negocios/{id}/visita', [VisitaNegocioController::class, 'registrar'])->whereNumber('id');
     // Lo que el cliente ya pidió varias veces con los mismos ajustes en esta tienda.
     Route::get('/negocios/{id}/recetas-preferidas', [RecetaPreferidaController::class, 'index'])->whereNumber('id');
-    // Reseñas de la tienda o, con ?producto_id=, de uno de sus productos.
-    Route::get('/negocios/{id}/resenas', [ResenaController::class, 'index'])->whereNumber('id');
 
     Route::prefix('negocios/{negocio}')->whereNumber('negocio')->group(function () {
         Route::get('/disponibilidad', [CitaController::class, 'disponibilidad']);
@@ -294,8 +305,6 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/pedidos/{id}/comprobante', [ApiPedidoController::class, 'comprobante'])->whereNumber('id');
     Route::put('/pedidos/{id}/ajuste', [PedidoIncidenciaController::class, 'ajustar']);
     Route::post('/pedidos/{id}/reporte', [PedidoReporteController::class, 'store']);
-    // Tarifa de domicilio vigente (para mostrar el total en el checkout).
-    Route::get('/ajustes', [AjusteController::class, 'publicos']);
     // Al terminar: ¿el negocio y el domiciliario cumplieron? (reputación).
     Route::post('/pedidos/{id}/calificacion', [ApiPedidoController::class, 'calificar']);
     // Estrellas y comentario públicos de la tienda y de lo que compró.

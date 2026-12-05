@@ -40,6 +40,7 @@ import { useToast } from '../Toast';
 import { messageFromError } from '../formErrors';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useAgregarAlCarrito } from '../useAgregarAlCarrito';
+import { useExigirCuenta } from '../useExigirCuenta';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
@@ -136,9 +137,11 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const { auth } = useAuth();
   const { volar } = useFlyToCart();
   const toast = useToast();
-  const token = auth!.token;
+  // Sin cuenta también se mira la tienda (vacío = petición sin sesión).
+  const token = auth?.token ?? '';
   const { id, nombre, productoId, seccion = 'productos' } = route.params;
   const agregar = useAgregarAlCarrito(id, nombre);
+  const exigirCuenta = useExigirCuenta();
   const domicilio = useTarifaDomicilio();
   const [negocio, setNegocio] = useState<Negocio | null>(null);
   const [productos, setProductos] = useState<Producto[]>([]);
@@ -175,7 +178,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
 
   // Es una recomendación: si no carga, el catálogo sigue igual.
   const cargarRecetas = useCallback(() => {
-    if (seccion === 'servicios') { setRecetas([]); return; }
+    if (seccion === 'servicios' || !token) { setRecetas([]); return; }
     getRecetasPreferidas(token, id)
       .then(setRecetas)
       .catch(() => {});
@@ -183,7 +186,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
 
   // Entrar a la tienda cuenta como una visita (la ve su administrador en
   // «Mi tienda»). Una sola vez por entrada: refrescar el catálogo no suma.
+  // Sin cuenta no se cuenta: las visitas son de personas distintas.
   useEffect(() => {
+    if (!token) return;
     registrarVisita(token, id).catch(() => {});
   }, [token, id]);
 
@@ -468,6 +473,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
             <Text style={styles.descripcion}>{servicioSeleccionado.descripcion}</Text>
             {servicioSeleccionado.permite_citas !== false && <PressableScale style={styles.solicitarCita} onPress={() => {
               setServicioSeleccionado(null);
+              if (!exigirCuenta('Para solicitar una cita entra con tu celular o crea tu cuenta. Es gratis y tarda un minuto.')) return;
               navigation.navigate('AgendarCita', { negocioId: id, negocioNombre: nombre, servicio: servicioSeleccionado });
             }}>
               <Text style={styles.solicitarTexto}>Solicitar cita</Text>

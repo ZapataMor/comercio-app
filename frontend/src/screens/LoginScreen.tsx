@@ -86,9 +86,16 @@ export default function LoginScreen({ navigation }: Props) {
     setErrores({});
   }
 
+  // Sin cuenta se puede mirar el catálogo: vuelve a lo que estaba viendo o,
+  // si la app abrió en el login, a Explorar.
+  function mirarSinCuenta() {
+    if (navigation.canGoBack()) navigation.goBack();
+    else navigation.replace('Explorar');
+  }
+
   // La flecha (y el «atrás» de Android): del código vuelve a la clave, de la
   // clave al celular y, desde «Agregar cuenta», a la cuenta de la que venía
-  // (la más reciente). En el primer paso del login a secas no hay vista anterior.
+  // (la más reciente). En el primer paso, si llegó desde el catálogo, vuelve a él.
   const anterior = agregando ? cuentas[0] : undefined;
   const volver = codigoAcceso
     ? volverALaClave
@@ -96,7 +103,9 @@ export default function LoginScreen({ navigation }: Props) {
       ? volverAlCelular
       : anterior
         ? () => cambiarCuenta(anterior.user.id)
-        : null;
+        : navigation.canGoBack()
+          ? mirarSinCuenta
+          : null;
   useAtrasAndroid(volver);
 
   // Cuenta regresiva para pedir otro código.
@@ -362,7 +371,9 @@ export default function LoginScreen({ navigation }: Props) {
   // ---------- Paso 1: el celular ----------
   return (
     <EscenaAcceso fuera={fuera}>
-      {volver ? <BotonVolverAcceso onPress={volver} disabled={ocupado} accessibilityLabel="Volver a la cuenta anterior" /> : null}
+      {volver ? (
+        <BotonVolverAcceso onPress={volver} disabled={ocupado} accessibilityLabel={anterior ? 'Volver a la cuenta anterior' : 'Volver sin entrar'} />
+      ) : null}
       <LogoAcceso />
 
       {error || google.error ? <Text style={e.error}>{error ?? google.error}</Text> : null}
@@ -404,6 +415,13 @@ export default function LoginScreen({ navigation }: Props) {
           ¿No tienes cuenta? <Text style={e.enlace}>Regístrate</Text>
         </Text>
       </TouchableOpacity>
+
+      {/* Agregando otra cuenta no se sale a mirar: la flecha vuelve a la anterior. */}
+      {!agregando ? (
+        <TouchableOpacity style={styles.sinCuenta} onPress={mirarSinCuenta} disabled={ocupado} accessibilityRole="button">
+          <Text style={styles.enlace}>Mirar negocios sin cuenta</Text>
+        </TouchableOpacity>
+      ) : null}
     </EscenaAcceso>
   );
 }
@@ -421,4 +439,5 @@ const useStyles = makeStyles((_c, _sombras, l) => ({
   enlaces: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   enlace: { color: l.rotulo, fontFamily: font.bold, fontSize: 13, textDecorationLine: 'underline' },
   enlaceApagado: { opacity: 0.6, textDecorationLine: 'none' },
+  sinCuenta: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 4 },
 }));

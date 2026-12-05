@@ -129,3 +129,28 @@ export function procesarNotificacionPendiente(user?: Usuario) {
   pendingData = null;
   navigateFromData(data, user);
 }
+
+/**
+ * Pantallas que se ven sin cuenta (catálogo a la vista). Si a quien explora se
+ * le pide la cuenta en una de ellas, al entrar vuelve ahí.
+ */
+const RUTAS_DE_VUELTA = new Set(['Negocio', 'Propiedad', 'Resenas']);
+
+let destinoTrasEntrar: { name: string; params?: object } | null = null;
+
+/** Lleva al login recordando lo que estaba viendo, para volver tras entrar. */
+export function irAEntrar() {
+  if (!navigationRef.isReady()) return;
+  const actual = navigationRef.getCurrentRoute();
+  destinoTrasEntrar = actual && RUTAS_DE_VUELTA.has(actual.name) ? { name: actual.name, params: actual.params } : null;
+  navigationRef.navigate('Login');
+}
+
+/** Ya con la sesión abierta: abre lo que estaba viendo sin cuenta (una vez). */
+export function abrirDestinoTrasEntrar(user?: Usuario) {
+  const destino = destinoTrasEntrar;
+  destinoTrasEntrar = null;
+  // Esas pantallas son del cliente: el navegador solo las tiene con ese rol.
+  if (!destino || !user?.roles.includes('usuario') || !navigationRef.isReady()) return;
+  (navigationRef.navigate as (name: string, params?: object) => void)(destino.name, destino.params);
+}
