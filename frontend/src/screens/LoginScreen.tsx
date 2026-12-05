@@ -1,20 +1,10 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import {
-  ApiError,
-  CodigoAcceso,
-  claveBloqueada,
-  confirmarCodigoAcceso,
-  entrarConClave,
-  entrarEnDispositivo,
-  limpiarCelular,
-  LoginResponse,
-  Usuario,
-} from '../api';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
+import { CodigoAcceso, claveBloqueada, confirmarCodigoAcceso, entrarConClave, limpiarCelular, LoginResponse } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
-import BotonGoogle, { LogoGoogle, useEntrarConGoogle } from '../components/BotonGoogle';
+import BotonGoogle, { useEntrarConGoogle } from '../components/BotonGoogle';
 import CampoPin from '../components/CampoPin';
 import { useConfirmar } from '../components/Confirmacion';
 import FieldError from '../components/FieldError';
@@ -22,7 +12,6 @@ import Icon from '../components/Icon';
 import CampoAcceso from '../components/login/CampoAcceso';
 import EscenaAcceso from '../components/login/EscenaAcceso';
 import { BotonVolverAcceso, LogoAcceso, SeparadorAcceso, useAtrasAndroid, useEstilosAcceso } from '../components/login/estilosAcceso';
-import { usePedirClave } from '../components/PedirClave';
 import RecuperarClaveModal from '../components/RecuperarClaveModal';
 import { formatoCelular } from '../components/VerificarTelefono';
 import { errorTelefono, telefonoValido } from '../direccion';
@@ -30,7 +19,7 @@ import { googleDisponible } from '../google';
 import { useToast } from '../Toast';
 import { FieldErrors, fieldErrorsFromError, messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
-import { font, makeStyles, radius, useTheme } from '../theme';
+import { font, makeStyles, useTheme } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -38,47 +27,27 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 // Login — fotos de Maicao con filtro de cine y una tarjeta de vidrio
 // (EscenaAcceso, la misma del registro y del registro con Google).
 //
-// Se entra con el celular y la clave de 4 números (como Nequi). En un
-// teléfono de confianza basta con eso; en uno nuevo, el backend envía además
-// un código por WhatsApp (una sola vez por teléfono). O con «Continuar con
-// Google», que también pide la clave.
-//
-// Con cuentas guardadas en el teléfono (ver AuthContext), arriba de los
-// campos sale «Continuar como»: las de sesión abierta entran con un toque;
-// las de sesión cerrada piden la clave (o, sin teléfono de confianza, eligen
-// otra vez la cuenta de Google). Con un toque largo se quitan del teléfono.
-// Si se llegó desde «Agregar cuenta», «atrás» vuelve a la cuenta anterior.
+// Va por pasos, un campo a la vez:
+//   1. El celular y «Entrar» (más «Continuar con Google» y «Regístrate»).
+//   2. La clave de 4 números (y «¿Olvidaste tu clave?»).
+//   3. Solo en un teléfono nuevo: el código que llega por WhatsApp (una sola
+//      vez por teléfono). En uno de confianza basta con la clave.
+// Si se llegó desde «Agregar cuenta», «atrás» en el primer paso vuelve a la
+// cuenta anterior.
 // ─────────────────────────────────────────────────────────────
 
-/** Primer nombre, para la píldora de una cuenta guardada. */
-function primerNombre(user: Usuario): string {
-  return user.name.trim().split(/\s+/)[0] || user.email || user.telefono || 'Cuenta';
-}
-
-function nombreCompleto(user: Usuario): string {
-  return [user.name, user.apellidos].filter(Boolean).join(' ');
-}
-
 export default function LoginScreen({ navigation }: Props) {
-  const {
-    entrar: guardarSesion,
-    cuentas,
-    recordadas,
-    olvidarRecordada,
-    olvidarDispositivo,
-    dispositivos,
-    agregando,
-    cambiarCuenta,
-  } = useAuth();
+  const { entrar: guardarSesion, cuentas, recordadas, dispositivos, agregando, cambiarCuenta } = useAuth();
   const { login: l } = useTheme();
   const e = useEstilosAcceso();
   const styles = useStyles();
   const confirmar = useConfirmar();
   const toast = useToast();
-  const clave = usePedirClave();
   const [telefono, setTelefono] = useState('');
+  // Paso 2: el celular ya se escribió y se pide la clave.
+  const [conClave, setConClave] = useState(false);
   const [pin, setPin] = useState('');
-  // Teléfono nuevo: el backend envió un código por WhatsApp.
+  // Paso 3 (teléfono nuevo): el backend envió un código por WhatsApp.
   const [codigoAcceso, setCodigoAcceso] = useState<CodigoAcceso | null>(null);
   const [codigo, setCodigo] = useState('');
   const [espera, setEspera] = useState(0);
@@ -87,18 +56,13 @@ export default function LoginScreen({ navigation }: Props) {
   const [errores, setErrores] = useState<FieldErrors>({});
   // «¿Olvidaste tu clave?» abierto (con el token de Google, si viene de ahí).
   const [recuperando, setRecuperando] = useState<{ telefono: string; googleIdToken?: string } | null>(null);
-  const campoPin = useRef<TextInput>(null);
   // «Continuar con Google»: si la cuenta es nueva, faltan los últimos pasos del registro.
   const google = useEntrarConGoogle(
     (idToken, perfil) => navigation.navigate('RegistroGoogle', { idToken, perfil }),
     idToken => setRecuperando({ telefono: '', googleIdToken: idToken }),
   );
   const ocupado = cargando || google.cargando;
-  const conGoogle = googleDisponible();
-  // Cuentas recordadas (sesión cerrada) que no tienen ya la sesión abierta.
-  const cerradas = recordadas.filter(
-    r => !cuentas.some(c => c.user.id === r.user.id) && (!!dispositivos[r.user.id] || (conGoogle && r.user.google)),
-  );
+  const celular = limpiarCelular(telefono);
 
   function limpiarError(campo: string) {
     setErrores(prev => {
@@ -108,19 +72,31 @@ export default function LoginScreen({ navigation }: Props) {
     });
   }
 
-  // La flecha (y el «atrás» de Android): del código de WhatsApp vuelve al
-  // celular y la clave; desde «Agregar cuenta», a la cuenta de la que venía
-  // (la más reciente). En el login a secas no hay vista anterior.
+  function volverAlCelular() {
+    setConClave(false);
+    setCodigoAcceso(null);
+    setPin('');
+    setError(null);
+    setErrores({});
+  }
+
+  function volverALaClave() {
+    setCodigoAcceso(null);
+    setPin('');
+    setErrores({});
+  }
+
+  // La flecha (y el «atrás» de Android): del código vuelve a la clave, de la
+  // clave al celular y, desde «Agregar cuenta», a la cuenta de la que venía
+  // (la más reciente). En el primer paso del login a secas no hay vista anterior.
   const anterior = agregando ? cuentas[0] : undefined;
   const volver = codigoAcceso
-    ? () => {
-        setCodigoAcceso(null);
-        setPin('');
-        setErrores({});
-      }
-    : anterior
-      ? () => cambiarCuenta(anterior.user.id)
-      : null;
+    ? volverALaClave
+    : conClave
+      ? volverAlCelular
+      : anterior
+        ? () => cambiarCuenta(anterior.user.id)
+        : null;
   useAtrasAndroid(volver);
 
   // Cuenta regresiva para pedir otro código.
@@ -135,20 +111,24 @@ export default function LoginScreen({ navigation }: Props) {
   }
 
   /** Clave bloqueada: se ofrece desbloquearla con «¿Olvidaste tu clave?». */
-  function avisarBloqueo(mensaje: string, celular: string) {
+  function avisarBloqueo(mensaje: string, cel: string) {
     confirmar({
       icono: 'candado',
       titulo: 'Tu clave está bloqueada',
       texto: mensaje,
       textoBoton: 'Desbloquear',
       textoCancelar: 'Ahora no',
-      accion: () => setRecuperando({ telefono: celular }),
+      accion: () => setRecuperando({ telefono: cel }),
     });
   }
 
   function mostrarError(err: unknown) {
     const campos = fieldErrorsFromError(err);
-    if (Object.keys(campos).length > 0) {
+    if (campos.telefono) {
+      // El problema es el número: se vuelve a escribirlo.
+      volverAlCelular();
+      setErrores({ telefono: campos.telefono });
+    } else if (Object.keys(campos).length > 0) {
       setErrores(campos);
     } else {
       setError(messageFromError(err));
@@ -156,21 +136,29 @@ export default function LoginScreen({ navigation }: Props) {
   }
 
   /** Token de confianza de la cuenta guardada con ese celular, si la hay. */
-  function dispositivoDelCelular(celular: string): string | undefined {
-    const cuenta = [...cuentas, ...recordadas].find(c => c.user.telefono === celular && c.user.telefono_verificado !== false);
+  function dispositivoDelCelular(cel: string): string | undefined {
+    const cuenta = [...cuentas, ...recordadas].find(c => c.user.telefono === cel && c.user.telefono_verificado !== false);
     return cuenta ? dispositivos[cuenta.user.id] : undefined;
+  }
+
+  /** Paso 1 → 2: con un celular válido aparece el campo de la clave. */
+  function seguirConClave() {
+    setError(null);
+    google.setError(null);
+    if (!telefonoValido(celular)) {
+      setErrores({ telefono: celular ? errorTelefono : 'Escribe tu número de celular.' });
+      return;
+    }
+    setErrores({});
+    setPin('');
+    setConClave(true);
   }
 
   async function entrarConCelular(clavePin = pin) {
     setError(null);
-    google.setError(null);
     setErrores({});
-    const celular = limpiarCelular(telefono);
-    const nuevos: FieldErrors = {};
-    if (!telefonoValido(celular)) nuevos.telefono = celular ? errorTelefono : 'Escribe tu número de celular.';
-    if (clavePin.length !== 4) nuevos.pin = 'Escribe tu clave de 4 números.';
-    if (Object.keys(nuevos).length > 0) {
-      setErrores(nuevos);
+    if (clavePin.length !== 4) {
+      setErrores({ pin: 'Escribe tu clave de 4 números.' });
       return;
     }
     setCargando(true);
@@ -207,8 +195,7 @@ export default function LoginScreen({ navigation }: Props) {
       abrirSesion(await confirmarCodigoAcceso(codigoAcceso.telefono, pin, codigo));
     } catch (err) {
       if (claveBloqueada(err)) {
-        setCodigoAcceso(null);
-        setPin('');
+        volverALaClave();
         avisarBloqueo(messageFromError(err), codigoAcceso.telefono);
       } else {
         const campos = fieldErrorsFromError(err);
@@ -238,49 +225,10 @@ export default function LoginScreen({ navigation }: Props) {
     }
   }
 
-  function entrarConGoogle(rapido: boolean) {
+  function entrarConGoogle() {
     setError(null);
     setErrores({});
-    google.iniciar(rapido);
-  }
-
-  /** Una cuenta con la sesión cerrada en «Continuar como». */
-  function continuarCon(user: Usuario) {
-    setError(null);
-    const dispositivo = dispositivos[user.id];
-    if (!dispositivo) {
-      entrarConGoogle(true);
-      return;
-    }
-    clave.pedir({
-      titulo: `Hola, ${primerNombre(user)}`,
-      texto: 'Escribe tu clave de 4 números para entrar.',
-      textoBoton: 'Entrar',
-      accion: async clavePin => {
-        try {
-          abrirSesion(await entrarEnDispositivo(dispositivo, clavePin));
-        } catch (err) {
-          if (err instanceof ApiError && err.data?.codigo === 'dispositivo_desconocido') {
-            // El teléfono ya no es de confianza: entra con el celular (y el código) o con Google.
-            olvidarDispositivo(user.id);
-            setTelefono(user.telefono_verificado && user.telefono ? user.telefono : '');
-          }
-          throw err;
-        }
-      },
-      onOlvide: () => setRecuperando({ telefono: user.telefono_verificado ? user.telefono ?? '' : '' }),
-    });
-  }
-
-  function quitarRecordada(user: Usuario) {
-    confirmar({
-      icono: 'usuario',
-      titulo: `¿Quitar a ${primerNombre(user)} de este teléfono?`,
-      texto: 'Dejará de salir en «Continuar como». Puede volver a entrar cuando quiera con su celular y su clave.',
-      textoBoton: 'Quitar',
-      textoCancelar: 'Cancelar',
-      accion: () => olvidarRecordada(user.id),
-    });
+    google.iniciar(false);
   }
 
   const fuera = (
@@ -296,16 +244,29 @@ export default function LoginScreen({ navigation }: Props) {
           abrirSesion(sesion);
         }}
       />
-      {clave.modal}
       {google.modal}
     </>
   );
 
-  // ---------- Teléfono nuevo: el código de WhatsApp ----------
+  /** El celular ya escrito, con «Cambiar» para volver al primer paso. */
+  const celularElegido = (
+    <View style={e.recuadro}>
+      <Icon name="telefono" size={18} color={l.campoIcono} />
+      <View style={e.recuadroTexto}>
+        <Text style={e.recuadroEtiqueta}>Celular</Text>
+        <Text style={e.recuadroValor}>+57 {formatoCelular(celular)}</Text>
+      </View>
+      <TouchableOpacity onPress={volverAlCelular} disabled={ocupado} hitSlop={8} accessibilityRole="button" accessibilityLabel="Cambiar el celular">
+        <Text style={e.recuadroAccion}>Cambiar</Text>
+      </TouchableOpacity>
+    </View>
+  );
+
+  // ---------- Paso 3 (teléfono nuevo): el código de WhatsApp ----------
   if (codigoAcceso) {
     return (
       <EscenaAcceso fuera={fuera}>
-        <BotonVolverAcceso onPress={volver!} disabled={cargando} accessibilityLabel="Volver al celular y la clave" />
+        <BotonVolverAcceso onPress={volverALaClave} disabled={cargando} accessibilityLabel="Volver a la clave" />
         <LogoAcceso />
         <Text style={e.titulo}>Confirma que eres tú</Text>
         <Text style={e.texto}>
@@ -351,7 +312,7 @@ export default function LoginScreen({ navigation }: Props) {
               {espera > 0 ? `Reenviar en ${espera} s` : 'Reenviar código'}
             </Text>
           </TouchableOpacity>
-          <TouchableOpacity onPress={volver!} disabled={cargando} hitSlop={8}>
+          <TouchableOpacity onPress={volverALaClave} disabled={cargando} hitSlop={8}>
             <Text style={styles.enlace}>Volver</Text>
           </TouchableOpacity>
         </View>
@@ -359,73 +320,52 @@ export default function LoginScreen({ navigation }: Props) {
     );
   }
 
+  // ---------- Paso 2: la clave de 4 números ----------
+  if (conClave) {
+    return (
+      <EscenaAcceso fuera={fuera}>
+        <BotonVolverAcceso onPress={volverAlCelular} disabled={ocupado} accessibilityLabel="Volver al celular" />
+        <LogoAcceso />
+        <Text style={e.titulo}>Escribe tu clave</Text>
+
+        {error ? <Text style={e.error}>{error}</Text> : null}
+
+        {celularElegido}
+
+        <Text style={styles.rotulo}>Clave de 4 números</Text>
+        <CampoPin
+          vidrio
+          autoFocus
+          value={pin}
+          onChangeText={v => {
+            setPin(v);
+            limpiarError('pin');
+          }}
+          onCompleto={v => entrarConCelular(v)}
+          editable={!ocupado}
+          conError={!!errores.pin}
+          accessibilityLabel="Clave de 4 números"
+        />
+        <FieldError mensaje={errores.pin} />
+
+        <TouchableOpacity style={styles.olvide} onPress={() => setRecuperando({ telefono: celular })} disabled={ocupado}>
+          <Text style={styles.olvideTexto}>¿Olvidaste tu clave?</Text>
+        </TouchableOpacity>
+
+        <PressableScale style={e.boton} scaleTo={0.97} onPress={() => entrarConCelular()} disabled={ocupado}>
+          {cargando ? <ActivityIndicator size="small" color={l.botonTexto} /> : <Text style={e.botonTexto}>Entrar</Text>}
+        </PressableScale>
+      </EscenaAcceso>
+    );
+  }
+
+  // ---------- Paso 1: el celular ----------
   return (
     <EscenaAcceso fuera={fuera}>
       {volver ? <BotonVolverAcceso onPress={volver} disabled={ocupado} accessibilityLabel="Volver a la cuenta anterior" /> : null}
       <LogoAcceso />
 
       {error || google.error ? <Text style={e.error}>{error ?? google.error}</Text> : null}
-
-      {/* cuentas con la sesión abierta en este teléfono (y las recordadas): a un toque */}
-      {cuentas.length > 0 || cerradas.length > 0 ? (
-        <>
-          <Text style={styles.rotulo}>Continuar como</Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.cuentas}>
-            {cuentas.map(cuenta => (
-              <PressableScale
-                key={cuenta.user.id}
-                style={styles.cuenta}
-                onPress={() => cambiarCuenta(cuenta.user.id)}
-                disabled={ocupado}
-                accessibilityRole="button"
-                accessibilityLabel={`Continuar como ${nombreCompleto(cuenta.user)}`}>
-                <View style={styles.cuentaAvatar}>
-                  <Text style={styles.cuentaInicial}>{cuenta.user.name.trim().charAt(0).toUpperCase() || '?'}</Text>
-                </View>
-                <Text style={styles.cuentaNombre} numberOfLines={1}>
-                  {primerNombre(cuenta.user)}
-                </Text>
-              </PressableScale>
-            ))}
-            {cerradas.map(({ user }) => (
-              <View key={`recordada-${user.id}`} style={styles.cuentaConQuitar}>
-                <PressableScale
-                  style={[styles.cuenta, styles.cuentaRecordada]}
-                  onPress={() => continuarCon(user)}
-                  onLongPress={() => quitarRecordada(user)}
-                  disabled={ocupado}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Continuar como ${nombreCompleto(user)}${dispositivos[user.id] ? ' con tu clave' : ' con Google'}`}>
-                  <View style={styles.cuentaAvatar}>
-                    <Text style={styles.cuentaInicial}>{user.name.trim().charAt(0).toUpperCase() || '?'}</Text>
-                    <View style={styles.cuentaMarca}>
-                      {dispositivos[user.id] ? <Icon name="candado" size={9} color="#1F1F1F" /> : <LogoGoogle size={10} />}
-                    </View>
-                  </View>
-                  <Text style={styles.cuentaNombre} numberOfLines={1}>
-                    {primerNombre(user)}
-                  </Text>
-                </PressableScale>
-                {/* Quitarla de este teléfono, a la vista (antes solo con un toque largo). */}
-                <TouchableOpacity
-                  style={styles.cuentaQuitar}
-                  onPress={() => quitarRecordada(user)}
-                  disabled={ocupado}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Quitar a ${primerNombre(user)} de este teléfono`}>
-                  <Icon name="cerrar" size={14} color={l.campoTexto} strokeWidth={2.2} />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </ScrollView>
-          <SeparadorAcceso texto="o entra con otra cuenta" />
-        </>
-      ) : null}
 
       <View style={e.bloqueCampo}>
         <CampoAcceso
@@ -441,43 +381,21 @@ export default function LoginScreen({ navigation }: Props) {
           textContentType="telephoneNumber"
           autoComplete="tel"
           returnKeyType="next"
-          onSubmitEditing={() => campoPin.current?.focus()}
+          onSubmitEditing={seguirConClave}
           accessibilityLabel="Número de celular"
           editable={!ocupado}
         />
       </View>
       <FieldError mensaje={errores.telefono} />
 
-      <Text style={styles.rotulo}>Clave de 4 números</Text>
-      <CampoPin
-        ref={campoPin}
-        vidrio
-        value={pin}
-        onChangeText={v => {
-          setPin(v);
-          limpiarError('pin');
-        }}
-        onCompleto={v => {
-          if (telefonoValido(limpiarCelular(telefono))) entrarConCelular(v);
-        }}
-        editable={!ocupado}
-        conError={!!errores.pin}
-        accessibilityLabel="Clave de 4 números"
-      />
-      <FieldError mensaje={errores.pin} />
-
-      <TouchableOpacity style={styles.olvide} onPress={() => setRecuperando({ telefono })} disabled={ocupado}>
-        <Text style={styles.olvideTexto}>¿Olvidaste tu clave?</Text>
-      </TouchableOpacity>
-
-      <PressableScale style={e.boton} scaleTo={0.97} onPress={() => entrarConCelular()} disabled={ocupado}>
-        {cargando ? <ActivityIndicator size="small" color={l.botonTexto} /> : <Text style={e.botonTexto}>Entrar</Text>}
+      <PressableScale style={e.boton} scaleTo={0.97} onPress={seguirConClave} disabled={ocupado} accessibilityRole="button" accessibilityLabel="Entrar">
+        <Text style={e.botonTexto}>Entrar</Text>
       </PressableScale>
 
-      {conGoogle ? (
+      {googleDisponible() ? (
         <>
           <SeparadorAcceso texto="o" />
-          <BotonGoogle onPress={() => entrarConGoogle(false)} cargando={google.cargando} disabled={cargando} />
+          <BotonGoogle onPress={entrarConGoogle} cargando={google.cargando} disabled={cargando} />
         </>
       ) : null}
 
@@ -502,52 +420,4 @@ const useStyles = makeStyles((_c, _sombras, l) => ({
   enlaces: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   enlace: { color: l.rotulo, fontFamily: font.bold, fontSize: 13, textDecorationLine: 'underline' },
   enlaceApagado: { opacity: 0.6, textDecorationLine: 'none' },
-  // «Continuar como»: píldoras de las cuentas guardadas.
-  cuentas: { gap: 8 },
-  cuenta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    height: 42,
-    maxWidth: 170,
-    paddingLeft: 5,
-    paddingRight: 14,
-    borderRadius: radius.pill,
-    backgroundColor: l.campo,
-  },
-  cuentaAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: l.boton,
-  },
-  cuentaInicial: { color: l.botonTexto, fontFamily: font.displayExtra, fontSize: 13, includeFontPadding: false },
-  // Candado (entra con la clave) o «G» (con Google) en la esquina del avatar de una cuenta recordada.
-  cuentaMarca: {
-    position: 'absolute',
-    right: -3,
-    bottom: -3,
-    width: 15,
-    height: 15,
-    borderRadius: 8,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cuentaNombre: { flexShrink: 1, color: l.campoTexto, fontFamily: font.semibold, fontSize: 14 },
-  // La X va dentro de la píldora, a la derecha del nombre.
-  cuentaConQuitar: { justifyContent: 'center' },
-  cuentaRecordada: { paddingRight: 44, maxWidth: 200 },
-  cuentaQuitar: {
-    position: 'absolute',
-    right: 6,
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: l.campoHundido,
-  },
 }));
