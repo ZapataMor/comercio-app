@@ -326,7 +326,7 @@ export default function LoginScreen({ navigation }: Props) {
       <EscenaAcceso fuera={fuera}>
         <BotonVolverAcceso onPress={volverAlCelular} disabled={ocupado} accessibilityLabel="Volver al celular" />
         <LogoAcceso />
-        <Text style={e.titulo}>Escribe tu clave</Text>
+        <Text style={[e.titulo, styles.tituloClave]}>Escribe tu clave</Text>
 
         {error ? <Text style={e.error}>{error}</Text> : null}
 
@@ -410,6 +410,7 @@ export default function LoginScreen({ navigation }: Props) {
 
 // `l`: colores propios del login (paletasLogin en theme.tsx), del mismo modo que `c`.
 const useStyles = makeStyles((_c, _sombras, l) => ({
+  tituloClave: { marginBottom: 16 },
   rotulo: { color: l.rotulo, fontFamily: font.semibold, fontSize: 14, letterSpacing: 0.2, marginBottom: 6 },
   olvide: { alignSelf: 'flex-end', minHeight: 44, justifyContent: 'center', marginTop: 2 },
   olvideTexto: { color: l.rotulo, fontFamily: font.semibold, fontSize: 13, textAlign: 'center' },
