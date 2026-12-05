@@ -53,9 +53,10 @@ solo en local.
       admite más de 30 s; hay que definir cómo avisa al negocio allá.
 - [ ] **`PrivacyInfo.xcprivacy`** no declara datos recogidos (nombre, teléfono,
       ubicación, dirección, identificadores de push, diagnósticos).
-- [ ] **Explorar sin cuenta**: hoy todo el catálogo exige sesión (`App.tsx`).
-      Apple suele rechazarlo (guía 5.1.1). Dejar explorar y pedir la cuenta al
-      comprar.
+- [x] **Explorar sin cuenta** (resuelto el 4 de diciembre de 2026): sin
+      sesión se ven negocios, productos, reseñas, propiedades y la tarifa; la
+      cuenta se pide al agregar al carrito, agendar, reportar o publicar
+      (`useExigirCuenta`) y al entrar se vuelve a lo que se estaba viendo.
 - [ ] **Bloquear usuarios**: por las reseñas (contenido de usuarios) Apple pide
       reportar *y* bloquear; reportar ya existe, bloquear no.
 
