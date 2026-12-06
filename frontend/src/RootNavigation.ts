@@ -40,6 +40,7 @@ type PushData = {
   pedido_id?: string;
   negocio_id?: string;
   viaje_id?: string;
+  empleo_id?: string;
 };
 
 let pendingData: PushData | null = null;
@@ -55,6 +56,12 @@ function navigateFromData(data: PushData, user: Usuario) {
     return;
   }
   // Transporte: una oferta, el conductor llegó, el viaje terminó… o una solicitud cerca.
+  // Empleos: alguien se postuló a mi vacante.
+  if (data.tipo === 'empleo') {
+    const empleoId = Number(data.empleo_id);
+    if (Number.isInteger(empleoId) && empleoId > 0) navigationRef.navigate('Empleo', { id: empleoId });
+    return;
+  }
   if (data.tipo === 'viaje') {
     const viajeId = Number(data.viaje_id);
     if (Number.isInteger(viajeId) && viajeId > 0) navigationRef.navigate('Viaje', { id: viajeId });

@@ -80,6 +80,12 @@ export type RootStackParamList = {
   MisActividades: undefined;
   // Sin `id`: publicar una nueva.
   EditarActividad: { id?: number } | undefined;
+  // Empleos: la vacante (con «Me postulo»), las que publiqué, el formulario y mis postulaciones.
+  Empleo: { id: number; titulo?: string };
+  MisEmpleos: undefined;
+  // Sin `id`: publicar una nueva.
+  EditarEmpleo: { id?: number } | undefined;
+  MisPostulaciones: undefined;
   // Transporte: pedir un viaje (con el vehículo ya elegido), el viaje de
   // principio a fin (pasajero o conductor) y el modo conductor.
   PedirViaje: { vehiculo?: Vehiculo } | undefined;

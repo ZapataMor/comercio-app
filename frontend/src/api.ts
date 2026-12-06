@@ -2958,6 +2958,133 @@ export async function unirmeActividad(token: string, id: number, unirme: boolean
   return (await authSend(unirme ? 'POST' : 'DELETE', `/api/actividades/${id}/participantes`, token)).actividad as Actividad;
 }
 
+// --- Empleos: vacantes de trabajo en la ciudad ---
+
+export type AreaEmpleo = 'ventas' | 'cocina' | 'domicilios' | 'oficios' | 'aseo' | 'oficina' | 'belleza' | 'otro';
+export type JornadaEmpleo = 'completo' | 'medio' | 'dias' | 'turnos';
+export type PeriodoPago = 'mes' | 'quincena' | 'semana' | 'dia' | 'turno' | 'hora';
+
+/** Lo que muestra la tarjeta del listado. */
+export type EmpleoResumen = {
+  id: number;
+  area: AreaEmpleo;
+  titulo: string;
+  /** Quién contrata: el negocio o la persona. */
+  empresa: string;
+  negocio_id: number | null;
+  /** Foto del negocio, si se publicó a su nombre. */
+  logo: string | null;
+  jornada: JornadaEmpleo;
+  /** Pesos por `periodo_pago`; null = a convenir. */
+  salario: number | null;
+  periodo_pago: PeriodoPago | null;
+  barrio: string | null;
+  vacantes: number;
+  publicada_at: string | null;
+  /** ¿Esta sesión se postuló? */
+  me_postule: boolean;
+};
+
+export type Postulado = { id: number; nombre: string; telefono: string; mensaje: string | null; fecha: string | null };
+
+export type Empleo = EmpleoResumen & {
+  descripcion: string;
+  requisitos: string | null;
+  lugar: string | null;
+  contacto_nombre: string;
+  contacto_telefono: string;
+  activa: boolean;
+  vencida: boolean;
+  /** Hasta cuándo se ve sin renovarla (ISO). */
+  vence_el: string | null;
+  es_mia: boolean;
+  /** Solo para quien publica. */
+  postulaciones: number | null;
+  lista_postulaciones: Postulado[] | null;
+  /** Lo que dejé al postularme. */
+  mi_postulacion: { telefono: string; mensaje: string | null; fecha: string | null } | null;
+};
+
+export type PaginaEmpleos = { empleos: EmpleoResumen[]; pagina: number; ultimaPagina: number; total: number };
+
+export async function getEmpleos(
+  token: string,
+  filtros: { area?: AreaEmpleo | null; jornada?: JornadaEmpleo | null; buscar?: string } = {},
+  pagina = 1,
+): Promise<PaginaEmpleos> {
+  const params = new URLSearchParams();
+  if (filtros.area) params.set('area', filtros.area);
+  if (filtros.jornada) params.set('jornada', filtros.jornada);
+  if (filtros.buscar?.trim()) params.set('buscar', filtros.buscar.trim());
+  if (pagina > 1) params.set('page', String(pagina));
+  const q = params.toString();
+  const d = await authGet(`/api/empleos${q ? `?${q}` : ''}`, token);
+  const empleos = (d.empleos ?? []) as EmpleoResumen[];
+  return {
+    empleos,
+    pagina: d.meta?.pagina ?? pagina,
+    ultimaPagina: d.meta?.ultima_pagina ?? pagina,
+    total: d.meta?.total ?? empleos.length,
+  };
+}
+
+export async function getEmpleo(token: string, id: number): Promise<Empleo> {
+  return (await authGet(`/api/empleos/${id}`, token)).empleo as Empleo;
+}
+
+/** «Mis vacantes»: las que publiqué. */
+export async function getMisEmpleos(token: string): Promise<Empleo[]> {
+  return ((await authGet('/api/empleos/mias', token)).empleos ?? []) as Empleo[];
+}
+
+/** «Mis postulaciones»: las vacantes a las que me postulé. */
+export async function getMisPostulaciones(token: string): Promise<Empleo[]> {
+  return ((await authGet('/api/empleos/postulaciones', token)).empleos ?? []) as Empleo[];
+}
+
+/** Lo que se envía al publicar o editar. */
+export type DatosEmpleo = {
+  area: AreaEmpleo;
+  titulo: string;
+  descripcion: string;
+  requisitos: string | null;
+  jornada: JornadaEmpleo;
+  salario: number | null;
+  periodo_pago: PeriodoPago | null;
+  /** A nombre de un negocio que administro; null = particular. */
+  negocio_id: number | null;
+  empresa: string | null;
+  lugar: string | null;
+  barrio: string | null;
+  vacantes: number;
+  contacto_nombre: string;
+  contacto_telefono: string;
+  activa?: boolean;
+};
+
+export async function guardarEmpleo(token: string, datos: DatosEmpleo, id?: number): Promise<Empleo> {
+  return (await authSend(id ? 'PUT' : 'POST', `/api/empleos${id ? `/${id}` : ''}`, token, datos)).empleo as Empleo;
+}
+
+/** Pausar (o ya se llenó) y volver a publicar; si estaba vencida, se renueva. */
+export async function cambiarEstadoEmpleo(token: string, id: number, activa: boolean): Promise<Empleo> {
+  return (await authSend('PUT', `/api/empleos/${id}/estado`, token, { activa })).empleo as Empleo;
+}
+
+export async function eliminarEmpleo(token: string, id: number): Promise<void> {
+  await authSend('DELETE', `/api/empleos/${id}`, token);
+}
+
+/** «Me postulo» con el celular donde me escriben y un mensaje corto. */
+export async function postularmeEmpleo(token: string, id: number, telefono: string, mensaje: string | null): Promise<Empleo> {
+  return (await authSend('POST', `/api/empleos/${id}/postulacion`, token, { telefono, mensaje })).empleo as Empleo;
+}
+
+/** «Retirar postulación». null: la vacante ya no se ve (se pausó o venció). */
+export async function retirarPostulacion(token: string, id: number): Promise<Empleo | null> {
+  return ((await authSend('DELETE', `/api/empleos/${id}/postulacion`, token)).empleo ?? null) as Empleo | null;
+}
+
 // ---------- Transporte: viajes al estilo «propón tu precio» ----------
 
 /** moto: mototaxi; carro: taxi o particular; carga: acarreos y mudanzas. */

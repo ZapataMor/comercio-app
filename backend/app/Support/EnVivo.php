@@ -12,6 +12,7 @@ use App\Http\Controllers\ServicioController;
 use App\Http\Controllers\Web;
 use App\Models\Actividad;
 use App\Models\Cita;
+use App\Models\Empleo;
 use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
 use App\Models\Pedido;
@@ -35,7 +36,7 @@ use Throwable;
  * El aviso solo dice QUÉ cambió (el «tema») y de quién; la app vuelve a pedir
  * a la API lo que tenga en pantalla. Canales:
  *  - catalogo            público: negocios, productos, reseñas, tarifa, barrios, propiedades,
- *                        actividades.
+ *                        actividades, empleos.
  *  - usuario.{id}        privado: mis pedidos, citas, invitaciones, perfil, negocios.
  *  - negocio.{id}        privado, del equipo: pedidos, citas, equipo, catálogo e
  *                        inventario (este último solo lo escucha el panel web).
@@ -213,6 +214,12 @@ class EnVivo
         }
         $ofertantes = $viaje->ofertas()->pluck('conductor_id')->map(fn ($id) => self::usuario((int) $id))->all();
         self::avisar([self::usuario($viaje->pasajero_id), self::usuario($viaje->conductor_id), ...$ofertantes, self::CONDUCTORES], 'viajes', ['id' => $viaje->id]);
+    }
+
+    /** Alguien publicó, cambió o se postuló a una vacante: el listado, el detalle y sus «Mis vacantes». */
+    public static function empleos(?int $userId): void
+    {
+        self::avisar([self::CATALOGO, self::usuario($userId)], 'empleos');
     }
 
     /** Miembros, permisos o invitaciones de un negocio; y la lista de negocios de cada afectado. */
@@ -464,9 +471,10 @@ class EnVivo
                 'antes' => fn (Request $r) => self::negociosDe($yo($r)),
                 'despues' => function (Request $r, Response $res, array $negocios) {
                     self::avisar(self::ADMIN, 'usuarios');
-                    // Sus propiedades y actividades dejan de publicarse.
+                    // Sus propiedades, actividades y vacantes dejan de publicarse.
                     self::avisar(self::CATALOGO, 'propiedades');
                     self::avisar(self::CATALOGO, 'actividades');
+                    self::avisar(self::CATALOGO, 'empleos');
                     foreach ($negocios ?: [null] as $negocioId) {
                         self::datosNegocio($negocioId);
                     }
@@ -582,6 +590,15 @@ class EnVivo
                 }
                 self::avisar(self::ADMIN, 'mapa');
             }],
+
+            // --- Empleos (vacantes que publica una persona o un negocio) ---
+            Api\EmpleoController::class.'@store' => ['despues' => fn (Request $r) => self::empleos($yo($r))],
+            Api\EmpleoController::class.'@update' => ['despues' => fn (Request $r) => self::empleos($yo($r))],
+            Api\EmpleoController::class.'@estado' => ['despues' => fn (Request $r) => self::empleos($yo($r))],
+            Api\EmpleoController::class.'@destroy' => ['despues' => fn (Request $r) => self::empleos($yo($r))],
+            // Quien publica ve al instante quién se postula o se retira.
+            Api\EmpleoController::class.'@postular' => ['despues' => fn (Request $r) => self::empleos(Empleo::whereKey($id($r))->value('user_id'))],
+            Api\EmpleoController::class.'@retirar' => ['despues' => fn (Request $r) => self::empleos(Empleo::whereKey($id($r))->value('user_id'))],
 
             // --- Pedidos: cliente ---
             Api\PedidoController::class.'@store' => ['despues' => fn (Request $r, Response $res) => self::pedido($json($res, 'id'))],

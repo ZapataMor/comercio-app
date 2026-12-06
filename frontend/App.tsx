@@ -91,6 +91,10 @@ import EditarPropiedadScreen from './src/screens/EditarPropiedadScreen';
 import ActividadScreen from './src/screens/ActividadScreen';
 import MisActividadesScreen from './src/screens/MisActividadesScreen';
 import EditarActividadScreen from './src/screens/EditarActividadScreen';
+import EmpleoScreen from './src/screens/EmpleoScreen';
+import MisEmpleosScreen from './src/screens/MisEmpleosScreen';
+import EditarEmpleoScreen from './src/screens/EditarEmpleoScreen';
+import MisPostulacionesScreen from './src/screens/MisPostulacionesScreen';
 import PedirViajeScreen from './src/screens/PedirViajeScreen';
 import ViajeScreen from './src/screens/ViajeScreen';
 import ConductorScreen from './src/screens/ConductorScreen';
@@ -221,6 +225,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
             <Stack.Screen name="Propiedad" component={PropiedadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
             <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
+            <Stack.Screen name="Empleo" component={EmpleoScreen} options={{ title: 'Vacante' }} />
             {/* Las tres pantallas de acceso comparten fondo y tarjeta
                 (EscenaAcceso): sin animación de pantalla el fondo no se mueve
                 y solo cambia lo de la tarjeta. */}
@@ -282,6 +287,11 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
                 <Stack.Screen name="MisActividades" component={MisActividadesScreen} options={{ title: 'Mis actividades' }} />
                 <Stack.Screen name="EditarActividad" component={EditarActividadScreen} options={{ title: 'Publicar actividad' }} />
+                {/* Empleos: la vacante, las que publiqué, el formulario y a las que me postulé. */}
+                <Stack.Screen name="Empleo" component={EmpleoScreen} options={{ title: 'Vacante' }} />
+                <Stack.Screen name="MisEmpleos" component={MisEmpleosScreen} options={{ title: 'Mis vacantes' }} />
+                <Stack.Screen name="EditarEmpleo" component={EditarEmpleoScreen} options={{ title: 'Publicar vacante' }} />
+                <Stack.Screen name="MisPostulaciones" component={MisPostulacionesScreen} options={{ title: 'Mis postulaciones' }} />
               </>
             )}
 

@@ -213,6 +213,35 @@ export const TUTORIALES: Tutorial[] = [
     ],
   },
   {
+    id: 'empleos',
+    pantalla: 'Explorar',
+    cuando: ({ user, params }) => esCliente(user) && seccion(params) === 'empleos',
+    pasos: [
+      {
+        objetivo: 'empleos.primera',
+        titulo: 'Vacantes cerca de ti',
+        texto: 'Aquí ves los trabajos que ofrecen negocios y personas de la ciudad. Toca uno para ver cuánto pagan y qué piden.',
+      },
+      {
+        objetivo: 'empleos.publicar',
+        titulo: '¿Buscas personal?',
+        texto: 'Publica tu vacante gratis: la gente se postula desde Vitrina y tú le escribes por WhatsApp.',
+      },
+    ],
+  },
+  {
+    id: 'empleo',
+    pantalla: 'Empleo',
+    cuando: ({ user }) => esCliente(user),
+    pasos: [
+      {
+        objetivo: 'empleo.postular',
+        titulo: 'Postúlate',
+        texto: 'Toca «Me postulo», deja tu celular y un mensaje corto. Quien contrata te escribirá si le interesa.',
+      },
+    ],
+  },
+  {
     id: 'pedidos-entrar',
     pantalla: 'Explorar',
     auto: false,
@@ -636,6 +665,15 @@ export const GUIAS: Guia[] = [
     para: esCliente,
     ir: () => navigationRef.navigate('Explorar', { seccion: 'actividades' }),
     tutoriales: ['actividades', 'actividad'],
+  },
+  {
+    id: 'empleos',
+    titulo: 'Buscar trabajo',
+    detalle: 'Postularme a una vacante',
+    icono: 'maletin',
+    para: esCliente,
+    ir: () => navigationRef.navigate('Explorar', { seccion: 'empleos' }),
+    tutoriales: ['empleos', 'empleo'],
   },
   {
     id: 'transporte',

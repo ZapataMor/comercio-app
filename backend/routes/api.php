@@ -29,6 +29,7 @@ use App\Http\Controllers\Api\PedidoReporteController;
 use App\Http\Controllers\Api\ProduccionController;
 use App\Http\Controllers\Api\PropiedadController;
 use App\Http\Controllers\Api\ActividadController;
+use App\Http\Controllers\Api\EmpleoController;
 use App\Http\Controllers\Api\ConductorController;
 use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\RecetaPreferidaController;
@@ -111,6 +112,9 @@ Route::middleware('throttle:catalogo')->group(function () {
     // Actividades para reunirse: trote, bicicleta, baile, carreras…
     Route::get('/actividades', [ActividadController::class, 'index']);
     Route::get('/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id');
+    // Empleos: vacantes de trabajo en la ciudad.
+    Route::get('/empleos', [EmpleoController::class, 'index']);
+    Route::get('/empleos/{id}', [EmpleoController::class, 'show'])->whereNumber('id');
     // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
     Route::get('/ajustes', [AjusteController::class, 'publicos']);
 });
@@ -182,6 +186,17 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // «Me uno» y «Ya no voy».
     Route::post('/actividades/{id}/participantes', [ActividadController::class, 'unirme']);
     Route::delete('/actividades/{id}/participantes', [ActividadController::class, 'salir']);
+
+    // --- Empleos: vacantes que publica cualquier persona o negocio ---
+    Route::get('/empleos/mias', [EmpleoController::class, 'mias']);
+    Route::get('/empleos/postulaciones', [EmpleoController::class, 'postulaciones']);
+    Route::post('/empleos', [EmpleoController::class, 'store']);
+    Route::put('/empleos/{id}', [EmpleoController::class, 'update']);
+    Route::put('/empleos/{id}/estado', [EmpleoController::class, 'estado']);
+    Route::delete('/empleos/{id}', [EmpleoController::class, 'destroy']);
+    // «Me postulo» y «Retirar postulación».
+    Route::post('/empleos/{id}/postulacion', [EmpleoController::class, 'postular']);
+    Route::delete('/empleos/{id}/postulacion', [EmpleoController::class, 'retirar']);
 
     // --- Transporte: viajes al estilo «propón tu precio» (moto, carro o carga) ---
     // Pasajero: cotizar, pedir, ver ofertas y elegir. Cualquiera de los dos: cancelar y calificar.

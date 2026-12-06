@@ -104,6 +104,9 @@ class EliminarCuenta
             $fotos = array_merge($fotos, $user->actividades()->whereNotNull('foto')->pluck('foto')->all());
             $user->actividades()->delete();
             DB::table('actividad_participantes')->where('user_id', $user->id)->delete();
+            // Sus vacantes y sus postulaciones (con el celular que dejó) también.
+            $user->empleos()->delete();
+            DB::table('empleo_postulaciones')->where('user_id', $user->id)->delete();
             // Transporte: deja de ser conductor y sus solicitudes abiertas se cancelan.
             $user->conductor()->delete();
             \App\Models\ViajeOferta::where('conductor_id', $user->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);

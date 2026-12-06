@@ -152,6 +152,12 @@ class User extends Authenticatable
         return $this->hasMany(Actividad::class);
     }
 
+    /** Vacantes de trabajo que publica (a su nombre o de un negocio que administra). */
+    public function empleos(): HasMany
+    {
+        return $this->hasMany(Empleo::class);
+    }
+
     /** Ubicaciones guardadas por el cliente para sus pedidos. */
     public function clienteDirecciones(): HasMany
     {
