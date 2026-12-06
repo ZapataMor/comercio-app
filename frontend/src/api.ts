@@ -1483,6 +1483,54 @@ export type NegocioMapa = Coordenadas & {
   horario_hoy?: string | null;
 };
 
+/** Tienda en un anuncio de la vitrina pública. */
+export type NegocioEscaparate = Pick<NegocioLista, 'id' | 'nombre' | 'descripcion' | 'categoria' | 'barrio' | 'imagen' | 'productos' | 'servicios' | 'abierto' | 'estado_texto' | 'resenas'>;
+
+/** Servicio en un anuncio de la vitrina pública (foto del trabajo o del negocio). */
+export type ServicioEscaparate = {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  precio: number | null;
+  duracion_minutos: number | null;
+  imagen: string | null;
+  negocio: { id: number; nombre: string };
+};
+
+/**
+ * Vitrina pública: lo que ve quien abre la app sin cuenta, en forma de
+ * anuncios. En `destacados`, los primeros `vendidos` productos son lo más
+ * vendido (en orden) y el resto completa al azar; `mas_vendidos` es false si
+ * aún no hay ventas.
+ */
+export type Escaparate = {
+  destacados: { mas_vendidos: boolean; vendidos: number; productos: ProductoConNegocio[] };
+  comidas: ProductoConNegocio[];
+  negocios: NegocioEscaparate[];
+  servicios: ServicioEscaparate[];
+  propiedades: PropiedadResumen[];
+  actividades: ActividadResumen[];
+  empleos: EmpleoResumen[];
+};
+
+/** Los anuncios de la vitrina pública (sin cuenta; cada vez en otro orden). */
+export async function getEscaparate(): Promise<Escaparate> {
+  const d = await authGet('/api/escaparate', '');
+  return {
+    destacados: {
+      mas_vendidos: !!d.destacados?.mas_vendidos,
+      vendidos: Number(d.destacados?.vendidos ?? 0),
+      productos: d.destacados?.productos ?? [],
+    },
+    comidas: d.comidas ?? [],
+    negocios: d.negocios ?? [],
+    servicios: d.servicios ?? [],
+    propiedades: d.propiedades ?? [],
+    actividades: d.actividades ?? [],
+    empleos: d.empleos ?? [],
+  };
+}
+
 /** Todos los negocios que ya fijaron su pin (para el mapa). */
 export async function getNegociosMapa(token: string): Promise<NegocioMapa[]> {
   const d = await authGet('/api/negocios/mapa', token);

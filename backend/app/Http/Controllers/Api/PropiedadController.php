@@ -253,7 +253,7 @@ class PropiedadController extends Controller
     }
 
     /** Lo que necesitan la tarjeta del listado y el pin del mapa. */
-    private function resumen(Propiedad $p): array
+    public static function resumen(Propiedad $p): array
     {
         return [
             'id' => $p->id,

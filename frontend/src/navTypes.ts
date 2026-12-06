@@ -17,6 +17,8 @@ export type DestinoRuta = {
 export type SeccionCatalogo = 'productos' | 'servicios' | 'propiedades' | 'empleos' | 'transporte' | 'actividades';
 
 export type RootStackParamList = {
+  /** Vitrina pública: anuncios para quien abre la app sin cuenta. */
+  Escaparate: undefined;
   Login: undefined;
   Register: undefined;
   // Últimos pasos del registro con Google (cuenta nueva): nombre, política y clave.

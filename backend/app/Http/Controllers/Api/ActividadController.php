@@ -247,7 +247,7 @@ class ActividadController extends Controller
     }
 
     /** Lo que necesita la tarjeta del listado. */
-    private function resumen(Actividad $a, bool $meUni): array
+    public static function resumen(Actividad $a, bool $meUni): array
     {
         return [
             'id' => $a->id,

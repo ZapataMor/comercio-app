@@ -86,11 +86,11 @@ export default function LoginScreen({ navigation }: Props) {
     setErrores({});
   }
 
-  // Sin cuenta se puede mirar el catálogo: vuelve a lo que estaba viendo o,
-  // si la app abrió en el login, a Explorar.
+  // Sin cuenta se puede mirar: vuelve a lo que estaba viendo o, si la app
+  // abrió en el login, a la vitrina pública.
   function mirarSinCuenta() {
     if (navigation.canGoBack()) navigation.goBack();
-    else navigation.replace('Explorar');
+    else navigation.replace('Escaparate');
   }
 
   // La flecha (y el «atrás» de Android): del código vuelve a la clave, de la

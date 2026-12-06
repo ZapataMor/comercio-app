@@ -247,7 +247,7 @@ class EmpleoController extends Controller
     }
 
     /** Lo que necesita la tarjeta del listado. */
-    private function resumen(Empleo $e, bool $mePostule): array
+    public static function resumen(Empleo $e, bool $mePostule): array
     {
         return [
             'id' => $e->id,

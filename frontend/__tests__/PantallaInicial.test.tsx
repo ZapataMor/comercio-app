@@ -21,6 +21,7 @@ function mockPantalla() {
 }
 jest.mock('../src/screens/LoginScreen', () => mockPantalla);
 jest.mock('../src/screens/ExplorarScreen', () => mockPantalla);
+jest.mock('../src/screens/EscaparateScreen', () => mockPantalla);
 jest.mock('../src/screens/HomeScreen', () => mockPantalla);
 jest.mock('../src/screens/EntregasScreen', () => mockPantalla);
 jest.mock('../src/screens/NegocioScreen', () => mockPantalla);
@@ -85,8 +86,8 @@ test.each([
   ['el domiciliario que también es comerciante', ambos, 'Entregas'],
 ])('%s, al iniciar sesión', async (_quien, user, esperada) => {
   await abrirApp();
-  // Sin cuenta se abre el catálogo; la cuenta se pide al comprar.
-  expect(rutaActual()).toBe('Explorar');
+  // Sin cuenta se abre la vitrina pública; la cuenta se pide al comprar.
+  expect(rutaActual()).toBe('Escaparate');
 
   await entrar(user);
   expect(rutaActual()).toBe(esperada);
@@ -110,7 +111,8 @@ test('quien entra después de otro no hereda la pantalla de la cuenta anterior',
   expect(rutaActual()).toBe('Home');
 
   await salir();
-  expect(rutaActual()).toBe('Explorar');
+  // Al salir también se ve la vitrina pública (no el login).
+  expect(rutaActual()).toBe('Escaparate');
 
   await entrar(cliente);
   expect(rutaActual()).toBe('Explorar');
@@ -152,4 +154,13 @@ test('al cambiar de cuenta sin cerrar sesión, cada una arranca en su pantalla',
 
   await yEsperar(() => mockSesion.cambiarCuenta(comerciante.id));
   expect(rutaActual()).toBe('Home');
+});
+
+test('sin cuenta, la vitrina pública lleva al login y desde el login vuelve a ella', async () => {
+  await abrirApp();
+  expect(rutaActual()).toBe('Escaparate');
+  await yEsperar(() => irAEntrar());
+  expect(rutaActual()).toBe('Login');
+  await yEsperar(() => navigationRef.goBack());
+  expect(rutaActual()).toBe('Escaparate');
 });

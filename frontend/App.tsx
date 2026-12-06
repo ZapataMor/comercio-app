@@ -65,6 +65,7 @@ import MiEspacioScreen from './src/screens/MiEspacioScreen';
 import ComercioPedidoDetalleScreen from './src/screens/ComercioPedidoDetalleScreen';
 import PedidosNegocioScreen from './src/screens/PedidosNegocioScreen';
 import ExplorarScreen from './src/screens/ExplorarScreen';
+import EscaparateScreen from './src/screens/EscaparateScreen';
 import BuscarScreen from './src/screens/BuscarScreen';
 import NegocioScreen from './src/screens/NegocioScreen';
 import AdminTableroScreen from './src/screens/AdminTableroScreen';
@@ -130,7 +131,7 @@ function Navegacion({ listo }: { listo: boolean }) {
   const { c, modo, login } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const { auth, cargando, porCompletar, agregando, recordadas } = useAuth();
+  const { auth, cargando, porCompletar, agregando } = useAuth();
   const roles = auth?.user.roles ?? [];
   // Ruta actual: la barra flotante del cliente decide con ella qué mostrar.
   const [ruta, setRuta] = React.useState<ReturnType<typeof navigationRef.getCurrentRoute>>();
@@ -146,14 +147,15 @@ function Navegacion({ listo }: { listo: boolean }) {
 
   // Con la sesión abierta, antes de la app: la cuenta recién registrada ve
   // una vez «Completa tu cuenta» (correo o celular, opcionales).
-  // Sin sesión se explora el catálogo (Apple y la gente lo esperan): la cuenta
-  // se pide al pedir, agendar, reportar o publicar (ver useExigirCuenta).
-  // Arranca en el login solo al agregar otra cuenta o si en este teléfono ya
-  // hubo una (sale en «Continuar como»).
+  // Sin sesión se abre la vitrina pública (anuncios de lo que hay; Apple y la
+  // gente esperan poder mirar antes de registrarse): la cuenta se pide al
+  // pedir, agendar, reportar o publicar (ver useExigirCuenta). Arranca en el
+  // login solo al agregar otra cuenta; si en este teléfono ya hubo una, sale
+  // en «Continuar como» al tocar «Iniciar sesión».
   const fase = !auth ? 'invitado' : porCompletar === auth.user.id ? 'completar' : 'app';
   const inicial =
     fase === 'invitado'
-      ? agregando || recordadas.length > 0 ? 'Login' : 'Explorar'
+      ? agregando ? 'Login' : 'Escaparate'
       : fase === 'completar' ? 'CompletarCuenta' : rutaInicio(auth!.user);
   // Pantallas que llegan hasta el borde de abajo y dejan ellas mismas el
   // espacio de la barra de navegación del sistema (mapas, login, la barra fija
@@ -204,9 +206,18 @@ function Navegacion({ listo }: { listo: boolean }) {
           <Stack.Screen name="CompletarCuenta" component={CompletarCuentaScreen} options={accesoOpciones} />
         ) : !auth ? (
           <>
-            {/* Catálogo a la vista sin cuenta: lo mismo que mira el cliente,
-                sin carrito ni pedidos. Arriba, «Entrar» (en Explorar va en la
-                barra de abajo, en lugar de «Mi perfil»). */}
+            {/* Vitrina pública: anuncios con un poco de todo y el botón
+                «Iniciar sesión o registrarse» (va abajo, no en la barra). */}
+            <Stack.Screen
+              name="Escaparate"
+              component={EscaparateScreen}
+              // Sin fundido: desde el login llega con replace y el fundido de
+              // react-native-screens deja un velo claro encima.
+              options={{ title: 'Vitrina', headerTitle: tituloVitrina, headerRight: () => null, animation: 'none', ...bordeABorde }}
+            />
+            {/* Desde «Ver todo»: el catálogo a la vista sin cuenta, lo mismo
+                que mira el cliente sin carrito ni pedidos. Arriba, «Entrar»
+                (en Explorar va en la barra de abajo, en lugar de «Mi perfil»). */}
             <Stack.Screen
               name="Explorar"
               component={ExplorarScreen}

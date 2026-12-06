@@ -1,25 +1,29 @@
 <?php
 
 use App\Http\Controllers\Api\AccesoWebController;
+use App\Http\Controllers\Api\ActividadController;
 use App\Http\Controllers\Api\AdminCategoriaController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AdminPedidoController;
 use App\Http\Controllers\Api\AdminReputacionController;
-use App\Http\Controllers\Api\BloqueoDomiciliarioController;
 use App\Http\Controllers\Api\AdminResenaController;
 use App\Http\Controllers\Api\AjusteController;
 use App\Http\Controllers\Api\BarrioController;
+use App\Http\Controllers\Api\BloqueoDomiciliarioController;
 use App\Http\Controllers\Api\CarritoController;
 use App\Http\Controllers\Api\CatalogoController;
 use App\Http\Controllers\Api\CitaController;
 use App\Http\Controllers\Api\ClaveController;
 use App\Http\Controllers\Api\ClienteDireccionController;
 use App\Http\Controllers\Api\ComercioPedidoController;
+use App\Http\Controllers\Api\ConductorController;
 use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\CuentaPagoController;
 use App\Http\Controllers\Api\DeviceTokenController;
 use App\Http\Controllers\Api\DomiciliarioController as ApiDomiciliarioController;
+use App\Http\Controllers\Api\EmpleoController;
 use App\Http\Controllers\Api\EnVivoController;
+use App\Http\Controllers\Api\EscaparateController;
 use App\Http\Controllers\Api\GoogleController;
 use App\Http\Controllers\Api\InvitacionController;
 use App\Http\Controllers\Api\LlegadaController;
@@ -28,10 +32,6 @@ use App\Http\Controllers\Api\PedidoIncidenciaController;
 use App\Http\Controllers\Api\PedidoReporteController;
 use App\Http\Controllers\Api\ProduccionController;
 use App\Http\Controllers\Api\PropiedadController;
-use App\Http\Controllers\Api\ActividadController;
-use App\Http\Controllers\Api\EmpleoController;
-use App\Http\Controllers\Api\ConductorController;
-use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\RecetaPreferidaController;
 use App\Http\Controllers\Api\RecuperarClaveController;
 use App\Http\Controllers\Api\ResenaController;
@@ -39,6 +39,7 @@ use App\Http\Controllers\Api\RutaController;
 use App\Http\Controllers\Api\TareaController;
 use App\Http\Controllers\Api\TelefonoController;
 use App\Http\Controllers\Api\TrabajadorController;
+use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\VisitaNegocioController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriaController;
@@ -117,6 +118,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/empleos/{id}', [EmpleoController::class, 'show'])->whereNumber('id');
     // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
     Route::get('/ajustes', [AjusteController::class, 'publicos']);
+    // Vitrina pública: anuncios para quien abre la app sin cuenta.
+    Route::get('/escaparate', [EscaparateController::class, 'index']);
 });
 
 // Rutas que requieren un token Sanctum válido.
