@@ -1,9 +1,10 @@
 /**
- * Barra de Explorar: una píldora flotante abajo con cinco casillas, cada una
+ * Barra de Explorar: una píldora flotante abajo con cuatro casillas, cada una
  * con su ícono y su nombre debajo:
- *  - Los catálogos principales, a un toque: Productos, Servicios y Propiedades.
- *  - «Más»: despliega hacia arriba los otros catálogos (Empleos, Transporte y
- *    Actividades). El que se elija toma el lugar de «Más», con su ícono, su
+ *  - Los catálogos principales, a un toque: Productos y Servicios.
+ *  - «Más»: despliega hacia arriba los otros catálogos (Propiedades, Empleos,
+ *    Transporte y Actividades). Con solo cuatro casillas, nombres largos como
+ *    «Propiedades» o «Actividades» caben dentro de la píldora. El que se elija toma el lugar de «Más», con su ícono, su
  *    nombre y una flechita: tocarlo de nuevo abre el menú para cambiar.
  *  - "Mi perfil" (la inicial de la persona), que despliega hacia arriba el
  *    mismo menú de la topbar (MenuDesplegable).
@@ -36,11 +37,11 @@ type Seccion = { valor: SeccionCatalogo; titulo: string; icono: IconName };
 export const SECCIONES_PRINCIPALES: Seccion[] = [
   { valor: 'productos', titulo: 'Productos', icono: 'bolsa' },
   { valor: 'servicios', titulo: 'Servicios', icono: 'herramientas' },
-  { valor: 'propiedades', titulo: 'Propiedades', icono: 'casa' },
 ];
 
 /** En el menú de «Más», con una línea que dice qué hay en cada uno. */
 export const SECCIONES_MAS: (Seccion & { detalle: string })[] = [
+  { valor: 'propiedades', titulo: 'Propiedades', icono: 'casa', detalle: 'Casas, alquileres y patios' },
   { valor: 'empleos', titulo: 'Empleos', icono: 'maletin', detalle: 'Ofertas de trabajo' },
   { valor: 'transporte', titulo: 'Transporte', icono: 'bus', detalle: 'Moto, carro y acarreos' },
   { valor: 'actividades', titulo: 'Actividades', icono: 'correr', detalle: 'Trote, bici, baile y más' },

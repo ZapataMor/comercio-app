@@ -48,12 +48,12 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'catalogo.selector',
         titulo: 'Todos los catálogos',
-        texto: 'En esta barra de abajo cambias de catálogo: productos, servicios para pedir citas y casas en venta y alquiler.',
+        texto: 'En esta barra de abajo cambias de catálogo: productos para pedir y servicios para agendar citas.',
       },
       {
         objetivo: 'catalogo.mas',
         titulo: 'Más catálogos',
-        texto: 'Toca «Más» para ver empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
+        texto: 'Toca «Más» para ver casas en venta o alquiler, empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
       },
       {
         objetivo: 'barra.carrito',
@@ -157,12 +157,12 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'catalogo.selector',
         titulo: 'Cambia de catálogo',
-        texto: 'Toca Productos, Servicios o Propiedades en la barra de abajo para ver cada catálogo.',
+        texto: 'Toca Productos o Servicios en la barra de abajo para ver cada catálogo.',
       },
       {
         objetivo: 'catalogo.mas',
         titulo: 'Más catálogos',
-        texto: 'Toca «Más» para ver empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
+        texto: 'Toca «Más» para ver casas en venta o alquiler, empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
       },
     ],
   },

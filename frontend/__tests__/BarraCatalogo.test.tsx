@@ -1,5 +1,5 @@
 /**
- * La barra inferior de Explorar: tres catálogos principales, «Más» con los
+ * La barra inferior de Explorar: dos catálogos principales, «Más» con los
  * otros (el elegido toma su lugar con una flechita) y "Mi perfil".
  * @format
  */
@@ -52,9 +52,9 @@ function opcionesMas(elegir = (accion: () => void) => accion()) {
   return mockMenus['Más catálogos'].renglones(elegir) as React.ReactElement<any>[];
 }
 
-test('muestra los tres catálogos principales con el actual seleccionado', async () => {
+test('muestra los dos catálogos principales con el actual seleccionado', async () => {
   const raiz = await montar('servicios');
-  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Productos', 'Servicios', 'Propiedades']);
+  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Productos', 'Servicios']);
   expect(pestanas(raiz).filter(p => p.props.accessibilityState.selected).map(p => p.props.accessibilityLabel)).toEqual([
     'Servicios',
   ]);
@@ -67,16 +67,14 @@ test('tocar otra pestaña cambia el catálogo; la activa no hace nada', async ()
   const tocar = (titulo: string) =>
     act(() => pestanas(raiz).find(p => p.props.accessibilityLabel === titulo)!.props.onPress());
 
-  tocar('Propiedades');
-  expect(cambiar).toHaveBeenLastCalledWith('propiedades');
   tocar('Servicios');
   expect(cambiar).toHaveBeenLastCalledWith('servicios');
   tocar('Productos');
-  expect(cambiar).toHaveBeenCalledTimes(2);
+  expect(cambiar).toHaveBeenCalledTimes(1);
   act(() => raiz.unmount());
 });
 
-test('«Más» despliega hacia arriba Empleos, Transporte y Actividades, y elegir uno cambia el catálogo', async () => {
+test('«Más» despliega hacia arriba Propiedades, Empleos, Transporte y Actividades, y elegir uno cambia el catálogo', async () => {
   const cambiar = jest.fn();
   const raiz = await montar('productos', cambiar);
   const mas = botonMas(raiz);
@@ -88,10 +86,10 @@ test('«Más» despliega hacia arriba Empleos, Transporte y Actividades, y elegi
   expect(mockAbrir).toHaveBeenCalled();
   expect(mockMenus['Más catálogos'].haciaArriba).toBe(true);
   const opciones = opcionesMas();
-  expect(opciones.map(o => o.props.titulo)).toEqual(['Empleos', 'Transporte', 'Actividades']);
+  expect(opciones.map(o => o.props.titulo)).toEqual(['Propiedades', 'Empleos', 'Transporte', 'Actividades']);
   expect(opciones.some(o => o.props.activa)).toBe(false);
 
-  act(() => opciones[2].props.onPress());
+  act(() => opciones[3].props.onPress());
   expect(cambiar).toHaveBeenLastCalledWith('actividades');
   act(() => raiz.unmount());
 });
@@ -111,15 +109,15 @@ test('el catálogo elegido en «Más» ocupa su lugar con la flechita, y elegirl
 
   const opciones = opcionesMas();
   expect(opciones.filter(o => o.props.activa).map(o => o.props.titulo)).toEqual(['Actividades']);
-  act(() => opciones[2].props.onPress());
+  act(() => opciones[3].props.onPress());
   expect(cambiar).not.toHaveBeenCalled();
   act(() => opciones[0].props.onPress());
-  expect(cambiar).toHaveBeenLastCalledWith('empleos');
+  expect(cambiar).toHaveBeenLastCalledWith('propiedades');
   act(() => raiz.unmount());
 });
 
 test('sin elegir nada de «Más», la casilla no lleva flechita', async () => {
-  const raiz = await montar('propiedades');
+  const raiz = await montar('servicios');
   expect(botonMas(raiz).findAll(n => n.props.name === 'chevron')).toHaveLength(0);
   act(() => raiz.unmount());
 });
