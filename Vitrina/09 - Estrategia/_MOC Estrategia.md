@@ -2,7 +2,7 @@
 title: _MOC Estrategia
 tags: [moc, estrategia]
 estado: en-progreso
-actualizado: 2026-11-25
+actualizado: 2026-12-06
 ---
 
 # 🧭 MOC — Estrategia
@@ -21,6 +21,7 @@ actualizado: 2026-11-25
 | 🎬 Video | [[Guion del video de lanzamiento]] | idea | Grabar una prueba de 45 s y mostrársela a 5 personas |
 | 💳 Planes | [[Planes de membresía]] | idea | Entrevistar a 10 comerciantes sobre cuánto pagarían |
 | 📦 Inventario + DIAN | [[Idea - Inventario y facturación DIAN]] | semilla | Validar la necesidad con esos mismos 10 comerciantes |
+| 📲 Play Store | [[Publicar en Play Store]] | pendiente | Revisar que la tarjeta acepte el pago de 25 USD y conseguir 15 a 20 probadores antes de crear la cuenta |
 | 🔧 Grumar | [[Reunión con Grumar]] · [[Idea - Vitrina Gestión]] | en-progreso | Llevarle al señor Ismael cómo funcionaría (con parte visual) y la propuesta de precio |
 
 ## 🗓️ Orden sugerido
@@ -28,7 +29,7 @@ actualizado: 2026-11-25
    autoridades.
 2. **Rector** — la puerta más cercana y la más probable para conseguir la Mac.
 3. **Alcalde** — con la demo funcionando y números reales del piloto.
-4. **Publicar** en Play Store (lista en `PENDIENTES-PUBLICACION.md` del repo) y la web pública.
+4. **Publicar** en Play Store ([[Publicar en Play Store]]; lista técnica en `PENDIENTES-PUBLICACION.md` del repo) y la web pública.
 5. **Zona piloto** — negocios primero, clientes después. Grabar los videos aquí.
 6. **Lanzamiento** con publicidad.
 7. **Inventario fase 1**, cuando los negocios lo pidan.
@@ -49,6 +50,7 @@ actualizado: 2026-11-25
 - 2026-11-25 — Grumar (latonería, 3 sedes, 25 a 30 empleados) quiere controlar todo su negocio; extender Vitrina con módulos y plantillas por tipo de negocio en vez de hacerle una web aparte → [[Reunión con Grumar]] · [[Idea - Vitrina Gestión]]
 - 2026-11-25 — Transportistas en Vitrina para carga grande y viajes a otros municipios → [[Idea - Vitrina Gestión#Ideas que salen de Grumar y sirven a muchos]]
 - 2026-11-25 — Energía eólica con el señor Ismael y el profesor Andrés Vides, ensayo en enero → [[Reunión con Grumar#🌬️ Energía renovable (aparte)]]
+- 2026-12-06 — Qué depende de Google para publicar (verificación, prueba cerrada de 12 × 14 días, acceso a producción, declaraciones) y por qué a veces tarda meses → [[Publicar en Play Store]]
 
 ## Conecta con
 - [[🏠 Home]] · [[_MOC Negocio]] · [[Modelo de Negocio]] · [[Pitch]] · [[_MOC Ideas]]
