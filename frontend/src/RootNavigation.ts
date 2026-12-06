@@ -39,6 +39,7 @@ type PushData = {
   tipo?: string;
   pedido_id?: string;
   negocio_id?: string;
+  viaje_id?: string;
 };
 
 let pendingData: PushData | null = null;
@@ -51,6 +52,16 @@ function navigateFromData(data: PushData, user: Usuario) {
   if (data.tipo === 'cita_negocio') {
     const negocioId = Number(data.negocio_id);
     if (Number.isInteger(negocioId) && negocioId > 0) navigationRef.navigate('AgendaNegocio', { negocioId });
+    return;
+  }
+  // Transporte: una oferta, el conductor llegó, el viaje terminó… o una solicitud cerca.
+  if (data.tipo === 'viaje') {
+    const viajeId = Number(data.viaje_id);
+    if (Number.isInteger(viajeId) && viajeId > 0) navigationRef.navigate('Viaje', { id: viajeId });
+    return;
+  }
+  if (data.tipo === 'viaje_solicitud') {
+    navigationRef.navigate('Conductor');
     return;
   }
   // La pregunta del cierre es un modal encima de cualquier pantalla: no se navega.

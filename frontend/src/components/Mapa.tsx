@@ -247,17 +247,22 @@ export function PinEntrega({
   );
 }
 
-/** Marcador del domiciliario: la moto en un círculo del color de acento. */
+/**
+ * Marcador del domiciliario: la moto en un círculo del color de acento. Con
+ * `icono`, otro vehículo (el carro o el camión de un conductor de Transporte).
+ */
 export function PinDomiciliario({
   punto,
   nombre,
   apagado,
+  icono = 'moto',
   onPress,
 }: {
   punto: Coordenadas;
   nombre?: string;
   /** En turno pero sin entrega: más tenue. */
   apagado?: boolean;
+  icono?: IconName;
   onPress?: () => void;
 }) {
   const { c } = useTheme();
@@ -271,7 +276,7 @@ export function PinDomiciliario({
       onPress={onPress && alTocarPin(onPress)}
       accessibilityLabel={nombre ?? 'Domiciliario'}>
       <View style={[styles.moto, apagado && styles.motoApagada]}>
-        <Icon name="moto" size={20} color={apagado ? c.text : c.onAccent} />
+        <Icon name={icono} size={20} color={apagado ? c.text : c.onAccent} />
       </View>
     </Marker>
   );

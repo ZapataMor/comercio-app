@@ -90,6 +90,10 @@ import EditarPropiedadScreen from './src/screens/EditarPropiedadScreen';
 import ActividadScreen from './src/screens/ActividadScreen';
 import MisActividadesScreen from './src/screens/MisActividadesScreen';
 import EditarActividadScreen from './src/screens/EditarActividadScreen';
+import PedirViajeScreen from './src/screens/PedirViajeScreen';
+import ViajeScreen from './src/screens/ViajeScreen';
+import ConductorScreen from './src/screens/ConductorScreen';
+import RastreoConductor from './src/components/RastreoConductor';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -308,6 +312,12 @@ function Navegacion({ listo }: { listo: boolean }) {
             {(roles.includes('usuario') || roles.includes('administrador')) && (
               <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
             )}
+            {/* Transporte: pedir un viaje, el viaje (pasajero o conductor) y el
+                modo conductor. Sin condición de rol: cualquiera con cuenta
+                pide viajes o se registra como conductor. */}
+            <Stack.Screen name="PedirViaje" component={PedirViajeScreen} options={{ title: 'Pedir viaje', ...bordeABorde }} />
+            <Stack.Screen name="Viaje" component={ViajeScreen} options={{ title: 'Tu viaje', ...bordeABorde }} />
+            <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor' }} />
             {/* «Cómo llegar» dentro de la app (cliente y domiciliario). */}
             <Stack.Screen name="Ruta" component={RutaScreen} options={{ title: 'Cómo llegar', ...bordeABorde }} />
 
@@ -478,6 +488,12 @@ function OfertaBridge() {
   return auth?.user.roles.includes('domiciliario') ? <OfertaPedido key={auth.user.id} /> : null;
 }
 
+/** El conductor de Transporte comparte su posición en cualquier pantalla. */
+function ConductorBridge() {
+  const { auth } = useAuth();
+  return auth?.user.conductor && !auth.user.roles.includes('domiciliario') ? <RastreoConductor key={auth.user.id} /> : null;
+}
+
 /** Cuenta el toque para la ayuda y deja que siga a su destino. */
 function contarToque() {
   avisarTropiezo({ tipo: 'toque' });
@@ -518,6 +534,7 @@ function AppContenido() {
                 <EnVivoBridge />
                 <AlarmaBridge mostrarAviso={!splashVisible} />
                 {!splashVisible && <OfertaBridge />}
+                {!splashVisible && <ConductorBridge />}
                 {!splashVisible && <CierreBridge />}
                 {/* Cada toque cuenta para notar si alguien toca sin rumbo (no lo captura). */}
                 <RaizTutorial style={styles.raiz} onStartShouldSetResponderCapture={contarToque}>

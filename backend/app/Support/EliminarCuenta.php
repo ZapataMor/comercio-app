@@ -104,6 +104,11 @@ class EliminarCuenta
             $fotos = array_merge($fotos, $user->actividades()->whereNotNull('foto')->pluck('foto')->all());
             $user->actividades()->delete();
             DB::table('actividad_participantes')->where('user_id', $user->id)->delete();
+            // Transporte: deja de ser conductor y sus solicitudes abiertas se cancelan.
+            $user->conductor()->delete();
+            \App\Models\ViajeOferta::where('conductor_id', $user->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);
+            \App\Models\Viaje::where('pasajero_id', $user->id)->whereIn('estado', \App\Models\Viaje::ACTIVOS)
+                ->update(['estado' => 'cancelado', 'cancelado_at' => now(), 'cancelado_por' => 'pasajero', 'motivo_cancelacion' => 'Cuenta eliminada.']);
             DB::afterCommit(fn () => Storage::disk('public')->delete(array_map(fn ($f) => substr((string) $f, strlen('/storage/')), $fotos)));
             $user->deviceTokens()->delete();
             $user->tokens()->delete();

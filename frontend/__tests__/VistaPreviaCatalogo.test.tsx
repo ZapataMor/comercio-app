@@ -1,12 +1,11 @@
 /**
- * Empleos y Transporte: por ahora solo la vista, con ejemplos y pestañas
- * que filtran lo que se ve.
+ * Empleos: por ahora solo la vista, con ejemplos y pestañas que filtran lo
+ * que se ve. (Transporte ya funciona: ver Transporte.test.tsx.)
  * @format
  */
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import ExplorarEmpleos from '../src/components/ExplorarEmpleos';
-import ExplorarTransporte from '../src/components/ExplorarTransporte';
 
 async function montar(elemento: React.ReactElement) {
   let raiz!: ReactTestRenderer.ReactTestRenderer;
@@ -60,14 +59,5 @@ test('Empleos muestra ofertas de ejemplo y filtra por jornada', async () => {
 
   tocarPestana(raiz, 'Todas');
   expect(tarjetas(raiz).length).toBe(todas);
-  act(() => raiz.unmount());
-});
-
-test('Transporte muestra servicios de ejemplo y filtra por tipo', async () => {
-  const raiz = await montar(<ExplorarTransporte />);
-  tocarPestana(raiz, 'Intermunicipal');
-  const rutas = tarjetas(raiz);
-  expect(rutas.length).toBeGreaterThan(0);
-  expect(rutas.every(t => t.includes('Intermunicipal'))).toBe(true);
   act(() => raiz.unmount());
 });

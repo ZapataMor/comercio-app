@@ -2,8 +2,10 @@
 
 namespace App\Support;
 
+use App\Models\Conductor;
 use App\Models\Pedido;
 use App\Models\User;
+use App\Models\Viaje;
 
 /**
  * Última posición del domiciliario en el mapa.
@@ -18,12 +20,24 @@ class UbicacionDomiciliario
 {
     public const VIGENCIA_MINUTOS = 5;
 
-    /** ¿Debe compartir su ubicación? En turno, con una entrega en curso o debiendo dinero. */
+    /**
+     * ¿Debe compartir su ubicación? En turno, con una entrega en curso o
+     * debiendo dinero; o, como conductor de Transporte, en línea o llevando
+     * a un pasajero (es la misma posición para las dos cosas).
+     */
     public static function debeCompartir(User $domiciliario): bool
     {
         return $domiciliario->en_turno
             || self::tieneEntregaEnCurso($domiciliario)
+            || self::conduce($domiciliario)
             || self::debeDinero($domiciliario);
+    }
+
+    /** Conductor de Transporte en línea o con un viaje en curso. */
+    public static function conduce(User $u): bool
+    {
+        return Conductor::where('user_id', $u->id)->where('en_linea', true)->exists()
+            || Viaje::where('conductor_id', $u->id)->whereIn('estado', Viaje::CON_CONDUCTOR)->exists();
     }
 
     public static function tieneEntregaEnCurso(User $domiciliario): bool

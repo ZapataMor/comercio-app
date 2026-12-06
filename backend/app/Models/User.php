@@ -140,6 +140,12 @@ class User extends Authenticatable
         return $this->hasMany(Propiedad::class);
     }
 
+    /** Su vehículo, si lleva pasajeros en Transporte. */
+    public function conductor(): HasOne
+    {
+        return $this->hasOne(Conductor::class);
+    }
+
     /** Actividades que organiza (trote, bicicleta, baile…). */
     public function actividades(): HasMany
     {

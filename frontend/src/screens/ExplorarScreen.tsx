@@ -56,8 +56,8 @@ function filasListado(negocios: NegocioLista[]): Fila[] {
 /**
  * Explorar del cliente: el catálogo elegido en la barra inferior.
  * Productos y Servicios listan negocios; Propiedades, casas y patios;
- * Actividades, planes para reunirse; Empleos (ofertas laborales) y
- * Transporte, por ahora solo la vista con ejemplos.
+ * Actividades, planes para reunirse; Transporte, pedir viajes al estilo
+ * «propón tu precio»; y Empleos (ofertas laborales), por ahora solo la vista.
  */
 export default function ExplorarScreen({ navigation, route }: Props) {
   const styles = useStyles();
@@ -76,7 +76,7 @@ export default function ExplorarScreen({ navigation, route }: Props) {
         ) : seccion === 'empleos' ? (
           <ExplorarEmpleos />
         ) : seccion === 'transporte' ? (
-          <ExplorarTransporte />
+          <ExplorarTransporte navigation={navigation} />
         ) : seccion === 'actividades' ? (
           <ExplorarActividades navigation={navigation} />
         ) : (

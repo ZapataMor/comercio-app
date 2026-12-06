@@ -16,4 +16,6 @@ Broadcast::channel('negocio.{id}', fn (User $user, int $id) => (bool) Negocio::f
 
 Broadcast::channel('domiciliarios', fn (User $user) => $user->hasRole('domiciliario'));
 
+Broadcast::channel('conductores', fn (User $user) => $user->conductor()->exists());
+
 Broadcast::channel('admin', fn (User $user) => $user->hasRole('administrador'));

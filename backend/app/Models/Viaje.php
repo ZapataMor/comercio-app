@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * Un viaje de Transporte, desde que el pasajero lo pide hasta que llega.
+ *
+ *   buscando  → los conductores cercanos lo ven y ofrecen (ViajeOferta).
+ *   aceptado  → el pasajero eligió una oferta: el conductor va por él.
+ *   en_sitio  → el conductor llegó al punto de recogida.
+ *   en_curso  → el pasajero se subió.
+ *   terminado → llegaron; el pasajero le paga al conductor lo acordado.
+ *   cancelado → lo canceló alguno de los dos, o nadie respondió a tiempo.
+ */
+class Viaje extends Model
+{
+    public const BUSCANDO = 'buscando';
+
+    /** Con conductor asignado y sin terminar. */
+    public const CON_CONDUCTOR = ['aceptado', 'en_sitio', 'en_curso'];
+
+    /** El viaje sigue vivo (el pasajero no puede pedir otro). */
+    public const ACTIVOS = ['buscando', 'aceptado', 'en_sitio', 'en_curso'];
+
+    protected $fillable = [
+        'pasajero_id', 'conductor_id', 'vehiculo', 'estado', 'origen_texto', 'origen_lat', 'origen_lng',
+        'destino_texto', 'destino_lat', 'destino_lng', 'distancia_m', 'duracion_s', 'precio_sugerido',
+        'precio_ofrecido', 'precio_final', 'notas', 'expira_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
+        'terminado_at', 'cancelado_at', 'cancelado_por', 'motivo_cancelacion', 'estrellas_conductor',
+        'estrellas_pasajero',
+    ];
+
+    protected $attributes = ['estado' => self::BUSCANDO];
+
+    protected function casts(): array
+    {
+        return [
+            'origen_lat' => 'float',
+            'origen_lng' => 'float',
+            'destino_lat' => 'float',
+            'destino_lng' => 'float',
+            'distancia_m' => 'integer',
+            'duracion_s' => 'integer',
+            'precio_sugerido' => 'integer',
+            'precio_ofrecido' => 'integer',
+            'precio_final' => 'integer',
+            'estrellas_conductor' => 'integer',
+            'estrellas_pasajero' => 'integer',
+            'expira_at' => 'datetime',
+            'aceptado_at' => 'datetime',
+            'en_sitio_at' => 'datetime',
+            'inicio_at' => 'datetime',
+            'terminado_at' => 'datetime',
+            'cancelado_at' => 'datetime',
+        ];
+    }
+
+    public function pasajero(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'pasajero_id');
+    }
+
+    public function conductor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'conductor_id');
+    }
+
+    public function ofertas(): HasMany
+    {
+        return $this->hasMany(ViajeOferta::class);
+    }
+
+    /** Solicitudes que todavía esperan conductor (y no han vencido). */
+    public function scopeBuscando(Builder $q): Builder
+    {
+        return $q->where('viajes.estado', self::BUSCANDO)->where('viajes.expira_at', '>', now());
+    }
+
+    public function buscando(): bool
+    {
+        return $this->estado === self::BUSCANDO;
+    }
+
+    /** Pasaron los minutos de búsqueda sin que el pasajero eligiera a nadie. */
+    public function vencido(): bool
+    {
+        return $this->buscando() && $this->expira_at !== null && $this->expira_at->isPast();
+    }
+
+    /** El precio que vale ahora: el acordado o, mientras busca, lo que ofrece el pasajero. */
+    public function precio(): int
+    {
+        return $this->precio_final ?? $this->precio_ofrecido;
+    }
+}

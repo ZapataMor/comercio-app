@@ -428,6 +428,8 @@ class AuthController extends Controller
             'tiene_pin' => $user->pin !== null,
             // Domiciliario: si está en turno (le llegan los avisos de pedidos).
             'en_turno' => (bool) $user->en_turno,
+            // Transporte: si registró un vehículo para llevar pasajeros.
+            'conductor' => $user->conductor()->exists(),
             // Código único para que un negocio lo invite como trabajador.
             'codigo_publico' => $user->codigo_publico,
             // Negocios donde es miembro activo, con su rol en cada uno.

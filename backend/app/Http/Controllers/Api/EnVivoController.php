@@ -33,6 +33,7 @@ class EnVivoController extends Controller
             EnVivo::usuario($user->id),
             ...$negocios->map(fn ($id) => EnVivo::negocio((int) $id)),
             ...($user->hasRole('domiciliario') ? [EnVivo::DOMICILIARIOS] : []),
+            ...($user->conductor()->exists() ? [EnVivo::CONDUCTORES] : []),
             ...($user->hasRole('administrador') ? [EnVivo::ADMIN] : []),
         ];
 

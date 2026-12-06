@@ -184,6 +184,23 @@ export const TUTORIALES: Tutorial[] = [
     ],
   },
   {
+    id: 'transporte',
+    pantalla: 'Explorar',
+    cuando: ({ user, params }) => esCliente(user) && seccion(params) === 'transporte',
+    pasos: [
+      {
+        objetivo: 'transporte.pedir',
+        titulo: 'Pide un viaje',
+        texto: 'Toca aquí, marca a dónde vas y propón cuánto pagas. Los conductores cercanos te responden y tú eliges.',
+      },
+      {
+        objetivo: 'transporte.conductor',
+        titulo: '¿Tienes vehículo?',
+        texto: 'Regístrate como conductor y gana llevando pasajeros. Tú pones el precio y Vitrina no cobra comisión.',
+      },
+    ],
+  },
+  {
     id: 'actividad',
     pantalla: 'Actividad',
     cuando: ({ user }) => esCliente(user),
@@ -619,6 +636,15 @@ export const GUIAS: Guia[] = [
     para: esCliente,
     ir: () => navigationRef.navigate('Explorar', { seccion: 'actividades' }),
     tutoriales: ['actividades', 'actividad'],
+  },
+  {
+    id: 'transporte',
+    titulo: 'Pedir un viaje',
+    detalle: 'Moto, carro o carga, al precio que propongas',
+    icono: 'carro',
+    para: esCliente,
+    ir: () => navigationRef.navigate('Explorar', { seccion: 'transporte' }),
+    tutoriales: ['transporte'],
   },
   {
     id: 'catalogos',

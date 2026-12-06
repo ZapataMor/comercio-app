@@ -1,0 +1,338 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Conductor;
+use App\Models\User;
+use App\Models\Viaje;
+use App\Models\ViajeOferta;
+use App\Support\TarifaViaje;
+use App\Support\TiempoEntrega;
+use App\Support\Viajes;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Transporte, lado del PASAJERO (y lo que comparten los dos en un viaje).
+ *
+ * Como en las apps de «propón tu precio»: el pasajero marca de dónde sale y a
+ * dónde va, elige moto, carro o carga, y ofrece cuánto paga (Vitrina le
+ * sugiere un precio justo). Los conductores cercanos aceptan ese precio o le
+ * proponen otro, y él escoge con quién se va viendo precio, estrellas,
+ * vehículo y en cuánto llega. Se le paga todo al conductor: sin comisiones.
+ */
+class ViajeController extends Controller
+{
+    /** Distancia, tiempo y precio sugerido en moto, carro y carga, antes de pedir. */
+    public function cotizar(Request $request): JsonResponse
+    {
+        [$desde, $hasta] = $this->puntos($request->validate($this->reglasPuntos()));
+
+        $cotizacion = TarifaViaje::cotizar($desde, $hasta);
+        $cotizacion['minimos'] = collect(Conductor::VEHICULOS)
+            ->mapWithKeys(fn ($v) => [$v => TarifaViaje::ofertaMinima($v, $cotizacion['precios'][$v])])->all();
+
+        return response()->json($cotizacion);
+    }
+
+    /** Pedir un viaje: queda «buscando» y les llega a los conductores cercanos. */
+    public function store(Request $request): JsonResponse
+    {
+        $yo = $request->user();
+        foreach (['origen_texto', 'destino_texto', 'notas'] as $campo) {
+            if (is_string($request->input($campo))) {
+                $request->merge([$campo => trim(preg_replace('/\s+/', ' ', $request->input($campo)))]);
+            }
+        }
+        $datos = $request->validate($this->reglasPuntos() + [
+            'vehiculo' => ['required', Rule::in(Conductor::VEHICULOS)],
+            'origen_texto' => ['nullable', 'string', 'max:120'],
+            'destino_texto' => ['required', 'string', 'min:3', 'max:120'],
+            'precio' => ['required', 'integer', 'min:1'],
+            'notas' => ['nullable', 'string', 'max:200'],
+        ], [
+            'destino_texto.required' => 'Escribe a dónde vas (el barrio o el sitio).',
+            'destino_texto.min' => 'Escribe a dónde vas (el barrio o el sitio).',
+            'precio.required' => 'Escribe cuánto ofreces pagar.',
+        ]);
+        abort_if(blank($yo->telefono), 422, 'Agrega tu celular en Mi información: el conductor lo usa para llamarte.');
+
+        [$desde, $hasta] = $this->puntos($datos);
+        if (TiempoEntrega::km($desde['lat'], $desde['lng'], $hasta['lat'], $hasta['lng']) < 0.15) {
+            throw ValidationException::withMessages(['destino_lat' => ['El destino está pegado al punto de recogida: muévelo a donde vas.']]);
+        }
+        $cotizacion = TarifaViaje::cotizar($desde, $hasta);
+        $sugerido = $cotizacion['precios'][$datos['vehiculo']];
+        $this->validarPrecio($datos['vehiculo'], $sugerido, (int) $datos['precio']);
+
+        $viaje = DB::transaction(function () use ($yo, $datos, $cotizacion, $sugerido) {
+            // Bloquea a la persona: dos toques seguidos no piden dos viajes.
+            User::whereKey($yo->id)->lockForUpdate()->first();
+            $actual = Viaje::where('pasajero_id', $yo->id)->whereIn('estado', Viaje::ACTIVOS)->latest('id')->first();
+            if ($actual && in_array(Viajes::vencer($actual)->estado, Viaje::ACTIVOS, true)) {
+                abort(409, 'Ya tienes un viaje en curso. Termínalo o cancélalo antes de pedir otro.');
+            }
+            abort_if(Viajes::conduciendo($yo) !== null, 409, 'Estás llevando a un pasajero: termina ese viaje antes de pedir uno.');
+
+            return Viaje::create([
+                'pasajero_id' => $yo->id,
+                'vehiculo' => $datos['vehiculo'],
+                'origen_texto' => $datos['origen_texto'] ?? null,
+                'origen_lat' => $datos['origen_lat'],
+                'origen_lng' => $datos['origen_lng'],
+                'destino_texto' => $datos['destino_texto'],
+                'destino_lat' => $datos['destino_lat'],
+                'destino_lng' => $datos['destino_lng'],
+                'distancia_m' => $cotizacion['distancia_m'],
+                'duracion_s' => $cotizacion['duracion_s'],
+                'precio_sugerido' => $sugerido,
+                'precio_ofrecido' => (int) $datos['precio'],
+                'notas' => $datos['notas'] ?? null,
+                'expira_at' => Viajes::nuevaExpiracion(),
+            ]);
+        });
+
+        Viajes::avisar(
+            Viajes::conductoresCerca($viaje),
+            $viaje,
+            'Nueva solicitud de '.Viajes::vehiculoTexto($viaje->vehiculo).' cerca 📍',
+            'Hacia '.$viaje->destino_texto.' · ofrece '.Viajes::pesos($viaje->precio_ofrecido).'. Acepta o propón tu precio.',
+            'solicitudes',
+        );
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo)], 201);
+    }
+
+    /**
+     * Mi viaje de ahora como pasajero: el que busca o va en curso, o el último
+     * que terminó hace poco y aún no califico. null si no hay ninguno.
+     */
+    public function actual(Request $request): JsonResponse
+    {
+        $yo = $request->user();
+        $viaje = Viaje::where('pasajero_id', $yo->id)->whereIn('estado', Viaje::ACTIVOS)->latest('id')->first();
+        if ($viaje) {
+            Viajes::vencer($viaje);
+        }
+        if (! $viaje || ! in_array($viaje->estado, Viaje::ACTIVOS, true)) {
+            $viaje = Viaje::where('pasajero_id', $yo->id)->where('estado', 'terminado')
+                ->whereNull('estrellas_conductor')->where('terminado_at', '>=', now()->subHours(2))
+                ->latest('id')->first();
+        }
+
+        return response()->json(['viaje' => $viaje ? Viajes::payload($viaje, $yo) : null]);
+    }
+
+    /** Un viaje mío, como pasajero o como conductor. */
+    public function show(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $viaje = Viajes::vencer($this->mio($yo, $id));
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo)]);
+    }
+
+    /** Mis últimos viajes (como pasajero y como conductor). */
+    public function historial(Request $request): JsonResponse
+    {
+        $yo = $request->user();
+        $viajes = Viaje::where(fn ($q) => $q->where('pasajero_id', $yo->id)->orWhere('conductor_id', $yo->id))
+            ->whereIn('estado', ['terminado', 'cancelado'])
+            // Una búsqueda que nadie tomó no le sirve de nada al historial.
+            ->where(fn ($q) => $q->where('estado', 'terminado')->orWhereNotNull('aceptado_at'))
+            ->with(['pasajero', 'conductor.conductor'])
+            ->latest('id')->limit(30)->get();
+
+        return response()->json(['viajes' => $viajes->map(fn (Viaje $v) => Viajes::payload($v, $yo))->values()]);
+    }
+
+    /** Subir lo que ofrezco para que más conductores se animen (renueva la búsqueda). */
+    public function precio(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $datos = $request->validate(['precio' => ['required', 'integer', 'min:1']]);
+
+        $viaje = DB::transaction(function () use ($yo, $id, $datos) {
+            $viaje = Viaje::where('pasajero_id', $yo->id)->lockForUpdate()->findOrFail($id);
+            abort_unless($viaje->buscando() && ! $viaje->vencido(), 409, 'Este viaje ya no está buscando conductor.');
+            abort_if($datos['precio'] <= $viaje->precio_ofrecido, 422, 'Para cambiar la oferta, ofrece más que antes.');
+            $this->validarPrecio($viaje->vehiculo, $viaje->precio_sugerido, (int) $datos['precio']);
+            $viaje->update(['precio_ofrecido' => $datos['precio'], 'expira_at' => Viajes::nuevaExpiracion()]);
+            // Las ofertas por menos de lo que ahora ofrezco ya no tienen sentido.
+            $viaje->ofertas()->where('estado', 'pendiente')->where('precio', '<', $datos['precio'])->update(['estado' => 'retirada']);
+
+            return $viaje;
+        });
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo)]);
+    }
+
+    /** Elegir la oferta de un conductor: el viaje es suyo y va por mí. */
+    public function aceptarOferta(Request $request, int $id, int $oferta): JsonResponse
+    {
+        $yo = $request->user();
+
+        $viaje = DB::transaction(function () use ($yo, $id, $oferta) {
+            $viaje = Viaje::where('pasajero_id', $yo->id)->lockForUpdate()->findOrFail($id);
+            abort_unless($viaje->buscando() && ! $viaje->vencido(), 409, 'Este viaje ya no está buscando conductor.');
+            $o = $viaje->ofertas()->whereKey($oferta)->lockForUpdate()->firstOrFail();
+            abort_unless($o->estado === 'pendiente', 409, 'Esa oferta ya no está disponible. Elige otra.');
+
+            // El conductor no puede quedar con dos pasajeros.
+            $conductor = User::whereKey($o->conductor_id)->lockForUpdate()->first();
+            if (! $conductor || $conductor->suspendido_at || Viajes::conduciendo($conductor)) {
+                $o->update(['estado' => 'retirada']);
+                abort(409, 'Ese conductor acaba de tomar otro viaje. Elige otra oferta.');
+            }
+
+            $viaje->update([
+                'conductor_id' => $o->conductor_id,
+                'precio_final' => $o->precio,
+                'estado' => 'aceptado',
+                'aceptado_at' => now(),
+            ]);
+            $o->update(['estado' => 'aceptada']);
+            $viaje->ofertas()->whereKeyNot($o->id)->where('estado', 'pendiente')->update(['estado' => 'rechazada']);
+            // Sus otras ofertas se retiran: ya va ocupado.
+            ViajeOferta::where('conductor_id', $o->conductor_id)->where('viaje_id', '!=', $viaje->id)
+                ->where('estado', 'pendiente')->update(['estado' => 'retirada']);
+
+            return $viaje->fresh();
+        });
+
+        Viajes::avisar(
+            $viaje->conductor,
+            $viaje,
+            '¡Te eligieron! Ve por '.$yo->name.' 🚀',
+            'Recógelo en '.($viaje->origen_texto ?: 'el punto del mapa').' · '.Viajes::pesos($viaje->precio_final).' en efectivo o transferencia.',
+        );
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo)]);
+    }
+
+    /** «No, gracias» a una oferta: desaparece de mi lista. */
+    public function rechazarOferta(Request $request, int $id, int $oferta): JsonResponse
+    {
+        $yo = $request->user();
+        $viaje = Viaje::where('pasajero_id', $yo->id)->findOrFail($id);
+        $viaje->ofertas()->whereKey($oferta)->where('estado', 'pendiente')->update(['estado' => 'rechazada']);
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo)]);
+    }
+
+    /**
+     * Cancelar. El pasajero, mientras no se haya subido. Si cancela el
+     * conductor, el viaje vuelve a buscar otro y el pasajero no tiene que
+     * pedirlo de nuevo.
+     */
+    public function cancelar(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $datos = $request->validate(['motivo' => ['nullable', 'string', 'max:200']]);
+
+        [$viaje, $quien] = DB::transaction(function () use ($yo, $id, $datos) {
+            $viaje = Viaje::lockForUpdate()->findOrFail($id);
+            $soyPasajero = $viaje->pasajero_id === $yo->id;
+            abort_unless($soyPasajero || $viaje->conductor_id === $yo->id, 404);
+
+            if ($soyPasajero) {
+                abort_unless(in_array($viaje->estado, ['buscando', 'aceptado', 'en_sitio'], true), 409,
+                    $viaje->estado === 'en_curso' ? 'Ya vas en el viaje: cuando llegues, el conductor lo termina.' : 'Este viaje ya terminó.');
+                $viaje->update([
+                    'estado' => 'cancelado',
+                    'cancelado_at' => now(),
+                    'cancelado_por' => 'pasajero',
+                    'motivo_cancelacion' => $datos['motivo'] ?? null,
+                ]);
+                $viaje->ofertas()->where('estado', 'pendiente')->update(['estado' => 'rechazada']);
+
+                return [$viaje, 'pasajero'];
+            }
+
+            abort_unless(in_array($viaje->estado, ['aceptado', 'en_sitio'], true), 409,
+                $viaje->estado === 'en_curso' ? 'El pasajero ya va contigo: termina el viaje al llegar.' : 'Este viaje ya no es tuyo.');
+            // No vuelve a ofrecerle al mismo pasajero.
+            $viaje->ofertas()->where('conductor_id', $yo->id)->update(['estado' => 'rechazada']);
+            $viaje->update([
+                'estado' => 'buscando',
+                'conductor_id' => null,
+                'precio_final' => null,
+                'aceptado_at' => null,
+                'en_sitio_at' => null,
+                'expira_at' => Viajes::nuevaExpiracion(),
+            ]);
+
+            return [$viaje, 'conductor'];
+        });
+
+        if ($quien === 'pasajero') {
+            $conductor = $viaje->conductor_id ? User::find($viaje->conductor_id) : null;
+            if ($conductor) {
+                Viajes::avisar($conductor, $viaje, 'El pasajero canceló el viaje', 'Ya no tienes que ir por '.$yo->name.'. Puedes tomar otra solicitud.');
+            }
+        } else {
+            Viajes::avisar($viaje->pasajero, $viaje, 'El conductor canceló 😕', 'Tranquilo: seguimos buscando otro conductor con tu misma oferta.');
+            Viajes::avisar(Viajes::conductoresCerca($viaje), $viaje, 'Solicitud de nuevo disponible 📍',
+                'Hacia '.$viaje->destino_texto.' · ofrece '.Viajes::pesos($viaje->precio_ofrecido).'.', 'solicitudes');
+        }
+
+        return response()->json(['viaje' => Viajes::payload($viaje->fresh(), $yo)]);
+    }
+
+    /** Estrellas (1 a 5) al terminar: el pasajero al conductor, y el conductor al pasajero. */
+    public function calificar(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $datos = $request->validate(['estrellas' => ['required', 'integer', 'between:1,5']], [
+            'estrellas.required' => 'Elige de 1 a 5 estrellas.',
+        ]);
+        $viaje = $this->mio($yo, $id);
+        abort_unless($viaje->estado === 'terminado', 409, 'Podrás calificar cuando termine el viaje.');
+        $viaje->update([$viaje->pasajero_id === $yo->id ? 'estrellas_conductor' : 'estrellas_pasajero' => $datos['estrellas']]);
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo), 'message' => '¡Gracias por calificar!']);
+    }
+
+    private function mio(User $yo, int $id): Viaje
+    {
+        return Viaje::where(fn ($q) => $q->where('pasajero_id', $yo->id)->orWhere('conductor_id', $yo->id))->findOrFail($id);
+    }
+
+    private function validarPrecio(string $vehiculo, int $sugerido, int $precio): void
+    {
+        $minimo = TarifaViaje::ofertaMinima($vehiculo, $sugerido);
+        $maximo = TarifaViaje::ofertaMaxima($sugerido);
+        if ($precio < $minimo) {
+            throw ValidationException::withMessages(['precio' => ['Ofrece al menos '.Viajes::pesos($minimo).': con menos ningún conductor acepta.']]);
+        }
+        if ($precio > $maximo) {
+            throw ValidationException::withMessages(['precio' => ['Eso es demasiado para este viaje. Revisa el precio.']]);
+        }
+    }
+
+    private function reglasPuntos(): array
+    {
+        return [
+            'origen_lat' => ['required', 'numeric', 'between:-90,90'],
+            'origen_lng' => ['required', 'numeric', 'between:-180,180'],
+            'destino_lat' => ['required', 'numeric', 'between:-90,90'],
+            'destino_lng' => ['required', 'numeric', 'between:-180,180'],
+        ];
+    }
+
+    /** @return array{0: array{lat: float, lng: float}, 1: array{lat: float, lng: float}} */
+    private function puntos(array $d): array
+    {
+        $desde = ['lat' => (float) $d['origen_lat'], 'lng' => (float) $d['origen_lng']];
+        $hasta = ['lat' => (float) $d['destino_lat'], 'lng' => (float) $d['destino_lng']];
+        if (TiempoEntrega::km($desde['lat'], $desde['lng'], $hasta['lat'], $hasta['lng']) > (float) config('viajes.max_km')) {
+            throw ValidationException::withMessages(['destino_lat' => ['Ese destino está demasiado lejos para un viaje.']]);
+        }
+
+        return [$desde, $hasta];
+    }
+}

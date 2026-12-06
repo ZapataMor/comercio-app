@@ -20,6 +20,7 @@ use App\Models\ReputacionEvento;
 use App\Models\Resena;
 use App\Models\TareaTrabajo;
 use App\Models\User;
+use App\Models\Viaje;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,7 @@ use Throwable;
  *  - negocio.{id}        privado, del equipo: pedidos, citas, equipo, catálogo e
  *                        inventario (este último solo lo escucha el panel web).
  *  - domiciliarios       privado: pedidos disponibles para tomar.
+ *  - conductores         privado: solicitudes de viaje (Transporte) para ofertar.
  *  - admin               privado: todo lo que ven los paneles del administrador.
  *
  * Los avisos se juntan durante la petición (o el comando) y salen al final,
@@ -55,6 +57,8 @@ class EnVivo
     public const ADMIN = 'admin';
 
     public const DOMICILIARIOS = 'domiciliarios';
+
+    public const CONDUCTORES = 'conductores';
 
     /** @var array<string, array{0: list<string>, 1: string, 2: array}> */
     private static array $pendientes = [];
@@ -197,6 +201,20 @@ class EnVivo
         self::avisar([self::CATALOGO, self::usuario($userId)], 'actividades');
     }
 
+    /**
+     * Un viaje de Transporte cambió: su pasajero, su conductor, quienes le
+     * ofertaron y los conductores (la lista de solicitudes cercanas).
+     */
+    public static function viaje(Viaje|int|null $viaje): void
+    {
+        $viaje = $viaje instanceof Viaje ? $viaje : ($viaje ? Viaje::find($viaje) : null);
+        if (! $viaje) {
+            return;
+        }
+        $ofertantes = $viaje->ofertas()->pluck('conductor_id')->map(fn ($id) => self::usuario((int) $id))->all();
+        self::avisar([self::usuario($viaje->pasajero_id), self::usuario($viaje->conductor_id), ...$ofertantes, self::CONDUCTORES], 'viajes', ['id' => $viaje->id]);
+    }
+
     /** Miembros, permisos o invitaciones de un negocio; y la lista de negocios de cada afectado. */
     public static function equipo(?int $negocioId, array $usuarios = []): void
     {
@@ -279,6 +297,7 @@ class EnVivo
         $yo = fn (Request $r) => ($r->user() ?? $r->user('sanctum'))?->id;
         $json = fn (Response $res, string ...$claves) => data_get(json_decode((string) $res->getContent(), true), implode('.', $claves));
         $pedido = ['despues' => fn (Request $r) => self::pedido($id($r))];
+        $viaje = ['despues' => fn (Request $r) => self::viaje($id($r))];
         // Web: el negocio que se mira; app: el de la ruta.
         $inventario = ['despues' => fn (Request $r) => self::inventario($r->attributes->get('negocio_web')?->id ?? $negocioRuta($r))];
 
@@ -531,6 +550,38 @@ class EnVivo
             // Quien organiza ve al instante quién se une o se baja.
             Api\ActividadController::class.'@unirme' => ['despues' => fn (Request $r) => self::actividades(Actividad::whereKey($id($r))->value('user_id'))],
             Api\ActividadController::class.'@salir' => ['despues' => fn (Request $r) => self::actividades(Actividad::whereKey($id($r))->value('user_id'))],
+
+            // --- Transporte (viajes estilo «propón tu precio») ---
+            Api\ViajeController::class.'@cotizar' => null,
+            Api\ViajeController::class.'@store' => ['despues' => fn (Request $r, Response $res) => self::viaje($json($res, 'viaje', 'id'))],
+            Api\ViajeController::class.'@precio' => $viaje,
+            Api\ViajeController::class.'@aceptarOferta' => $viaje,
+            Api\ViajeController::class.'@rechazarOferta' => $viaje,
+            Api\ViajeController::class.'@cancelar' => $viaje,
+            Api\ViajeController::class.'@calificar' => $viaje,
+            Api\ConductorController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
+            Api\ConductorController::class.'@destroy' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
+            Api\ConductorController::class.'@enLinea' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
+            Api\ConductorController::class.'@ofertar' => $viaje,
+            Api\ConductorController::class.'@retirarOferta' => $viaje,
+            Api\ConductorController::class.'@llegue' => $viaje,
+            Api\ConductorController::class.'@iniciar' => $viaje,
+            Api\ConductorController::class.'@terminar' => $viaje,
+            // La misma posición del domiciliario: lo de sus pedidos y, si conduce, su pasajero.
+            Api\ConductorController::class.'@ubicacion' => ['despues' => function (Request $r) use ($yo) {
+                Pedido::where('domiciliario_id', $yo($r))->whereIn('estado', Pedido::EN_RUTA)
+                    ->get(['id', 'user_id', 'negocio_id'])
+                    ->each(fn (Pedido $p) => self::avisar(
+                        [self::usuario($p->user_id), self::negocio($p->negocio_id)],
+                        'ubicacion',
+                        ['id' => $p->id, 'negocio_id' => $p->negocio_id],
+                    ));
+                $viaje = Viaje::where('conductor_id', $yo($r))->whereIn('estado', Viaje::CON_CONDUCTOR)->latest('id')->first();
+                if ($viaje) {
+                    self::avisar(self::usuario($viaje->pasajero_id), 'viajes', ['id' => $viaje->id]);
+                }
+                self::avisar(self::ADMIN, 'mapa');
+            }],
 
             // --- Pedidos: cliente ---
             Api\PedidoController::class.'@store' => ['despues' => fn (Request $r, Response $res) => self::pedido($json($res, 'id'))],

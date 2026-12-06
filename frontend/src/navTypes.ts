@@ -1,5 +1,5 @@
 // Rutas de navegación de la app (React Navigation - native stack).
-import { ComercioPedido, Coordenadas, ModoRuta, PerfilGoogle, ProduccionMaterial, ProduccionPorHacer, Servicio } from './api';
+import { ComercioPedido, Coordenadas, ModoRuta, PerfilGoogle, ProduccionMaterial, ProduccionPorHacer, Servicio, Vehiculo } from './api';
 
 /** A dónde lleva «Cómo llegar» (pantalla Ruta). */
 export type DestinoRuta = {
@@ -78,6 +78,11 @@ export type RootStackParamList = {
   MisActividades: undefined;
   // Sin `id`: publicar una nueva.
   EditarActividad: { id?: number } | undefined;
+  // Transporte: pedir un viaje (con el vehículo ya elegido), el viaje de
+  // principio a fin (pasajero o conductor) y el modo conductor.
+  PedirViaje: { vehiculo?: Vehiculo } | undefined;
+  Viaje: { id: number };
+  Conductor: undefined;
   // Sin `id`: publicar una nueva.
   EditarPropiedad: { id?: number } | undefined;
   // `productoId` opcional: al entrar desde una búsqueda de producto, el catálogo

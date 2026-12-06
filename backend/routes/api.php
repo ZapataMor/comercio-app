@@ -29,6 +29,8 @@ use App\Http\Controllers\Api\PedidoReporteController;
 use App\Http\Controllers\Api\ProduccionController;
 use App\Http\Controllers\Api\PropiedadController;
 use App\Http\Controllers\Api\ActividadController;
+use App\Http\Controllers\Api\ConductorController;
+use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\RecetaPreferidaController;
 use App\Http\Controllers\Api\RecuperarClaveController;
 use App\Http\Controllers\Api\ResenaController;
@@ -180,6 +182,32 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // «Me uno» y «Ya no voy».
     Route::post('/actividades/{id}/participantes', [ActividadController::class, 'unirme']);
     Route::delete('/actividades/{id}/participantes', [ActividadController::class, 'salir']);
+
+    // --- Transporte: viajes al estilo «propón tu precio» (moto, carro o carga) ---
+    // Pasajero: cotizar, pedir, ver ofertas y elegir. Cualquiera de los dos: cancelar y calificar.
+    Route::post('/viajes/cotizar', [ViajeController::class, 'cotizar'])->middleware('throttle:60,1');
+    Route::post('/viajes', [ViajeController::class, 'store']);
+    Route::get('/viajes/actual', [ViajeController::class, 'actual']);
+    Route::get('/viajes/historial', [ViajeController::class, 'historial']);
+    Route::get('/viajes/{id}', [ViajeController::class, 'show'])->whereNumber('id');
+    Route::put('/viajes/{id}/precio', [ViajeController::class, 'precio'])->whereNumber('id');
+    Route::post('/viajes/{id}/ofertas/{oferta}/aceptar', [ViajeController::class, 'aceptarOferta'])->whereNumber(['id', 'oferta']);
+    Route::post('/viajes/{id}/ofertas/{oferta}/rechazar', [ViajeController::class, 'rechazarOferta'])->whereNumber(['id', 'oferta']);
+    Route::put('/viajes/{id}/cancelar', [ViajeController::class, 'cancelar'])->whereNumber('id');
+    Route::put('/viajes/{id}/calificar', [ViajeController::class, 'calificar'])->whereNumber('id');
+    // Conductor: su vehículo, en línea, solicitudes cercanas, ofertas y los pasos del viaje.
+    Route::get('/conductor', [ConductorController::class, 'show']);
+    Route::put('/conductor', [ConductorController::class, 'guardar']);
+    Route::delete('/conductor', [ConductorController::class, 'destroy']);
+    Route::put('/conductor/en-linea', [ConductorController::class, 'enLinea']);
+    Route::get('/conductor/solicitudes', [ConductorController::class, 'solicitudes']);
+    Route::put('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'ofertar'])->whereNumber('id');
+    Route::delete('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'retirarOferta'])->whereNumber('id');
+    Route::put('/conductor/viajes/{id}/llegue', [ConductorController::class, 'llegue'])->whereNumber('id');
+    Route::put('/conductor/viajes/{id}/iniciar', [ConductorController::class, 'iniciar'])->whereNumber('id');
+    Route::put('/conductor/viajes/{id}/terminar', [ConductorController::class, 'terminar'])->whereNumber('id');
+    // Posición del GPS de quien conduce o reparte (la misma para las dos cosas).
+    Route::put('/ubicacion', [ConductorController::class, 'ubicacion'])->middleware('throttle:ubicacion');
 
     // --- Mis negocios (modelo unificado) ---
     // Cualquier usuario puede crear negocios y trabajar en otros. No hay

@@ -37,6 +37,8 @@ export type Usuario = {
   negocios?: { id: number; nombre: string; rol: RolNegocio }[];
   /** Domiciliario: si está en turno (le llegan los avisos de pedidos). */
   en_turno?: boolean;
+  /** Transporte: registró un vehículo para llevar pasajeros. */
+  conductor?: boolean;
   /** Tiene una cuenta de Google conectada para entrar con ella. */
   google?: boolean;
   /** Tiene clave de 4 números. */
@@ -1982,10 +1984,11 @@ export async function cambiarTurno(token: string, enTurno: boolean): Promise<str
 
 /**
  * Mi posición (GPS) para el mapa. Devuelve false si ya no debo compartirla
- * (fuera de turno y sin entregas).
+ * (fuera de turno y sin entregas, y fuera de línea sin viajes).
  */
 export async function enviarUbicacion(token: string, punto: Coordenadas): Promise<boolean> {
-  const d = await authSend('PUT', '/api/domiciliario/ubicacion', token, punto);
+  // La misma posición sirve al domiciliario y al conductor de Transporte.
+  const d = await authSend('PUT', '/api/ubicacion', token, punto);
   return !!d.compartir;
 }
 
@@ -2953,6 +2956,206 @@ export async function eliminarActividad(token: string, id: number): Promise<void
 /** «Me uno» (true) o «Ya no voy» (false). */
 export async function unirmeActividad(token: string, id: number, unirme: boolean): Promise<Actividad> {
   return (await authSend(unirme ? 'POST' : 'DELETE', `/api/actividades/${id}/participantes`, token)).actividad as Actividad;
+}
+
+// ---------- Transporte: viajes al estilo «propón tu precio» ----------
+
+/** moto: mototaxi; carro: taxi o particular; carga: acarreos y mudanzas. */
+export type Vehiculo = 'moto' | 'carro' | 'carga';
+
+/**
+ * buscando: los conductores cercanos lo ven y ofrecen. aceptado: el pasajero
+ * eligió y el conductor va por él. en_sitio: el conductor llegó. en_curso: ya
+ * van en camino. terminado: llegaron. cancelado: alguno canceló o nadie tomó.
+ */
+export type EstadoViaje = 'buscando' | 'aceptado' | 'en_sitio' | 'en_curso' | 'terminado' | 'cancelado';
+
+export type PuntoViaje = Coordenadas & { texto: string | null };
+
+export type ConductorViaje = {
+  id: number;
+  nombre: string;
+  /** Solo cuando ya lo lleva (o va por él). */
+  telefono: string | null;
+  vehiculo: Vehiculo | null;
+  marca: string | null;
+  color: string | null;
+  placa: string | null;
+  /** Promedio de 1 a 5; null si aún nadie lo califica. */
+  estrellas: number | null;
+  viajes: number;
+  ubicacion?: UbicacionEnVivo | null;
+};
+
+export type PasajeroViaje = { id: number; nombre: string; telefono: string | null; estrellas: number | null; viajes: number };
+
+export type OfertaViaje = { id: number; precio: number; minutos: number; conductor: ConductorViaje; creada_at: string | null };
+
+export type Viaje = {
+  id: number;
+  /** Cómo lo veo yo. */
+  soy: 'pasajero' | 'conductor';
+  estado: EstadoViaje;
+  vehiculo: Vehiculo;
+  origen: PuntoViaje;
+  destino: PuntoViaje;
+  distancia_m: number;
+  duracion_s: number;
+  precio_sugerido: number;
+  precio_ofrecido: number;
+  precio_final: number | null;
+  precio_maximo: number;
+  notas: string | null;
+  expira_at: string | null;
+  creado_at: string | null;
+  aceptado_at: string | null;
+  en_sitio_at: string | null;
+  inicio_at: string | null;
+  terminado_at: string | null;
+  cancelado_at: string | null;
+  cancelado_por: 'pasajero' | 'conductor' | 'sistema' | null;
+  motivo_cancelacion: string | null;
+  /** Para el pasajero que busca: las ofertas, la más barata primero. */
+  ofertas: OfertaViaje[];
+  conductor: ConductorViaje | null;
+  /** Para el conductor. */
+  pasajero: PasajeroViaje | null;
+  /** Las estrellas que yo di. */
+  mis_estrellas: number | null;
+  /** Para el conductor que mira una solicitud: lo que ya le ofrecí. */
+  mi_oferta: { id: number; precio: number; minutos: number; estado: 'pendiente' | 'aceptada' | 'rechazada' | 'retirada' } | null;
+  km_hasta_recogida: number | null;
+};
+
+export type CotizacionViaje = {
+  distancia_m: number;
+  duracion_s: number;
+  /** [lng, lat] por calles; null si se estimó en línea recta. */
+  linea: [number, number][] | null;
+  precios: Record<Vehiculo, number>;
+  minimos: Record<Vehiculo, number>;
+};
+
+export type MiConductor = {
+  vehiculo: Vehiculo;
+  marca: string;
+  color: string;
+  placa: string;
+  en_linea: boolean;
+  estrellas: number | null;
+  viajes: number;
+  hoy: { viajes: number; ganado: number };
+};
+
+export type EstadoConductor = {
+  conductor: MiConductor | null;
+  viaje_actual: Viaje | null;
+  compartir_ubicacion: boolean;
+};
+
+const puntosViaje = (origen: Coordenadas, destino: Coordenadas) => ({
+  origen_lat: origen.lat,
+  origen_lng: origen.lng,
+  destino_lat: destino.lat,
+  destino_lng: destino.lng,
+});
+
+/** Distancia, tiempo y precio sugerido en moto, carro y carga. */
+export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas): Promise<CotizacionViaje> {
+  return authSend('POST', '/api/viajes/cotizar', token, puntosViaje(origen, destino));
+}
+
+export type DatosViaje = {
+  vehiculo: Vehiculo;
+  origen: Coordenadas;
+  origenTexto: string;
+  destino: Coordenadas;
+  destinoTexto: string;
+  precio: number;
+  notas: string;
+};
+
+export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
+  return (
+    await authSend('POST', '/api/viajes', token, {
+      ...puntosViaje(d.origen, d.destino),
+      vehiculo: d.vehiculo,
+      origen_texto: d.origenTexto.trim() || null,
+      destino_texto: d.destinoTexto.trim(),
+      precio: d.precio,
+      notas: d.notas.trim() || null,
+    })
+  ).viaje as Viaje;
+}
+
+/** Mi viaje de ahora como pasajero (o el último sin calificar), o null. */
+export async function getViajeActual(token: string): Promise<Viaje | null> {
+  return ((await authGet('/api/viajes/actual', token)).viaje ?? null) as Viaje | null;
+}
+
+export async function getViaje(token: string, id: number): Promise<Viaje> {
+  return (await authGet(`/api/viajes/${id}`, token)).viaje as Viaje;
+}
+
+export async function getHistorialViajes(token: string): Promise<Viaje[]> {
+  return ((await authGet('/api/viajes/historial', token)).viajes ?? []) as Viaje[];
+}
+
+export async function subirPrecioViaje(token: string, id: number, precio: number): Promise<Viaje> {
+  return (await authSend('PUT', `/api/viajes/${id}/precio`, token, { precio })).viaje as Viaje;
+}
+
+export async function aceptarOfertaViaje(token: string, id: number, ofertaId: number): Promise<Viaje> {
+  return (await authSend('POST', `/api/viajes/${id}/ofertas/${ofertaId}/aceptar`, token)).viaje as Viaje;
+}
+
+export async function rechazarOfertaViaje(token: string, id: number, ofertaId: number): Promise<Viaje> {
+  return (await authSend('POST', `/api/viajes/${id}/ofertas/${ofertaId}/rechazar`, token)).viaje as Viaje;
+}
+
+export async function cancelarViaje(token: string, id: number, motivo?: string): Promise<Viaje> {
+  return (await authSend('PUT', `/api/viajes/${id}/cancelar`, token, { motivo: motivo ?? null })).viaje as Viaje;
+}
+
+export async function calificarViaje(token: string, id: number, estrellas: number): Promise<Viaje> {
+  return (await authSend('PUT', `/api/viajes/${id}/calificar`, token, { estrellas })).viaje as Viaje;
+}
+
+/** Mi perfil de conductor (null si no lo soy) y el viaje que llevo. */
+export function getConductor(token: string): Promise<EstadoConductor> {
+  return authGet('/api/conductor', token);
+}
+
+export type DatosConductor = { vehiculo: Vehiculo; marca: string; color: string; placa: string };
+
+export function guardarConductor(token: string, d: DatosConductor): Promise<EstadoConductor & { message?: string }> {
+  return authSend('PUT', '/api/conductor', token, d);
+}
+
+export function dejarDeSerConductor(token: string): Promise<EstadoConductor & { message?: string }> {
+  return authSend('DELETE', '/api/conductor', token);
+}
+
+export function conductorEnLinea(token: string, enLinea: boolean): Promise<EstadoConductor & { message?: string }> {
+  return authSend('PUT', '/api/conductor/en-linea', token, { en_linea: enLinea });
+}
+
+export function getSolicitudesViaje(token: string): Promise<EstadoConductor & { solicitudes: Viaje[] }> {
+  return authGet('/api/conductor/solicitudes', token);
+}
+
+/** Aceptar el precio del pasajero (el mismo) u ofrecer otro, y en cuántos minutos llego. */
+export async function ofertarViaje(token: string, id: number, precio: number, minutos: number): Promise<Viaje> {
+  return (await authSend('PUT', `/api/conductor/solicitudes/${id}/oferta`, token, { precio, minutos })).viaje as Viaje;
+}
+
+export async function retirarOfertaViaje(token: string, id: number): Promise<void> {
+  await authSend('DELETE', `/api/conductor/solicitudes/${id}/oferta`, token);
+}
+
+/** «Ya llegué», «Empezar viaje» y «Terminar viaje». */
+export async function avanzarViaje(token: string, id: number, paso: 'llegue' | 'iniciar' | 'terminar'): Promise<Viaje> {
+  return (await authSend('PUT', `/api/conductor/viajes/${id}/${paso}`, token)).viaje as Viaje;
 }
 
 // ---------- Devolución de una transferencia ----------

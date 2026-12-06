@@ -1,0 +1,631 @@
+/**
+ * Modo conductor de Transporte.
+ *
+ * Sin vehículo registrado: cómo funciona (en tres pasos) y el formulario
+ * corto para registrarse (tipo de vehículo, marca, color y placa).
+ *
+ * Registrado: un interruptor grande «En línea», lo que lleva hoy, y las
+ * solicitudes cercanas. En cada una ve a dónde va el pasajero, a cuánto está
+ * y cuánto ofrece; la acepta por ese precio o le propone uno mayor, y dice en
+ * cuántos minutos llega. Si el pasajero lo elige, pasa al viaje.
+ */
+import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import {
+  conductorEnLinea,
+  dejarDeSerConductor,
+  EstadoConductor,
+  getConductor,
+  getSolicitudesViaje,
+  guardarConductor,
+  ofertarViaje,
+  retirarOfertaViaje,
+  Vehiculo,
+  Viaje,
+} from '../api';
+import { useAuth } from '../AuthContext';
+import { FadeInView, PressableScale } from '../components/anim';
+import { useConfirmar } from '../components/Confirmacion';
+import Icon, { IconName } from '../components/Icon';
+import { Estrellas } from '../components/PiezasViaje';
+import { messageFromError } from '../formErrors';
+import { RootStackParamList } from '../navTypes';
+import { font, makeStyles, radius, useTheme } from '../theme';
+import { useToast } from '../Toast';
+import { useCompartirUbicacion } from '../ubicacion';
+import { useLectura } from '../useLectura';
+import { usePolling } from '../usePolling';
+import { distanciaTexto, duracionTexto, PASO_PRECIO, pesos, primerNombre, vehiculo, VEHICULOS } from '../viajes';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'Conductor'>;
+
+const MINUTOS = [3, 5, 10, 15];
+
+/** En cuántos minutos llega, según a cuántos km está (≈ 3 min por km en la ciudad). */
+function minutosSugeridos(km: number | null): number {
+  if (km == null) return 5;
+  const estimado = Math.max(2, Math.round(km * 3));
+  return MINUTOS.find(m => m >= estimado) ?? MINUTOS[MINUTOS.length - 1];
+}
+
+export default function ConductorScreen({ navigation }: Props) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const toast = useToast();
+  const confirmar = useConfirmar();
+  const { auth, actualizarUsuario } = useAuth();
+  const token = auth!.token;
+
+  const [estado, setEstado] = useState<EstadoConductor | null>(null);
+  const [solicitudes, setSolicitudes] = useState<Viaje[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [refrescando, setRefrescando] = useState(false);
+  const [cambiando, setCambiando] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const yaAbrioViaje = useRef<number | null>(null);
+
+  const cargar = useCallback(
+    (refresco = false) => {
+      if (refresco) setRefrescando(true);
+      getSolicitudesViaje(token)
+        .then(r => {
+          setEstado({ conductor: r.conductor, viaje_actual: r.viaje_actual, compartir_ubicacion: r.compartir_ubicacion });
+          setSolicitudes(r.solicitudes ?? []);
+          setError(null);
+        })
+        .catch(e => {
+          // Sin vehículo el servidor responde 403: es la pantalla de registro.
+          if (e?.status === 403) {
+            getConductor(token)
+              .then(setEstado)
+              .catch(err => setError(messageFromError(err)));
+            setSolicitudes([]);
+            return;
+          }
+          setError(messageFromError(e, 'No se pudieron cargar las solicitudes.'));
+        })
+        .finally(() => setRefrescando(false));
+    },
+    [token],
+  );
+
+  useLectura(() => cargar(), [cargar]);
+  usePolling(() => cargar(), estado?.conductor?.en_linea ? 8000 : 60000, ['viajes', 'perfil']);
+
+  useCompartirUbicacion(token, estado ? estado.compartir_ubicacion : null, motivo =>
+    toast.error(
+      motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS',
+      'Así te llegan las solicitudes cercanas y el pasajero te ve llegar.',
+    ),
+  );
+
+  // Si lo eligieron (o ya llevaba un viaje), pasa directo al viaje.
+  const actual = estado?.viaje_actual?.id ?? null;
+  useEffect(() => {
+    if (actual && yaAbrioViaje.current !== actual) {
+      yaAbrioViaje.current = actual;
+      navigation.navigate('Viaje', { id: actual });
+    }
+  }, [actual, navigation]);
+
+  async function cambiarLinea(enLinea: boolean) {
+    if (cambiando) return;
+    setCambiando(true);
+    try {
+      const r = await conductorEnLinea(token, enLinea);
+      setEstado(r);
+      if (!enLinea) setSolicitudes([]);
+      toast.exito(enLinea ? 'Estás en línea' : 'Saliste de línea', r.message);
+      if (enLinea) cargar();
+    } catch (e) {
+      toast.error('No se pudo cambiar', messageFromError(e));
+    } finally {
+      setCambiando(false);
+    }
+  }
+
+  function dejar() {
+    confirmar({
+      icono: 'alerta',
+      titulo: '¿Dejar de ser conductor?',
+      texto: 'Ya no recibirás solicitudes de viaje. Puedes volver a registrarte cuando quieras.',
+      textoBoton: 'Dejar de ser conductor',
+      peligro: true,
+      accion: async () => {
+        try {
+          const r = await dejarDeSerConductor(token);
+          setEstado(r);
+          actualizarUsuario({ ...auth!.user, conductor: false });
+          toast.exito('Listo', r.message);
+        } catch (e) {
+          toast.error('No se pudo', messageFromError(e));
+        }
+      },
+    });
+  }
+
+  if (!estado) {
+    return (
+      <View style={styles.centro}>
+        {error ? (
+          <>
+            <Text style={styles.errorTxt}>{error}</Text>
+            <PressableScale style={styles.reintentar} onPress={() => cargar()}>
+              <Text style={styles.reintentarTxt}>Reintentar</Text>
+            </PressableScale>
+          </>
+        ) : (
+          <ActivityIndicator size="large" color={c.accent} />
+        )}
+      </View>
+    );
+  }
+
+  const yo = estado.conductor;
+  if (!yo || editando) {
+    return (
+      <Registro
+        inicial={yo}
+        onListo={r => {
+          setEstado(r);
+          setEditando(false);
+          actualizarUsuario({ ...auth!.user, conductor: true });
+          toast.exito(yo ? 'Datos guardados' : '¡Bienvenido, conductor!', r.message);
+          cargar();
+        }}
+        onCancelar={yo ? () => setEditando(false) : undefined}
+      />
+    );
+  }
+
+  const v = vehiculo(yo.vehiculo);
+
+  return (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.contenido}
+      refreshControl={<RefreshControl refreshing={refrescando} onRefresh={() => cargar(true)} colors={[c.accent]} tintColor={c.accent} />}>
+      {/* En línea: el interruptor grande que decide si llegan solicitudes. */}
+      <View style={[styles.linea, { borderColor: yo.en_linea ? c.success : c.border }]}>
+        <View style={[styles.lineaPunto, { backgroundColor: yo.en_linea ? c.success : c.mutedSoft }]} />
+        <View style={styles.lleno}>
+          <Text style={styles.lineaTitulo}>{yo.en_linea ? 'Estás en línea' : 'Estás fuera de línea'}</Text>
+          <Text style={styles.lineaTexto}>{yo.en_linea ? 'Te avisamos de las solicitudes cerca de ti.' : 'Conéctate para recibir solicitudes.'}</Text>
+        </View>
+        {cambiando ? (
+          <ActivityIndicator color={c.accent} />
+        ) : (
+          <Switch
+            value={yo.en_linea}
+            onValueChange={cambiarLinea}
+            trackColor={{ false: c.switchOff, true: c.success }}
+            thumbColor={c.switchThumb}
+            accessibilityLabel="En línea"
+          />
+        )}
+      </View>
+
+      {/* Mi vehículo y cómo me ha ido. */}
+      <View style={styles.tarjeta}>
+        <View style={styles.vehiculoFila}>
+          <View style={styles.vehiculoIcono}>
+            <Icon name={v.icono} size={24} color={c.goldText} />
+          </View>
+          <View style={styles.lleno}>
+            <Text style={styles.vehiculoTitulo}>
+              {yo.marca} · {yo.color}
+            </Text>
+            <Text style={styles.vehiculoPlaca}>{yo.placa}</Text>
+          </View>
+          <PressableScale onPress={() => setEditando(true)} hitSlop={8}>
+            <Text style={styles.enlace}>Editar</Text>
+          </PressableScale>
+        </View>
+        <View style={styles.cifras}>
+          <Cifra valor={pesos(yo.hoy.ganado)} etiqueta="Hoy" />
+          <Cifra valor={String(yo.hoy.viajes)} etiqueta={yo.hoy.viajes === 1 ? 'viaje hoy' : 'viajes hoy'} />
+          <View style={styles.cifra}>
+            <Estrellas estrellas={yo.estrellas} />
+            <Text style={styles.cifraEtiqueta}>{yo.viajes} en total</Text>
+          </View>
+        </View>
+      </View>
+
+      {!!estado.viaje_actual && (
+        <PressableScale style={styles.actual} onPress={() => navigation.navigate('Viaje', { id: estado.viaje_actual!.id })}>
+          <Icon name={v.icono} size={20} color={c.onAccent} />
+          <Text style={styles.actualTxt}>Tienes un viaje en curso · ábrelo</Text>
+          <Icon name="chevron" size={18} color={c.onAccent} />
+        </PressableScale>
+      )}
+
+      {yo.en_linea && !estado.viaje_actual && (
+        <>
+          <Text style={styles.seccion}>Solicitudes cerca de ti</Text>
+          {solicitudes.length === 0 ? (
+            <View style={styles.vacio}>
+              <Icon name="lupa" size={28} color={c.chevron} />
+              <Text style={styles.vacioTitulo}>Aún no hay solicitudes</Text>
+              <Text style={styles.vacioTexto}>Deja la app abierta o en segundo plano: te avisamos apenas alguien pida un viaje cerca.</Text>
+            </View>
+          ) : (
+            solicitudes.map((s, i) => <Solicitud key={s.id} viaje={s} indice={i} onCambio={() => cargar()} />)
+          )}
+        </>
+      )}
+
+      {!yo.en_linea && (
+        <View style={styles.vacio}>
+          <Icon name="moto" size={28} color={c.chevron} />
+          <Text style={styles.vacioTitulo}>Conéctate cuando quieras trabajar</Text>
+          <Text style={styles.vacioTexto}>Tú decides cuándo y cuánto cobras. Lo que ganas es todo tuyo: Vitrina no cobra comisión.</Text>
+        </View>
+      )}
+
+      {!!error && <Text style={styles.errorTxt}>{error}</Text>}
+
+      <PressableScale style={styles.dejar} onPress={dejar}>
+        <Text style={styles.dejarTxt}>Dejar de ser conductor</Text>
+      </PressableScale>
+    </ScrollView>
+  );
+}
+
+function Cifra({ valor, etiqueta }: { valor: string; etiqueta: string }) {
+  const styles = useStyles();
+  return (
+    <View style={styles.cifra}>
+      <Text style={styles.cifraValor}>{valor}</Text>
+      <Text style={styles.cifraEtiqueta}>{etiqueta}</Text>
+    </View>
+  );
+}
+
+/** Una solicitud: a dónde va, a cuánto está, cuánto ofrece; aceptar o proponer otro precio. */
+function Solicitud({ viaje: s, indice, onCambio }: { viaje: Viaje; indice: number; onCambio: () => void }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const toast = useToast();
+  const { auth } = useAuth();
+  const token = auth!.token;
+  const [minutos, setMinutos] = useState(() => s.mi_oferta?.minutos ?? minutosSugeridos(s.km_hasta_recogida));
+  const [enviando, setEnviando] = useState<number | 'retirar' | null>(null);
+  const pendiente = s.mi_oferta?.estado === 'pendiente';
+
+  async function ofrecer(precio: number) {
+    if (enviando) return;
+    setEnviando(precio);
+    try {
+      await ofertarViaje(token, s.id, precio, minutos);
+      toast.exito(
+        precio === s.precio_ofrecido ? 'Aceptaste su precio' : `Ofreciste ${pesos(precio)}`,
+        'Si el pasajero te elige, te avisamos y pasas al viaje.',
+      );
+      onCambio();
+    } catch (e) {
+      toast.error('No se pudo enviar', messageFromError(e));
+      onCambio();
+    } finally {
+      setEnviando(null);
+    }
+  }
+
+  async function retirar() {
+    setEnviando('retirar');
+    try {
+      await retirarOfertaViaje(token, s.id);
+      onCambio();
+    } catch (e) {
+      toast.error('No se pudo retirar', messageFromError(e));
+    } finally {
+      setEnviando(null);
+    }
+  }
+
+  return (
+    <FadeInView delay={indice * 50} style={styles.solicitud}>
+      <View style={styles.solicitudCabeza}>
+        <View style={styles.lleno}>
+          <Text style={styles.solicitudPasajero}>{s.pasajero ? primerNombre(s.pasajero.nombre) : 'Pasajero'}</Text>
+          {!!s.pasajero && <Estrellas estrellas={s.pasajero.estrellas} viajes={s.pasajero.viajes} claro />}
+        </View>
+        <View style={styles.solicitudPrecio}>
+          <Text style={styles.solicitudMonto}>{pesos(s.precio_ofrecido)}</Text>
+          <Text style={styles.solicitudOfrece}>ofrece</Text>
+        </View>
+      </View>
+
+      <View style={styles.trayecto}>
+        <Dato icono="usuario" texto={s.origen.texto || 'Punto de recogida en el mapa'} detalle={s.km_hasta_recogida != null ? `a ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti` : undefined} />
+        <Dato icono="bandera" texto={s.destino.texto ?? 'Destino'} detalle={`${distanciaTexto(s.distancia_m)} · ${duracionTexto(s.duracion_s)} de viaje`} />
+        {!!s.notas && <Dato icono="sobre" texto={s.notas} />}
+      </View>
+
+      {pendiente ? (
+        <View style={styles.esperando}>
+          <ActivityIndicator size="small" color={c.goldText} />
+          <Text style={styles.esperandoTxt}>
+            Ofreciste {pesos(s.mi_oferta!.precio)} · llegas en {s.mi_oferta!.minutos} min. Esperando que el pasajero elija…
+          </Text>
+          <PressableScale onPress={retirar} disabled={!!enviando} hitSlop={8}>
+            <Text style={styles.enlace}>Retirar</Text>
+          </PressableScale>
+        </View>
+      ) : (
+        <>
+          <Text style={styles.etiqueta}>¿En cuánto llegas?</Text>
+          <View style={styles.chips}>
+            {MINUTOS.map(m => {
+              const activo = m === minutos;
+              return (
+                <PressableScale
+                  key={m}
+                  style={[styles.chip, { backgroundColor: activo ? c.brand : c.surface, borderColor: activo ? c.brand : c.borderStrong }]}
+                  onPress={() => setMinutos(m)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: activo }}>
+                  <Text style={[styles.chipTxt, { color: activo ? c.onBrand : c.text }]}>{m} min</Text>
+                </PressableScale>
+              );
+            })}
+          </View>
+          <PressableScale style={styles.aceptar} onPress={() => ofrecer(s.precio_ofrecido)} disabled={!!enviando}>
+            {enviando === s.precio_ofrecido ? (
+              <ActivityIndicator color={c.onBrand} />
+            ) : (
+              <Text style={styles.aceptarTxt}>Llevarlo por {pesos(s.precio_ofrecido)}</Text>
+            )}
+          </PressableScale>
+          <Text style={styles.etiqueta}>O propón otro precio:</Text>
+          <View style={styles.chips}>
+            {[PASO_PRECIO * 2, PASO_PRECIO * 4, PASO_PRECIO * 6].map(m => {
+              const p = s.precio_ofrecido + m;
+              return (
+                <PressableScale key={m} style={styles.contra} onPress={() => ofrecer(p)} disabled={!!enviando}>
+                  {enviando === p ? <ActivityIndicator size="small" color={c.goldText} /> : <Text style={styles.contraTxt}>{pesos(p)}</Text>}
+                </PressableScale>
+              );
+            })}
+          </View>
+        </>
+      )}
+    </FadeInView>
+  );
+}
+
+function Dato({ icono, texto, detalle }: { icono: IconName; texto: string; detalle?: string }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  return (
+    <View style={styles.dato}>
+      <Icon name={icono} size={16} color={c.goldText} />
+      <View style={styles.lleno}>
+        <Text style={styles.datoTxt} numberOfLines={2}>
+          {texto}
+        </Text>
+        {!!detalle && <Text style={styles.datoDetalle}>{detalle}</Text>}
+      </View>
+    </View>
+  );
+}
+
+/** Registrarse como conductor (o editar el vehículo). */
+function Registro({
+  inicial,
+  onListo,
+  onCancelar,
+}: {
+  inicial: EstadoConductor['conductor'];
+  onListo: (r: EstadoConductor & { message?: string }) => void;
+  onCancelar?: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const toast = useToast();
+  const { auth } = useAuth();
+  const token = auth!.token;
+  const [tipo, setTipo] = useState<Vehiculo>(inicial?.vehiculo ?? 'moto');
+  const [marca, setMarca] = useState(inicial?.marca ?? '');
+  const [color, setColor] = useState(inicial?.color ?? '');
+  const [placa, setPlaca] = useState(inicial?.placa ?? '');
+  const [guardando, setGuardando] = useState(false);
+
+  async function guardar() {
+    if (guardando) return;
+    if (marca.trim().length < 2 || color.trim().length < 3 || placa.replace(/[\s-]/g, '').length < 6) {
+      toast.error('Faltan datos', 'Escribe la marca, el color y la placa completa.');
+      return;
+    }
+    setGuardando(true);
+    try {
+      onListo(await guardarConductor(token, { vehiculo: tipo, marca, color, placa }));
+    } catch (e) {
+      toast.error('No se pudo guardar', messageFromError(e));
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  const pasos: { icono: IconName; titulo: string; texto: string }[] = [
+    { icono: 'check', titulo: 'Te conectas', texto: 'Tocas «En línea» cuando quieras trabajar.' },
+    { icono: 'efectivo', titulo: 'Tú pones el precio', texto: 'Aceptas lo que ofrece el pasajero o le propones otro.' },
+    { icono: 'carro', titulo: 'Lo llevas y cobras', texto: 'Te paga a ti, completo. Vitrina no cobra comisión.' },
+  ];
+
+  return (
+    <ScrollView style={styles.container} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
+      {!inicial && (
+        <>
+          <Text style={styles.registroTitulo}>Gana llevando pasajeros</Text>
+          <Text style={styles.registroTexto}>Con tu moto, tu carro o tu camión. Así funciona:</Text>
+          <View style={styles.tarjeta}>
+            {pasos.map((p, i) => (
+              <View key={p.titulo} style={[styles.paso, i > 0 && styles.pasoSeparado]}>
+                <View style={styles.pasoNumero}>
+                  <Text style={styles.pasoNumeroTxt}>{i + 1}</Text>
+                </View>
+                <View style={styles.lleno}>
+                  <Text style={styles.pasoTitulo}>{p.titulo}</Text>
+                  <Text style={styles.pasoTexto}>{p.texto}</Text>
+                </View>
+                <Icon name={p.icono} size={20} color={c.goldText} />
+              </View>
+            ))}
+          </View>
+        </>
+      )}
+
+      <Text style={styles.seccion}>{inicial ? 'Tu vehículo' : '¿Qué vehículo tienes?'}</Text>
+      <View style={styles.tipos}>
+        {VEHICULOS.map(v => {
+          const activo = v.valor === tipo;
+          return (
+            <PressableScale
+              key={v.valor}
+              style={[styles.tipo, { borderColor: activo ? c.accent : c.border, backgroundColor: activo ? c.accentSoft : c.surface }]}
+              onPress={() => setTipo(v.valor)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: activo }}>
+              <Icon name={v.icono} size={26} color={activo ? c.goldText : c.text} />
+              <Text style={styles.tipoTxt}>{v.texto}</Text>
+            </PressableScale>
+          );
+        })}
+      </View>
+
+      <Text style={styles.etiquetaCampo}>Marca y referencia</Text>
+      <TextInput
+        style={styles.campo}
+        value={marca}
+        onChangeText={setMarca}
+        placeholder={tipo === 'moto' ? 'Ej.: AKT NKD 125' : tipo === 'carro' ? 'Ej.: Chevrolet Spark' : 'Ej.: Chevrolet NHR'}
+        placeholderTextColor={c.mutedSoft}
+        maxLength={60}
+      />
+      <Text style={styles.etiquetaCampo}>Color</Text>
+      <TextInput style={styles.campo} value={color} onChangeText={setColor} placeholder="Ej.: Rojo" placeholderTextColor={c.mutedSoft} maxLength={30} />
+      <Text style={styles.etiquetaCampo}>Placa</Text>
+      <TextInput
+        style={[styles.campo, styles.campoPlaca]}
+        value={placa}
+        onChangeText={t => setPlaca(t.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+        placeholder={tipo === 'moto' ? 'ABC12D' : 'ABC123'}
+        placeholderTextColor={c.mutedSoft}
+        autoCapitalize="characters"
+        maxLength={6}
+      />
+
+      <View style={styles.aviso}>
+        <Icon name="escudo" size={18} color={c.info} />
+        <Text style={styles.avisoTxt}>
+          Al registrarte confirmas que tienes licencia de conducción y los papeles del vehículo al día (SOAT y técnico-mecánica). El pasajero verá tu nombre, tu vehículo y tu placa.
+        </Text>
+      </View>
+
+      <PressableScale style={styles.aceptar} onPress={guardar} disabled={guardando}>
+        {guardando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.aceptarTxt}>{inicial ? 'Guardar cambios' : 'Registrarme como conductor'}</Text>}
+      </PressableScale>
+      {!!onCancelar && (
+        <PressableScale style={styles.dejar} onPress={onCancelar}>
+          <Text style={[styles.dejarTxt, { color: c.muted }]}>Cancelar</Text>
+        </PressableScale>
+      )}
+    </ScrollView>
+  );
+}
+
+const useStyles = makeStyles((c, shadow) => ({
+  container: { flex: 1, backgroundColor: c.bg },
+  contenido: { padding: 16, paddingBottom: 40 },
+  lleno: { flex: 1 },
+  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: c.bg },
+  errorTxt: { color: c.danger, fontFamily: font.medium, fontSize: 14, textAlign: 'center', marginTop: 12 },
+  reintentar: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, backgroundColor: c.brand },
+  reintentarTxt: { color: c.onBrand, fontFamily: font.semibold, fontSize: 14 },
+  enlace: { color: c.goldText, fontFamily: font.semibold, fontSize: 14 },
+  linea: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    backgroundColor: c.surface,
+    ...shadow.soft,
+  },
+  lineaPunto: { width: 14, height: 14, borderRadius: 7 },
+  lineaTitulo: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },
+  lineaTexto: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 2 },
+  tarjeta: { marginTop: 14, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  vehiculoFila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  vehiculoIcono: { width: 46, height: 46, borderRadius: 23, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
+  vehiculoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
+  vehiculoPlaca: { color: c.muted, fontFamily: font.semibold, fontSize: 13, letterSpacing: 1, marginTop: 2 },
+  cifras: { flexDirection: 'row', marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: c.border },
+  cifra: { flex: 1, alignItems: 'center', gap: 2 },
+  cifraValor: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },
+  cifraEtiqueta: { color: c.muted, fontFamily: font.regular, fontSize: 12 },
+  actual: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginTop: 14,
+    padding: 14,
+    borderRadius: radius.md,
+    backgroundColor: c.accent,
+  },
+  actualTxt: { flex: 1, color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
+  seccion: { color: c.textStrong, fontFamily: font.display, fontSize: 18, marginTop: 22, marginBottom: 4 },
+  vacio: { alignItems: 'center', padding: 24, marginTop: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed', gap: 6 },
+  vacioTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, textAlign: 'center' },
+  vacioTexto: { color: c.muted, fontFamily: font.regular, fontSize: 13, textAlign: 'center', lineHeight: 18 },
+  solicitud: { marginTop: 12, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, ...shadow.low },
+  solicitudCabeza: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  solicitudPasajero: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
+  solicitudPrecio: { alignItems: 'flex-end' },
+  solicitudMonto: { color: c.textStrong, fontFamily: font.display, fontSize: 22 },
+  solicitudOfrece: { color: c.muted, fontFamily: font.regular, fontSize: 12 },
+  trayecto: { marginTop: 12, gap: 10 },
+  dato: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  datoTxt: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  datoDetalle: { color: c.muted, fontFamily: font.regular, fontSize: 12, marginTop: 1 },
+  esperando: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, padding: 12, borderRadius: radius.md, backgroundColor: c.accentSoft },
+  esperandoTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 13, lineHeight: 18 },
+  etiqueta: { color: c.muted, fontFamily: font.semibold, fontSize: 13, marginTop: 14, marginBottom: 8 },
+  chips: { flexDirection: 'row', gap: 8 },
+  chip: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 18, borderWidth: 1 },
+  chipTxt: { fontFamily: font.semibold, fontSize: 13 },
+  aceptar: { marginTop: 14, alignItems: 'center', justifyContent: 'center', paddingVertical: 15, borderRadius: radius.md, backgroundColor: c.brand },
+  aceptarTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
+  contra: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 11, borderRadius: radius.md, backgroundColor: c.accentSoft },
+  contraTxt: { color: c.goldText, fontFamily: font.bold, fontSize: 14 },
+  dejar: { marginTop: 24, paddingVertical: 12, alignItems: 'center' },
+  dejarTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 14 },
+  registroTitulo: { color: c.textStrong, fontFamily: font.display, fontSize: 24 },
+  registroTexto: { color: c.muted, fontFamily: font.regular, fontSize: 15, marginTop: 4 },
+  paso: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pasoSeparado: { marginTop: 14 },
+  pasoNumero: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.brand, alignItems: 'center', justifyContent: 'center' },
+  pasoNumeroTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 14 },
+  pasoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
+  pasoTexto: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 1 },
+  tipos: { flexDirection: 'row', gap: 10, marginTop: 8 },
+  tipo: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 14, borderRadius: radius.md, borderWidth: 2 },
+  tipoTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 14 },
+  etiquetaCampo: { color: c.text, fontFamily: font.semibold, fontSize: 14, marginTop: 16, marginBottom: 6 },
+  campo: {
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    color: c.textStrong,
+    fontFamily: font.medium,
+    fontSize: 15,
+    backgroundColor: c.surface,
+  },
+  campoPlaca: { fontFamily: font.extra, letterSpacing: 2, fontSize: 18 },
+  aviso: { flexDirection: 'row', gap: 10, marginTop: 18, padding: 12, borderRadius: radius.md, backgroundColor: c.infoSoft },
+  avisoTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
+}));

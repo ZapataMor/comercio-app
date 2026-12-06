@@ -42,7 +42,7 @@ export const SECCIONES_PRINCIPALES: Seccion[] = [
 /** En el menú de «Más», con una línea que dice qué hay en cada uno. */
 export const SECCIONES_MAS: (Seccion & { detalle: string })[] = [
   { valor: 'empleos', titulo: 'Empleos', icono: 'maletin', detalle: 'Ofertas de trabajo' },
-  { valor: 'transporte', titulo: 'Transporte', icono: 'bus', detalle: 'Taxis, rutas y acarreos' },
+  { valor: 'transporte', titulo: 'Transporte', icono: 'bus', detalle: 'Moto, carro y acarreos' },
   { valor: 'actividades', titulo: 'Actividades', icono: 'correr', detalle: 'Trote, bici, baile y más' },
 ];
 
