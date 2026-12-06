@@ -48,7 +48,12 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'catalogo.selector',
         titulo: 'Todos los catálogos',
-        texto: 'En esta barra de abajo cambias de catálogo: servicios para pedir citas, casas en venta y alquiler, empleos y transporte.',
+        texto: 'En esta barra de abajo cambias de catálogo: productos, servicios para pedir citas y casas en venta y alquiler.',
+      },
+      {
+        objetivo: 'catalogo.mas',
+        titulo: 'Más catálogos',
+        texto: 'Toca «Más» para ver empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
       },
       {
         objetivo: 'barra.carrito',
@@ -140,6 +145,24 @@ export const TUTORIALES: Tutorial[] = [
         objetivo: 'explorar.mapa',
         titulo: 'Abre el mapa',
         texto: 'Toca este botón para ver los negocios en el mapa de tu ciudad.',
+      },
+    ],
+  },
+  {
+    id: 'catalogos',
+    pantalla: 'Explorar',
+    auto: false,
+    cuando: ({ user }) => esCliente(user),
+    pasos: [
+      {
+        objetivo: 'catalogo.selector',
+        titulo: 'Cambia de catálogo',
+        texto: 'Toca Productos, Servicios o Propiedades en la barra de abajo para ver cada catálogo.',
+      },
+      {
+        objetivo: 'catalogo.mas',
+        titulo: 'Más catálogos',
+        texto: 'Toca «Más» para ver empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
       },
     ],
   },
@@ -558,6 +581,15 @@ export const GUIAS: Guia[] = [
     para: esCliente,
     ir: () => navigationRef.navigate('Explorar', { seccion: 'productos' }),
     tutoriales: ['mapa-entrar', 'mapa'],
+  },
+  {
+    id: 'catalogos',
+    titulo: 'Cambiar de catálogo',
+    detalle: 'Servicios, propiedades, empleos, actividades…',
+    icono: 'cuadricula',
+    para: esCliente,
+    ir: () => navigationRef.navigate('Explorar', { seccion: 'productos' }),
+    tutoriales: ['catalogos'],
   },
   {
     id: 'seguir',

@@ -52,7 +52,7 @@ test.each(['Explorar', 'Negocio'])('viendo servicios en %s no aparece', async ru
   expect(await textos(ruta, 'servicios')).toEqual([]);
 });
 
-test.each(['propiedades', 'empleos', 'transporte'] as const)('en el catálogo de %s no aparece: ahí no se compra', async seccion => {
+test.each(['propiedades', 'empleos', 'transporte', 'actividades'] as const)('en el catálogo de %s no aparece: ahí no se compra', async seccion => {
   expect(await textos('Explorar', seccion)).toEqual([]);
 });
 

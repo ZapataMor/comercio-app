@@ -13,8 +13,8 @@ export type DestinoRuta = {
   imagen?: string | null;
 };
 
-/** Catálogo que ve el cliente en Explorar (el desplegable junto al perfil). */
-export type SeccionCatalogo = 'productos' | 'servicios' | 'propiedades' | 'empleos' | 'transporte';
+/** Catálogo que ve el cliente en Explorar (la barra de abajo y su menú «Más»). */
+export type SeccionCatalogo = 'productos' | 'servicios' | 'propiedades' | 'empleos' | 'transporte' | 'actividades';
 
 export type RootStackParamList = {
   Login: undefined;

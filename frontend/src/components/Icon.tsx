@@ -65,7 +65,10 @@ export type IconName =
   | 'maletin'
   | 'bus'
   | 'carro'
-  | 'ayuda';
+  | 'ayuda'
+  | 'cuadricula'
+  | 'correr'
+  | 'bicicleta';
 
 const GLYPHS: Record<IconName, React.ReactNode> = {
   'sin-internet': <><Path d="M2 2l20 20M3 8a16 16 0 0 1 18 0M6 12a10 10 0 0 1 12 0M9 16a5 5 0 0 1 6 0" /><Circle cx="12" cy="20" r="1" /></>,
@@ -433,7 +436,34 @@ const GLYPHS: Record<IconName, React.ReactNode> = {
       <Path d="M12 17.2v.1" />
     </>
   ),
+  // «Más» de la barra de Explorar: cuatro casillas (abre los otros catálogos).
+  cuadricula: (
+    <>
+      <Rect x="4" y="4" width="6.5" height="6.5" rx="1.6" />
+      <Rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6" />
+      <Rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6" />
+      <Rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6" />
+    </>
+  ),
+  // Actividades: una persona corriendo y la bicicleta.
+  correr: (
+    <>
+      <Circle cx="13.5" cy="4.5" r="1.6" />
+      <Path d="M4 17l5 1 .75-1.5" />
+      <Path d="M15 21v-4l-4-3 1-6" />
+      <Path d="M7 12V9l5-1 3 3 3 1" />
+    </>
+  ),
+  bicicleta: (
+    <>
+      <Circle cx="5.5" cy="17.5" r="3.5" />
+      <Circle cx="18.5" cy="17.5" r="3.5" />
+      <Path d="M12 19v-4l-3-3 5-4 2 3h3" />
+      <Circle cx="17" cy="4.5" r="1.4" />
+    </>
+  ),
 };
+
 
 export type IconProps = {
   name: IconName;

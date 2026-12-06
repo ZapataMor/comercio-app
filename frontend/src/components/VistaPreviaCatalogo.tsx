@@ -1,6 +1,6 @@
 /**
- * Vista previa de un catálogo que aún no funciona (Explorar → «Empleos» y
- * «Transporte»): cabecera, pestañas para filtrar, un aviso de «Muy pronto» y
+ * Vista previa de un catálogo que aún no funciona (Explorar → Más →
+ * «Empleos», «Transporte» y «Actividades»): cabecera, pestañas para filtrar, un aviso de «Muy pronto» y
  * tarjetas de ejemplo. No consulta la API ni abre nada: las tarjetas solo se
  * ven. Flota bajo la barra de catálogos como los demás (useDesplazarCatalogo).
  */
