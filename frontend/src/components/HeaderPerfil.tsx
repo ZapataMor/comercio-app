@@ -83,18 +83,13 @@ function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () =>
   }
   if (roles.includes('usuario')) {
     modulos.push({ titulo: 'Mis direcciones', icono: 'ubicacion', abrir: () => navigationRef.navigate('MisDirecciones') });
-    // Casas en venta o alquiler y patios para eventos que publica.
-    modulos.push({ titulo: 'Mis propiedades', icono: 'casa', abrir: () => navigationRef.navigate('MisPropiedades') });
-    // Trote, bicicleta, baile… que organiza.
-    modulos.push({ titulo: 'Mis actividades', icono: 'correr', abrir: () => navigationRef.navigate('MisActividades') });
-    // Empleos: las vacantes que publica y a las que se postuló.
-    modulos.push({ titulo: 'Mis vacantes', icono: 'maletin', abrir: () => navigationRef.navigate('MisEmpleos') });
-    modulos.push({ titulo: 'Mis postulaciones', icono: 'sobre', abrir: () => navigationRef.navigate('MisPostulaciones') });
   }
   if (roles.includes('domiciliario')) {
     modulos.push({ titulo: 'Mis entregas', icono: 'moto', abrir: abrirEntregas });
   }
-  modulos.push({ titulo: 'Mis citas', icono: 'calendario', abrir: () => navigationRef.navigate('MisCitas') });
+  // Propiedades, actividades, vacantes, postulaciones y citas: una lista
+  // aparte (MiEspacioScreen) en vez de cinco opciones aquí.
+  modulos.push({ titulo: 'Mi espacio', icono: 'cuadricula', abrir: () => navigationRef.navigate('MiEspacio') });
   // Términos y política de privacidad: páginas públicas del servidor.
   modulos.push({ titulo: 'Términos y condiciones', icono: 'lista', abrir: () => Linking.openURL(`${WEB_URL}/terminos`) });
   modulos.push({ titulo: 'Privacidad', icono: 'escudo', abrir: () => Linking.openURL(`${WEB_URL}/privacidad`) });

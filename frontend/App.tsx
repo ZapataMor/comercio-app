@@ -61,6 +61,7 @@ import EquipoScreen from './src/screens/EquipoScreen';
 import CuentasPagoScreen from './src/screens/CuentasPagoScreen';
 import AgendarCitaScreen from './src/screens/AgendarCitaScreen';
 import CitasScreen from './src/screens/CitasScreen';
+import MiEspacioScreen from './src/screens/MiEspacioScreen';
 import ComercioPedidoDetalleScreen from './src/screens/ComercioPedidoDetalleScreen';
 import PedidosNegocioScreen from './src/screens/PedidosNegocioScreen';
 import ExplorarScreen from './src/screens/ExplorarScreen';
@@ -336,6 +337,8 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="CuentasPago" component={CuentasPagoScreen} options={{ title: 'Cuentas para transferencias' }} />
             <Stack.Screen name="AgendarCita" component={AgendarCitaScreen} options={{ title: 'Agendar cita' }} />
             <Stack.Screen name="MisCitas" component={CitasScreen} options={{ title: 'Mis citas' }} />
+            {/* Mi espacio: propiedades, actividades, vacantes, postulaciones y citas en una lista. */}
+            <Stack.Screen name="MiEspacio" component={MiEspacioScreen} options={{ title: 'Mi espacio' }} />
             <Stack.Screen name="AgendaNegocio" component={CitasScreen} options={{ title: 'Agenda de citas' }} />
             <Stack.Screen
               name="ComercioPedidoDetalle"

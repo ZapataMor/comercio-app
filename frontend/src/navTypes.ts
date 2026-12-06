@@ -54,6 +54,8 @@ export type RootStackParamList = {
     reprogramar?: { citaId: number; fecha: string; profesionalId: number | null };
   };
   MisCitas: undefined;
+  // Lista de entrada a Mis propiedades, actividades, vacantes, postulaciones y citas.
+  MiEspacio: undefined;
   AgendaNegocio: { negocioId?: number } | undefined;
   // `negocioId`: desde un push, el pedido puede ser de otro negocio que no es el activo.
   ComercioPedidoDetalle: { pedido?: ComercioPedido; pedidoId?: number; negocioId?: number };
