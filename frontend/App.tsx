@@ -87,6 +87,9 @@ import MapaPropiedadesScreen from './src/screens/MapaPropiedadesScreen';
 import PropiedadScreen from './src/screens/PropiedadScreen';
 import MisPropiedadesScreen from './src/screens/MisPropiedadesScreen';
 import EditarPropiedadScreen from './src/screens/EditarPropiedadScreen';
+import ActividadScreen from './src/screens/ActividadScreen';
+import MisActividadesScreen from './src/screens/MisActividadesScreen';
+import EditarActividadScreen from './src/screens/EditarActividadScreen';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -212,6 +215,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
             <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
             <Stack.Screen name="Propiedad" component={PropiedadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
+            <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
             {/* Las tres pantallas de acceso comparten fondo y tarjeta
                 (EscenaAcceso): sin animación de pantalla el fondo no se mueve
                 y solo cambia lo de la tarjeta. */}
@@ -269,6 +273,10 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen name="Propiedad" component={PropiedadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
                 <Stack.Screen name="MisPropiedades" component={MisPropiedadesScreen} options={{ title: 'Mis propiedades' }} />
                 <Stack.Screen name="EditarPropiedad" component={EditarPropiedadScreen} options={{ title: 'Publicar propiedad' }} />
+                {/* Actividades para reunirse: detalle, las que organizo y el formulario. */}
+                <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
+                <Stack.Screen name="MisActividades" component={MisActividadesScreen} options={{ title: 'Mis actividades' }} />
+                <Stack.Screen name="EditarActividad" component={EditarActividadScreen} options={{ title: 'Publicar actividad' }} />
               </>
             )}
 

@@ -1,11 +1,10 @@
 /**
- * Empleos, Transporte y Actividades: por ahora solo la vista, con ejemplos y pestañas
+ * Empleos y Transporte: por ahora solo la vista, con ejemplos y pestañas
  * que filtran lo que se ve.
  * @format
  */
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import ExplorarActividades from '../src/components/ExplorarActividades';
 import ExplorarEmpleos from '../src/components/ExplorarEmpleos';
 import ExplorarTransporte from '../src/components/ExplorarTransporte';
 
@@ -70,15 +69,5 @@ test('Transporte muestra servicios de ejemplo y filtra por tipo', async () => {
   const rutas = tarjetas(raiz);
   expect(rutas.length).toBeGreaterThan(0);
   expect(rutas.every(t => t.includes('Intermunicipal'))).toBe(true);
-  act(() => raiz.unmount());
-});
-
-test('Actividades muestra planes de ejemplo y filtra por tipo', async () => {
-  const raiz = await montar(<ExplorarActividades />);
-  expect(raiz.root.findAll(n => n.props.children === 'Muy pronto').length).toBeGreaterThan(0);
-  tocarPestana(raiz, 'Baile');
-  const baile = tarjetas(raiz);
-  expect(baile.length).toBeGreaterThan(0);
-  expect(baile.every(t => t.includes('Baile'))).toBe(true);
   act(() => raiz.unmount());
 });

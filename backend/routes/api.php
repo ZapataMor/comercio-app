@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\PedidoIncidenciaController;
 use App\Http\Controllers\Api\PedidoReporteController;
 use App\Http\Controllers\Api\ProduccionController;
 use App\Http\Controllers\Api\PropiedadController;
+use App\Http\Controllers\Api\ActividadController;
 use App\Http\Controllers\Api\RecetaPreferidaController;
 use App\Http\Controllers\Api\RecuperarClaveController;
 use App\Http\Controllers\Api\ResenaController;
@@ -105,6 +106,9 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/propiedades/opciones', [PropiedadController::class, 'opciones']);
     // whereNumber: «/propiedades/mias» (con sesión) no se toma como un id.
     Route::get('/propiedades/{id}', [PropiedadController::class, 'show'])->whereNumber('id');
+    // Actividades para reunirse: trote, bicicleta, baile, carreras…
+    Route::get('/actividades', [ActividadController::class, 'index']);
+    Route::get('/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id');
     // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
     Route::get('/ajustes', [AjusteController::class, 'publicos']);
 });
@@ -166,6 +170,16 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // Las fotos se suben de a una (varias juntas pasan del límite de la petición).
     Route::post('/propiedades/{id}/fotos', [PropiedadController::class, 'agregarFoto']);
     Route::delete('/propiedades/{id}', [PropiedadController::class, 'destroy']);
+
+    // --- Actividades: planes para reunirse que publica cualquier persona ---
+    Route::get('/actividades/mias', [ActividadController::class, 'mias']);
+    Route::post('/actividades', [ActividadController::class, 'store']);
+    Route::put('/actividades/{id}', [ActividadController::class, 'update']);
+    Route::put('/actividades/{id}/estado', [ActividadController::class, 'estado']);
+    Route::delete('/actividades/{id}', [ActividadController::class, 'destroy']);
+    // «Me uno» y «Ya no voy».
+    Route::post('/actividades/{id}/participantes', [ActividadController::class, 'unirme']);
+    Route::delete('/actividades/{id}/participantes', [ActividadController::class, 'salir']);
 
     // --- Mis negocios (modelo unificado) ---
     // Cualquier usuario puede crear negocios y trabajar en otros. No hay

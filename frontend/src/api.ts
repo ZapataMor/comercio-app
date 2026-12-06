@@ -2823,6 +2823,138 @@ export async function eliminarPropiedad(token: string, id: number): Promise<void
   await authSend('DELETE', `/api/propiedades/${id}`, token);
 }
 
+// --- Actividades: planes para reunirse (trote, bicicleta, baile, carreras…) ---
+
+export type TipoActividad = 'trote' | 'bicicleta' | 'baile' | 'carreras' | 'otra';
+
+/** Lo que muestra la tarjeta del listado. */
+export type ActividadResumen = {
+  id: number;
+  tipo: TipoActividad;
+  titulo: string;
+  /** Una sola vez: 'AAAA-MM-DD'. Cada semana: null. */
+  fecha: string | null;
+  /** Cada semana: días 1 = lunes … 7 = domingo. Una sola vez: null. */
+  dias: number[] | null;
+  /** 'HH:MM' (24 horas). */
+  hora: string;
+  /** Próxima vez que se hace (ISO), para «Hoy», «Mañana»… */
+  proxima: string | null;
+  lugar: string;
+  barrio: string | null;
+  lat: number | null;
+  lng: number | null;
+  /** Pesos por persona; null = gratis. */
+  precio: number | null;
+  /** null = sin límite. */
+  cupo: number | null;
+  participantes: number;
+  foto: string | null;
+  /** ¿Esta sesión tocó «Me uno»? */
+  me_uni: boolean;
+};
+
+export type Actividad = ActividadResumen & {
+  descripcion: string;
+  contacto_nombre: string;
+  contacto_telefono: string;
+  activa: boolean;
+  ya_paso: boolean;
+  es_mia: boolean;
+  /** Solo para quien organiza. */
+  lista_participantes: { id: number; nombre: string }[] | null;
+  publicada_at: string | null;
+};
+
+export type PaginaActividades = { actividades: ActividadResumen[]; pagina: number; ultimaPagina: number; total: number };
+
+export async function getActividades(
+  token: string,
+  filtros: { tipo?: TipoActividad | null; buscar?: string } = {},
+  pagina = 1,
+): Promise<PaginaActividades> {
+  const params = new URLSearchParams();
+  if (filtros.tipo) params.set('tipo', filtros.tipo);
+  if (filtros.buscar?.trim()) params.set('buscar', filtros.buscar.trim());
+  if (pagina > 1) params.set('page', String(pagina));
+  const q = params.toString();
+  const d = await authGet(`/api/actividades${q ? `?${q}` : ''}`, token);
+  const actividades = (d.actividades ?? []) as ActividadResumen[];
+  return {
+    actividades,
+    pagina: d.meta?.pagina ?? pagina,
+    ultimaPagina: d.meta?.ultima_pagina ?? pagina,
+    total: d.meta?.total ?? actividades.length,
+  };
+}
+
+export async function getActividad(token: string, id: number): Promise<Actividad> {
+  return (await authGet(`/api/actividades/${id}`, token)).actividad as Actividad;
+}
+
+export async function getMisActividades(token: string): Promise<Actividad[]> {
+  return ((await authGet('/api/actividades/mias', token)).actividades ?? []) as Actividad[];
+}
+
+/** Lo que se envía al publicar o editar. */
+export type DatosActividad = {
+  tipo: TipoActividad;
+  titulo: string;
+  descripcion: string;
+  /** true: cada semana (días); false: una sola vez (fecha). */
+  repite: boolean;
+  fecha: string | null;
+  dias: number[] | null;
+  hora: string;
+  lugar: string;
+  barrio: string | null;
+  lat: number | null;
+  lng: number | null;
+  precio: number | null;
+  cupo: number | null;
+  contacto_nombre: string;
+  contacto_telefono: string;
+  activa?: boolean;
+};
+
+/**
+ * Publica o edita una actividad. `fotoNueva`: la foto elegida del teléfono;
+ * `quitarFoto`: borrar la que tenía.
+ */
+export async function guardarActividad(
+  token: string,
+  datos: DatosActividad,
+  id?: number,
+  fotoNueva?: string | null,
+  quitarFoto = false,
+): Promise<Actividad> {
+  const { dias, ...campos } = datos;
+  const d = await authUpload(
+    id ? 'PUT' : 'POST',
+    `/api/actividades${id ? `/${id}` : ''}`,
+    token,
+    { ...campos, dias: dias ? JSON.stringify(dias) : null, quitar_foto: quitarFoto },
+    undefined,
+    undefined,
+    fotoNueva ? { foto: fotoNueva } : undefined,
+  );
+  return d.actividad as Actividad;
+}
+
+/** Pausar (o cancelar) y volver a publicar. */
+export async function cambiarEstadoActividad(token: string, id: number, activa: boolean): Promise<Actividad> {
+  return (await authSend('PUT', `/api/actividades/${id}/estado`, token, { activa })).actividad as Actividad;
+}
+
+export async function eliminarActividad(token: string, id: number): Promise<void> {
+  await authSend('DELETE', `/api/actividades/${id}`, token);
+}
+
+/** «Me uno» (true) o «Ya no voy» (false). */
+export async function unirmeActividad(token: string, id: number, unirme: boolean): Promise<Actividad> {
+  return (await authSend(unirme ? 'POST' : 'DELETE', `/api/actividades/${id}/participantes`, token)).actividad as Actividad;
+}
+
 // ---------- Devolución de una transferencia ----------
 
 /**

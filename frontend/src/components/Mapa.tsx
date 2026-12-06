@@ -27,7 +27,7 @@ import { Colores, font, makeStyles, radius, useTheme } from '../theme';
 import { distanciaMetros } from '../ubicacion';
 import { PressableScale } from './anim';
 import { ESTILOS_MAPA } from './estiloMapa';
-import Icon from './Icon';
+import Icon, { IconName } from './Icon';
 
 // Al mover el mapa se cancelan las descargas de lo que ya no se ve: no es un
 // fallo y no debe salir como advertencia.
@@ -211,14 +211,20 @@ export function PinNegocio({ punto, nombre, imagen, abierto = true, seleccionado
   );
 }
 
-/** Marcador del punto de entrega (o de la casa del cliente): una casa en el color de acento. */
+/**
+ * Marcador del punto de entrega (o de la casa del cliente): una casa en el
+ * color de acento. Con `icono`, otro dibujo (el punto de encuentro de una
+ * actividad lleva a alguien corriendo).
+ */
 export function PinEntrega({
   punto,
   nombre = 'Punto de entrega',
+  icono = 'casa',
   onPress,
 }: {
   punto: Coordenadas;
   nombre?: string;
+  icono?: IconName;
   onPress?: () => void;
 }) {
   const { c } = useTheme();
@@ -233,7 +239,7 @@ export function PinEntrega({
       accessibilityLabel={nombre}>
       <View style={styles.pin}>
         <View style={[styles.gota, styles.gotaEntrega]}>
-          <Icon name="casa" size={18} color={c.onAccent} />
+          <Icon name={icono} size={18} color={c.onAccent} />
         </View>
         <View style={[styles.punta, { borderTopColor: c.accent }]} />
       </View>

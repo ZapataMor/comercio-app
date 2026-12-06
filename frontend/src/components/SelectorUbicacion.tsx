@@ -19,7 +19,7 @@ type Props = {
   barrio?: string;
 };
 
-type Tipo = 'negocio' | 'entrega' | 'propiedad';
+type Tipo = 'negocio' | 'entrega' | 'propiedad' | 'actividad';
 
 type Textos = {
   label: string;
@@ -65,6 +65,16 @@ const TEXTOS: Record<Tipo, Textos> = {
     pregunta: '¿Esta es la entrada de la propiedad?',
     icono: 'casa',
   },
+  actividad: {
+    label: 'Punto en el mapa (opcional)',
+    fijar: 'Marcar en el mapa',
+    paraQue: 'Quien no conoce el sitio llega con «Cómo llegar».',
+    ayuda: 'Mueve el mapa con el dedo hasta que el pin quede donde se encuentran.',
+    estoyAqui: 'Estoy en el sitio: usar mi ubicación',
+    primero: 'Primero mueve el mapa hasta el punto de encuentro, o toca «Estoy en el sitio».',
+    pregunta: '¿Aquí se encuentran?',
+    icono: 'correr',
+  },
 };
 
 /** Si el GPS queda a menos de esto del barrio elegido, la persona está en su barrio. */
@@ -94,7 +104,7 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
               vista={vistaDe(valor, ZOOM.cuadra)}
               quieto
               recortado>
-              {tipo === 'negocio' ? <PinNegocio punto={valor} nombre="Mi negocio" /> : <PinEntrega punto={valor} nombre={tipo === 'propiedad' ? 'Mi propiedad' : undefined} />}
+              {tipo === 'negocio' ? <PinNegocio punto={valor} nombre="Mi negocio" /> : <PinEntrega punto={valor} nombre={tipo === 'propiedad' ? 'Mi propiedad' : tipo === 'actividad' ? 'Punto de encuentro' : undefined} icono={tipo === 'actividad' ? 'correr' : 'casa'} />}
             </MapaVitrina>
           </View>
           <View style={styles.acciones}>

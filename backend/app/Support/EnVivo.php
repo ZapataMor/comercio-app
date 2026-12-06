@@ -10,6 +10,7 @@ use App\Http\Controllers\NegocioController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ServicioController;
 use App\Http\Controllers\Web;
+use App\Models\Actividad;
 use App\Models\Cita;
 use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
@@ -32,7 +33,8 @@ use Throwable;
  *
  * El aviso solo dice QUÉ cambió (el «tema») y de quién; la app vuelve a pedir
  * a la API lo que tenga en pantalla. Canales:
- *  - catalogo            público: negocios, productos, reseñas, tarifa, barrios, propiedades.
+ *  - catalogo            público: negocios, productos, reseñas, tarifa, barrios, propiedades,
+ *                        actividades.
  *  - usuario.{id}        privado: mis pedidos, citas, invitaciones, perfil, negocios.
  *  - negocio.{id}        privado, del equipo: pedidos, citas, equipo, catálogo e
  *                        inventario (este último solo lo escucha el panel web).
@@ -187,6 +189,12 @@ class EnVivo
     public static function propiedades(?int $userId): void
     {
         self::avisar([self::CATALOGO, self::usuario($userId)], 'propiedades');
+    }
+
+    /** Alguien publicó, cambió o se unió a una actividad: el listado, el detalle y sus «Mis actividades». */
+    public static function actividades(?int $userId): void
+    {
+        self::avisar([self::CATALOGO, self::usuario($userId)], 'actividades');
     }
 
     /** Miembros, permisos o invitaciones de un negocio; y la lista de negocios de cada afectado. */
@@ -437,8 +445,9 @@ class EnVivo
                 'antes' => fn (Request $r) => self::negociosDe($yo($r)),
                 'despues' => function (Request $r, Response $res, array $negocios) {
                     self::avisar(self::ADMIN, 'usuarios');
-                    // Sus propiedades dejan de publicarse.
+                    // Sus propiedades y actividades dejan de publicarse.
                     self::avisar(self::CATALOGO, 'propiedades');
+                    self::avisar(self::CATALOGO, 'actividades');
                     foreach ($negocios ?: [null] as $negocioId) {
                         self::datosNegocio($negocioId);
                     }
@@ -513,6 +522,15 @@ class EnVivo
             Api\PropiedadController::class.'@disponibilidad' => ['despues' => fn (Request $r) => self::propiedades($yo($r))],
             Api\PropiedadController::class.'@agregarFoto' => ['despues' => fn (Request $r) => self::propiedades($yo($r))],
             Api\PropiedadController::class.'@destroy' => ['despues' => fn (Request $r) => self::propiedades($yo($r))],
+
+            // --- Actividades (planes para reunirse que publica una persona) ---
+            Api\ActividadController::class.'@store' => ['despues' => fn (Request $r) => self::actividades($yo($r))],
+            Api\ActividadController::class.'@update' => ['despues' => fn (Request $r) => self::actividades($yo($r))],
+            Api\ActividadController::class.'@estado' => ['despues' => fn (Request $r) => self::actividades($yo($r))],
+            Api\ActividadController::class.'@destroy' => ['despues' => fn (Request $r) => self::actividades($yo($r))],
+            // Quien organiza ve al instante quién se une o se baja.
+            Api\ActividadController::class.'@unirme' => ['despues' => fn (Request $r) => self::actividades(Actividad::whereKey($id($r))->value('user_id'))],
+            Api\ActividadController::class.'@salir' => ['despues' => fn (Request $r) => self::actividades(Actividad::whereKey($id($r))->value('user_id'))],
 
             // --- Pedidos: cliente ---
             Api\PedidoController::class.'@store' => ['despues' => fn (Request $r, Response $res) => self::pedido($json($res, 'id'))],

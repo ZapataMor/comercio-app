@@ -6,7 +6,7 @@ export type DestinoRuta = {
   punto: Coordenadas;
   nombre: string;
   /** Qué pin se dibuja en el destino. */
-  tipo: 'negocio' | 'entrega' | 'propiedad';
+  tipo: 'negocio' | 'entrega' | 'propiedad' | 'actividad';
   /** Dirección en texto (se muestra debajo del nombre). */
   detalle?: string | null;
   /** Foto del negocio para su pin. */
@@ -73,6 +73,11 @@ export type RootStackParamList = {
   Ruta: { destino: DestinoRuta; modo?: ModoRuta; elegirModo?: boolean };
   Propiedad: { id: number; titulo: string };
   MisPropiedades: undefined;
+  // Actividades para reunirse: detalle (con «Me uno»), las que organizo y el formulario.
+  Actividad: { id: number; titulo: string };
+  MisActividades: undefined;
+  // Sin `id`: publicar una nueva.
+  EditarActividad: { id?: number } | undefined;
   // Sin `id`: publicar una nueva.
   EditarPropiedad: { id?: number } | undefined;
   // `productoId` opcional: al entrar desde una búsqueda de producto, el catálogo

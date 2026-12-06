@@ -84,6 +84,8 @@ function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () =>
     modulos.push({ titulo: 'Mis direcciones', icono: 'ubicacion', abrir: () => navigationRef.navigate('MisDirecciones') });
     // Casas en venta o alquiler y patios para eventos que publica.
     modulos.push({ titulo: 'Mis propiedades', icono: 'casa', abrir: () => navigationRef.navigate('MisPropiedades') });
+    // Trote, bicicleta, baile… que organiza.
+    modulos.push({ titulo: 'Mis actividades', icono: 'correr', abrir: () => navigationRef.navigate('MisActividades') });
   }
   if (roles.includes('domiciliario')) {
     modulos.push({ titulo: 'Mis entregas', icono: 'moto', abrir: abrirEntregas });

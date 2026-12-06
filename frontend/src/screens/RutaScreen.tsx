@@ -252,7 +252,7 @@ export default function RutaScreen({ route, navigation }: Props) {
         {destino.tipo === 'negocio' ? (
           <PinNegocio punto={destino.punto} nombre={destino.nombre} imagen={destino.imagen} seleccionado />
         ) : (
-          <PinEntrega punto={destino.punto} nombre={destino.nombre} />
+          <PinEntrega punto={destino.punto} nombre={destino.nombre} icono={destino.tipo === 'actividad' ? 'correr' : 'casa'} />
         )}
       </MapaVitrina>
 
@@ -296,7 +296,7 @@ export default function RutaScreen({ route, navigation }: Props) {
       <View style={[styles.hoja, { paddingBottom: 16 + insets.bottom }]}>
         <View style={styles.destinoFila}>
           <View style={styles.destinoIcono}>
-            <Icon name={destino.tipo === 'negocio' ? 'tienda' : 'casa'} size={20} color={c.goldText} />
+            <Icon name={destino.tipo === 'negocio' ? 'tienda' : destino.tipo === 'actividad' ? 'correr' : 'casa'} size={20} color={c.goldText} />
           </View>
           <View style={styles.lleno}>
             <Text style={styles.destinoNombre} numberOfLines={1}>

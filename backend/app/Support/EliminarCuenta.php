@@ -100,6 +100,10 @@ class EliminarCuenta
             // Sus propiedades dejan de publicarse (con su teléfono y sus fotos).
             $fotos = $user->propiedades()->pluck('galeria')->flatten()->filter()->all();
             $user->propiedades()->delete();
+            // Sus actividades también (con su foto); las inscripciones se van con la cuenta.
+            $fotos = array_merge($fotos, $user->actividades()->whereNotNull('foto')->pluck('foto')->all());
+            $user->actividades()->delete();
+            DB::table('actividad_participantes')->where('user_id', $user->id)->delete();
             DB::afterCommit(fn () => Storage::disk('public')->delete(array_map(fn ($f) => substr((string) $f, strlen('/storage/')), $fotos)));
             $user->deviceTokens()->delete();
             $user->tokens()->delete();

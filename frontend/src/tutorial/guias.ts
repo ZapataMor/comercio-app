@@ -167,6 +167,35 @@ export const TUTORIALES: Tutorial[] = [
     ],
   },
   {
+    id: 'actividades',
+    pantalla: 'Explorar',
+    cuando: ({ user, params }) => esCliente(user) && seccion(params) === 'actividades',
+    pasos: [
+      {
+        objetivo: 'actividades.primera',
+        titulo: 'Planes para reunirte',
+        texto: 'Aquí ves lo que viene: trote, bicicleta, baile, carreras… Toca uno para ver cuándo y dónde es.',
+      },
+      {
+        objetivo: 'actividades.publicar',
+        titulo: '¿Organizas algo?',
+        texto: 'Publica tu actividad gratis: la gente se une desde Vitrina y te escribe por WhatsApp.',
+      },
+    ],
+  },
+  {
+    id: 'actividad',
+    pantalla: 'Actividad',
+    cuando: ({ user }) => esCliente(user),
+    pasos: [
+      {
+        objetivo: 'actividad.unirme',
+        titulo: 'Únete',
+        texto: 'Toca «Me uno» y quien organiza sabrá que vas. Si cambias de idea, toca «Ya no voy».',
+      },
+    ],
+  },
+  {
     id: 'pedidos-entrar',
     pantalla: 'Explorar',
     auto: false,
@@ -581,6 +610,15 @@ export const GUIAS: Guia[] = [
     para: esCliente,
     ir: () => navigationRef.navigate('Explorar', { seccion: 'productos' }),
     tutoriales: ['mapa-entrar', 'mapa'],
+  },
+  {
+    id: 'actividades',
+    titulo: 'Unirme a una actividad',
+    detalle: 'Trote, bicicleta, baile y más',
+    icono: 'correr',
+    para: esCliente,
+    ir: () => navigationRef.navigate('Explorar', { seccion: 'actividades' }),
+    tutoriales: ['actividades', 'actividad'],
   },
   {
     id: 'catalogos',

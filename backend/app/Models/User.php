@@ -140,6 +140,12 @@ class User extends Authenticatable
         return $this->hasMany(Propiedad::class);
     }
 
+    /** Actividades que organiza (trote, bicicleta, baile…). */
+    public function actividades(): HasMany
+    {
+        return $this->hasMany(Actividad::class);
+    }
+
     /** Ubicaciones guardadas por el cliente para sus pedidos. */
     public function clienteDirecciones(): HasMany
     {

@@ -42,6 +42,9 @@ class DatabaseSeeder extends Seeder
         // Casas en venta y en alquiler y patios para eventos (sección Propiedades).
         $this->call(PropiedadesDemoSeeder::class);
 
+        // Planes para reunirse: trote, bicicleta, baile y una carrera (sección Actividades).
+        $this->call(ActividadesDemoSeeder::class);
+
         // ---- Lo mismo que antes se corría a mano con los comandos vitrina:*,
         // para que todo salga con un solo `php artisan migrate:fresh --seed`
         // y quede como en comercios-demo.txt. El orden importa.
