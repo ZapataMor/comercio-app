@@ -5,8 +5,10 @@ import ReembolsosPerfil from './ReembolsosPerfil';
  * abre como un panel que sube: ahí la topbar lo lleva con `menu={false}`, y
  * ambos usan las mismas opciones (useOpcionesPerfil). Solo muestra el ícono de la persona; al tocarlo despliega
  * justo debajo (MenuDesplegable) el menú de la cuenta PERSONAL (la persona,
- * no el negocio): recuadros pequeños con "Mi información", "Mis negocios" y
- * "Privacidad", y al final "Cerrar sesión". Estando en el panel de sus
+ * no el negocio). Arriba, la cabecera con la inicial, el nombre de la persona
+ * (nunca el del negocio) y su contacto: al tocarla abre "Mi información".
+ * Debajo, recuadros pequeños con "Mis negocios" y "Privacidad", y al final
+ * "Cerrar sesión". Estando en el panel de sus
  * negocios no salen "Mis negocios" ni "Comprar": el panel ya trae esos
  * accesos ("Mis negocios" y "Explorar negocios"). El domiciliario
  * tiene además "Mis entregas", y al cliente que aún no lo es se le ofrece
@@ -72,9 +74,8 @@ function enSusNegocios(tieneNegocios: boolean): boolean {
 
 /** Módulos del menú según la cuenta y la pantalla en la que está. */
 function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () => void): Modulo[] {
-  const modulos: Modulo[] = [
-    { titulo: 'Mi información', icono: 'usuario', abrir: () => navigationRef.navigate('MiInformacion') },
-  ];
+  // "Mi información" no va aquí: se abre tocando la cabecera con el nombre.
+  const modulos: Modulo[] = [];
   // En el panel de sus negocios ya están los cuadros "Mis negocios" y
   // "Explorar negocios": aquí no se repiten.
   if (!enNegocio) {
@@ -86,6 +87,9 @@ function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () =>
     modulos.push({ titulo: 'Mis propiedades', icono: 'casa', abrir: () => navigationRef.navigate('MisPropiedades') });
     // Trote, bicicleta, baile… que organiza.
     modulos.push({ titulo: 'Mis actividades', icono: 'correr', abrir: () => navigationRef.navigate('MisActividades') });
+    // Empleos: las vacantes que publica y a las que se postuló.
+    modulos.push({ titulo: 'Mis vacantes', icono: 'maletin', abrir: () => navigationRef.navigate('MisEmpleos') });
+    modulos.push({ titulo: 'Mis postulaciones', icono: 'sobre', abrir: () => navigationRef.navigate('MisPostulaciones') });
   }
   if (roles.includes('domiciliario')) {
     modulos.push({ titulo: 'Mis entregas', icono: 'moto', abrir: abrirEntregas });
@@ -192,7 +196,11 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
 
   return (elegir: Elegir) => [
           !!user && (
-            <View style={styles.cabecera}>
+            <PressableScale
+              style={styles.cabecera}
+              accessibilityRole="button"
+              accessibilityLabel={`Mi información: ${nombreCompleto(user)}`}
+              onPress={() => elegir(() => navigationRef.navigate('MiInformacion'))}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarTxt}>{inicial(user)}</Text>
               </View>
@@ -206,7 +214,8 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
               </View>
               {/* con varias cuentas, marca cuál es la activa */}
               {otras.length > 0 && <Icon name="check" size={18} color={c.success} strokeWidth={2} />}
-            </View>
+              <Icon name="chevron" size={18} color={c.chevron} />
+            </PressableScale>
           ),
           ...otras.map(cuenta => (
             <PressableScale
@@ -286,7 +295,11 @@ export default function HeaderPerfil({ menu = true }: { menu?: boolean }) {
 
 const useStyles = makeStyles(c => ({
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 4, paddingBottom: 2 },
+  // Tocable (abre Mi información): recuadro como las demás opciones.
+  cabecera: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10,
+    borderRadius: radius.md, backgroundColor: c.bg, borderWidth: 1, borderColor: c.border,
+  },
   avatar: {
     width: 36, height: 36, borderRadius: radius.pill, backgroundColor: c.accent,
     alignItems: 'center', justifyContent: 'center',
