@@ -1,7 +1,9 @@
 # Configuracion local con secretos.
 /.env.preproduccion
 # Evidencias, APK, certificados y salidas de compilacion/pruebas.
-/artifacts/
+/artifacts/*
+# La APK vigente del VPS se versiona para descargarla en otros equipos.
+!/artifacts/vitrina-vps.apk
 /artifacts-*.log
 # Archivos generados al ejecutar las herramientas locales.
 /load/__pycache__/
