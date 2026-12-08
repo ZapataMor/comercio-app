@@ -79,7 +79,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra }: LineaProps) {
       {!!item.saleEn && <RellenoRetiro saleEn={item.saleEn} />}
       <View style={styles.thumb}>
         {uri ? (
-          <Image source={{ uri }} style={styles.thumbImagen} resizeMode="cover" />
+          <Image source={{ uri }} resizeMethod="resize" style={styles.thumbImagen} resizeMode="cover" />
         ) : (
           <Icon name="caja" size={22} color={c.mutedSoft} />
         )}

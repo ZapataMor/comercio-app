@@ -353,7 +353,7 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                   {['tomado', 'recogido', 'en_camino'].includes(p.estado) && Object.entries(p.entrega_fotos ?? {}).map(([tipo, url]) => (
                     <View key={`${p.id}-${tipo}`} style={styles.foto}>
                       <Text style={styles.eyebrow}>{tipo === 'frente' ? 'Frente de la casa' : `Calle hacia la ${tipo}`}</Text>
-                      <Image source={{ uri: `${API_URL}${url}`, headers: { Authorization: `Bearer ${token}` }, cache: 'reload' }} style={styles.fotoImg} resizeMode="cover" />
+                      <Image source={{ uri: `${API_URL}${url}`, headers: { Authorization: `Bearer ${token}` }, cache: 'reload' }} resizeMethod="resize" style={styles.fotoImg} resizeMode="cover" />
                     </View>
                   ))}
 

@@ -140,7 +140,7 @@ export default function EmpleoScreen({ navigation, route }: Props) {
 
           <View style={styles.encabezado}>
             <View style={styles.logo}>
-              {uri ? <Image source={{ uri }} style={styles.logoFoto} /> : <Icon name={area.icono} size={28} color={c.textStrong} strokeWidth={1.9} />}
+              {uri ? <Image source={{ uri }} resizeMethod="resize" style={styles.logoFoto} /> : <Icon name={area.icono} size={28} color={c.textStrong} strokeWidth={1.9} />}
             </View>
             <View style={styles.lleno}>
               <Text style={styles.empresa} numberOfLines={2}>{e.empresa}</Text>

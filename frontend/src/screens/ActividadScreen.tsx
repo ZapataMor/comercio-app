@@ -125,7 +125,7 @@ export default function ActividadScreen({ navigation, route }: Props) {
     <View style={styles.container}>
       <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         {uri ? (
-          <Image source={{ uri }} style={{ width, height: Math.round(width * 0.6), backgroundColor: c.surface2 }} resizeMode="cover" />
+          <Image source={{ uri }} resizeMethod="resize" style={{ width, height: Math.round(width * 0.6), backgroundColor: c.surface2 }} resizeMode="cover" />
         ) : (
           <View style={styles.sinFoto}>
             <Icon name={tipo.icono} size={44} color={c.mutedSoft} />

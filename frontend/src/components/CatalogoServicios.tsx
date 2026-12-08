@@ -165,7 +165,7 @@ export default function CatalogoServicios({
               accessibilityLabel={`Editar ${servicio.nombre}`}
               onPress={() => abrir(servicio)}
             >
-              {!!servicio.galeria?.[0] && <Image source={{ uri: imagenUrl(servicio.galeria[0])! }} style={styles.fotoServicio} resizeMode="cover" />}
+              {!!servicio.galeria?.[0] && <Image source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoServicio} resizeMode="cover" />}
               <Text style={styles.nombre}>{servicio.nombre}</Text>
               <Text style={styles.nombre}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
               <Text style={styles.detalle}>{servicio.duracion_minutos ?? 30} min</Text>
@@ -238,7 +238,7 @@ export default function CatalogoServicios({
             <Text style={styles.detalle}>Muestra tus trabajos: diseños de uñas, cortes, peinados y otros resultados. Hasta 8 fotografías.</Text>
             <View style={styles.botones}>
               {[...galeria, ...nuevasImagenes].map((uri, i) => <View key={`${uri}-${i}`}>
-                <Image source={{ uri: i < galeria.length ? imagenUrl(uri)! : uri }} style={{ width: 84, height: 84, borderRadius: 8 }} />
+                <Image source={{ uri: i < galeria.length ? imagenUrl(uri)! : uri }} resizeMethod="resize" style={{ width: 84, height: 84, borderRadius: 8 }} />
                 <TouchableOpacity disabled={guardando} accessibilityLabel={`Quitar fotografía ${i + 1}`} onPress={() => i < galeria.length ? setGaleria(prev => prev.filter((_, j) => i !== j)) : setNuevasImagenes(prev => prev.filter((_, j) => i - galeria.length !== j))}>
                   <Text style={styles.error}>Quitar</Text>
                 </TouchableOpacity>

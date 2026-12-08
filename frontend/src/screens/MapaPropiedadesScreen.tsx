@@ -256,7 +256,7 @@ function TarjetaMapa({ propiedad: p, onVer }: { propiedad: PropiedadResumen; onV
     <>
       <PressableScale style={styles.fila} scaleTo={0.98} onPress={onVer}>
         {uri ? (
-          <Image source={{ uri }} style={styles.foto} />
+          <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
         ) : (
           <View style={[styles.foto, styles.fotoVacia]}>
             <Icon name={tipo.icono} size={24} color={c.muted} />

@@ -495,7 +495,7 @@ export default function MisProductosScreen({ navigation }: Props) {
             <TouchableOpacity style={styles.item} onPress={() => abrirEditar(item)}>
               <View style={styles.thumb}>
                 {item.imagen ? (
-                  <Image source={{ uri: imagenUrl(item.imagen) }} style={styles.thumbImg} resizeMode="cover" />
+                  <Image source={{ uri: imagenUrl(item.imagen) }} resizeMethod="resize" style={styles.thumbImg} resizeMode="cover" />
                 ) : (
                   <Icon name="caja" size={22} color={c.muted} />
                 )}

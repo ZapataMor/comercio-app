@@ -318,7 +318,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
         {/* Portada: foto, tipo de negocio, nombre y si está abierto. */}
         <FadeInView style={styles.portada}>
           {foto ? (
-            <Image source={{ uri: foto }} style={styles.portadaFoto} resizeMode="cover" />
+            <Image source={{ uri: foto }} resizeMethod="resize" style={styles.portadaFoto} resizeMode="cover" />
           ) : (
             <View style={[styles.portadaFoto, styles.portadaVacia]}>
               <Icon name="tienda" size={56} color={c.mutedSoft} />

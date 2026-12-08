@@ -46,7 +46,7 @@ export default function RecetasPreferidas({ recetas, abierto, onAgregar }: Props
               onPress={e => onAgregar(receta, e)}>
               <View style={styles.foto}>
                 {uri ? (
-                  <Image source={{ uri }} style={styles.fotoImagen} resizeMode="cover" />
+                  <Image source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
                 ) : (
                   <Icon name="caja" size={24} color={c.mutedSoft} />
                 )}

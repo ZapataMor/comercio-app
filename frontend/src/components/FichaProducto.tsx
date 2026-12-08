@@ -353,7 +353,7 @@ export default function FichaProducto({
             scrollEventThrottle={16}>
             <View style={styles.foto}>
               {uri ? (
-                <Image source={{ uri }} style={styles.fotoImagen} resizeMode="cover" />
+                <Image source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
               ) : (
                 <Icon name="caja" size={56} color={c.mutedSoft} />
               )}

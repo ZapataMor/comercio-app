@@ -268,7 +268,7 @@ export const TarjetaEmpleo = React.memo(function Tarjeta({
         accessibilityLabel={`${e.titulo}. ${quien}. ${pago}. ${jornada}${e.me_postule ? '. Ya te postulaste' : ''}`}
         onPress={onPress}>
         <View style={styles.tarjetaIcono}>
-          {uri ? <Image source={{ uri }} style={styles.tarjetaFoto} /> : <Icon name={area.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
+          {uri ? <Image source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={area.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
         </View>
         <View style={styles.lleno}>
           <View style={styles.filaTitulo}>

@@ -41,7 +41,7 @@ function Comprobante({ ruta, token, texto }: { ruta: string; token: string; text
   return (
     <>
       <TouchableOpacity style={styles.comprobante} onPress={() => setAbierto(true)} accessibilityRole="button">
-        <Image source={fuente} style={styles.comprobanteImg} />
+        <Image source={fuente} resizeMethod="resize" style={styles.comprobanteImg} />
         <Text style={styles.enlace}>{texto}</Text>
       </TouchableOpacity>
       <ImagenAmpliada uri={abierto ? fuente.uri : null} headers={fuente.headers} onCerrar={() => setAbierto(false)} />

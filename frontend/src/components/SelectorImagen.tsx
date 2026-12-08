@@ -44,7 +44,7 @@ export default function SelectorImagen({ uri, headers, onSelect, label = 'Imagen
       <View style={styles.row}>
         <View style={styles.preview}>
           {uri ? (
-            <Image source={{ uri, headers, cache: 'reload' }} style={styles.img} resizeMode="cover" />
+            <Image source={{ uri, headers, cache: 'reload' }} resizeMethod="resize" style={styles.img} resizeMode="cover" />
           ) : (
             <Icon name="imagen" size={28} color={c.mutedSoft} />
           )}

@@ -256,7 +256,7 @@ export const TarjetaPropiedad = React.memo(function TarjetaPropiedad({
       <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}, ${pesos(p.precio)}`} onPress={onPress}>
         <View style={styles.portada}>
           {uri ? (
-            <Image source={{ uri }} style={styles.portadaImagen} resizeMode="cover" />
+            <Image source={{ uri }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
           ) : (
             <Icon name={tipo.icono} size={40} color={c.mutedSoft} />
           )}

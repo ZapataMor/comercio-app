@@ -266,6 +266,7 @@ function Galeria({ fotos, icono }: { fotos: string[]; icono: IconName }) {
           <Image
             key={`${f}-${i}`}
             source={{ uri: imagenUrl(f) }}
+            resizeMethod="resize"
             style={{ width, height: alto, backgroundColor: c.surface2 }}
             resizeMode="cover"
             accessibilityLabel={`Foto ${i + 1} de ${fotos.length}`}

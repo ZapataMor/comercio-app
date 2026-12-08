@@ -259,7 +259,7 @@ export const TarjetaActividad = React.memo(function Tarjeta({
         accessibilityLabel={`${a.titulo}. ${cuando}. ${donde}. ${precioTexto(a.precio)}. ${cuposTexto(a)}${a.me_uni ? '. Ya te uniste' : ''}`}
         onPress={onPress}>
         <View style={styles.tarjetaIcono}>
-          {uri ? <Image source={{ uri }} style={styles.tarjetaFoto} /> : <Icon name={tipo.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
+          {uri ? <Image source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={tipo.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
         </View>
         <View style={styles.lleno}>
           <View style={styles.filaCuando}>

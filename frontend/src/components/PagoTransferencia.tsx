@@ -184,7 +184,7 @@ export function PagarTransferencia({ token, pedidoId, estado, total, negocio, pa
         </Text>
         {!!pago.comprobante && (
           <TouchableOpacity style={styles.qrFila} onPress={() => { setAmpliadaAuth(true); setAmpliada(`${API_URL}${pago.comprobante}`); }}>
-            <Image source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} style={styles.qrMini} />
+            <Image source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} resizeMethod="resize" style={styles.qrMini} />
             <Text style={styles.qrTxt}>Ver el comprobante que enviaste</Text>
           </TouchableOpacity>
         )}
@@ -331,7 +331,7 @@ export function RevisarPago({ token, negocioId, pedidoId, estado, total, pago, o
 
       {!!pago.comprobante && (
         <TouchableOpacity style={styles.qrFila} onPress={() => setAmpliada(`${API_URL}${pago.comprobante}`)}>
-          <Image source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} style={styles.qrMini} />
+          <Image source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} resizeMethod="resize" style={styles.qrMini} />
           <Text style={styles.qrTxt}>Ver el comprobante del cliente</Text>
         </TouchableOpacity>
       )}

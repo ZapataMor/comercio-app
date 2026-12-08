@@ -323,7 +323,7 @@ export default function EditarPropiedadScreen({ navigation, route }: Props) {
             {[...galeria.map(g => imagenUrl(g)!), ...nuevas].map((uri, i) => (
               <View key={`${uri}-${i}`} style={styles.fotoCaja}>
                 <Pressable onPress={() => portada(i)} accessibilityLabel={i === 0 ? 'Foto de portada' : `Poner la foto ${i + 1} de portada`}>
-                  <Image source={{ uri }} style={styles.foto} />
+                  <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
                   {i === 0 && <Text style={styles.portada}>Portada</Text>}
                 </Pressable>
                 <TouchableOpacity style={styles.quitar} disabled={guardando} onPress={() => quitarFoto(i)} hitSlop={6} accessibilityLabel={`Quitar la foto ${i + 1}`}>

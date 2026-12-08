@@ -91,7 +91,7 @@ export function FilaResultado({
       <PressableScale style={styles.resultado} scaleTo={0.98} accessibilityRole="button" onPress={onPress}>
         <View style={styles.resultadoFoto}>
           {uri ? (
-            <Image source={{ uri }} style={styles.foto} resizeMode="cover" />
+            <Image source={{ uri }} resizeMethod="resize" style={styles.foto} resizeMode="cover" />
           ) : (
             <Icon name={icono} size={24} color={c.mutedSoft} />
           )}

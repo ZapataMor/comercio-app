@@ -295,7 +295,7 @@ export default function EditarActividadScreen({ navigation, route }: Props) {
           <Text style={[styles.label, styles.separado]}>Foto (opcional)</Text>
           {uriFoto ? (
             <View style={styles.fotoCaja}>
-              <Image source={{ uri: uriFoto }} style={styles.foto} />
+              <Image source={{ uri: uriFoto }} resizeMethod="resize" style={styles.foto} />
               <TouchableOpacity style={styles.quitar} disabled={guardando} onPress={quitarFoto} hitSlop={6} accessibilityLabel="Quitar la foto">
                 <Icon name="cerrar" size={13} color="#FFFFFF" strokeWidth={2.6} />
               </TouchableOpacity>

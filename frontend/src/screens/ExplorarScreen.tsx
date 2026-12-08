@@ -378,7 +378,7 @@ const CardNegocio = React.memo(function CardNegocio({
         onPress={() => onAbrir(item)}>
         <View style={styles.portada}>
           {img ? (
-            <Image source={{ uri: img }} style={styles.portadaImagen} resizeMode="cover" />
+            <Image source={{ uri: img }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
           ) : (
             <Icon name="tienda" size={38} color={c.mutedSoft} />
           )}

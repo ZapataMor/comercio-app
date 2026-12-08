@@ -352,7 +352,7 @@ function TarjetaNegocio({ negocio, onVerTienda }: { negocio: NegocioMapa; onVerT
     <>
       <View style={styles.fila}>
         {uri ? (
-          <Image source={{ uri }} style={styles.foto} />
+          <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
         ) : (
           <View style={[styles.foto, styles.fotoVacia]}>
             <Icon name="tienda" size={22} color={c.muted} />

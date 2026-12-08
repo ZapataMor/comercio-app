@@ -103,7 +103,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, on
       <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`Ver ${producto.nombre}`} onPress={onVer}>
         <View style={[styles.foto, destacado && styles.fotoDestacada]}>
           {uri ? (
-            <Image source={{ uri }} style={styles.fotoImagen} resizeMode="cover" />
+            <Image source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
           ) : (
             <Icon name="caja" size={30} color={c.mutedSoft} />
           )}
@@ -324,7 +324,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
           <View>
             <View style={styles.portada}>
               {portada ? (
-                <Image source={{ uri: portada }} style={styles.portadaImagen} resizeMode="cover" />
+                <Image source={{ uri: portada }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
               ) : (
                 <Icon name="tienda" size={44} color={c.mutedSoft} />
               )}
@@ -405,7 +405,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 onPress={() => setServicioSeleccionado(servicio)}>
                 <View style={styles.foto}>
                   {servicio.galeria?.[0] ? (
-                    <Image source={{ uri: imagenUrl(servicio.galeria[0])! }} style={styles.fotoImagen} resizeMode="cover" />
+                    <Image source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
                   ) : <Icon name="tienda" size={30} color={c.mutedSoft} />}
                 </View>
                 <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
@@ -466,7 +466,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
               </PressableScale>
             </View>
             {!!servicioSeleccionado.galeria?.length && <ScrollView horizontal contentContainerStyle={styles.galeriaServicio}>
-              {servicioSeleccionado.galeria.map((uri, i) => <Image key={`${uri}-${i}`} accessibilityLabel={`${servicioSeleccionado.nombre}, trabajo ${i + 1}`} source={{ uri: imagenUrl(uri)! }} style={styles.fotoTrabajo} resizeMode="cover" />)}
+              {servicioSeleccionado.galeria.map((uri, i) => <Image key={`${uri}-${i}`} accessibilityLabel={`${servicioSeleccionado.nombre}, trabajo ${i + 1}`} source={{ uri: imagenUrl(uri)! }} resizeMethod="resize" style={styles.fotoTrabajo} resizeMode="cover" />)}
             </ScrollView>}
             <Text style={styles.precio}>{servicioSeleccionado.precio == null ? 'Consultar precio' : `$${servicioSeleccionado.precio.toLocaleString('es-CO')}`}</Text>
             <Text style={styles.dato}>{servicioSeleccionado.duracion_minutos ?? 30} min</Text>

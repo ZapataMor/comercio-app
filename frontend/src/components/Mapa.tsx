@@ -200,7 +200,7 @@ export function PinNegocio({ punto, nombre, imagen, abierto = true, seleccionado
       <View style={styles.pin}>
         <View style={[styles.gota, seleccionado && styles.gotaGrande, { borderColor: color }]}>
           {uri ? (
-            <Image source={{ uri }} style={[styles.foto, !abierto && styles.fotoCerrado]} />
+            <Image source={{ uri }} resizeMethod="resize" style={[styles.foto, !abierto && styles.fotoCerrado]} />
           ) : (
             <Icon name="tienda" size={seleccionado ? 22 : 18} color={color} />
           )}

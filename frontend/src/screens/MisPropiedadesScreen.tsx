@@ -128,7 +128,7 @@ export default function MisPropiedadesScreen({ navigation }: Props) {
           <View style={styles.tarjeta}>
             <PressableScale style={styles.fila} scaleTo={0.98} onPress={() => navigation.navigate('Propiedad', { id: p.id, titulo: p.titulo })}>
               {uri ? (
-                <Image source={{ uri }} style={styles.foto} />
+                <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
               ) : (
                 <View style={[styles.foto, styles.fotoVacia]}>
                   <Icon name={tipo.icono} size={24} color={c.muted} />

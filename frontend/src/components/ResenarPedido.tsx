@@ -183,7 +183,7 @@ function FilaTitulo({ titulo, imagen }: { titulo: string; imagen?: string | null
   const uri = imagenUrl(imagen);
   return (
     <View style={styles.filaTitulo}>
-      {!!uri && <Image source={{ uri }} style={styles.miniatura} />}
+      {!!uri && <Image source={{ uri }} resizeMethod="resize" style={styles.miniatura} />}
       <Text style={styles.campoTitulo} numberOfLines={1}>{titulo}</Text>
     </View>
   );
