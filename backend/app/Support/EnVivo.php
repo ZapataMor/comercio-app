@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Models\Viaje;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpFoundation\Response;
@@ -68,6 +69,15 @@ class EnVivo
 
     private static bool $avisoFallo = false;
 
+    /**
+     * Tras un fallo (Reverb caído) no se vuelve a intentar durante este rato:
+     * cada intento espera hasta que se agota la conexión, y en local (`php
+     * artisan serve`) la respuesta no sale hasta que terminan los avisos.
+     */
+    public const SEGUNDOS_CAIDO = 30;
+
+    private const CLAVE_CAIDO = 'en-vivo:caido';
+
     public static function usuario(?int $id): ?string
     {
         return $id ? "usuario.{$id}" : null;
@@ -105,15 +115,23 @@ class EnVivo
         self::$pendientes = [];
         self::$alTerminar = false;
 
+        // Reverb falló hace poco: la app y la web refrescan solas mientras tanto.
+        if (! $pendientes || Cache::has(self::CLAVE_CAIDO)) {
+            return;
+        }
+
         foreach ($pendientes as [$canales, $tema, $datos]) {
             try {
                 event(new CambioEnVivo($canales, $tema, $datos));
             } catch (Throwable $e) {
                 // Sin Reverb la app sigue funcionando (refresca cada cierto tiempo).
+                Cache::put(self::CLAVE_CAIDO, true, self::SEGUNDOS_CAIDO);
                 if (! self::$avisoFallo) {
                     self::$avisoFallo = true;
                     Log::warning('No se pudo emitir un cambio en vivo (¿está corriendo reverb:start?): '.$e->getMessage());
                 }
+
+                return;
             }
         }
     }

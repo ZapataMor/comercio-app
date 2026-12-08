@@ -244,3 +244,27 @@ test('los canales privados solo los escucha quien debe', function () {
     Sanctum::actingAs($otro);
     $auth("negocio.{$negocio->id}")->assertForbidden();
 });
+
+it('con Reverb caído deja de intentar un rato: cada intento haría esperar la respuesta', function () {
+    $intentos = 0;
+    Event::listen(CambioEnVivo::class, function () use (&$intentos) {
+        $intentos++;
+        throw new RuntimeException('Connection refused');
+    });
+
+    EnVivo::avisar('negocio.1', 'negocio');
+    EnVivo::avisar('negocio.1', 'pedidos');
+    EnVivo::enviar();
+    // Al primer fallo no sigue con los demás avisos de la misma petición.
+    expect($intentos)->toBe(1);
+
+    EnVivo::avisar('negocio.1', 'negocio');
+    EnVivo::enviar();
+    expect($intentos)->toBe(1);
+
+    // Pasado el rato vuelve a intentar.
+    $this->travel(EnVivo::SEGUNDOS_CAIDO + 1)->seconds();
+    EnVivo::avisar('negocio.1', 'negocio');
+    EnVivo::enviar();
+    expect($intentos)->toBe(2);
+});
