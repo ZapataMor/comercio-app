@@ -1,35 +1,25 @@
 /**
- * «¿No sabes cómo hacer algo? Pulsa aquí»: un aviso que aparece abajo cuando
- * la persona parece trabada (ver tropiezos.ts). Es temporal como los demás:
- * su borde se llena como barra de carga y se quita deslizándolo a la derecha.
+ * «¿No sabes cómo hacer algo? Pulsa aquí»: cuando la persona parece trabada
+ * (ver tropiezos.ts) sale como una notificación más, arriba a la derecha bajo
+ * la barra (ver Toast): se lee completo, no tapa los botones de abajo y no
+ * choca con el aviso de error que suele salir a la vez. Se cierra sola, o al
+ * deslizarla a la derecha.
  *
  * Al pulsarlo, o desde «¿Cómo se usa?» en el menú del perfil, se abre la lista
  * de acciones; al elegir una, la app lleva a su pantalla y muestra el tutorial
  * de cada paso (ver TutorialContext.iniciarGuia).
  */
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import React, { useEffect } from 'react';
+import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from '../components/anim';
-import AvisoTemporal from '../components/AvisoTemporal';
-import { ALTO_BARRA_CATALOGO, MARGEN_BARRA_CATALOGO } from '../components/BarraCatalogo';
-import {
-  ALTO_BARRA_CLIENTE,
-  ANCHO_BARRA_CLIENTE,
-  MARGEN_BARRA_CLIENTE,
-  SEPARACION_LADO_CLIENTE,
-  useHayBotonesCliente,
-} from '../components/BarraCliente';
 import Icon from '../components/Icon';
-import { navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { useToast } from '../Toast';
 import { useTutorial } from './contexto';
 
 /** Cuánto se queda el aviso si nadie lo toca. */
 const DURACION_AVISO = 12000;
-/** Alto del aviso (ícono de 40 + relleno de 10 arriba y abajo + borde) y margen derecho de los botones flotantes. */
-const ALTO_AVISO = 66;
-const MARGEN_DER_BOTONES = 20;
 
 export default function BotonAyuda() {
   const { botonAyuda } = useTutorial();
@@ -42,62 +32,21 @@ export default function BotonAyuda() {
 }
 
 function AvisoAyuda() {
-  const { c } = useTheme();
-  const styles = useStyles();
-  const insets = useSafeAreaInsets();
+  const toast = useToast();
   const { abrirAyuda, cerrarBotonAyuda } = useTutorial();
-  const conBotones = useHayBotonesCliente();
-  const entrada = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(entrada.interpolate({ inputRange: [0, 1], outputRange: [40, 0] })).current;
 
   useEffect(() => {
-    Animated.spring(entrada, { toValue: 1, speed: 14, bounciness: 8, useNativeDriver: true }).start();
-  }, [entrada]);
+    const id = toast.ayuda('¿No sabes cómo hacer algo?', 'Pulsa aquí y te guiamos paso a paso.', {
+      alTocar: abrirAyuda,
+      alCerrar: cerrarBotonAyuda,
+      duracion: DURACION_AVISO,
+    });
+    return () => toast.quitar(id);
+    // Una sola vez por aparición: el aviso vive en la pila de avisos.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const salir = () =>
-    Animated.timing(entrada, { toValue: 0, duration: 180, easing: Easing.in(Easing.quad), useNativeDriver: true }).start(
-      cerrarBotonAyuda,
-    );
-
-  // A la altura del botón de abajo (Mis pedidos) y a su izquierda; sin los
-  // botones, abajo a todo lo ancho. En Explorar, encima de la barra de catálogos.
-  const enExplorar = navigationRef.isReady() && navigationRef.getCurrentRoute()?.name === 'Explorar';
-  const bottom =
-    insets.bottom + MARGEN_BARRA_CLIENTE - (ALTO_AVISO - ALTO_BARRA_CLIENTE) / 2 +
-    (enExplorar ? MARGEN_BARRA_CATALOGO + ALTO_BARRA_CATALOGO : 0);
-  const lado = conBotones ? { right: MARGEN_DER_BOTONES + ANCHO_BARRA_CLIENTE + SEPARACION_LADO_CLIENTE } : null;
-
-  return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[styles.zona, lado, { bottom, opacity: entrada, transform: [{ translateY }] }]}>
-      <AvisoTemporal
-        duracion={DURACION_AVISO}
-        onCerrar={motivo => (motivo === 'deslizado' ? cerrarBotonAyuda() : salir())}
-        radio={radius.pill}
-        grosor={3}
-        style={styles.aviso}>
-        <Pressable
-          style={styles.contenido}
-          onPress={abrirAyuda}
-          accessibilityRole="button"
-          accessibilityLabel="¿No sabes cómo hacer algo? Pulsa aquí para ver la ayuda"
-          accessibilityHint="Desliza a la derecha para quitar el aviso">
-          <View style={styles.icono}>
-            <Icon name="ayuda" size={22} color={c.onAccent} strokeWidth={2.2} />
-          </View>
-          <View style={styles.textos}>
-            {/* En una línea: al lado de los botones redondos el ancho es justo. */}
-            <Text style={styles.pregunta} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-              ¿No sabes cómo hacer algo?
-            </Text>
-            <Text style={styles.pulsa}>Pulsa aquí</Text>
-          </View>
-          <Icon name="chevron" size={18} color={c.muted} strokeWidth={2.2} />
-        </Pressable>
-      </AvisoTemporal>
-    </Animated.View>
-  );
+  return null;
 }
 
 function ListaAyuda() {
@@ -149,21 +98,8 @@ function ListaAyuda() {
   );
 }
 
-const useStyles = makeStyles((c, shadow) => ({
-  zona: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  aviso: { width: '100%', maxWidth: 380, ...shadow.card, elevation: 8 },
-  contenido: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingLeft: 10, paddingRight: 14 },
-  icono: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.pill,
-    backgroundColor: c.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+const useStyles = makeStyles(c => ({
   textos: { flex: 1 },
-  pregunta: { color: c.textStrong, fontFamily: font.bold, fontSize: 14 },
-  pulsa: { color: c.goldText, fontFamily: font.semibold, fontSize: 13, marginTop: 1 },
   fondo: { flex: 1, justifyContent: 'flex-end', backgroundColor: c.scrim },
   cerrarFuera: { flex: 1 },
   hoja: {

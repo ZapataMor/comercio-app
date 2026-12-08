@@ -8,7 +8,7 @@ import { useLecturaEnFoco } from '../useLectura';
 import { temasDelNegocio, useEnVivo } from '../usePolling';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import {
   tienePermiso,
   ComercioPedido,
@@ -33,6 +33,7 @@ const PESTANAS: { grupo: GrupoPedidos; titulo: string }[] = [
   { grupo: 'en_curso', titulo: 'En curso' },
   { grupo: 'entregados', titulo: 'Entregados' },
   { grupo: 'cancelados', titulo: 'Cancelados' },
+  { grupo: 'vencidos', titulo: 'Vencidos' },
 ];
 
 function cop(n: number) {
@@ -146,9 +147,17 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
               {resumen.cancelados} cancelado{resumen.cancelados > 1 ? 's' : ''} hoy
             </Text>
           )}
+          {!!resumen.vencidos && (
+            <TouchableOpacity onPress={() => setGrupo('vencidos')} accessibilityRole="button">
+              <Text style={[styles.resumenNota, styles.resumenVencidos]}>
+                {resumen.vencidos} vencido{resumen.vencidos > 1 ? 's' : ''} hoy porque nadie {resumen.vencidos > 1 ? 'los' : 'lo'} aceptó a tiempo. Ver
+              </Text>
+            </TouchableOpacity>
+          )}
         </FadeInView>
       )}
-      {puedePedidos && <View style={styles.pestanas}>
+      {/* Cinco pestañas no caben en un teléfono angosto: se desliza de lado. */}
+      {puedePedidos && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pestanasMarco} contentContainerStyle={styles.pestanas}>
         {PESTANAS.map(p => (
           <TouchableOpacity
             key={p.grupo}
@@ -157,7 +166,7 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
             <Text style={[styles.pestanaTxt, grupo === p.grupo && styles.pestanaTxtActiva]}>{p.titulo}</Text>
           </TouchableOpacity>
         ))}
-      </View>}
+      </ScrollView>}
     </>
   );
 
@@ -182,7 +191,9 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
       }
       ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.cargando} /> : null}
       renderItem={({ item: p }) => {
-        const ec = estadoColor(p.estado);
+        // Vencido: nadie lo aceptó a tiempo. Se distingue de un cancelado.
+        const vencido = p.estado === 'cancelado' && p.cancelado_por === 'sistema';
+        const ec = vencido ? { fg: c.warning, bg: c.warningSoft } : estadoColor(p.estado);
         return (
           <PressableScale
             style={[styles.card, { borderLeftColor: ec.fg }]}
@@ -192,7 +203,7 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
               <Text style={styles.cardTotal}>{cop(p.total)}</Text>
             </View>
             <View style={styles.fila}>
-              <Text style={[styles.chip, { color: ec.fg, backgroundColor: ec.bg }]}>{p.estado_label}</Text>
+              <Text style={[styles.chip, { color: ec.fg, backgroundColor: ec.bg }]}>{vencido ? 'Vencido' : p.estado_label}</Text>
               {!!p.fecha && <Text style={styles.fecha}>{p.fecha}</Text>}
             </View>
             <View style={styles.fila}>
@@ -234,14 +245,16 @@ const useStyles = makeStyles((c, shadow) => ({
   resumenTitulo: { fontFamily: font.displaySemi, fontSize: 15, color: c.textStrong, marginBottom: 10 },
   resumenFila: { flexDirection: 'row', justifyContent: 'space-between' },
   resumenNota: { color: c.muted, fontFamily: font.regular, fontSize: 12, marginTop: 10 },
+  resumenVencidos: { color: c.warning, fontFamily: font.semibold, fontSize: 13 },
   dato: { alignItems: 'center', flex: 1 },
   datoValor: { fontFamily: font.display, fontSize: 18, color: c.textStrong },
   datoDestacado: { color: c.goldText },
   datoEtiqueta: { fontFamily: font.regular, fontSize: 12, color: c.muted, marginTop: 2 },
+  pestanasMarco: { flexGrow: 0, marginBottom: 14 },
   pestanas: {
-    flexDirection: 'row', backgroundColor: c.surface2, borderRadius: radius.pill, padding: 4, marginBottom: 14,
+    flexDirection: 'row', backgroundColor: c.surface2, borderRadius: radius.pill, padding: 4, minWidth: '100%',
   },
-  pestana: { flex: 1, paddingVertical: 8, borderRadius: radius.pill, alignItems: 'center' },
+  pestana: { flexGrow: 1, paddingVertical: 8, paddingHorizontal: 6, borderRadius: radius.pill, alignItems: 'center' },
   pestanaActiva: { backgroundColor: c.surface, ...shadow.low },
   pestanaTxt: { fontFamily: font.semibold, fontSize: 12, color: c.muted },
   pestanaTxtActiva: { color: c.textStrong },

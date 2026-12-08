@@ -211,6 +211,25 @@ test('el negocio ve sus pedidos por grupo y el resumen de hoy', function () {
     $this->getJson("{$url}/{$entregado}")->assertOk()->assertJsonPath('id', $entregado);
 });
 
+test('los pedidos que vencieron sin aceptar salen aparte en «vencidos» y en el resumen de hoy', function () {
+    [$dueno, $negocio, $producto] = negocioConProducto();
+    $cliente = conRol('usuario');
+    $vencido = pedirComo($cliente, $negocio, $producto)->json('id');
+    $cancelado = pedirComo($cliente, $negocio, $producto)->json('id');
+    Pedido::whereKey($cancelado)->update(['estado' => 'cancelado', 'cancelado_por' => 'cliente']);
+
+    // Nadie del negocio lo aceptó a tiempo: el comando de cada 30 s lo vence.
+    $this->travel(Pedido::find($vencido)->segundosParaAceptar() + 5)->seconds();
+    $this->artisan('pedidos:vencer')->assertSuccessful();
+    expect(Pedido::find($vencido)->estado)->toBe('cancelado');
+
+    Sanctum::actingAs($dueno);
+    $url = "/api/negocios/{$negocio->id}/pedidos";
+    $this->getJson("{$url}?grupo=vencidos")->assertJsonCount(1, 'pedidos')->assertJsonPath('pedidos.0.id', $vencido);
+    $this->getJson("{$url}?grupo=cancelados")->assertJsonCount(1, 'pedidos')->assertJsonPath('pedidos.0.id', $cancelado);
+    $this->getJson("{$url}/resumen")->assertJsonPath('cancelados', 1)->assertJsonPath('vencidos', 1);
+});
+
 test('quien no es del equipo no ve el historial ni el resumen', function () {
     [, $negocio] = negocioConProducto();
     Sanctum::actingAs(conRol('usuario'));

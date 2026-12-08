@@ -1260,7 +1260,8 @@ export async function confirmarRecogida(token: string, negocioId: number, id: nu
 }
 
 /** Pestañas del historial de pedidos del negocio. */
-export type GrupoPedidos = 'en_espera' | 'en_curso' | 'entregados' | 'cancelados';
+/** `vencidos`: nadie del negocio los aceptó a tiempo (los canceló el sistema). */
+export type GrupoPedidos = 'en_espera' | 'en_curso' | 'entregados' | 'cancelados' | 'vencidos';
 
 export type PedidosNegocioPagina = {
   pedidos: ComercioPedido[];
@@ -1290,6 +1291,8 @@ export type ResumenNegocio = {
   en_curso: number;
   entregados: number;
   cancelados: number;
+  /** Vencidos hoy porque nadie los aceptó a tiempo (aparte de los cancelados). */
+  vencidos?: number;
   ventas: number;
 };
 

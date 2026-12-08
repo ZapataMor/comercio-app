@@ -37,3 +37,29 @@ test('el mensaje largo no se corta en una o dos líneas', async () => {
   expect(titulo.props.numberOfLines).toBeGreaterThan(1);
   act(() => raiz.unmount());
 });
+
+test('«¿No sabes cómo hacer algo?» sale con los demás avisos, con letra normal, y al tocarlo abre la ayuda', async () => {
+  const alTocar = jest.fn();
+  const alCerrar = jest.fn();
+  function Ayuda() {
+    const toast = useToast();
+    useEffect(() => {
+      toast.ayuda('¿No sabes cómo hacer algo?', 'Pulsa aquí y te guiamos paso a paso.', { alTocar, alCerrar, duracion: 12000 });
+    }, [toast]);
+    return null;
+  }
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<ToastProvider><Ayuda /></ToastProvider>);
+  });
+  const titulo = raiz.root.findAllByType(Text).find(t => t.props.children === '¿No sabes cómo hacer algo?')!;
+  // Ya no se encoge para caber al lado de los botones de abajo.
+  expect(titulo.props.adjustsFontSizeToFit).toBeUndefined();
+
+  const boton = raiz.root.findAll(n => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function')[0];
+  act(() => boton.props.onPress());
+  expect(alTocar).toHaveBeenCalled();
+  expect(alCerrar).not.toHaveBeenCalled();
+  expect(raiz.root.findAllByType(Text).some(t => t.props.children === '¿No sabes cómo hacer algo?')).toBe(false);
+  act(() => raiz.unmount());
+});

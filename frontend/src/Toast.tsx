@@ -21,22 +21,30 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Animated, Text, View } from 'react-native';
+import { Animated, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colores, font, makeStyles, radius, useTheme } from './theme';
 import AvisoTemporal from './components/AvisoTemporal';
 import { ALTO_CONTENIDO_HEADER, altoBarraEstado } from './components/HeaderVitrina';
 import { avisarTropiezo } from './tutorial/tropiezos';
 
-type Tipo = 'exito' | 'error' | 'info';
+/** `ayuda`: «¿No sabes cómo hacer algo?» (ver tutorial/BotonAyuda); se toca para abrirla. */
+type Tipo = 'exito' | 'error' | 'info' | 'ayuda';
 
-type ToastItem = { id: number; tipo: Tipo; titulo: string; mensaje?: string };
+/** Un aviso que se toca: hace algo y se cierra. `alCerrar`: se fue solo o lo deslizaron. */
+type OpcionesAccion = { alTocar: () => void; alCerrar?: () => void; duracion?: number };
+
+type ToastItem = { id: number; tipo: Tipo; titulo: string; mensaje?: string } & Partial<OpcionesAccion>;
 
 type ToastApi = {
   mostrar: (tipo: Tipo, titulo: string, mensaje?: string) => void;
   exito: (titulo: string, mensaje?: string) => void;
   error: (titulo: string, mensaje?: string) => void;
   info: (titulo: string, mensaje?: string) => void;
+  /** Aviso que se toca (arriba a la derecha, con los demás). Devuelve su id. */
+  ayuda: (titulo: string, mensaje: string, opciones: OpcionesAccion) => number;
+  /** Quita un aviso sin avisar a su `alCerrar`. */
+  quitar: (id: number) => void;
 };
 
 const noop = () => {};
@@ -45,6 +53,8 @@ const ToastContext = createContext<ToastApi>({
   exito: noop,
   error: noop,
   info: noop,
+  ayuda: () => 0,
+  quitar: noop,
 });
 
 /** ms visible antes de cerrarse solo (lo que tarda en llenarse el borde). */
@@ -75,14 +85,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     if (tipo === 'error') avisarTropiezo({ tipo: 'error' });
   }, []);
 
+  const ayuda = useCallback((titulo: string, mensaje: string, opciones: OpcionesAccion) => {
+    const id = ++idRef.current;
+    setItems(prev => [...prev, { id, tipo: 'ayuda', titulo, mensaje, ...opciones }]);
+    return id;
+  }, []);
+
   const api = useMemo<ToastApi>(
     () => ({
       mostrar,
       exito: (t, m) => mostrar('exito', t, m),
       error: (t, m) => mostrar('error', t, m),
       info: (t, m) => mostrar('info', t, m),
+      ayuda,
+      quitar,
     }),
-    [mostrar],
+    [mostrar, ayuda, quitar],
   );
 
   return (
@@ -118,6 +136,7 @@ function estilosToast(c: Colores): Record<Tipo, { color: string; icono: string }
     exito: { color: c.success, icono: '✓' },
     error: { color: c.danger, icono: '!' },
     info: { color: c.brand, icono: 'i' },
+    ayuda: { color: c.accent, icono: '?' },
   };
 }
 
@@ -132,6 +151,7 @@ function Tarjeta({ item, onClose }: { item: ToastItem; onClose: (id: number) => 
 
   // Se llenó el borde: se desvanece. Deslizado: ya salió de la pantalla.
   const cerrar = (motivo: 'tiempo' | 'deslizado') => {
+    item.alCerrar?.();
     if (motivo === 'deslizado') {
       onClose(item.id);
       return;
@@ -145,7 +165,7 @@ function Tarjeta({ item, onClose }: { item: ToastItem; onClose: (id: number) => 
   return (
     <Animated.View style={[styles.envoltura, { opacity: anim, transform: [{ translateY }] }]}>
      <AvisoTemporal
-      duracion={duracionToast(item.titulo, item.mensaje)}
+      duracion={item.duracion ?? duracionToast(item.titulo, item.mensaje)}
       onCerrar={cerrar}
       color={estilo.color}
       radio={radius.sm}
@@ -155,17 +175,25 @@ function Tarjeta({ item, onClose }: { item: ToastItem; onClose: (id: number) => 
       <View style={[styles.iconoBox, { backgroundColor: estilo.color }]}>
         <Text style={styles.icono}>{estilo.icono}</Text>
       </View>
-      <View style={styles.texto}>
+      <Pressable
+        style={styles.texto}
+        disabled={!item.alTocar}
+        accessibilityRole={item.alTocar ? 'button' : undefined}
+        onPress={() => {
+          // Se toca: hace lo suyo y se va (sin contar como cerrado sin usar).
+          item.alTocar?.();
+          onClose(item.id);
+        }}>
         {/* Sin cortar: el aviso crece hacia abajo hasta mostrar todo el texto. */}
         <Text style={styles.titulo} numberOfLines={3}>
           {item.titulo}
         </Text>
         {!!item.mensaje && (
-          <Text style={styles.mensaje} numberOfLines={6}>
+          <Text style={[styles.mensaje, item.alTocar && styles.mensajeAccion]} numberOfLines={6}>
             {item.mensaje}
           </Text>
         )}
-      </View>
+      </Pressable>
      </AvisoTemporal>
     </Animated.View>
   );
@@ -211,4 +239,5 @@ const useStyles = makeStyles((c, shadow) => ({
   texto: { flexShrink: 1 },
   titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 13.5, lineHeight: 18 },
   mensaje: { color: c.text, fontSize: 12.5, lineHeight: 17, marginTop: 1, fontFamily: font.regular },
+  mensajeAccion: { color: c.goldText, fontFamily: font.semibold },
 }));

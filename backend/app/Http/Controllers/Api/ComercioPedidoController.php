@@ -35,7 +35,9 @@ class ComercioPedidoController extends Controller
         'en_espera' => ['pendiente'],
         'en_curso' => ['aceptado', 'listo', 'tomado', 'recogido', 'en_camino', 'devolviendo'],
         'entregados' => ['entregado'],
+        // Cancelados por alguien; los que vencieron sin aceptar van aparte.
         'cancelados' => ['cancelado'],
+        'vencidos' => ['cancelado'],
     ];
 
     /**
@@ -66,7 +68,7 @@ class ComercioPedidoController extends Controller
     /**
      * Pedidos recibidos por el negocio.
      *
-     * - Con `?grupo=en_espera|en_curso|entregados|cancelados`: historial
+     * - Con `?grupo=en_espera|en_curso|entregados|cancelados|vencidos`: historial
      *   paginado (20 por página, `?page=`).
      * - Sin grupo (lo que consulta el Inicio cada pocos segundos): los que
      *   siguen en curso más los entregados de los últimos 7 días (ahí están
@@ -89,7 +91,14 @@ class ComercioPedidoController extends Controller
                 return response()->json(['message' => 'Grupo de pedidos no válido.'], 422);
             }
 
-            $pagina = $consulta->whereIn('estado', self::GRUPOS[$grupo])->paginate(20);
+            $consulta->whereIn('estado', self::GRUPOS[$grupo]);
+            // Vencidos: nadie del negocio los aceptó a tiempo (los canceló el sistema).
+            if ($grupo === 'vencidos') {
+                $consulta->where('cancelado_por', CancelarPedido::POR_SISTEMA);
+            } elseif ($grupo === 'cancelados') {
+                $consulta->where(fn ($q) => $q->whereNull('cancelado_por')->orWhere('cancelado_por', '!=', CancelarPedido::POR_SISTEMA));
+            }
+            $pagina = $consulta->paginate(20);
 
             return response()->json([
                 'pedidos' => $pagina->getCollection()->map(fn ($p) => $this->map($p))->values(),
@@ -127,7 +136,7 @@ class ComercioPedidoController extends Controller
 
     /**
      * Resumen de HOY (hora de Colombia): pedidos recibidos, entregados,
-     * cancelados y ventas. Las ventas son el subtotal de lo entregado: el
+     * cancelados, vencidos sin aceptar y ventas. Las ventas son el subtotal de lo entregado: el
      * domicilio no es del negocio.
      */
     public function resumen(Request $request, Negocio $negocio): JsonResponse
@@ -143,7 +152,9 @@ class ComercioPedidoController extends Controller
             'pedidos' => $hoy()->count(),
             'en_curso' => $hoy()->whereIn('estado', Pedido::EN_CURSO)->count(),
             'entregados' => $hoy()->where('estado', 'entregado')->count(),
-            'cancelados' => $hoy()->where('estado', 'cancelado')->count(),
+            'cancelados' => $hoy()->where('estado', 'cancelado')
+                ->where(fn ($q) => $q->whereNull('cancelado_por')->orWhere('cancelado_por', '!=', CancelarPedido::POR_SISTEMA))->count(),
+            'vencidos' => $hoy()->where('estado', 'cancelado')->where('cancelado_por', CancelarPedido::POR_SISTEMA)->count(),
             'ventas' => (float) $hoy()->where('estado', 'entregado')->sum('subtotal'),
         ]);
     }
