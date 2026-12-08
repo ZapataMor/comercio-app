@@ -25,7 +25,7 @@ import { messageFromError } from '../formErrors';
 import { textoCobro, textoEntrega } from '../ofertaTextos';
 import { useCompartirUbicacion } from '../ubicacion';
 import { alCambiarEnVivo } from '../enVivo';
-import { alCambiarDesdePush, avisarCambioDesdePush } from '../usePolling';
+import { alCambiarDesdePush, avisarCambioDesdePush, RESPALDO_EN_VIVO_URGENTE, respaldoEnVivo } from '../usePolling';
 import { PressableScale } from './anim';
 import Icon from './Icon';
 import MinutosRecogida from './MinutosRecogida';
@@ -72,12 +72,19 @@ export default function OfertaPedido() {
   // Sin red no se toca nada: lo que se está viendo sigue ahí.
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
+    // Con el WebSocket conectado los avisos traen las ofertas: el respaldo se espacia.
+    const respaldo = respaldoEnVivo(RESPALDO_EN_VIVO_URGENTE);
     const consultar = () => {
+      respaldo.marcar();
       revisar().catch(() => {});
     };
     const iniciar = () => {
       consultar();
-      if (!timer) timer = setInterval(consultar, CADA_MS);
+      if (!timer) {
+        timer = setInterval(() => {
+          if (respaldo.toca()) consultar();
+        }, CADA_MS);
+      }
     };
     const detener = () => {
       if (timer) clearInterval(timer);

@@ -17,7 +17,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { alCambiarEnVivo } from '../enVivo';
 import { useNegocio } from '../NegocioContext';
-import { alCambiarDesdePush } from '../usePolling';
+import { alCambiarDesdePush, respaldoEnVivo } from '../usePolling';
 import { PressableScale } from './anim';
 import { completarHora, formatearHora, hora12 } from './EditorHorario';
 import Icon from './Icon';
@@ -49,7 +49,10 @@ export default function ConfirmarCierre() {
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | null = null;
     let vigente = true;
+    // Con el WebSocket conectado los avisos traen la pregunta: el respaldo se espacia.
+    const respaldo = respaldoEnVivo();
     const consultar = () => {
+      respaldo.marcar();
       getCierresPorConfirmar(token)
         .then(lista => {
           if (vigente) setCierres(lista);
@@ -58,7 +61,11 @@ export default function ConfirmarCierre() {
     };
     const iniciar = () => {
       consultar();
-      if (!timer) timer = setInterval(consultar, CADA_MS);
+      if (!timer) {
+        timer = setInterval(() => {
+          if (respaldo.toca()) consultar();
+        }, CADA_MS);
+      }
     };
     const detener = () => {
       if (timer) clearInterval(timer);

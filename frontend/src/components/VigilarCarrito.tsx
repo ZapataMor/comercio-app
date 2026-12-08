@@ -5,7 +5,7 @@ import { useAuth } from '../AuthContext';
 import { useCart } from '../CartContext';
 import { font, makeStyles, radius } from '../theme';
 import { alCambiarEnVivo } from '../enVivo';
-import { alCambiarDesdePush } from '../usePolling';
+import { alCambiarDesdePush, respaldoEnVivo } from '../usePolling';
 
 const cop = (n: number) => '$' + n.toLocaleString('es-CO');
 
@@ -32,9 +32,13 @@ export default function VigilarCarrito() {
     if (!token || !cart.negocioId) return;
     let activo = true;
     let consultando = false;
+    // Trae el catálogo entero: con el WebSocket conectado los avisos de
+    // 'catalogo' ya avisan de los cambios y el respaldo se espacia.
+    const respaldo = respaldoEnVivo();
     const consultar = async () => {
       if (consultando || AppState.currentState !== 'active') return;
       consultando = true;
+      respaldo.marcar();
       try {
         const d = await getCatalogo(token, cart.negocioId!);
         if (activo) ultimo.current.revisarPrecios(d.productos);
@@ -42,7 +46,9 @@ export default function VigilarCarrito() {
       } catch {} finally { consultando = false; }
     };
     consultar();
-    const timer = setInterval(consultar, 15000);
+    const timer = setInterval(() => {
+      if (respaldo.toca()) consultar();
+    }, 15000);
     const sub = AppState.addEventListener('change', estado => { if (estado === 'active') consultar(); });
     const quitarPush = alCambiarDesdePush(consultar);
     // En vivo: el negocio del carrito cambia un precio o retira un producto.

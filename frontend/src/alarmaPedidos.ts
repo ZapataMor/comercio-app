@@ -28,13 +28,17 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { getPedidosPorAceptar, PedidoPorAceptar } from './api';
 import { alCambiarEnVivo } from './enVivo';
-import { alCambiarDesdePush } from './usePolling';
+import { alCambiarDesdePush, RESPALDO_EN_VIVO_URGENTE, respaldoEnVivo } from './usePolling';
 
 // Android no deja cambiar el sonido de un canal ya creado: si cambia el sonido,
 // hay que cambiar este id.
 const CANAL_ALARMA = 'pedidos-alarma';
 const PREFIJO = 'alarma-pedido-';
-/** Cada cuánto se pregunta al servidor con la app abierta. */
+/**
+ * Cada cuánto se pregunta al servidor con la app abierta. Con el WebSocket
+ * conectado los avisos traen los pedidos y la pregunta se espacia
+ * (RESPALDO_EN_VIVO_URGENTE).
+ */
 const CADA_MS = 10000;
 /** Vibra al ritmo del sonido: dos toques y espera hasta completar 10 segundos. */
 const VIBRACION = [300, 300, 300, 9100];
@@ -188,9 +192,11 @@ export function useAlarmaPedidos(token: string | null, activa: boolean): PedidoE
 
     let timer: ReturnType<typeof setInterval> | null = null;
     let vigente = true;
+    const respaldo = respaldoEnVivo(RESPALDO_EN_VIVO_URGENTE);
 
     // Sin red no se toca nada: lo que estaba sonando sigue sonando.
     const revisar = (reanudar = false) => {
+      respaldo.marcar();
       getPedidosPorAceptar(token)
         .then(pedidos => {
           if (!vigente) return undefined;
@@ -202,7 +208,11 @@ export function useAlarmaPedidos(token: string | null, activa: boolean): PedidoE
     };
     const iniciar = () => {
       revisar(true);
-      if (!timer) timer = setInterval(() => revisar(), CADA_MS);
+      if (!timer) {
+        timer = setInterval(() => {
+          if (respaldo.toca()) revisar();
+        }, CADA_MS);
+      }
     };
     const detener = () => {
       if (timer) clearInterval(timer);

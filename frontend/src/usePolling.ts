@@ -25,6 +25,28 @@ export const REFRESCO_NEGOCIOS = 5000;
 export const RESPALDO_EN_VIVO = 60000;
 
 /**
+ * Respaldo con el WebSocket conectado para lo que vence en minutos: pedidos
+ * por aceptar (5 min) y ofertas al domiciliario. El push también avisa.
+ */
+export const RESPALDO_EN_VIVO_URGENTE = 30000;
+
+/**
+ * Para los temporizadores sueltos (alarma, ofertas, cierres, carrito), que
+ * también escuchan los avisos en vivo: con el WebSocket conectado no hace
+ * falta preguntar cada pocos segundos. `marcar()` en cada consulta (también
+ * las que dispara un aviso) y en cada tic consultar solo si `toca()`.
+ */
+export function respaldoEnVivo(espera: number = RESPALDO_EN_VIVO) {
+  let ultima = 0;
+  return {
+    marcar: () => {
+      ultima = Date.now();
+    },
+    toca: () => !enVivoConectado() || Date.now() - ultima >= espera,
+  };
+}
+
+/**
  * Qué avisos le importan a una pantalla: una lista de temas, o una función
  * para filtrar también por ids (p. ej. solo el negocio que se está viendo).
  * El aviso '*' (se recuperó la conexión) le importa a todas.
