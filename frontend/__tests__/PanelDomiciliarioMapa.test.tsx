@@ -94,3 +94,12 @@ test('en camino: la ruta va al cliente y el código de entrega queda arriba', as
   expect(pos('Código de entrega')).toBeLessThan(pos('Entregar a'));
   act(() => raiz.unmount());
 });
+
+test('ya recogido: «Salir / En camino» va justo debajo de «¿Cómo llegar al cliente?»', async () => {
+  const { raiz, textos } = await montar('recogido');
+  const pos = (t: string) => textos.findIndex(x => x.includes(t));
+
+  expect(pos('Salir / En camino')).toBe(pos('¿Cómo llegar al cliente?') + 1);
+  expect(pos('Salir / En camino')).toBeLessThan(pos('Entregar a'));
+  act(() => raiz.unmount());
+});

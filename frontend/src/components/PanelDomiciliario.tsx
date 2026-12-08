@@ -326,6 +326,26 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                   {/* Lo primero después del encabezado: el mapa con «¿Cómo llegar?» y
                       el código, que es lo que más usa en la calle. */}
                   <MapaEntrega pedido={p} haciaNegocio={haciaNegocio} />
+                  {/* Ya recogido: salir va justo debajo de «¿Cómo llegar al cliente?». */}
+                  {p.estado === 'recogido' && (p.pide_confirmar_domicilio ? <>
+                    <Text style={styles.pregunta}>Antes de salir: ¿el negocio te dio {cop(p.costo_domicilio)} del domicilio?</Text>
+                    <Boton
+                      icon="moto"
+                      texto="Sí, me lo dio. Salir"
+                      cargando={avanzando === p.id}
+                      onPress={() => onEnCamino(p.id, true)}
+                    />
+                    <PressableScale style={styles.ausente} disabled={avanzando === p.id} onPress={() => onSinDomicilio(p)}>
+                      <Text style={styles.soltarTxt}>No me lo dio</Text>
+                    </PressableScale>
+                  </> : (
+                    <Boton
+                      icon="moto"
+                      texto="Salir / En camino"
+                      cargando={avanzando === p.id}
+                      onPress={() => onEnCamino(p.id)}
+                    />
+                  ))}
 
                   {/* El negocio confirma la recogida escribiendo este código. */}
                   {p.estado === 'tomado' && !!p.codigo_recogida && (
@@ -432,25 +452,6 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                     />
                   )}
 
-                  {p.estado === 'recogido' && (p.pide_confirmar_domicilio ? <>
-                    <Text style={styles.pregunta}>Antes de salir: ¿el negocio te dio {cop(p.costo_domicilio)} del domicilio?</Text>
-                    <Boton
-                      icon="moto"
-                      texto="Sí, me lo dio. Salir"
-                      cargando={avanzando === p.id}
-                      onPress={() => onEnCamino(p.id, true)}
-                    />
-                    <PressableScale style={styles.ausente} disabled={avanzando === p.id} onPress={() => onSinDomicilio(p)}>
-                      <Text style={styles.soltarTxt}>No me lo dio</Text>
-                    </PressableScale>
-                  </> : (
-                    <Boton
-                      icon="moto"
-                      texto="Salir / En camino"
-                      cargando={avanzando === p.id}
-                      onPress={() => onEnCamino(p.id)}
-                    />
-                  ))}
                   {p.negocio_debe_domicilio && (
                     <Boton icon="efectivo" texto="Ya me pagaron el domicilio" color={c.success} onPress={() => onDomicilioPagado(p)} />
                   )}
