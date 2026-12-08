@@ -148,7 +148,7 @@ function Tarjeta({ item, onClose }: { item: ToastItem; onClose: (id: number) => 
       duracion={duracionToast(item.titulo, item.mensaje)}
       onCerrar={cerrar}
       color={estilo.color}
-      radio={radius.md}
+      radio={radius.sm}
       style={styles.toast}
       contenidoStyle={styles.contenido}>
       <View style={[styles.barra, { backgroundColor: estilo.color }]} />
@@ -171,6 +171,9 @@ function Tarjeta({ item, onClose }: { item: ToastItem; onClose: (id: number) => 
   );
 }
 
+/** Ancho máximo del aviso (en un teléfono, unos dos tercios de la pantalla). */
+const ANCHO_MAXIMO = 340;
+
 const useStyles = makeStyles((c, shadow) => ({
   overlay: {
     position: 'absolute',
@@ -179,31 +182,33 @@ const useStyles = makeStyles((c, shadow) => ({
     zIndex: 1000,
     alignItems: 'flex-end',
   },
-  // Todo el ancho disponible (hasta 440 en tabletas): con un ancho fijo
-  // pequeño el texto quedaba cortado en «...».
-  envoltura: { marginBottom: 10, width: '100%', maxWidth: 440 },
+  // Compacto: mide lo que pide su texto, hasta ANCHO_MAXIMO, pegado a la
+  // derecha bajo la barra. Sin ancho fijo: con uno pequeño el texto quedaba
+  // cortado en «...»; aquí el texto largo baja de línea.
+  envoltura: { marginBottom: 8, maxWidth: ANCHO_MAXIMO },
   toast: {
     ...shadow.card,
-    shadowRadius: 14,
-    elevation: 6,
+    shadowRadius: 10,
+    elevation: 4,
   },
   contenido: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    paddingRight: 16,
+    paddingVertical: 8,
+    paddingRight: 12,
   },
-  barra: { width: 5, alignSelf: 'stretch' },
+  barra: { width: 4, alignSelf: 'stretch' },
   iconoBox: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    marginHorizontal: 12,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    marginHorizontal: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  icono: { color: c.onBrand, fontWeight: '900', fontSize: 14 },
-  texto: { flex: 1 },
-  titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
-  mensaje: { color: c.text, fontSize: 14, lineHeight: 19, marginTop: 2, fontFamily: font.regular },
+  icono: { color: c.onBrand, fontWeight: '900', fontSize: 11 },
+  // flexShrink y no flex: 1, para que el aviso pueda medir menos que el máximo.
+  texto: { flexShrink: 1 },
+  titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 13.5, lineHeight: 18 },
+  mensaje: { color: c.text, fontSize: 12.5, lineHeight: 17, marginTop: 1, fontFamily: font.regular },
 }));
