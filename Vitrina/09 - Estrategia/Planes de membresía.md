@@ -1,8 +1,8 @@
 ---
 title: Planes de membresía
 tags: [estrategia, planes]
-estado: idea
-actualizado: 2026-11-25
+estado: en decisión
+actualizado: 2026-12-08
 ---
 
 # 💳 Planes de membresía
@@ -20,7 +20,24 @@ actualizado: 2026-11-25
 > (`propietario` o `trabajador`). Al construir los planes pagos, llamarlos **plan** o
 > **suscripción** en el código para no mezclar los dos conceptos.
 
-## Propuesta de paquetes (borrador)
+## Decisión del 2026-12-08: dos planes
+| Plan | Qué incluye | Precio mensual |
+|---|---|---|
+| **Pro A** | Subir productos y/o servicios y aparecer en la app de todas las formas en que la app los muestra | **$30.000** (≈ $1.000 al día) |
+| **Pro B** (negocios pequeños: vendedores ambulantes, fritos) | Lo mismo que Pro A | **$15.000** (≈ $500 al día), propuesto; se dudaba entre $15.000 y $20.000 |
+| **Premium** | Todo lo del Pro + **administración web completa** del negocio | **≈ $80.000** (Pro + $50.000), por confirmar |
+
+- **Pro B necesita reglas objetivas**, no que el negocio lo declare; si no, todos dirán que son B.
+  Idea: límites que un negocio grande no aguanta (sin local fijo, una sola persona en el equipo,
+  tope de productos, p. ej. 20).
+- Si Premium incluye facturación electrónica DIAN, cada factura le cuesta a Vitrina: cupo mensual
+  o cobro aparte.
+- **Después**: cobrar por cada casa, patio o apartamento publicado en Propiedades, y algo en
+  Transporte (por definir).
+- **Gratis siempre**: Empleos (ofertas laborales) y Actividades. Atraen gente a la app, y esa gente
+  es lo que le da valor a los planes de los negocios.
+
+## Propuesta de paquetes (borrador del 2026-11-25, reemplazado por la decisión de arriba)
 | | 🟢 Vitrina | 🔵 Vitrina + Inventario | 🟣 Vitrina Pro |
 |---|---|---|---|
 | Vitrina digital, catálogo y pedidos | ✅ | ✅ | ✅ |
