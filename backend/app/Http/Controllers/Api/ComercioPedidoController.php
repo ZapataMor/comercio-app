@@ -196,6 +196,8 @@ class ComercioPedidoController extends Controller
             'costo_domicilio' => (float) $p->costo_domicilio,
             'total' => (float) $p->total,
             'metodo_pago' => $p->metodo_pago,
+            // 'recoger': el cliente pasa por él y dicta su código en la tienda.
+            'tipo_entrega' => $p->tipo_entrega ?? 'domicilio',
             // Transferencia: en qué va el pago y si el negocio puede confirmarlo.
             'pago' => PagoTransferencia::paraNegocio($p),
             // Por transferencia, el negocio le entrega el domicilio al domiciliario al recoger.
@@ -301,9 +303,13 @@ class ComercioPedidoController extends Controller
             return response()->json(['message' => 'Primero confirma que te llegó la transferencia del cliente.'], 409);
         }
 
-        $afectados = Pedido::whereKey($id)->where('estado', 'aceptado')->whereNull('faltante_motivo')
+        // Para recoger, el cliente recibe aquí el código que dicta en la tienda.
+        $listo = fn (array $cambios) => Pedido::whereKey($id)->where('estado', 'aceptado')->whereNull('faltante_motivo')
             ->where(fn ($q) => $q->where('metodo_pago', '!=', 'transferencia')->orWhere('pago_estado', 'confirmado'))
-            ->update(['estado' => 'listo', 'listo_at' => now()]);
+            ->update(['estado' => 'listo', 'listo_at' => now()] + $cambios);
+        $afectados = $pedido->paraRecoger()
+            ? Pedido::conCodigoDeConfirmacion(fn (string $codigo) => $listo(['codigo_confirmacion' => $codigo]))
+            : $listo([]);
         if (! $afectados) {
             return response()->json(['message' => 'El pedido cambió o falta que el cliente resuelva un producto agotado.'], 409);
         }
@@ -319,13 +325,17 @@ class ComercioPedidoController extends Controller
             Reputacion::registrar(Reputacion::NEGOCIO, $negocio, $tarde ? 'preparacion_tarde' : 'preparacion_a_tiempo', $pedido);
         }
 
-        // Avisa a los domiciliarios habilitados que hay un pedido para tomar.
-        $domiciliarios = OfrecerPedido::aDomiciliarios($pedido);
-
         // Y avisa al cliente que su pedido ya está listo.
         if ($pedido->cliente) {
             Push::enviar($pedido->cliente, new EstadoPedidoActualizado($pedido));
         }
+
+        if ($pedido->paraRecoger()) {
+            return response()->json(['message' => 'Pedido listo. Le avisamos al cliente que puede pasar por él: pídele su código al entregárselo.']);
+        }
+
+        // Avisa a los domiciliarios habilitados que hay un pedido para tomar.
+        $domiciliarios = OfrecerPedido::aDomiciliarios($pedido);
 
         return response()->json([
             'message' => $domiciliarios->isEmpty()
@@ -382,6 +392,46 @@ class ComercioPedidoController extends Controller
         }
 
         return response()->json(['message' => 'Listo: el domiciliario ya lleva el pedido.']);
+    }
+
+    /**
+     * Pedido para recoger: el cliente pasó por él. El negocio confirma con el
+     * código que el cliente le dicta y el pedido queda entregado.
+     */
+    public function entregarEnTienda(Request $request, Negocio $negocio, int $id): JsonResponse
+    {
+        if (! $negocio->puede($request->user(), 'gestionar_pedidos')) {
+            return $this->sinAcceso();
+        }
+
+        $datos = $request->validate(
+            ['codigo' => ['required', 'digits:4']],
+            ['codigo.required' => 'Pídele el código al cliente.', 'codigo.digits' => 'El código tiene 4 dígitos.'],
+        );
+
+        $pedido = $negocio->pedidos()->with('cliente')->where('id', $id)
+            ->where('estado', 'listo')->where('tipo_entrega', 'recoger')->first();
+        if (! $pedido) {
+            return response()->json(['message' => 'Ese pedido ya no está esperando al cliente.'], 409);
+        }
+
+        $codigo = $datos['codigo'];
+        if (! $pedido->codigo_confirmacion || ! hash_equals((string) $pedido->codigo_confirmacion, $codigo)) {
+            throw ValidationException::withMessages(['codigo' => ['Ese no es el código del cliente. Pídeselo de nuevo.']]);
+        }
+
+        $afectados = Pedido::whereKey($id)->where('estado', 'listo')->where('codigo_confirmacion', $codigo)
+            ->update(['estado' => 'entregado', 'entregado_at' => now()]);
+        if (! $afectados) {
+            return response()->json(['message' => 'El pedido cambió. Actualiza para continuar.'], 409);
+        }
+        $pedido->refresh();
+
+        if ($pedido->cliente) {
+            Push::enviar($pedido->cliente, new EstadoPedidoActualizado($pedido));
+        }
+
+        return response()->json(['message' => 'Pedido entregado al cliente.']);
     }
 
     /**

@@ -41,6 +41,8 @@ class NegocioResource extends JsonResource
             // o null. La app le antepone la API_URL para formar la URL completa.
             'imagen' => $this->imagen ? '/storage/'.$this->imagen : null,
             'tiempo_preparacion' => $this->tiempo_preparacion,
+            // false = solo se le pide para recoger en la tienda.
+            'hace_domicilios' => $this->hace_domicilios ?? true,
             // Horario semanal (lun..dom → {abre, cierra} | null) y el texto de hoy.
             'horario' => HorarioNegocio::normalizar($this->horario),
             'horario_hoy' => HorarioNegocio::textoHoy($this->horario, now()),

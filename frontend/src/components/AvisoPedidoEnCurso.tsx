@@ -9,7 +9,7 @@ import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
 import { getMisPedidos, MiPedido } from '../api';
 import { useAuth } from '../AuthContext';
-import { ESTADOS_EN_CURSO, PASO_CLIENTE } from '../pasosPedido';
+import { ESTADOS_EN_CURSO, pasoCliente } from '../pasosPedido';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { usePolling } from '../usePolling';
 import { PressableScale } from './anim';
@@ -44,7 +44,7 @@ export default function AvisoPedidoEnCurso() {
       style={styles.tarjeta}
       onPress={() => (varios ? navigation.navigate('MisPedidos') : navigation.navigate('PedidoDetalle', { id: pedido.id }))}
       accessibilityRole="button"
-      accessibilityLabel={varios ? `Tienes ${enCurso.length} pedidos en curso. Ver mis pedidos` : `Tu pedido: ${PASO_CLIENTE[pedido.estado] ?? pedido.estado_label}. Ver mi pedido`}>
+      accessibilityLabel={varios ? `Tienes ${enCurso.length} pedidos en curso. Ver mis pedidos` : `Tu pedido: ${pasoCliente(pedido.estado, pedido.tipo_entrega) ?? pedido.estado_label}. Ver mi pedido`}>
       <View style={styles.icono}>
         <Icon name="moto" size={24} color={c.onAccent} />
       </View>
@@ -53,7 +53,7 @@ export default function AvisoPedidoEnCurso() {
           {varios ? `Tienes ${enCurso.length} pedidos en curso` : `Tu pedido${pedido.negocio ? ` de ${pedido.negocio}` : ''}`}
         </Text>
         <Text style={styles.estado}>
-          {varios ? 'Toca para ver en qué va cada uno.' : PASO_CLIENTE[pedido.estado] ?? pedido.estado_label}
+          {varios ? 'Toca para ver en qué va cada uno.' : pasoCliente(pedido.estado, pedido.tipo_entrega) ?? pedido.estado_label}
         </Text>
         <Text style={styles.ver}>{varios ? 'Ver mis pedidos' : 'Ver mi pedido'} ›</Text>
       </View>

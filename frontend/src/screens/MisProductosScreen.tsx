@@ -145,6 +145,8 @@ export default function MisProductosScreen({ navigation }: Props) {
   const [comida, setComida] = useState<DatosComida>({ ingredientes: [], fijos: [], extras: [] });
   const [imagenUri, setImagenUri] = useState<string | null>(null);
   const [disponible, setDisponible] = useState(true);
+  // false = solo se pide para recoger en la tienda.
+  const [domicilio, setDomicilio] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<FieldErrors>({});
   // Productos que se están marcando agotados / disponibles desde la lista.
@@ -155,7 +157,7 @@ export default function MisProductosScreen({ navigation }: Props) {
   const hayCambios = useHayCambios(
     JSON.stringify([
       nombre, descripcion, precio, unidad, tipoId, categoriasIds, nombresAlternos, atributos, colores, comida,
-      imagenUri, disponible,
+      imagenUri, disponible, domicilio,
     ]),
     modal,
   );
@@ -290,6 +292,7 @@ export default function MisProductosScreen({ navigation }: Props) {
     setComida({ ingredientes: [], fijos: [], extras: [] });
     setImagenUri(null);
     setDisponible(true);
+    setDomicilio(true);
     setErrores({});
     setModal(true);
   }
@@ -312,6 +315,7 @@ export default function MisProductosScreen({ navigation }: Props) {
     setComida({ ingredientes: p.atributos ?? [], fijos: p.ingredientes_fijos ?? [], extras: p.extras ?? [] });
     setImagenUri(null);
     setDisponible(p.disponible);
+    setDomicilio(p.domicilio ?? true);
     setErrores({});
     setModal(true);
   }
@@ -371,6 +375,7 @@ export default function MisProductosScreen({ navigation }: Props) {
         nombres_alternos: alternosLimpios.length ? alternosLimpios : null,
         categorias_catalogo: categoriasIds.length ? categoriasIds.map(Number) : null,
         disponible,
+        domicilio,
       };
       if (editando) {
         await actualizarProducto(token, negocioId, editando.id, body, imagenUri ?? undefined);
@@ -504,6 +509,7 @@ export default function MisProductosScreen({ navigation }: Props) {
                 <Text style={styles.nombre}>{item.nombre}</Text>
                 {item.tipo_producto && <Text style={styles.tipo}>{item.tipo_producto.nombre}</Text>}
                 <Text style={styles.precio}>{item.precio_formateado ?? precioCOP(item.precio)}</Text>
+                {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger en la tienda</Text>}
               </View>
               <View style={styles.acciones}>
                 {/* Un toque lo marca agotado (o de nuevo disponible). */}
@@ -731,6 +737,27 @@ export default function MisProductosScreen({ navigation }: Props) {
                 />
               </View>
 
+              <View style={styles.switchRow}>
+                <View style={styles.switchTexto}>
+                  <Text style={styles.label}>Disponible para domicilio</Text>
+                  <Text style={styles.ayudaCampo}>
+                    {negocio.hace_domicilios === false
+                      ? 'Tu tienda no hace domicilios: por ahora todo se pide para recoger. Esto cuenta si los activas.'
+                      : domicilio
+                        ? 'Sí: se puede pedir a domicilio o para recoger en la tienda.'
+                        : 'No: solo se pide para recoger en la tienda (por ejemplo, si es frágil o muy grande).'}
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Disponible para domicilio"
+                  value={domicilio}
+                  onValueChange={setDomicilio}
+                  disabled={guardando}
+                  trackColor={{ true: c.accent, false: c.switchOff }}
+                  thumbColor={c.switchThumb}
+                />
+              </View>
+
               <PressableScale
                 style={[styles.boton, guardando && { opacity: 0.7 }]}
                 onPress={guardar}
@@ -774,6 +801,7 @@ const useStyles = makeStyles((c, shadow) => ({
   nombre: { fontSize: 15, fontFamily: font.semibold, color: c.textStrong },
   tipo: { fontSize: 12, color: c.mutedSoft, marginTop: 2, fontFamily: font.regular },
   precio: { color: c.goldText, marginTop: 4, fontFamily: font.bold },
+  soloRecoger: { fontSize: 12, color: c.warning, marginTop: 2, fontFamily: font.semibold },
   acciones: { alignItems: 'flex-end', gap: 8, marginLeft: 8 },
   // Mismo ancho en los dos estados: no salta al tocarlo.
   estado: { alignItems: 'center', minWidth: 112, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.md },

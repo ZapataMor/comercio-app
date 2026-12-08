@@ -289,6 +289,8 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         Route::put('/pedidos/{id}/listo', [ComercioPedidoController::class, 'marcarListo']);
         // El negocio confirma con el código que le dicta el domiciliario.
         Route::put('/pedidos/{id}/recogido', [ComercioPedidoController::class, 'recogido'])->middleware('throttle:codigo-pedido');
+        // Para recoger: el cliente pasó por él y dictó su código.
+        Route::put('/pedidos/{id}/entregar-en-tienda', [ComercioPedidoController::class, 'entregarEnTienda'])->middleware('throttle:codigo-pedido');
         // Rechazar (pendiente), cancelar lo aceptado o lo listo sin domiciliario, con motivo.
         Route::put('/pedidos/{id}/cancelar', [ComercioPedidoController::class, 'cancelar']);
         Route::put('/pedidos/{id}/faltante', [PedidoIncidenciaController::class, 'faltante']);

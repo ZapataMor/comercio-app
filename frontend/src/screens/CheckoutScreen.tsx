@@ -31,6 +31,7 @@ import {
   getEstadoNegocio,
   getTarifaDomicilio,
   nuevaClaveIntento,
+  TipoEntrega,
 } from '../api';
 import { useAuth } from '../AuthContext';
 import { useCart } from '../CartContext';
@@ -95,8 +96,20 @@ export default function CheckoutScreen({ navigation }: Props) {
   // Tarifa vigente del domicilio (la confirma el servidor al crear el pedido).
   const [domicilio, setDomicilio] = useState<number | null>(null);
   const [tarifaFallo, setTarifaFallo] = useState(false);
-  const totalConDomicilio = cart.total + (domicilio ?? 0);
-  const billetes = domicilio == null ? [] : billetesPara(totalConDomicilio);
+  // A domicilio o para recoger en la tienda. Sin domicilio (la tienda no lo
+  // hace o algún producto no se lleva) solo queda recoger.
+  const [tipoEntrega, setTipoEntrega] = useState<TipoEntrega>('domicilio');
+  const [tienda, setTienda] = useState<{ haceDomicilios: boolean; direccion: string | null } | null>(null);
+  const sinDomicilio = cart.items.filter(i => i.domicilio === false);
+  const motivoSinDomicilio = tienda && !tienda.haceDomicilios
+    ? `${cart.negocioNombre ?? 'Esta tienda'} no hace domicilios.`
+    : sinDomicilio.length
+      ? `${sinDomicilio.length === 1 ? `«${sinDomicilio[0].nombre}» no se lleva` : `${sinDomicilio.length} productos no se llevan`} a domicilio.`
+      : null;
+  const aDomicilio = tipoEntrega === 'domicilio' && !motivoSinDomicilio;
+  const costoEntrega = aDomicilio ? domicilio : 0;
+  const totalConDomicilio = cart.total + (costoEntrega ?? 0);
+  const billetes = costoEntrega == null ? [] : billetesPara(totalConDomicilio);
   // Dónde queda cada parte del formulario, para llevar al cliente al primer error.
   const posiciones = useRef<Record<string, { y: number; dentroDe?: string }>>({});
   const anotar = (clave: string, dentroDe?: string) => (e: LayoutChangeEvent) => {
@@ -135,6 +148,14 @@ export default function CheckoutScreen({ navigation }: Props) {
 
   useLectura(cargarTarifa, [cargarTarifa]);
   useEnVivo(['ajustes'], cargarTarifa);
+
+  const negocioEntrega = cart.negocioId;
+  useLectura(() => {
+    if (!auth?.token || !negocioEntrega) return;
+    getCatalogo(auth.token, negocioEntrega)
+      .then(r => setTienda({ haceDomicilios: r.negocio.hace_domicilios !== false, direccion: r.negocio.direccion ?? null }))
+      .catch(() => {});
+  }, [auth?.token, negocioEntrega]);
 
   // Transferencia solo si el negocio dejó cuentas donde recibirla.
   const [aceptaTransferencia, setAceptaTransferencia] = useState<boolean | null>(null);
@@ -215,7 +236,7 @@ export default function CheckoutScreen({ navigation }: Props) {
     }
     if (cart.cambiosPrecio?.length) return;
     // Sin la tarifa el total estaría incompleto: no se confirma a ciegas.
-    if (domicilio == null) {
+    if (aDomicilio && domicilio == null) {
       toast.error('Falta el costo del domicilio', 'No pudimos consultarlo. Revisa tu conexión e inténtalo de nuevo.');
       cargarTarifa();
       return;
@@ -224,7 +245,9 @@ export default function CheckoutScreen({ navigation }: Props) {
     // Todo lo que falta de una vez, en el orden de la pantalla.
     const faltan: FieldErrors = {};
 
-    if (seleccion === 'nueva') {
+    if (!aDomicilio) {
+      direccionEntrega = '';
+    } else if (seleccion === 'nueva') {
       if (!direccionValida(nuevaDireccion)) faltan.nuevaDireccion = errorDireccion;
       if (!barrioValido(nuevoBarrio)) faltan.nuevoBarrio = 'Elige tu barrio.';
       if (!nuevoPunto) faltan.mapa = 'Marca tu casa en el mapa: toca «Marcar mi casa en el mapa».';
@@ -273,7 +296,7 @@ export default function CheckoutScreen({ navigation }: Props) {
     try {
       // De la dirección elegida sale el punto en el mapa que se copia al pedido.
       let direccionId = typeof seleccion === 'number' ? seleccion : null;
-      if (seleccion === 'nueva') {
+      if (aDomicilio && seleccion === 'nueva') {
         const guardada = await crearClienteDireccion(auth!.token, {
           nombre: nuevoNombre.trim() || null,
           direccion: normalizarDireccion(nuevaDireccion),
@@ -297,8 +320,8 @@ export default function CheckoutScreen({ navigation }: Props) {
         items: cart.items.map(i => ({ producto_id: i.producto_id, cantidad: i.cantidad, precio_token: i.precio_token, ...i.opciones })),
         metodo_pago: pago,
         paga_con: pago === 'efectivo' ? pagaCon : null,
-        direccion_entrega: direccionEntrega,
-        direccion_id: direccionId,
+        tipo_entrega: aDomicilio ? 'domicilio' : 'recoger',
+        ...(aDomicilio ? { direccion_entrega: direccionEntrega, direccion_id: direccionId } : {}),
         telefono_contacto: telefonoContacto,
         clave_intento: claveIntento.current,
         total_esperado: totalConDomicilio,
@@ -323,6 +346,7 @@ export default function CheckoutScreen({ navigation }: Props) {
         direccion_id: 'ubicacion',
         telefono_contacto: 'telefono',
         metodo_pago: 'pago',
+        tipo_entrega: 'ubicacion',
       });
       if (Object.keys(campos).length > 0) {
         mostrarErrores(campos);
@@ -402,22 +426,57 @@ export default function CheckoutScreen({ navigation }: Props) {
           <Text style={styles.lineaTxt}>{cop(cart.total)}</Text>
         </View>
         <View style={styles.linea}>
-          <Text style={styles.lineaTxt}>Domicilio</Text>
-          <Text style={styles.lineaTxt}>{domicilio == null ? (tarifaFallo ? 'Sin consultar' : '…') : cop(domicilio)}</Text>
+          <Text style={styles.lineaTxt}>{aDomicilio ? 'Domicilio' : 'Recoger en la tienda'}</Text>
+          <Text style={styles.lineaTxt}>{!aDomicilio ? 'Sin costo' : domicilio == null ? (tarifaFallo ? 'Sin consultar' : '…') : cop(domicilio)}</Text>
         </View>
-        {tarifaFallo && (
+        {aDomicilio && tarifaFallo && (
           <TouchableOpacity onPress={cargarTarifa} accessibilityRole="button">
             <Text style={styles.reintentar}>No pudimos consultar el domicilio. Toca para reintentar.</Text>
           </TouchableOpacity>
         )}
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Total a pagar</Text>
-          <Text style={styles.totalValor}>{domicilio == null ? 'Pendiente de tarifa' : cop(totalConDomicilio)}</Text>
+          <Text style={styles.totalValor}>{costoEntrega == null ? 'Pendiente de tarifa' : cop(totalConDomicilio)}</Text>
         </View>
       </FadeInView>
       </Objetivo>
 
-      <View onLayout={anotar('ubicacion')}>
+      <Text style={styles.label}>¿Cómo recibes el pedido?</Text>
+      <View style={styles.ubicaciones} accessibilityRole="radiogroup">
+        <TouchableOpacity
+          style={[styles.ubicacion, aDomicilio && styles.ubicacionOn, !!motivoSinDomicilio && styles.entregaApagada]}
+          disabled={!!motivoSinDomicilio}
+          onPress={() => { setTipoEntrega('domicilio'); limpiarError('ubicacion'); }}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: aDomicilio, disabled: !!motivoSinDomicilio }}>
+          <View style={styles.ubicacionIcono}>
+            <Icon name={aDomicilio ? 'check' : 'moto'} size={18} color={aDomicilio ? c.onAccent : c.muted} />
+          </View>
+          <View style={styles.ubicacionTexto}>
+            <Text style={[styles.ubicacionTitulo, aDomicilio && styles.ubicacionTituloOn]}>A domicilio</Text>
+            <Text style={[styles.ubicacionDetalle, aDomicilio && styles.ubicacionDetalleOn]}>
+              {motivoSinDomicilio ?? 'Un domiciliario te lo lleva.'}
+            </Text>
+          </View>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.ubicacion, !aDomicilio && styles.ubicacionOn]}
+          onPress={() => { setTipoEntrega('recoger'); limpiarError('ubicacion'); }}
+          accessibilityRole="radio"
+          accessibilityState={{ selected: !aDomicilio }}>
+          <View style={styles.ubicacionIcono}>
+            <Icon name={!aDomicilio ? 'check' : 'tienda'} size={18} color={!aDomicilio ? c.onAccent : c.muted} />
+          </View>
+          <View style={styles.ubicacionTexto}>
+            <Text style={[styles.ubicacionTitulo, !aDomicilio && styles.ubicacionTituloOn]}>Recoger en la tienda</Text>
+            <Text style={[styles.ubicacionDetalle, !aDomicilio && styles.ubicacionDetalleOn]}>
+              {tienda?.direccion ? `Pasas por él a ${tienda.direccion}. ` : 'Pasas por él a la tienda. '}Sin costo de domicilio.
+            </Text>
+          </View>
+        </TouchableOpacity>
+      </View>
+
+      {aDomicilio && <View onLayout={anotar('ubicacion')}>
       <Text style={styles.label}>¿Dónde te llevamos el pedido?</Text>
       {cargandoDirecciones ? (
         <View style={styles.cargandoUbicaciones}>
@@ -487,9 +546,10 @@ export default function CheckoutScreen({ navigation }: Props) {
         </Objetivo>
       )}
       <FieldError mensaje={errores.ubicacion} />
-      </View>
+      </View>}
+      {!aDomicilio && <FieldError mensaje={errores.ubicacion} />}
 
-      {seleccion === 'nueva' ? (
+      {aDomicilio && seleccion === 'nueva' ? (
         <View style={styles.nuevaBox} onLayout={anotar('nueva')}>
           <Text style={styles.nuevaTitulo}>Nueva dirección</Text>
           <Text style={styles.label}>Nombre (opcional)</Text>
@@ -632,7 +692,7 @@ export default function CheckoutScreen({ navigation }: Props) {
           {domicilio != null && (
             <View style={styles.billete} onLayout={anotar('paga_con', 'pago')}>
               <Text style={styles.billeteTitulo}>¿Con qué billete vas a pagar?</Text>
-              <Text style={styles.billeteAyuda}>Así el domiciliario lleva el cambio.</Text>
+              <Text style={styles.billeteAyuda}>{aDomicilio ? 'Así el domiciliario lleva el cambio.' : 'Así la tienda tiene listo tu cambio.'}</Text>
               <View style={styles.billetes}>
                 {[
                   { valor: null as number | null, texto: 'Valor exacto' },
@@ -689,7 +749,7 @@ export default function CheckoutScreen({ navigation }: Props) {
                 <Text style={styles.tenListoTxt}>
                   {pagaCon != null && pagaCon > totalConDomicilio
                     ? `Pagas con ${cop(pagaCon)}: te devuelven ${cop(pagaCon - totalConDomicilio)} de cambio.`
-                    : `Ten listos ${cop(totalConDomicilio)} en efectivo para cuando llegue el domiciliario.`}
+                    : `Ten listos ${cop(totalConDomicilio)} en efectivo ${aDomicilio ? 'para cuando llegue el domiciliario' : 'para pagar al recogerlo'}.`}
                 </Text>
               </View>
             </View>
@@ -738,6 +798,7 @@ const useStyles = makeStyles((c, shadow) => ({
   ubicaciones: { gap: 10, marginBottom: 12 },
   ubicacion: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, padding: 12, backgroundColor: c.surface },
   ubicacionOn: { borderColor: c.accent, backgroundColor: c.accentSoft },
+  entregaApagada: { opacity: 0.55 },
   ubicacionIcono: { width: 24, alignItems: 'center' },
   ubicacionTexto: { flex: 1 },
   ubicacionTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 14 },

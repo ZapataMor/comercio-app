@@ -25,6 +25,11 @@ class OfrecerPedido
      */
     public static function aDomiciliarios(Pedido $pedido, ?int $excepto = null): Collection
     {
+        // Los de recoger en la tienda no se reparten.
+        if ($pedido->paraRecoger()) {
+            return new Collection;
+        }
+
         $domiciliarios = User::role('domiciliario')
             ->whereNull('domiciliario_vetado_at')
             ->whereNull('suspendido_at')

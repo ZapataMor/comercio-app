@@ -101,6 +101,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) 
             <Text style={styles.quitarTxt}>Quitar</Text>
           </TouchableOpacity>
         </View>
+        {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger en la tienda</Text>}
 
         {!!problema && !saliendo && (
           <View style={styles.problema} accessibilityRole="alert">
@@ -160,7 +161,10 @@ export default function CarritoScreen({ navigation }: Props) {
   const confirmar = useConfirmar();
   const { items, lineas, negocioId, negocioNombre, total, personalizar, sumarUnidad, vaciar, problemas } = useCart();
   const conProblema = Object.keys(problemas).length;
-  const domicilio = useTarifaDomicilio();
+  const tarifa = useTarifaDomicilio();
+  // Con un producto que no se lleva, el pedido es para recoger: sin domicilio.
+  const soloRecoger = items.some(i => i.domicilio === false);
+  const domicilio = soloRecoger ? 0 : tarifa;
 
   /** Vuelve a la tienda del carrito para agregar más; sin tienda, a Explorar. */
   function seguirComprando() {
@@ -233,8 +237,8 @@ export default function CarritoScreen({ navigation }: Props) {
           <Text style={styles.subValor}>{cop(total)}</Text>
         </View>
         <View style={styles.subRow}>
-          <Text style={styles.subLabel}>Domicilio</Text>
-          <Text style={styles.subValor}>{domicilio == null ? 'Se calcula al pedir' : domicilio === 0 ? 'Gratis' : cop(domicilio)}</Text>
+          <Text style={styles.subLabel}>{soloRecoger ? 'Recoger en la tienda' : 'Domicilio'}</Text>
+          <Text style={styles.subValor}>{soloRecoger ? 'Sin costo' : domicilio == null ? 'Se calcula al pedir' : domicilio === 0 ? 'Gratis' : cop(domicilio)}</Text>
         </View>
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Total</Text>
@@ -314,6 +318,7 @@ const useStyles = makeStyles((c, shadow) => ({
   itemCuerpo: { flex: 1 },
   itemCabecera: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   nombre: { flex: 1, fontFamily: font.semibold, fontSize: 15, lineHeight: 20, color: c.textStrong },
+  soloRecoger: { fontFamily: font.semibold, fontSize: 12, color: c.warning, marginTop: 2 },
   detalle: { color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 3, fontFamily: font.regular },
   ajuste: { alignSelf: 'flex-start', marginTop: 4 },
   ajusteTxt: { color: c.goldText, fontSize: 13, fontFamily: font.semibold },

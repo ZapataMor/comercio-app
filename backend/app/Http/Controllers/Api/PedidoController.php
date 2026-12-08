@@ -65,9 +65,12 @@ class PedidoController extends Controller
             // Efectivo: con qué billete paga (null = el valor exacto), para que
             // el domiciliario lleve el cambio.
             'paga_con' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:10000000'],
-            'direccion_entrega' => ['required', 'string', 'max:255', new Direccion],
+            // A domicilio (por defecto) o para recoger en la tienda.
+            'tipo_entrega' => ['sometimes', Rule::in(Pedido::TIPOS_ENTREGA)],
+            // Solo a domicilio: a dónde se lleva.
+            'direccion_entrega' => ['exclude_if:tipo_entrega,recoger', 'required', 'string', 'max:255', new Direccion],
             // Dirección guardada que eligió: de ahí sale el punto en el mapa.
-            'direccion_id' => ['required', 'integer'],
+            'direccion_id' => ['exclude_if:tipo_entrega,recoger', 'required', 'integer'],
             'telefono_contacto' => ['required', 'string', new Telefono],
             // Identifica el intento de compra: reintentar con la misma clave
             // devuelve el pedido ya creado en vez de duplicarlo.
@@ -91,6 +94,12 @@ class PedidoController extends Controller
             return response()->json(['message' => 'Ese negocio no está disponible.'], 422);
         }
 
+        $datos['tipo_entrega'] ??= 'domicilio';
+        $aDomicilio = $datos['tipo_entrega'] === 'domicilio';
+        if ($aDomicilio && ! $negocio->hace_domicilios) {
+            throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Elige «Recoger en la tienda».']);
+        }
+
         // Transferencia solo si el negocio dejó dónde recibirla.
         if ($datos['metodo_pago'] === 'transferencia' && ! $negocio->aceptaTransferencia()) {
             throw ValidationException::withMessages(['metodo_pago' => 'Este negocio no recibe transferencias. Elige efectivo.']);
@@ -108,7 +117,7 @@ class PedidoController extends Controller
         // Todos los ítems deben corresponder a un producto válido del negocio.
         // Se revisan todos de una vez y se dice cuál falla y por qué: la app los
         // marca en el carrito para que el cliente sepa qué cambiar.
-        $problemas = $this->productosConProblema($negocio, $datos['items'], $productos, $request->user()->id);
+        $problemas = $this->productosConProblema($negocio, $datos['items'], $productos, $request->user()->id, $aDomicilio);
         if ($problemas) {
             $nombres = collect($problemas)->pluck('nombre')->unique()->values();
             $lista = $nombres->count() === 1
@@ -124,7 +133,8 @@ class PedidoController extends Controller
 
         // El domicilio se cobra aparte: la tarifa vigente queda copiada en el
         // pedido (si el admin la cambia después, este pedido no cambia).
-        $domicilio = Ajuste::tarifaDomicilio();
+        // Para recoger no hay domicilio que cobrar.
+        $domicilio = $aDomicilio ? Ajuste::tarifaDomicilio() : 0.0;
         foreach ($datos['items'] as &$item) {
             // Cada unidad cuesta el producto más los extras que lleva.
             $producto = $productos[$item['producto_id']];
@@ -204,7 +214,7 @@ class PedidoController extends Controller
      *
      * @return array<int, array{producto_id: int, nombre: string, motivo: string}>
      */
-    private function productosConProblema(Negocio $negocio, array $items, $productos, int $usuarioId): array
+    private function productosConProblema(Negocio $negocio, array $items, $productos, int $usuarioId, bool $aDomicilio = true): array
     {
         $faltantes = collect($items)->pluck('producto_id')->reject(fn ($id) => $productos->has($id));
         // De los que no se pueden vender se busca por qué (también si los borraron).
@@ -235,6 +245,9 @@ class PedidoController extends Controller
                 $motivo = collect($e->errors())->flatten()->first();
             }
             $motivo ??= OpcionesPedido::problema($producto, $item);
+            if (! $motivo && $aDomicilio && ! $producto->domicilio) {
+                $motivo = 'No tiene domicilio: pídelo para recoger en la tienda o quítalo del carrito.';
+            }
             if (! $motivo && ! PrecioCarrito::valida($producto, $item, $usuarioId)) {
                 $motivo = PrecioCarrito::MOTIVO_INVALIDO;
             }
@@ -259,37 +272,44 @@ class PedidoController extends Controller
             abort_if($negocio->archivado_at || $negocio->desactivado_at || ! $negocio->activo, 409, 'El negocio ya no está disponible.');
             $cliente = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
             abort_if($cliente->eliminado_at || $cliente->suspendido_at, 403, 'Tu cuenta no está habilitada para hacer pedidos.');
+            $aDomicilio = $datos['tipo_entrega'] === 'domicilio';
+            if ($aDomicilio && ! $negocio->hace_domicilios) {
+                throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Elige «Recoger en la tienda».']);
+            }
             // El punto se copia al pedido: si luego edita o borra la dirección,
             // este pedido sigue yendo a donde se pidió.
-            $direccion = isset($datos['direccion_id'])
+            $direccion = ! $aDomicilio ? null : (isset($datos['direccion_id'])
                 ? $cliente->clienteDirecciones()->find($datos['direccion_id'])
-                : null;
-            $faltanFotos = config('vitrina.fotos_entrega_obligatorias')
-                && count(array_intersect(['frente', 'izquierda', 'derecha'], array_keys($direccion?->fotos ?? []))) !== 3;
-            if (! $direccion || ! $direccion->tieneUbicacion() || $faltanFotos) {
-                throw ValidationException::withMessages(['direccion_id' => $faltanFotos
-                    ? 'Edita la dirección: marca tu casa en el mapa y añade las tres fotos.'
-                    : 'Edita la dirección: marca tu casa en el mapa.']);
-            }
-            validator(['direccion' => $direccion->direccion, 'barrio' => $direccion->barrio], [
-                'direccion' => ['required', 'max:255', new Direccion],
-                'barrio' => ['required', 'regex:'.Direccion::BARRIO],
-            ])->validate();
-            if ($datos['direccion_entrega'] !== $direccion->direccion) {
-                throw ValidationException::withMessages(['direccion_entrega' => 'La dirección no coincide con la ubicación seleccionada.']);
+                : null);
+            if ($aDomicilio) {
+                $faltanFotos = config('vitrina.fotos_entrega_obligatorias')
+                    && count(array_intersect(['frente', 'izquierda', 'derecha'], array_keys($direccion?->fotos ?? []))) !== 3;
+                if (! $direccion || ! $direccion->tieneUbicacion() || $faltanFotos) {
+                    throw ValidationException::withMessages(['direccion_id' => $faltanFotos
+                        ? 'Edita la dirección: marca tu casa en el mapa y añade las tres fotos.'
+                        : 'Edita la dirección: marca tu casa en el mapa.']);
+                }
+                validator(['direccion' => $direccion->direccion, 'barrio' => $direccion->barrio], [
+                    'direccion' => ['required', 'max:255', new Direccion],
+                    'barrio' => ['required', 'regex:'.Direccion::BARRIO],
+                ])->validate();
+                if ($datos['direccion_entrega'] !== $direccion->direccion) {
+                    throw ValidationException::withMessages(['direccion_entrega' => 'La dirección no coincide con la ubicación seleccionada.']);
+                }
             }
             $pedido = Pedido::create([
                 'negocio_id' => $negocio->id,
                 'user_id' => $request->user()->id,
                 'estado' => 'pendiente',
                 'metodo_pago' => $datos['metodo_pago'],
+                'tipo_entrega' => $datos['tipo_entrega'],
                 // Transferencia: el cliente paga cuando el negocio acepte.
                 'pago_estado' => $datos['metodo_pago'] === 'transferencia' ? 'por_pagar' : null,
                 'paga_con' => $datos['paga_con'],
                 'total' => 0,
-                'direccion_entrega' => $direccion->direccion.' - Barrio '.$direccion->barrio,
-                'entrega_indicaciones' => $direccion->indicaciones,
-                'entrega_fotos' => $direccion->fotos,
+                'direccion_entrega' => $direccion ? $direccion->direccion.' - Barrio '.$direccion->barrio : 'Recoger en la tienda: '.$negocio->direccion,
+                'entrega_indicaciones' => $direccion?->indicaciones,
+                'entrega_fotos' => $direccion?->fotos,
                 'entrega_lat' => $direccion?->lat,
                 'entrega_lng' => $direccion?->lng,
                 'telefono_contacto' => $datos['telefono_contacto'],
@@ -336,6 +356,7 @@ class PedidoController extends Controller
                 'codigo' => $p->codigo,
                 'estado' => $p->estado,
                 'estado_label' => $p->estadoLabel(),
+                'tipo_entrega' => $p->tipo_entrega ?? 'domicilio',
                 'total' => (float) $p->total,
                 'negocio' => $p->nombreNegocio(),
                 'fecha' => $p->created_at->format('d/m/Y H:i'),
@@ -457,6 +478,9 @@ class PedidoController extends Controller
             'costo_domicilio' => (float) $pedido->costo_domicilio,
             'total' => (float) $pedido->total,
             'metodo_pago' => $pedido->metodo_pago,
+            'tipo_entrega' => $pedido->tipo_entrega ?? 'domicilio',
+            // Para recoger: a dónde pasa por él.
+            'negocio_direccion' => $pedido->negocio?->direccion,
             // Efectivo: con qué billete dijo que paga (null = el valor exacto).
             'paga_con' => $pedido->paga_con !== null ? (float) $pedido->paga_con : null,
             // Transferencia: cuentas del negocio, en qué va el pago y si puede avisar que pagó.
@@ -492,7 +516,7 @@ class PedidoController extends Controller
                 ? Reputacion::resumen(Reputacion::DOMICILIARIO, $pedido->domiciliario)
                 : null,
             // Se lo da al domiciliario al recibir el pedido; solo lo ve el cliente.
-            'codigo_entrega' => in_array($pedido->estado, Pedido::CON_CODIGO_ENTREGA, true) ? $pedido->codigo_confirmacion : null,
+            'codigo_entrega' => $pedido->codigoEntregaVisible(),
             // Justificación del domiciliario si se está demorando.
             'novedad' => $pedido->novedad,
             // Mapa: el cliente ve al domiciliario solo mientras le lleva el
@@ -556,20 +580,23 @@ class PedidoController extends Controller
             return ['devolviendo'];
         }
 
+        // Para recoger no hay domiciliario: del «listo» pasa a entregado.
+        $estados = $pedido->paraRecoger() ? Pedido::ESTADOS_RECOGER : Pedido::ESTADOS;
+
         return $pedido->metodo_pago === 'transferencia'
-            ? ['pendiente', 'pago', ...array_slice(Pedido::ESTADOS, 1)]
-            : Pedido::ESTADOS;
+            ? ['pendiente', 'pago', ...array_slice($estados, 1)]
+            : $estados;
     }
 
     private function pasoActual(Pedido $pedido): int
     {
-        $indice = $pedido->estadoIndex();
-        if ($pedido->metodo_pago !== 'transferencia' || $pedido->estado === 'devolviendo' || $pedido->estado === 'pendiente') {
-            return $indice;
+        $pasos = $this->pasos($pedido);
+        // Aceptado sin pago confirmado: va en el paso del pago.
+        if ($pedido->estado === 'aceptado' && $pedido->metodo_pago === 'transferencia' && $pedido->esperaPago()) {
+            return 1;
         }
 
-        // Aceptado sin pago confirmado: va en el paso del pago.
-        return $pedido->estado === 'aceptado' && $pedido->esperaPago() ? 1 : $indice + 1;
+        return array_search($pedido->estado, $pasos, true) ?: 0;
     }
 
     /**

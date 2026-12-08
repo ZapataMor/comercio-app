@@ -15,5 +15,11 @@ export const PASO_CLIENTE: Record<string, string> = {
   devolviendo: 'Regresando a la tienda',
 };
 
+/** El paso dicho al cliente; para recoger, «listo» es pasar por él a la tienda. */
+export function pasoCliente(estado: string, tipoEntrega?: string): string | undefined {
+  if (tipoEntrega === 'recoger' && estado === 'listo') return 'Listo: pasa por él a la tienda';
+  return PASO_CLIENTE[estado];
+}
+
 /** El pedido todavía no llega: el cliente debe poder volver a él desde el inicio. */
 export const ESTADOS_EN_CURSO = ['pendiente', 'aceptado', 'listo', 'tomado', 'recogido', 'en_camino'];

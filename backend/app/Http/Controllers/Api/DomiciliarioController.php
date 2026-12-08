@@ -49,6 +49,8 @@ class DomiciliarioController extends Controller
 
         $bloqueado = EfectivoDomiciliario::bloqueado($yo);
         $pedidos = Pedido::whereRaw($bloqueado ? '1 = 0' : '1 = 1')->where('estado', 'listo')
+            // Los de recoger en la tienda no se reparten.
+            ->where('tipo_entrega', 'domicilio')
             ->whereNull('domiciliario_id')
             // También es cliente: su propio pedido no lo reparte él.
             ->where('user_id', '!=', $yo->id)
@@ -201,6 +203,7 @@ class DomiciliarioController extends Controller
 
             return Pedido::conCodigoDeConfirmacion(fn (string $codigo) => Pedido::where('id', $id)
                 ->where('estado', 'listo')
+                ->where('tipo_entrega', 'domicilio')
                 ->whereNull('domiciliario_id')
                 ->where('user_id', '!=', $request->user()->id)
                 ->sinClientesQueBloquean($request->user()->id)

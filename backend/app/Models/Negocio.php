@@ -20,6 +20,7 @@ class Negocio extends Model
     protected $attributes = [
         'activo' => true,
         'tiempo_preparacion' => 20,
+        'hace_domicilios' => true,
     ];
 
     protected $fillable = [
@@ -41,12 +42,15 @@ class Negocio extends Model
         // Ubicación en el mapa (pin que fija el propietario).
         'lat',
         'lng',
+        // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger en la tienda.
+        'hace_domicilios',
     ];
 
     protected function casts(): array
     {
         return [
             'activo' => 'boolean',
+            'hace_domicilios' => 'boolean',
             'tiempo_preparacion' => 'integer',
             // Minutos después de la entrada para avisar quién no ha llegado (null = apagado).
             'aviso_llegadas_min' => 'integer',

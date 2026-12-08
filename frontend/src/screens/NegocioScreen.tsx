@@ -111,6 +111,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, on
         </View>
         <Text style={styles.nombre} numberOfLines={2}>{producto.nombre}</Text>
         <Text style={styles.precio}>{precioDe(producto)}</Text>
+        {producto.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger</Text>}
         <PuntajeResenas resenas={producto.resenas} size={12} style={styles.puntaje} />
       </PressableScale>
       <PressableScale
@@ -353,7 +354,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                   {negocio.estado_texto ?? (negocio.activo ? 'Abierto' : 'Cerrado')}
                 </Text>
               </Objetivo>
-              {seccion === 'productos' && (!!negocio.tiempo_preparacion || domicilio != null) && (
+              {seccion === 'productos' && (!!negocio.tiempo_preparacion || domicilio != null || negocio.hace_domicilios === false) && (
                 <View style={styles.datosPedido}>
                   {!!negocio.tiempo_preparacion && (
                     <View style={styles.datoPedido}>
@@ -361,7 +362,12 @@ export default function NegocioScreen({ navigation, route }: Props) {
                       <Text style={styles.datoPedidoTxt}>Preparación: ~{negocio.tiempo_preparacion} min</Text>
                     </View>
                   )}
-                  {domicilio != null && (
+                  {negocio.hace_domicilios === false ? (
+                    <View style={styles.datoPedido}>
+                      <Icon name="tienda" size={16} color={c.goldText} />
+                      <Text style={styles.datoPedidoTxt}>Sin domicilios: solo para recoger</Text>
+                    </View>
+                  ) : domicilio != null && (
                     <View style={styles.datoPedido}>
                       <Icon name="moto" size={16} color={c.goldText} />
                       <Text style={styles.datoPedidoTxt}>Domicilio: {domicilio === 0 ? 'gratis' : cop(domicilio)}</Text>
@@ -582,6 +588,7 @@ const useStyles = makeStyles(c => ({
   nombre: { color: c.textStrong, fontSize: 14, lineHeight: 19, fontFamily: font.medium, marginTop: 10 },
   precio: { color: c.text, fontSize: 14, fontFamily: font.bold, marginTop: 3 },
   puntaje: { marginTop: 3 },
+  soloRecoger: { color: c.warning, fontSize: 12, fontFamily: font.semibold, marginTop: 2 },
   // «Agregar» de la tarjeta; cerrada, el mismo botón dice «Cerrado» (fondo siempre puesto).
   agregar: {
     flexDirection: 'row',

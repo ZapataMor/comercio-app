@@ -120,6 +120,7 @@ class CatalogoController extends Controller
             'horario_hoy' => HorarioNegocio::textoHoyDe($n, now()),
             'abre_texto' => HorarioNegocio::textoApertura($n, now()),
             'tiempo_preparacion' => $n->tiempo_preparacion,
+            'hace_domicilios' => (bool) ($n->hace_domicilios ?? true),
             'reputacion' => Reputacion::resumen(Reputacion::NEGOCIO, $n),
             'resenas' => Resenas::resumen($n),
             // En una búsqueda: si coincide por su nombre o su tipo (la app lo
@@ -401,6 +402,8 @@ class CatalogoController extends Controller
                 'estado_texto' => HorarioNegocio::estadoTexto($negocio),
                 'imagen' => $negocio->imagen ? '/storage/'.$negocio->imagen : null,
                 'tiempo_preparacion' => $negocio->tiempo_preparacion,
+                // false = solo se le pide para recoger en la tienda.
+                'hace_domicilios' => (bool) ($negocio->hace_domicilios ?? true),
                 // Horario semanal y el texto de hoy ("Hoy de 7:00 a. m. a 8:00 p. m.").
                 'horario' => HorarioNegocio::normalizar($negocio->horario),
                 'horario_hoy' => HorarioNegocio::textoHoyDe($negocio, now()),

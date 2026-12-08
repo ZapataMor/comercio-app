@@ -131,6 +131,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
   const [ubicacion, setUbicacion] = useState<Coordenadas | null>(null);
   const [telefono, setTelefono] = useState('');
   const [activo, setActivo] = useState(true);
+  const [haceDomicilios, setHaceDomicilios] = useState(true);
   // Tiempo promedio de preparación (minutos) que el negocio promete.
   const [tiempo, setTiempo] = useState('20');
   // Horario semanal automático (null = solo abrir/cerrar a mano).
@@ -207,6 +208,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
     setUbicacion(n?.lat != null && n?.lng != null ? { lat: n.lat, lng: n.lng } : null);
     setTelefono(n?.telefono ?? '');
     setActivo(n?.activo ?? true);
+    setHaceDomicilios(n?.hace_domicilios ?? true);
     setTiempo(String(n?.tiempo_preparacion ?? 20));
     setHorario(n?.horario ?? null);
     setImagenUri(null);
@@ -274,6 +276,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
         lng: ubicacion?.lng ?? null,
         telefono: telefono.trim() || null,
         activo,
+        hace_domicilios: haceDomicilios,
         tiempo_preparacion: minutos,
         horario,
       };
@@ -362,6 +365,11 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
                   : 'No abre'
             }
             etiqueta={!negocio.horario ? 'Sin horario automático' : negocio.festivo_hoy ? 'Hoy (festivo)' : 'Hoy'}
+          />
+          <Dato
+            icono={negocio.hace_domicilios === false ? 'tienda' : 'moto'}
+            valor={negocio.hace_domicilios === false ? 'Solo recoger' : 'Sí'}
+            etiqueta="Domicilios"
           />
         </FadeInView>
 
@@ -622,6 +630,25 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
             disabled={guardando}
           />
           <FieldError mensaje={errores.horario} />
+
+          <View style={styles.switchRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>Pedidos a domicilio</Text>
+              <Text style={styles.switchSub}>
+                {haceDomicilios
+                  ? 'Sí: un domiciliario lleva los pedidos. También se pueden recoger en la tienda.'
+                  : 'No: los clientes solo piden para recoger en la tienda.'}
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Pedidos a domicilio"
+              value={haceDomicilios}
+              onValueChange={setHaceDomicilios}
+              disabled={guardando}
+              trackColor={{ true: c.accent, false: c.switchOff }}
+              thumbColor={c.switchThumb}
+            />
+          </View>
 
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>

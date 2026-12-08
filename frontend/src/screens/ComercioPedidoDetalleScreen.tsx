@@ -11,6 +11,7 @@ import {
   ComercioPedido,
   confirmarDinero,
   confirmarRecogida,
+  entregarEnTienda,
   confirmarDevolucion,
   informarFaltante,
   DineroEstado,
@@ -64,6 +65,8 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
   const negocioId = route.params.negocioId ?? negocio?.id ?? null;
   const puedePedidos = tienePermiso(negocios?.find(n => n.id === negocioId) ?? (negocio?.id === negocioId ? negocio : null), 'gestionar_pedidos');
   const [pedido, setPedido] = useState<ComercioPedido | null>(route.params.pedido ?? null);
+  // Para recoger: sin domiciliario; el cliente pasa por él y dicta su código.
+  const paraRecoger = pedido?.tipo_entrega === 'recoger';
   const [cargando, setCargando] = useState(!route.params.pedido);
   const [enviando, setEnviando] = useState(false);
   const pedidoId = route.params.pedido?.id ?? route.params.pedidoId ?? null;
@@ -159,6 +162,16 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
     toast.exito('El domiciliario recogió el pedido', 'Ya va en camino donde el cliente.');
   }
 
+  /** Para recoger: el cliente dicta su código y el pedido queda entregado. */
+  async function onEntregadoEnTienda(codigo: string) {
+    if (!pedido || !negocioId) {
+      return;
+    }
+    await entregarEnTienda(token, negocioId, pedido.id, codigo);
+    await recargar();
+    toast.exito('Pedido entregado', 'El cliente ya tiene su pedido.');
+  }
+
   async function onListo() {
     if (!pedido || !negocioId) {
       return;
@@ -169,7 +182,9 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
       // Se queda en el pedido: cuando llegue el domiciliario, aquí mismo se
       // escribe su código (y también sale en el Inicio).
       await recargar();
-      toast.exito('Pedido listo', 'Cuando llegue el domiciliario, pídele su código y escríbelo aquí.');
+      toast.exito('Pedido listo', paraRecoger
+        ? 'Le avisamos al cliente. Cuando pase por él, pídele su código y escríbelo aquí.'
+        : 'Cuando llegue el domiciliario, pídele su código y escríbelo aquí.');
     } catch (e) {
       toast.error('No se pudo marcar listo', e instanceof Error ? e.message : 'Error');
     } finally {
@@ -262,6 +277,15 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         </View>
 
         {/* Arriba de todo: es lo primero que se necesita cuando llega el domiciliario. */}
+        {paraRecoger && pedido.estado === 'listo' && (
+          <PedirCodigo
+            titulo="Entregar al cliente"
+            ayuda={`El cliente pasa por él a la tienda. Pídele su código y escríbelo aquí.${pedido.metodo_pago === 'efectivo' ? ` Cóbrale ${cop(pedido.total)} en efectivo.` : ''}`}
+            textoBoton="Confirmar entrega"
+            onConfirmar={onEntregadoEnTienda}
+          />
+        )}
+
         {pedido.estado === 'tomado' && (
           <PedirCodigo
             titulo="Entregar al domiciliario"
@@ -280,8 +304,8 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
             <Text style={styles.cliente}>{pedido.cliente ?? 'Cliente'}</Text>
           </View>
           <View style={styles.filaInfo}>
-            <Icon name="ubicacion" size={15} color={c.text} />
-            <Text style={styles.linea}>{pedido.direccion_entrega}</Text>
+            <Icon name={paraRecoger ? 'tienda' : 'ubicacion'} size={15} color={c.text} />
+            <Text style={styles.linea}>{paraRecoger ? 'Recoge en la tienda (sin domicilio)' : pedido.direccion_entrega}</Text>
           </View>
           {!!pedido.entrega_indicaciones && (
             <View style={styles.filaInfo}>
@@ -382,7 +406,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         {pedido.subtotal != null && (
           <View style={styles.desglose}>
             <Text style={styles.linea}>Productos (para el negocio): {cop(pedido.subtotal)}</Text>
-            <Text style={styles.linea}>Domicilio: {cop(pedido.costo_domicilio ?? 0)}</Text>
+            {!paraRecoger && <Text style={styles.linea}>Domicilio: {cop(pedido.costo_domicilio ?? 0)}</Text>}
           </View>
         )}
         <View style={styles.totalRow}>
@@ -497,13 +521,13 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
           {enviando ? (
             <ActivityIndicator color={c.onBrand} />
           ) : (
-            <Text style={styles.btnTxt}>Marcar listo para recoger</Text>
+            <Text style={styles.btnTxt}>{paraRecoger ? 'Marcar listo: avisar al cliente' : 'Marcar listo para recoger'}</Text>
           )}
         </PressableScale>
       ) : pedido.estado === 'listo' ? (
         <View style={styles.filaNota}>
           <Icon name="reloj" size={16} color={c.muted} />
-          <Text style={[styles.nota, styles.notaInline]}>Esperando que un domiciliario lo tome…</Text>
+          <Text style={[styles.nota, styles.notaInline]}>{paraRecoger ? 'Esperando que el cliente pase por él…' : 'Esperando que un domiciliario lo tome…'}</Text>
         </View>
       ) : pedido.estado === 'tomado' ? null : pedido.estado === 'entregado' ? (
         <View style={styles.filaNota}>

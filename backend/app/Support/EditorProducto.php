@@ -56,6 +56,8 @@ class EditorProducto
             // Etiqueta de la medida del precio: 'unidad', 'kg', 'litro', 'metro', 'combo'...
             'unidad_medida' => ['sometimes', 'string', 'max:20'],
             'disponible' => ['sometimes', 'boolean'],
+            // false = solo para recoger en la tienda.
+            'domicilio' => ['sometimes', 'boolean'],
             // Categorías globales (Comida, Bebidas...): opcionales y varias.
             // Las crea el administrador; aquí solo se eligen.
             'categorias_catalogo' => ['sometimes', 'nullable', 'array', 'max:8'],

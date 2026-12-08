@@ -35,6 +35,8 @@ class ProductoResource extends JsonResource
             // Ruta relativa (ej "/storage/productos/x.jpg") o null; la app le antepone la API_URL.
             'imagen' => $this->imagen ? '/storage/'.$this->imagen : null,
             'disponible' => $this->disponible,
+            // false = solo se pide para recoger en la tienda.
+            'domicilio' => $this->domicilio ?? true,
             'resenas' => Resenas::resumen($this->resource),
             // Ingredientes, usos, tallas... según el tipo de producto.
             'atributos' => $this->atributos ?? [],

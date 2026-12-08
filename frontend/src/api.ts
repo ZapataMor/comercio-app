@@ -138,6 +138,8 @@ export type Negocio = {
   imagen?: string | null; // ruta relativa "/storage/negocios/x.jpg"
   /** Minutos que el negocio promete tardar en tener listo un pedido. */
   tiempo_preparacion?: number;
+  /** ¿Lleva pedidos a domicilio? false = solo para recoger en la tienda. */
+  hace_domicilios?: boolean;
   reputacion?: Reputacion;
   resenas?: ResumenResenas;
   /** Horario semanal: abre y cierra solo a esas horas. */
@@ -214,6 +216,8 @@ export type Producto = {
   precio_formateado?: string; // ej. "$3.200 c/u" o "$8.900 / kg"
   imagen?: string | null; // ruta relativa "/storage/productos/x.jpg"
   disponible: boolean;
+  /** ¿Se lleva a domicilio? false = solo para recoger en la tienda. */
+  domicilio?: boolean;
   resenas?: ResumenResenas;
   categoria: Categoria | null;
   /** Otros nombres con que lo buscan («bolígrafo» para un lapicero). */
@@ -255,6 +259,7 @@ export type NegocioLista = {
   /** Cerrado: "Abre mañana a las 6:30 a. m." (null si está abierto o no tiene horario). */
   abre_texto?: string | null;
   tiempo_preparacion?: number;
+  hace_domicilios?: boolean;
   reputacion?: Reputacion;
   resenas?: ResumenResenas;
   /** En una búsqueda: coincide por nombre o tipo (tolerando errores), no solo por lo que vende. */
@@ -897,6 +902,8 @@ export type NegocioInput = {
   telefono?: string | null;
   activo?: boolean;
   tiempo_preparacion?: number;
+  /** ¿Lleva pedidos a domicilio? */
+  hace_domicilios?: boolean;
   /** null = sin horario (solo el switch Abierto/Cerrado). */
   horario?: HorarioSemana | null;
   /** Pin en el mapa; null en ambos lo quita. */
@@ -964,6 +971,8 @@ export type ProductoInput = {
   tipo_venta?: string;
   unidad_medida?: string;
   disponible?: boolean;
+  /** false = solo para recoger en la tienda. */
+  domicilio?: boolean;
   /** Tipo global (Comida, Medicamento...): obligatorio al crear. */
   tipo_producto_id?: number;
   /** Ingredientes, usos, tallas... `null` los borra (lista vacía). */
@@ -1149,6 +1158,8 @@ export type ComercioPedido = {
   costo_domicilio?: number;
   total: number;
   metodo_pago: string;
+  /** 'recoger': el cliente pasa por él y dicta su código en la tienda. */
+  tipo_entrega?: TipoEntrega;
   /** Solo transferencia: en qué va el pago y si el negocio puede confirmarlo. */
   pago?: PagoNegocio | null;
   /** Cancelado por transferencia: la devolución al cliente. */
@@ -1252,6 +1263,11 @@ export async function aceptarPedido(token: string, negocioId: number, id: number
 
 export async function marcarPedidoListo(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/listo`, token);
+}
+
+/** Pedido para recoger: el cliente pasó por él y dictó su código. */
+export async function entregarEnTienda(token: string, negocioId: number, id: number, codigo: string): Promise<void> {
+  await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/entregar-en-tienda`, token, { codigo });
 }
 
 /** Entregarle el pedido al domiciliario, con el código que él dicta. */
@@ -2148,6 +2164,7 @@ export type MiPedido = {
   codigo: string;
   estado: string;
   estado_label: string;
+  tipo_entrega?: TipoEntrega;
   total: number;
   negocio: string | null;
   fecha: string;
@@ -2280,6 +2297,10 @@ export type SeguimientoPedido = {
   pago?: PagoCliente | null;
   /** Cancelado por transferencia: la devolución de mi dinero. */
   reembolso?: ReembolsoPedido | null;
+  /** 'recoger': paso por él a la tienda y doy mi código allá. */
+  tipo_entrega?: TipoEntrega;
+  /** Para recoger: dirección de la tienda. */
+  negocio_direccion?: string | null;
   direccion_entrega: string;
   entrega_indicaciones?: string | null;
   minutos_recogida: number | null;
@@ -2321,13 +2342,17 @@ export type SeguimientoPedido = {
   resenas?: ResenasPedido | null;
 };
 
+export type TipoEntrega = 'domicilio' | 'recoger';
+
 export type NuevoPedido = {
   negocio_id: number;
   items: ({ producto_id: number; cantidad: number; precio_token?: string } & OpcionesLinea)[];
   metodo_pago: string;
   /** Efectivo: con qué billete paga (null = el valor exacto). */
   paga_con?: number | null;
-  direccion_entrega: string;
+  /** A domicilio (por defecto) o para recoger en la tienda (sin dirección ni domicilio). */
+  tipo_entrega?: TipoEntrega;
+  direccion_entrega?: string;
   /** Dirección guardada elegida: el servidor copia de ahí el punto en el mapa. */
   direccion_id?: number | null;
   telefono_contacto: string;

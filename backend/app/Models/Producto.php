@@ -30,6 +30,7 @@ class Producto extends Model
     /** Valores por defecto a nivel de modelo (coinciden con la migración). */
     protected $attributes = [
         'disponible' => true,
+        'domicilio' => true,
         'tipo_venta' => 'cantidad',
         'unidad_medida' => 'unidad',
     ];
@@ -42,6 +43,8 @@ class Producto extends Model
         'tipo_venta',
         'unidad_medida',
         'disponible',
+        // ¿Se puede llevar a domicilio? Si no, solo se pide para recoger en la tienda.
+        'domicilio',
         'categoria_id',
         'tipo_producto_id',
         'atributos',
@@ -58,6 +61,7 @@ class Producto extends Model
         return [
             'precio' => 'decimal:2',
             'disponible' => 'boolean',
+            'domicilio' => 'boolean',
             'nombres_alternos' => 'array',
             'atributos' => 'array',
             'colores' => 'array',

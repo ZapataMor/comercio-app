@@ -108,6 +108,8 @@ class NegocioController extends Controller
             'activo' => ['sometimes', 'boolean'],
             // Tiempo promedio que promete para tener listo un pedido (minutos).
             'tiempo_preparacion' => ['sometimes', 'integer', 'min:5', 'max:180'],
+            // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger.
+            'hace_domicilios' => ['sometimes', 'boolean'],
             'imagen' => ['sometimes', 'image', 'max:4096'], // máx 4 MB
         ] + NombresAlternos::reglas() + self::reglasUbicacion() + HorarioNegocio::reglas());
 
@@ -285,6 +287,8 @@ class NegocioController extends Controller
             'activo' => ['sometimes', 'boolean'],
             // Tiempo promedio que promete para tener listo un pedido (minutos).
             'tiempo_preparacion' => ['sometimes', 'integer', 'min:5', 'max:180'],
+            // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger.
+            'hace_domicilios' => ['sometimes', 'boolean'],
             'imagen' => ['sometimes', 'image', 'max:4096'],
         ] + NombresAlternos::reglas() + self::reglasUbicacion() + HorarioNegocio::reglas());
 

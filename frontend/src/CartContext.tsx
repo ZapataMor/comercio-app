@@ -38,6 +38,8 @@ export type CartItem = {
   extrasDisponibles?: ExtraProducto[];
   tallas?: string[];
   colores?: string[];
+  /** false = solo se pide para recoger en la tienda. */
+  domicilio?: boolean;
   /** Hora en que sale del carrito; mientras tanto ya no se cuenta ni se pide. */
   saleEn?: number;
 };
@@ -149,6 +151,7 @@ function crearLinea(p: Producto, opciones?: OpcionesLinea, cantidad = 1): CartIt
     extrasDisponibles: extrasDe(p),
     tallas: tallasDe(p),
     colores: coloresDe(p),
+    domicilio: p.domicilio ?? true,
   };
 }
 
@@ -378,6 +381,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         ingredientes: ingredientesDe(p),
         ingredientesFijos: ingredientesFijosDe(p),
         extrasDisponibles,
+        domicilio: p.domicilio ?? true,
         ...(extras ? { opciones: { ...i.opciones, extras } } : {}),
       };
       const baja = p.precio <= i.precio;

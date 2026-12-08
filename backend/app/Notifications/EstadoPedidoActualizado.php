@@ -49,8 +49,11 @@ class EstadoPedidoActualizado extends Notification implements ShouldQueue
             ?? ['Tu pedido se actualizó', $this->pedido->estadoLabel()];
 
         // Para no tener que abrir la app cuando llegue el domiciliario.
-        if ($notifiable->getKey() === $this->pedido->user_id && in_array($this->pedido->estado, Pedido::CON_CODIGO_ENTREGA, true) && $this->pedido->codigo_confirmacion) {
-            $cuerpo = "Tu código de entrega es {$this->pedido->codigo_confirmacion}. Dáselo al domiciliario al recibirlo.";
+        $codigo = $this->pedido->codigoEntregaVisible();
+        if ($notifiable->getKey() === $this->pedido->user_id && $codigo) {
+            $cuerpo = $this->pedido->paraRecoger()
+                ? "Ya puedes pasar por él. Tu código es {$codigo}: dáselo en la tienda al recibirlo."
+                : "Tu código de entrega es {$codigo}. Dáselo al domiciliario al recibirlo.";
         }
 
         return (new FcmMessage(

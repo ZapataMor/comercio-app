@@ -56,6 +56,15 @@ class Pedido extends Model
         'devolviendo' => 'Devolviendo al comercio',
     ];
 
+    /**
+     * Cómo llega el pedido al cliente: 'domicilio' (lo lleva un domiciliario)
+     * o 'recoger' (el cliente pasa por él y da su código en la tienda).
+     */
+    public const TIPOS_ENTREGA = ['domicilio', 'recoger'];
+
+    /** Pasos de un pedido para recoger: no hay domiciliario. */
+    public const ESTADOS_RECOGER = ['pendiente', 'aceptado', 'listo', 'entregado'];
+
     /** Formas de pago admitidas. */
     public const METODOS_PAGO = ['efectivo', 'transferencia'];
 
@@ -83,6 +92,7 @@ class Pedido extends Model
         'domiciliario_id',
         'estado',
         'metodo_pago',
+        'tipo_entrega',
         'paga_con',
         'subtotal',
         'costo_domicilio',
@@ -145,6 +155,22 @@ class Pedido extends Model
      *
      * @return array{lat: float, lng: float}|null
      */
+    public function paraRecoger(): bool
+    {
+        return $this->tipo_entrega === 'recoger';
+    }
+
+    /**
+     * El código que el cliente dicta al recibir el pedido: al domiciliario
+     * desde que lo recoge o, si es para recoger, en la tienda desde que está listo.
+     */
+    public function codigoEntregaVisible(): ?string
+    {
+        $con = $this->paraRecoger() ? ['listo'] : self::CON_CODIGO_ENTREGA;
+
+        return in_array($this->estado, $con, true) ? $this->codigo_confirmacion : null;
+    }
+
     public function puntoEntrega(): ?array
     {
         return $this->entrega_lat !== null && $this->entrega_lng !== null
@@ -285,6 +311,9 @@ class Pedido extends Model
         // Aceptado por transferencia: no se prepara hasta confirmar el pago.
         if ($this->estado === 'aceptado' && $this->esperaPago()) {
             return $this->pago_estado === 'informado' ? 'Pago por confirmar' : 'Esperando el pago';
+        }
+        if ($this->paraRecoger() && $this->estado === 'listo') {
+            return 'Listo en la tienda';
         }
 
         return self::ESTADO_LABEL[$this->estado] ?? $this->estado;

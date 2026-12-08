@@ -1,4 +1,4 @@
-import { PASO_CLIENTE } from '../pasosPedido';
+import { pasoCliente } from '../pasosPedido';
 import { useLecturaEnFoco } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { textoCantidad } from '../cantidades';
@@ -39,7 +39,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'PedidoDetalle'>;
 const UBICACION_VIEJA_S = 60;
 
 /** Los pasos dichos desde el cliente, no desde la operación de la tienda. */
-const LABEL = PASO_CLIENTE;
 
 /** Estados en los que el domiciliario ya lleva (o va por) el pedido. */
 const CON_DOMICILIARIO = ['tomado', 'recogido', 'en_camino'];
@@ -52,9 +51,11 @@ export function fraseDelEstado(p: SeguimientoPedido): { titulo: string; detalle:
     case 'aceptado':
       return p.metodo_pago === 'transferencia' && p.pago?.estado !== 'confirmado'
         ? { titulo: 'La tienda aceptó: falta tu pago', detalle: 'Transfiere y avísale aquí abajo. Prepara tu pedido cuando le llegue el dinero.', icono: 'banco' }
-        : { titulo: 'La tienda está preparando tu pedido', detalle: 'Cuando esté listo, un domiciliario lo recoge y te lo lleva.', icono: 'tienda' };
+        : { titulo: 'La tienda está preparando tu pedido', detalle: p.tipo_entrega === 'recoger' ? 'Te avisamos cuando esté listo para que pases por él.' : 'Cuando esté listo, un domiciliario lo recoge y te lo lleva.', icono: 'tienda' };
     case 'listo':
-      return { titulo: 'Tu pedido está listo', detalle: 'Estamos buscando un domiciliario que te lo lleve.', icono: 'caja' };
+      return p.tipo_entrega === 'recoger'
+        ? { titulo: 'Tu pedido está listo', detalle: 'Ya puedes pasar por él a la tienda. Lleva tu código.', icono: 'tienda' }
+        : { titulo: 'Tu pedido está listo', detalle: 'Estamos buscando un domiciliario que te lo lleve.', icono: 'caja' };
     case 'tomado':
       return {
         titulo: 'Un domiciliario va por tu pedido',
@@ -225,6 +226,15 @@ function TarjetaEstado({
           ayuda="Cuando recibas tu pedido, dile este número al domiciliario. Así sabemos que te llegó a ti. No se lo des antes de tener tu pedido en la mano."
         />
       )}
+      {/* Para recoger: ya está listo, el cliente pasa por él y da su código en la tienda. */}
+      {!!pedido.codigo_entrega && pedido.tipo_entrega === 'recoger' && pedido.estado === 'listo' && (
+        <VerCodigo
+          grande
+          titulo="Tu código para recogerlo"
+          codigo={pedido.codigo_entrega}
+          ayuda={`Tu pedido ya está listo${pedido.negocio_direccion ? `: pasa por él a ${pedido.negocio_direccion}` : ''}. Dile este código a la tienda cuando te lo entreguen.`}
+        />
+      )}
 
       {efectivo && (
         <View style={styles.tenListo}>
@@ -233,7 +243,7 @@ function TarjetaEstado({
             <Text style={styles.tenListoTitulo}>Ten listos {cop(pedido.total)} en efectivo</Text>
             <Text style={styles.tenListoTxt}>
               {cambio != null
-                ? `Dijiste que pagas con ${cop(pedido.paga_con!)}: el domiciliario te lleva ${cop(cambio)} de cambio.`
+                ? `Dijiste que pagas con ${cop(pedido.paga_con!)}: ${pedido.tipo_entrega === 'recoger' ? `en la tienda te dan ${cop(cambio)}` : `el domiciliario te lleva ${cop(cambio)}`} de cambio.`
                 : 'Dijiste que pagas con el valor exacto.'}
             </Text>
           </View>
@@ -437,7 +447,7 @@ export default function PedidoDetalleScreen({ route }: Props) {
         {pedido.estados.map((e, i) => (
           <Paso
             key={e}
-            texto={LABEL[e] ?? e}
+            texto={pasoCliente(e, pedido.tipo_entrega) ?? e}
             hecho={i < pedido.estado_index}
             actual={i === pedido.estado_index}
           />
@@ -505,8 +515,8 @@ export default function PedidoDetalleScreen({ route }: Props) {
           <Text style={styles.lineaTxt}>{cop(pedido.subtotal ?? pedido.total)}</Text>
         </View>
         <View style={styles.linea}>
-          <Text style={styles.lineaTxt}>Domicilio</Text>
-          <Text style={styles.lineaTxt}>{cop(pedido.costo_domicilio ?? 0)}</Text>
+          <Text style={styles.lineaTxt}>{pedido.tipo_entrega === 'recoger' ? 'Recoger en la tienda' : 'Domicilio'}</Text>
+          <Text style={styles.lineaTxt}>{pedido.tipo_entrega === 'recoger' ? 'Sin costo' : cop(pedido.costo_domicilio ?? 0)}</Text>
         </View>
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Total</Text>
@@ -519,8 +529,10 @@ export default function PedidoDetalleScreen({ route }: Props) {
               ? `Transferencia${pedido.pago?.estado === 'confirmado' ? ' (pago confirmado)' : ''}`
               : pedido.paga_con != null ? `Efectivo, pagas con ${cop(pedido.paga_con)}` : 'Efectivo, valor exacto'} ·
           </Text>
-          <Icon name="ubicacion" size={13} color={c.muted} />
-          <Text style={[styles.info, { flex: 1 }]}>{pedido.direccion_entrega}</Text>
+          <Icon name={pedido.tipo_entrega === 'recoger' ? 'tienda' : 'ubicacion'} size={13} color={c.muted} />
+          <Text style={[styles.info, { flex: 1 }]}>
+            {pedido.tipo_entrega === 'recoger' ? `Recoger en la tienda${pedido.negocio_direccion ? `: ${pedido.negocio_direccion}` : ''}` : pedido.direccion_entrega}
+          </Text>
         </View>
         {!!pedido.entrega_indicaciones && (
           <Text style={styles.indicaciones}>Indicaciones: {pedido.entrega_indicaciones}</Text>

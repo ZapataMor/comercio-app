@@ -210,6 +210,12 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
               <Icon name="usuario" size={14} color={c.text} />
               <Text style={styles.linea} numberOfLines={1}>{p.cliente ?? 'Cliente'}</Text>
             </View>
+            {p.tipo_entrega === 'recoger' && (
+              <View style={styles.fila}>
+                <Icon name="tienda" size={14} color={c.text} />
+                <Text style={styles.linea} numberOfLines={1}>Para recoger en la tienda</Text>
+              </View>
+            )}
             {!!p.domiciliario && (
               <View style={styles.fila}>
                 <Icon name="moto" size={14} color={c.text} />
