@@ -27,6 +27,7 @@ import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { temasDelNegocio, usePolling } from '../usePolling';
+import { textoDuracion } from '../duracion';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AgendarCita'>;
 export default function AgendarCitaScreen({ route, navigation }: Props) {
@@ -178,8 +179,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
       <Text style={styles.negocio}>{negocioNombre}</Text>
       <Text style={styles.titulo}>{servicio.nombre}</Text>
       <Text style={styles.detalle}>
-        {disponibilidad?.duracion_minutos ?? servicio.duracion_minutos ?? 30}{' '}
-        minutos
+        {textoDuracion(disponibilidad?.duracion_minutos ?? servicio.duracion_minutos)}
         {reprogramar
           ? ''
           : ` · ${

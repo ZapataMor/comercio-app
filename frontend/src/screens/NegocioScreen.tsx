@@ -44,6 +44,7 @@ import { useExigirCuenta } from '../useExigirCuenta';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
+import { textoDuracion } from '../duracion';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Negocio'>;
 
@@ -411,7 +412,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
                 <Text style={styles.descripcion} numberOfLines={2}>{servicio.descripcion}</Text>
                 <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
-                <Text style={styles.dato}>{servicio.duracion_minutos ?? 30} min</Text>
+                <Text style={styles.dato}>{textoDuracion(servicio.duracion_minutos)}</Text>
               </PressableScale>
             ))}
             {item.servicios.length < COLUMNAS && <View style={styles.tarjeta} />}
@@ -469,7 +470,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
               {servicioSeleccionado.galeria.map((uri, i) => <Image key={`${uri}-${i}`} accessibilityLabel={`${servicioSeleccionado.nombre}, trabajo ${i + 1}`} source={{ uri: imagenUrl(uri)! }} resizeMethod="resize" style={styles.fotoTrabajo} resizeMode="cover" />)}
             </ScrollView>}
             <Text style={styles.precio}>{servicioSeleccionado.precio == null ? 'Consultar precio' : `$${servicioSeleccionado.precio.toLocaleString('es-CO')}`}</Text>
-            <Text style={styles.dato}>{servicioSeleccionado.duracion_minutos ?? 30} min</Text>
+            <Text style={styles.dato}>{textoDuracion(servicioSeleccionado.duracion_minutos)}</Text>
             <Text style={styles.descripcion}>{servicioSeleccionado.descripcion}</Text>
             {servicioSeleccionado.permite_citas !== false && <PressableScale style={styles.solicitarCita} onPress={() => {
               setServicioSeleccionado(null);

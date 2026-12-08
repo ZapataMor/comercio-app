@@ -30,6 +30,17 @@ import {
 import FieldError from './FieldError';
 import SelectorImagen from './SelectorImagen';
 import { EspacioTecladoModal } from './EspacioTeclado';
+import Icon from './Icon';
+import {
+  aMinutos,
+  DURACION_MAXIMA,
+  DURACION_MINIMA,
+  nombreUnidad,
+  separarDuracion,
+  textoDuracion,
+  UNIDADES_TIEMPO,
+  UnidadTiempo,
+} from '../duracion';
 
 export default function CatalogoServicios({
   token,
@@ -51,6 +62,8 @@ export default function CatalogoServicios({
   const [descripcion, setDescripcion] = useState('');
   const [disponible, setDisponible] = useState(true);
   const [duracion, setDuracion] = useState('30');
+  const [unidad, setUnidad] = useState<UnidadTiempo>('minutos');
+  const [menuUnidad, setMenuUnidad] = useState(false);
   const [precio, setPrecio] = useState('');
   const [permiteCitas, setPermiteCitas] = useState(true);
   const [galeria, setGaleria] = useState<string[]>([]);
@@ -75,7 +88,10 @@ export default function CatalogoServicios({
     setNombre(servicio?.nombre ?? '');
     setDescripcion(servicio?.descripcion ?? '');
     setDisponible(servicio?.disponible ?? true);
-    setDuracion(String(servicio?.duracion_minutos ?? 30));
+    const { cantidad, unidad: u } = separarDuracion(servicio?.duracion_minutos ?? 30);
+    setDuracion(String(cantidad));
+    setUnidad(u);
+    setMenuUnidad(false);
     setPrecio(servicio?.precio != null ? String(servicio.precio) : '');
     setPermiteCitas(servicio?.permite_citas ?? true);
     setGaleria(servicio?.galeria ?? []);
@@ -90,7 +106,8 @@ export default function CatalogoServicios({
     if (!descripcion.trim())
       campos.descripcion = 'Describe el servicio que ofreces.';
     setErrores(campos);
-    if (!/^\d+$/.test(duracion) || Number(duracion) < 5 || Number(duracion) > 480) campos.duracion_minutos = 'Indica una duración de 5 a 480 minutos.';
+    const minutos = aMinutos(Number(duracion), unidad);
+    if (!/^\d+$/.test(duracion) || minutos < DURACION_MINIMA || minutos > DURACION_MAXIMA) campos.duracion_minutos = 'Indica una duración de 5 minutos a 12 meses.';
     if (precio && (!/^\d+$/.test(precio) || Number(precio) > 100000000)) campos.precio = 'Escribe el precio en pesos, sin puntos ni comas.';
     if (Object.keys(campos).length) return;
     setGuardando(true);
@@ -98,7 +115,7 @@ export default function CatalogoServicios({
       const servicio = await guardarServicio(
         token,
         negocioId,
-        { nombre: nombre.trim(), descripcion: descripcion.trim(), disponible, duracion_minutos: Number(duracion), precio: precio ? Number(precio) : null, permite_citas: permiteCitas, galeria },
+        { nombre: nombre.trim(), descripcion: descripcion.trim(), disponible, duracion_minutos: minutos, precio: precio ? Number(precio) : null, permite_citas: permiteCitas, galeria },
         editando?.id,
         nuevasImagenes,
       );
@@ -168,7 +185,7 @@ export default function CatalogoServicios({
               {!!servicio.galeria?.[0] && <Image source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoServicio} resizeMode="cover" />}
               <Text style={styles.nombre}>{servicio.nombre}</Text>
               <Text style={styles.nombre}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
-              <Text style={styles.detalle}>{servicio.duracion_minutos ?? 30} min</Text>
+              <Text style={styles.detalle}>{textoDuracion(servicio.duracion_minutos)}</Text>
               <Text style={styles.detalle}>{servicio.descripcion}</Text>
               <Text style={styles.detalle}>
                 {servicio.disponible ? 'Visible para clientes' : 'Oculto'} ·
@@ -225,8 +242,43 @@ export default function CatalogoServicios({
               placeholderTextColor={c.muted}
             />
             <FieldError mensaje={errores.descripcion} />
-            <Text style={styles.nombre}>Duración del servicio (minutos) *</Text>
-            <TextInput accessibilityLabel="Duración del servicio" style={styles.input} value={duracion} onChangeText={setDuracion} keyboardType="number-pad" editable={!guardando} />
+            <Text style={styles.nombre}>Duración del servicio *</Text>
+            <View style={styles.duracionCaja}>
+              <TextInput accessibilityLabel="Duración del servicio" style={styles.duracionInput} value={duracion} onChangeText={setDuracion} keyboardType="number-pad" editable={!guardando} />
+              <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={`Unidad de tiempo: ${nombreUnidad(unidad, 2)}`}
+                accessibilityState={{ expanded: menuUnidad }}
+                style={styles.unidadBoton}
+                disabled={guardando}
+                onPress={() => setMenuUnidad(v => !v)}
+              >
+                <Text style={styles.unidadTexto}>{nombreUnidad(unidad, Number(duracion) || 2)}</Text>
+                <View style={menuUnidad ? styles.flechaArriba : styles.flechaAbajo}>
+                  <Icon name="chevron" size={14} color={c.textStrong} strokeWidth={2.4} />
+                </View>
+              </TouchableOpacity>
+            </View>
+            {menuUnidad && (
+              <View style={styles.unidadMenu} accessibilityRole="menu">
+                {UNIDADES_TIEMPO.map(u => (
+                  <TouchableOpacity
+                    key={u.valor}
+                    accessibilityRole="menuitem"
+                    accessibilityState={{ selected: u.valor === unidad }}
+                    style={[styles.unidadOpcion, u.valor === unidad && styles.unidadOpcionActiva]}
+                    onPress={() => {
+                      setUnidad(u.valor);
+                      setMenuUnidad(false);
+                    }}
+                  >
+                    <Text style={[styles.unidadOpcionTexto, u.valor === unidad && styles.unidadOpcionTextoActiva]}>
+                      {u.plural.charAt(0).toUpperCase() + u.plural.slice(1)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
             <FieldError mensaje={errores.duracion_minutos} />
             <Text style={styles.nombre}>Precio en pesos (opcional)</Text>
             <TextInput accessibilityLabel="Precio del servicio" style={styles.input} value={precio} onChangeText={setPrecio} keyboardType="number-pad" editable={!guardando} placeholder="Consultar precio" placeholderTextColor={c.muted} />
@@ -333,5 +385,43 @@ const useStyles = makeStyles(c => ({
     marginVertical: 10,
   },
   descripcion: { minHeight: 110, textAlignVertical: 'top' },
+  duracionCaja: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderColor: c.borderStrong,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    marginVertical: 10,
+    overflow: 'hidden',
+  },
+  duracionInput: { flex: 1, color: c.text, padding: 12 },
+  unidadBoton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'stretch',
+    paddingHorizontal: 14,
+    borderLeftWidth: 1,
+    borderLeftColor: c.borderStrong,
+    backgroundColor: c.surface,
+  },
+  unidadTexto: { color: c.textStrong, fontFamily: font.semibold },
+  flechaAbajo: { transform: [{ rotate: '90deg' }] },
+  flechaArriba: { transform: [{ rotate: '-90deg' }] },
+  unidadMenu: {
+    alignSelf: 'flex-end',
+    minWidth: 150,
+    marginTop: -4,
+    marginBottom: 10,
+    paddingVertical: 4,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: c.borderStrong,
+    backgroundColor: c.surface,
+  },
+  unidadOpcion: { paddingVertical: 10, paddingHorizontal: 16 },
+  unidadOpcionActiva: { backgroundColor: c.accentSoft },
+  unidadOpcionTexto: { color: c.text },
+  unidadOpcionTextoActiva: { color: c.textStrong, fontFamily: font.semibold },
   cancelar: { alignItems: 'center', padding: 20, marginBottom: 20 },
 }));

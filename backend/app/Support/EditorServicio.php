@@ -32,7 +32,7 @@ class EditorServicio
             'nombre' => ['required', 'string', 'max:150'],
             'descripcion' => ['required', 'string', 'max:5000'],
             'disponible' => ['sometimes', 'boolean'],
-            'duracion_minutos' => ['sometimes', 'integer', 'min:5', 'max:480'],
+            'duracion_minutos' => ['sometimes', 'integer', 'min:5', 'max:518400'], // de 5 minutos a 12 meses
             'permite_citas' => ['sometimes', 'boolean'],
             'precio' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'imagenes' => ['sometimes', 'array', 'max:'.self::MAX_FOTOS],

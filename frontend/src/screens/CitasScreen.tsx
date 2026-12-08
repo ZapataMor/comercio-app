@@ -34,6 +34,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
+import { textoDuracion } from '../duracion';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
@@ -464,7 +465,7 @@ export default function CitasScreen({ route, navigation }: Props) {
                 }}
               >
                 <Text style={styles.enlace}>
-                  {s.nombre} · {s.duracion_minutos} min
+                  {s.nombre} · {textoDuracion(s.duracion_minutos)}
                 </Text>
               </TouchableOpacity>
             ))}
