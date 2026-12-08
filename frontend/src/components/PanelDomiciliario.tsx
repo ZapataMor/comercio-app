@@ -41,6 +41,8 @@ import { publicarTurno } from './HeaderTurno';
 import Icon, { IconName } from './Icon';
 import type { DestinoRuta } from '../navTypes';
 import { comoLlegar } from '../comoLlegar';
+import { MapaSeguimiento } from './Mapa';
+import { useMiPosicion } from '../ubicacion';
 import MinutosRecogida from './MinutosRecogida';
 import ReportarPedido from './ReportarPedido';
 import { Objetivo } from '../tutorial/Objetivo';
@@ -321,6 +323,27 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                     </View>
                   )}
 
+                  {/* Lo primero después del encabezado: el mapa con «¿Cómo llegar?» y
+                      el código, que es lo que más usa en la calle. */}
+                  <MapaEntrega pedido={p} haciaNegocio={haciaNegocio} />
+
+                  {/* El negocio confirma la recogida escribiendo este código. */}
+                  {p.estado === 'tomado' && !!p.codigo_recogida && (
+                    <VerCodigo
+                      titulo="Código de recogida"
+                      codigo={p.codigo_recogida}
+                      ayuda="Dáselo al negocio para que te entregue el pedido."
+                    />
+                  )}
+                  {p.estado === 'en_camino' && (
+                    <PedirCodigo
+                      titulo="Código de entrega"
+                      ayuda="Pídeselo al cliente cuando le entregues el pedido."
+                      textoBoton="Confirmar entrega"
+                      onConfirmar={codigo => onEntregar(p.id, codigo)}
+                    />
+                  )}
+
                   {/* Ruta: de dónde sale y a dónde va; resalta la parada a la que voy ahora. */}
                   <View style={styles.ruta}>
                     <Parada
@@ -341,13 +364,6 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                       activa={!haciaNegocio}
                       hecha={p.estado === 'entregado'}
                     />
-                    {/* La ruta dentro de la app: al negocio antes de recoger, luego al cliente. */}
-                    <PressableScale
-                      style={styles.comoLlegar}
-                      onPress={() => comoLlegar(destinoEntrega(p, haciaNegocio), { modo: 'moto' })}>
-                      <Icon name="mapa" size={15} color={c.goldText} />
-                      <Text style={styles.comoLlegarTxt}>{haciaNegocio ? 'Cómo llegar al negocio' : 'Cómo llegar al cliente'}</Text>
-                    </PressableScale>
                   </View>
 
                   {['tomado', 'recogido', 'en_camino'].includes(p.estado) && Object.entries(p.entrega_fotos ?? {}).map(([tipo, url]) => (
@@ -416,14 +432,6 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                     />
                   )}
 
-                  {/* El negocio confirma la recogida escribiendo este código. */}
-                  {p.estado === 'tomado' && !!p.codigo_recogida && (
-                    <VerCodigo
-                      titulo="Código de recogida"
-                      codigo={p.codigo_recogida}
-                      ayuda="Dáselo al negocio para que te entregue el pedido."
-                    />
-                  )}
                   {p.estado === 'recogido' && (p.pide_confirmar_domicilio ? <>
                     <Text style={styles.pregunta}>Antes de salir: ¿el negocio te dio {cop(p.costo_domicilio)} del domicilio?</Text>
                     <Boton
@@ -457,14 +465,6 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                       <Text style={styles.soltarTxt}>Cliente no encontrado</Text>
                     </PressableScale>
                   </>)}
-                  {p.estado === 'en_camino' && (
-                    <PedirCodigo
-                      titulo="Código de entrega"
-                      ayuda="Pídeselo al cliente cuando le entregues el pedido."
-                      textoBoton="Confirmar entrega"
-                      onConfirmar={codigo => onEntregar(p.id, codigo)}
-                    />
-                  )}
                   {p.estado !== 'entregado' && <Novedad pedido={p} onReportada={() => cargar()} />}
 
                   {/* Acciones de excepción, aparte y discretas. */}
@@ -527,6 +527,38 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
         onAceptar={onTomar}
       />
     </>
+  );
+}
+
+/**
+ * Mapa de la entrega: el negocio, la puerta del cliente y mi moto (la última
+ * lectura del GPS que comparto), con «¿Cómo llegar?» debajo: la ruta dentro de
+ * la app al negocio antes de recoger, luego al cliente.
+ */
+function MapaEntrega({ pedido: p, haciaNegocio }: { pedido: Pedido; haciaNegocio: boolean }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const posicion = useMiPosicion();
+  const n = p.negocio;
+  const negocio = n?.lat != null && n?.lng != null ? { punto: { lat: n.lat, lng: n.lng }, nombre: n.nombre } : null;
+  const entrega = p.entrega_ubicacion ?? null;
+  const yo = posicion ? { lat: posicion.lat, lng: posicion.lng, hace_segundos: Math.round((Date.now() - posicion.at) / 1000) } : null;
+
+  return (
+    <View style={styles.mapaEntrega}>
+      {(negocio || entrega || yo) && (
+        <View style={styles.mapaMarco}>
+          <MapaSeguimiento alto={210} encuadrar domiciliario={yo} negocio={negocio} entrega={entrega} />
+        </View>
+      )}
+      <PressableScale
+        style={styles.comoLlegar}
+        accessibilityRole="button"
+        onPress={() => comoLlegar(destinoEntrega(p, haciaNegocio), { modo: 'moto' })}>
+        <Icon name="mapa" size={18} color={c.onAccent} />
+        <Text style={styles.comoLlegarTxt}>{haciaNegocio ? '¿Cómo llegar al negocio?' : '¿Cómo llegar al cliente?'}</Text>
+      </PressableScale>
+    </View>
   );
 }
 
@@ -831,11 +863,13 @@ const useStyles = makeStyles((c, shadow) => ({
   paradaIconoActiva: { backgroundColor: c.accentSoft, borderColor: c.accent },
   paradaTitulo: { fontSize: 15, fontFamily: font.semibold, color: c.textStrong, marginTop: 2 },
   paradaDetalle: { fontSize: 13, fontFamily: font.regular, color: c.muted, marginTop: 2, lineHeight: 18 },
+  mapaEntrega: { marginTop: 16 },
+  mapaMarco: { borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: c.border },
   comoLlegar: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14,
-    backgroundColor: c.surface, borderRadius: radius.sm, borderWidth: 1, borderColor: c.border, paddingVertical: 10,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 10,
+    backgroundColor: c.accent, borderRadius: radius.md, paddingVertical: 13, minHeight: 48, ...shadow.gold,
   },
-  comoLlegarTxt: { color: c.goldText, fontSize: 14, fontFamily: font.semibold },
+  comoLlegarTxt: { color: c.onAccent, fontSize: 15, fontFamily: font.bold },
   foto: { marginTop: 14, gap: 6 },
   fotoImg: { width: '100%', height: 180, borderRadius: radius.md, backgroundColor: c.surface2 },
   pago: { marginTop: 12, borderRadius: radius.md, padding: 14 },

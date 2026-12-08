@@ -119,6 +119,28 @@ function suscribirEstado(oyente: () => void) {
   };
 }
 
+// ---------- Mi última posición (para pintar mi moto en el mapa de la entrega) ----------
+
+let miPosicion: (Coordenadas & { at: number }) | null = null;
+const oyentesPosicion = new Set<() => void>();
+
+function fijarPosicion(punto: Coordenadas) {
+  miPosicion = { ...punto, at: Date.now() };
+  oyentesPosicion.forEach(o => o());
+}
+
+function suscribirPosicion(oyente: () => void) {
+  oyentesPosicion.add(oyente);
+  return () => {
+    oyentesPosicion.delete(oyente);
+  };
+}
+
+/** La última lectura del GPS mientras comparto mi ubicación (null si aún no hay). */
+export function useMiPosicion(): (Coordenadas & { at: number }) | null {
+  return useSyncExternalStore(suscribirPosicion, () => miPosicion);
+}
+
 /** ¿Se está compartiendo mi ubicación? (null si no me toca compartir). */
 export function useEstadoUbicacion(): EstadoUbicacion | null {
   return useSyncExternalStore(suscribirEstado, () => estadoActual);
@@ -271,7 +293,9 @@ function crearRastreo(token: string): Rastreo {
       p => {
         if (cerrado) return;
         fijarEstado('activa');
-        enviar({ lat: p.coords.latitude, lng: p.coords.longitude });
+        const punto = { lat: p.coords.latitude, lng: p.coords.longitude };
+        fijarPosicion(punto);
+        enviar(punto);
       },
       e => {
         if (cerrado) return;

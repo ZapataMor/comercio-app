@@ -441,6 +441,9 @@ function PinDomiciliarioSuave({ punto }: { punto: Coordenadas }) {
  *
  * Con `onRefrescar` muestra un botón encima del mapa: pide la posición más
  * reciente y vuelve a seguir al domiciliario.
+ *
+ * Con `encuadrar` (el mapa del propio domiciliario) no va detrás de la moto:
+ * muestra juntos la moto, el negocio y la entrega, para ver a dónde va.
  */
 export function MapaSeguimiento({
   domiciliario,
@@ -448,6 +451,7 @@ export function MapaSeguimiento({
   entrega,
   alto = 220,
   onRefrescar,
+  encuadrar = false,
 }: {
   domiciliario?: UbicacionEnVivo | null;
   /** A dónde va el pedido. */
@@ -455,13 +459,14 @@ export function MapaSeguimiento({
   negocio?: { punto: Coordenadas; nombre: string; imagen?: string | null } | null;
   alto?: number;
   onRefrescar?: () => Promise<unknown> | void;
+  encuadrar?: boolean;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
   const mapa = useRef<MapaRef>(null);
   const [refrescando, setRefrescando] = useState(false);
   // ¿La cámara va detrás de la moto? Deja de ir si la persona mueve el mapa.
-  const [siguiendo, setSiguiendo] = useState(true);
+  const [siguiendo, setSiguiendo] = useState(!encuadrar);
   const siguiendoRef = useRef(siguiendo);
   siguiendoRef.current = siguiendo;
   const puntos = [domiciliario, negocio?.punto, entrega].filter((p): p is Coordenadas => !!p);
@@ -559,6 +564,7 @@ export function MapaSeguimiento({
           setSiguiendo(false);
           // Cada toque nuevo reinicia la espera: mientras lo mueve, no se lo quita.
           if (volverTimer.current) clearTimeout(volverTimer.current);
+          if (encuadrar) return;
           volverTimer.current = setTimeout(() => {
             volverTimer.current = null;
             if (montado.current && moto.current) volverASeguir();
@@ -584,7 +590,7 @@ export function MapaSeguimiento({
           )}
         </PressableScale>
       )}
-      {!siguiendo && !!domiciliario && (
+      {!siguiendo && !encuadrar && !!domiciliario && (
         <View style={styles.seguirFila} pointerEvents="box-none">
           <PressableScale
             onPress={volverASeguir}
