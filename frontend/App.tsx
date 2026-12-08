@@ -107,6 +107,8 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const tituloVitrina = () => <VitrinaHeaderLogo />;
 // Barra superior propia (ver HeaderVitrina).
 const barraVitrina = (props: NativeStackHeaderProps) => <HeaderVitrina {...props} />;
+// Arriba a la derecha de la vitrina pública.
+const botonIniciarSesion = () => <BotonEntrar texto="Iniciar sesión o registrarse" />;
 
 /** Tema de React Navigation alineado con el modo (fondos de transición, header). */
 function temaNavegacion(c: Colores, noche: boolean): Theme {
@@ -206,14 +208,15 @@ function Navegacion({ listo }: { listo: boolean }) {
           <Stack.Screen name="CompletarCuenta" component={CompletarCuentaScreen} options={accesoOpciones} />
         ) : !auth ? (
           <>
-            {/* Vitrina pública: anuncios con un poco de todo y el botón
-                «Iniciar sesión o registrarse» (va abajo, no en la barra). */}
+            {/* Vitrina pública: lo primero tras el splash sin cuenta.
+                Arriba a la derecha, junto al logo, «Iniciar sesión o
+                registrarse». */}
             <Stack.Screen
               name="Escaparate"
               component={EscaparateScreen}
               // Sin fundido: desde el login llega con replace y el fundido de
               // react-native-screens deja un velo claro encima.
-              options={{ title: 'Vitrina', headerTitle: tituloVitrina, headerRight: () => null, animation: 'none', ...bordeABorde }}
+              options={{ title: 'Vitrina', headerTitle: tituloVitrina, headerRight: botonIniciarSesion, animation: 'none', ...bordeABorde }}
             />
             {/* Desde «Ver todo»: el catálogo a la vista sin cuenta, lo mismo
                 que mira el cliente sin carrito ni pedidos. Arriba, «Entrar»

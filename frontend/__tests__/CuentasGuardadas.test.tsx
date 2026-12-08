@@ -318,7 +318,8 @@ describe('login', () => {
       return { remove: () => oyentes.splice(oyentes.indexOf(oyente), 1) };
     });
     await montar(true);
-    expect(oyentes).toHaveLength(0);
+    // Sin cuenta, el login siempre tiene «atrás»: vuelve a la vitrina pública.
+    expect(oyentes).toHaveLength(1);
 
     await hacer(() => sesion.entrar('t-ana', ana));
     await hacer(() => sesion.agregarCuenta());

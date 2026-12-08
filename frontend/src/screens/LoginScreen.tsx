@@ -86,8 +86,8 @@ export default function LoginScreen({ navigation }: Props) {
     setErrores({});
   }
 
-  // Sin cuenta se puede mirar: vuelve a lo que estaba viendo o, si la app
-  // abrió en el login, a la vitrina pública.
+  // La flecha sin cuenta: vuelve a lo último que miraba de la vista pública
+  // o, si no hay nada detrás, a la vitrina pública.
   function mirarSinCuenta() {
     if (navigation.canGoBack()) navigation.goBack();
     else navigation.replace('Escaparate');
@@ -95,7 +95,8 @@ export default function LoginScreen({ navigation }: Props) {
 
   // La flecha (y el «atrás» de Android): del código vuelve a la clave, de la
   // clave al celular y, desde «Agregar cuenta», a la cuenta de la que venía
-  // (la más reciente). En el primer paso, si llegó desde el catálogo, vuelve a él.
+  // (la más reciente). En el primer paso, sin cuenta, siempre hay flecha: vuelve
+  // a la vista pública (es la única salida del login; no hay enlace aparte).
   const anterior = agregando ? cuentas[0] : undefined;
   const volver = codigoAcceso
     ? volverALaClave
@@ -103,7 +104,7 @@ export default function LoginScreen({ navigation }: Props) {
       ? volverAlCelular
       : anterior
         ? () => cambiarCuenta(anterior.user.id)
-        : navigation.canGoBack()
+        : !agregando
           ? mirarSinCuenta
           : null;
   useAtrasAndroid(volver);
@@ -372,7 +373,7 @@ export default function LoginScreen({ navigation }: Props) {
   return (
     <EscenaAcceso fuera={fuera}>
       {volver ? (
-        <BotonVolverAcceso onPress={volver} disabled={ocupado} accessibilityLabel={anterior ? 'Volver a la cuenta anterior' : 'Volver sin entrar'} />
+        <BotonVolverAcceso onPress={volver} disabled={ocupado} accessibilityLabel={anterior ? 'Volver a la cuenta anterior' : 'Volver a los negocios'} />
       ) : null}
       <LogoAcceso />
 
@@ -416,12 +417,6 @@ export default function LoginScreen({ navigation }: Props) {
         </Text>
       </TouchableOpacity>
 
-      {/* Agregando otra cuenta no se sale a mirar: la flecha vuelve a la anterior. */}
-      {!agregando ? (
-        <TouchableOpacity style={styles.sinCuenta} onPress={mirarSinCuenta} disabled={ocupado} accessibilityRole="button">
-          <Text style={styles.enlace}>Mirar negocios sin cuenta</Text>
-        </TouchableOpacity>
-      ) : null}
     </EscenaAcceso>
   );
 }
@@ -439,5 +434,4 @@ const useStyles = makeStyles((_c, _sombras, l) => ({
   enlaces: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   enlace: { color: l.rotulo, fontFamily: font.bold, fontSize: 13, textDecorationLine: 'underline' },
   enlaceApagado: { opacity: 0.6, textDecorationLine: 'none' },
-  sinCuenta: { alignSelf: 'center', minHeight: 44, justifyContent: 'center', marginTop: 4 },
 }));

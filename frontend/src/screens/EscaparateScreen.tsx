@@ -5,7 +5,8 @@
  * propiedades, empleos, planes y servicios) que aparecen al ir bajando.
  *
  * Solo se mira: tocar algo abre su detalle (que también se ve sin cuenta) y
- * para pedir, agendar o publicar está el botón «Iniciar sesión o registrarse».
+ * para pedir, agendar o publicar está «Iniciar sesión o registrarse», arriba a
+ * la derecha en la barra (al lado del logo).
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -50,9 +51,6 @@ import { datosClave, periodoPrecio, precioCorto, tipoPropiedad } from '../propie
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Escaparate'>;
-
-/** Alto del botón flotante de abajo (y el espacio que deja al final). */
-const ALTO_BOTON = 54;
 
 export default function EscaparateScreen({ navigation }: Props) {
   const { c } = useTheme();
@@ -138,7 +136,7 @@ export default function EscaparateScreen({ navigation }: Props) {
       <ScrollView
         onScroll={alDesplazar}
         scrollEventThrottle={48}
-        contentContainerStyle={{ paddingBottom: insets.bottom + ALTO_BOTON + 40 }}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 28 }}
         refreshControl={<RefreshControl refreshing={recargando} onRefresh={recargar} colors={[c.accent]} tintColor={c.accent} />}>
         <CarruselAnuncios anuncios={anuncios} ancho={width} alto={altoCarrusel} onAbrir={abrirAnuncio} />
 
@@ -310,7 +308,6 @@ export default function EscaparateScreen({ navigation }: Props) {
         </View>
       </ScrollView>
 
-      <BotonFlotante abajo={insets.bottom + 14} onPress={entrar} />
     </View>
   );
 }
@@ -586,27 +583,6 @@ function Cierre({ onEntrar, onRegistrarse }: { onEntrar: () => void; onRegistrar
   );
 }
 
-/** «Iniciar sesión o registrarse», siempre a mano abajo; entra subiendo. */
-function BotonFlotante({ abajo, onPress }: { abajo: number; onPress: () => void }) {
-  const styles = useStyles();
-  const { c, shadow } = useTheme();
-  const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const anim = Animated.spring(v, { toValue: 1, delay: 500, speed: 10, bounciness: 8, useNativeDriver: true });
-    anim.start();
-    return () => anim.stop();
-  }, [v]);
-  const y = v.interpolate({ inputRange: [0, 1], outputRange: [ALTO_BOTON + abajo + 20, 0] });
-  return (
-    <Animated.View pointerEvents="box-none" style={[styles.flotante, { bottom: abajo, transform: [{ translateY: y }] }]}>
-      <PressableScale onPress={onPress} style={[styles.flotanteBoton, { backgroundColor: c.brand }, shadow.card]} accessibilityRole="button" accessibilityLabel="Iniciar sesión o registrarse">
-        <Icon name="usuario" size={20} color={c.onBrand} strokeWidth={2} />
-        <Text style={[styles.flotanteTexto, { color: c.onBrand }]} maxFontSizeMultiplier={1.2}>Iniciar sesión o registrarse</Text>
-      </PressableScale>
-    </Animated.View>
-  );
-}
-
 function Cargando() {
   const styles = useStyles();
   return (
@@ -722,7 +698,4 @@ const useStyles = makeStyles((c, shadow) => ({
   cierreBotonBorde: { borderColor: c.headerTrack },
   cierreBotonTexto: { fontFamily: font.bold, fontSize: 15 },
 
-  flotante: { position: 'absolute', left: 16, right: 16, alignItems: 'center' },
-  flotanteBoton: { flexDirection: 'row', alignItems: 'center', gap: 10, height: ALTO_BOTON, borderRadius: ALTO_BOTON / 2, paddingHorizontal: 24 },
-  flotanteTexto: { fontFamily: font.bold, fontSize: 15.5 },
 }));

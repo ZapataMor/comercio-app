@@ -43,6 +43,8 @@ function lleno(masVendidos = true): Escaparate {
 const espera = () => act(async () => { await new Promise<void>(r => setTimeout(() => r(), 20)); });
 const textos = (raiz: ReactTestRenderer.ReactTestRenderer) =>
   raiz.root.findAllByType(Text).map(t => t.props.children).flat(3).filter(x => typeof x === 'string').join('|');
+const conTexto = (raiz: ReactTestRenderer.ReactTestRenderer, texto: string) =>
+  raiz.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(t => t.props.children === texto))[0];
 const tocable = (raiz: ReactTestRenderer.ReactTestRenderer, etiqueta: RegExp) =>
   raiz.root.findAll(n => typeof n.props.onPress === 'function' && etiqueta.test(n.props.accessibilityLabel ?? ''))[0];
 
@@ -123,7 +125,7 @@ describe('la pantalla', () => {
     expect(t).not.toContain('#1');
   });
 
-  test('tocar algo abre su detalle y el botón de abajo lleva al login', async () => {
+  test('tocar algo abre su detalle y el cierre lleva al login o al registro', async () => {
     jest.mocked(getEscaparate).mockResolvedValue(lleno());
     const r = await abrir();
 
@@ -136,15 +138,19 @@ describe('la pantalla', () => {
     await act(async () => tocable(r, /^Ver todo: Encuentra propiedades/).props.onPress());
     expect(navigation.navigate).toHaveBeenLastCalledWith('Explorar', { seccion: 'propiedades' });
 
-    await act(async () => tocable(r, /^Iniciar sesión o registrarse$/).props.onPress());
+    await act(async () => conTexto(r, 'Ya tengo cuenta: iniciar sesión').props.onPress());
     expect(navigation.navigate).toHaveBeenLastCalledWith('Login');
+    await act(async () => conTexto(r, 'Crear cuenta').props.onPress());
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Register');
+    // «Iniciar sesión o registrarse» va en la barra de arriba, no flotando en la pantalla.
+    expect(tocable(r, /^Iniciar sesión o registrarse$/)).toBeUndefined();
   });
 
-  test('si no carga, lo explica y deja reintentar sin quitar el botón para entrar', async () => {
+  test('si no carga, lo explica y deja reintentar sin quitar la invitación a entrar', async () => {
     jest.mocked(getEscaparate).mockRejectedValueOnce(new Error('Sin conexión')).mockResolvedValue(lleno());
     const r = await abrir();
     expect(textos(r)).toContain('No pudimos cargar la vitrina');
-    expect(tocable(r, /^Iniciar sesión o registrarse$/)).toBeTruthy();
+    expect(conTexto(r, 'Ya tengo cuenta: iniciar sesión')).toBeTruthy();
 
     const reintentar = r.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(x => /intentar/i.test(String(x.props.children))))[0];
     await act(async () => reintentar.props.onPress());

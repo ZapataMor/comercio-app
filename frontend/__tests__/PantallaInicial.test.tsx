@@ -159,7 +159,10 @@ test('al cambiar de cuenta sin cerrar sesión, cada una arranca en su pantalla',
 test('sin cuenta, la vitrina pública lleva al login y desde el login vuelve a ella', async () => {
   await abrirApp();
   expect(rutaActual()).toBe('Escaparate');
-  await yEsperar(() => irAEntrar());
+  // Arriba a la derecha, en la barra: «Iniciar sesión o registrarse».
+  const boton = app!.root.findAll(n => n.props.accessibilityLabel === 'Iniciar sesión o registrarse' && typeof n.props.onPress === 'function');
+  expect(boton.length).toBeGreaterThan(0);
+  await yEsperar(() => boton[0].props.onPress());
   expect(rutaActual()).toBe('Login');
   await yEsperar(() => navigationRef.goBack());
   expect(rutaActual()).toBe('Escaparate');
