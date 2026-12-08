@@ -182,6 +182,8 @@ function Diapositiva({ anuncio, activo, ancho, alto, onAbrir }: DiapositivaProps
           source={{ uri }}
           onError={() => setFallo(true)}
           resizeMode="cover"
+          // Decodificada al tamaño de la diapositiva, no completa (ver Foto en EscaparateScreen).
+          resizeMethod="resize"
           style={[StyleSheet.absoluteFill, { transform: [{ scale: escala }, { translateX: corrimiento }] }]}
         />
       ) : (

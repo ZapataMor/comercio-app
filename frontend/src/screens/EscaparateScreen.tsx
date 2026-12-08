@@ -354,7 +354,10 @@ function Foto({ ruta, icono, style }: { ruta: string | null | undefined; icono: 
   const styles = useStyles();
   const [fallo, setFallo] = useState(false);
   const uri = fallo ? undefined : imagenUrl(ruta);
-  if (uri) return <Image source={{ uri }} style={style} resizeMode="cover" onError={() => setFallo(true)} />;
+  // resizeMethod="resize": en Android la foto se decodifica al tamaño de la
+  // tarjeta y no completa. Con todas a tamaño completo pasan del caché de
+  // texturas y Android las vuelve a subir a la GPU en cada cuadro (~15 fps).
+  if (uri) return <Image source={{ uri }} style={style} resizeMode="cover" resizeMethod="resize" onError={() => setFallo(true)} />;
   return (
     <View style={[style, styles.sinFoto]}>
       <Icon name={icono} size={34} color={c.chevron} />
