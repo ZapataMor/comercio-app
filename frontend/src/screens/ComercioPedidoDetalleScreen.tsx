@@ -52,7 +52,8 @@ function notaDomiciliario(estado: string) {
 }
 
 export default function ComercioPedidoDetalleScreen({ route, navigation }: Props) {
-  const { c, estadoColor } = useTheme();
+  const { c, estadoColor, modo } = useTheme();
+  const amarillo = { fondo: estadoColor('aceptado').bg, borde: AMARILLO[modo].borde, fuerte: c.accent, sobreFuerte: c.onAccent };
   const styles = useStyles();
   const { auth } = useAuth();
   const token = auth!.token;
@@ -353,16 +354,29 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         </View>
 
         <View style={styles.bloque}>
-          <Text style={styles.bloqueTitulo}>Productos</Text>
-          {pedido.items.map((it, idx) => (
-            <View key={idx} style={styles.itemRow}>
-              <Text style={styles.itemCant}>{textoCantidad(it)}</Text>
-              <View style={styles.itemTexto}>
-                <Text style={styles.itemNombre}>{it.nombre}</Text>
-                {!!it.detalle && <Text style={styles.itemDetalle}>{it.detalle}</Text>}
+          <Text style={styles.bloqueTitulo}>
+            Lo que pidió · {pedido.items.length} {pedido.items.length === 1 ? 'producto' : 'productos'}
+          </Text>
+          {/* Cada producto en su recuadro y con su color: es lo que hay que
+              preparar y no se puede confundir con los datos del cliente. */}
+          {pedido.items.map((it, idx) => {
+            return (
+              <View key={idx} style={[styles.item, { backgroundColor: amarillo.fondo, borderColor: amarillo.borde, borderLeftColor: amarillo.fuerte }]}>
+                <View style={[styles.itemCant, { backgroundColor: amarillo.fuerte }]}>
+                  <Text style={[styles.itemCantTxt, { color: amarillo.sobreFuerte }]}>{textoCantidad(it)}</Text>
+                </View>
+                <View style={styles.itemTexto}>
+                  <Text style={styles.itemNombre}>{it.nombre}</Text>
+                  {!!it.detalle && (
+                    <View style={[styles.itemDetalle, { borderColor: amarillo.fuerte }]}>
+                      <Icon name="alerta" size={13} color={c.danger} />
+                      <Text style={styles.itemDetalleTxt}>{it.detalle}</Text>
+                    </View>
+                  )}
+                </View>
               </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
 
         {pedido.subtotal != null && (
@@ -520,6 +534,15 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
   );
 }
 
+/**
+ * Recuadros de productos: el amarillo claro de la etiqueta «En preparación»
+ * con el acento de los botones de llamar y WhatsApp.
+ */
+const AMARILLO = {
+  dia: { borde: '#F1DE93' },
+  noche: { borde: '#4E4630' },
+};
+
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   mapa: { marginTop: 12 },
@@ -535,13 +558,22 @@ const useStyles = makeStyles((c, shadow) => ({
   filaInfo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
   filaNota: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 16 },
   notaInline: { marginTop: 0 },
-  itemRow: { flexDirection: 'row', marginTop: 4 },
-  // Ancho mínimo y no fijo: «2 porciones» no se parte en «por/ción».
-  itemCant: { fontFamily: font.bold, color: c.goldText, minWidth: 36, marginRight: 8 },
-  itemTexto: { flex: 1 },
-  itemNombre: { color: c.text, fontSize: 15, fontFamily: font.regular },
+  // Fondo y borde de color desde que se monta (el color llega en línea).
+  item: {
+    flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 8,
+    paddingVertical: 12, paddingHorizontal: 12, borderRadius: radius.md, borderWidth: 1, borderLeftWidth: 5,
+  },
+  // Sin ancho fijo: «2 porciones» no se parte en «por/ción».
+  itemCant: { borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4, marginTop: 1 },
+  itemCantTxt: { fontFamily: font.extra, fontSize: 14 },
+  itemTexto: { flex: 1, gap: 6 },
+  itemNombre: { color: c.textStrong, fontSize: 17, lineHeight: 23, fontFamily: font.bold },
   // Lo que el negocio debe preparar distinto: que no se pase por alto.
-  itemDetalle: { color: c.goldText, fontSize: 13, lineHeight: 18, marginTop: 1, fontFamily: font.semibold },
+  itemDetalle: {
+    flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 5,
+    paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.sm, borderWidth: 1, backgroundColor: c.surface,
+  },
+  itemDetalleTxt: { flexShrink: 1, color: c.textStrong, fontSize: 14, lineHeight: 19, fontFamily: font.semibold },
   desglose: { borderTopWidth: 1, borderTopColor: c.border, paddingTop: 10, marginTop: 12, gap: 2 },
   btnRechazar: {
     marginTop: 14, borderWidth: 1, borderColor: c.danger, borderRadius: radius.md,
