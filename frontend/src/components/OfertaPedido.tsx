@@ -17,7 +17,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Modal, Text, View } from 'react-native';
 import { getDisponibles, Pedido, tomarPedido } from '../api';
 import { useAuth } from '../AuthContext';
-import { alAceptarOferta, ofertasRechazadas, quitarOferta, rechazarOferta } from '../ofertasPedidos';
+import { alAceptarOferta, ofertasRechazadas, quitarOferta, rechazarOferta, sonarOferta } from '../ofertasPedidos';
 import { abrirEntregas, navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
@@ -128,10 +128,19 @@ export default function OfertaPedido() {
   const pedido = ofertas.find(p => !descartados.includes(p.id)) ?? null;
   const pedidoId = pedido?.id ?? null;
 
-  // Ya se está viendo aquí: la notificación de ese pedido sobra.
+  // Suena como el pedido nuevo de un negocio mientras se ve la oferta (la
+  // alarma es la notificación). Se calla al aceptar (pregunta los minutos), al
+  // rechazar o si otro la toma.
+  const sonando = pedido && !porTomar ? pedido : null;
+  const sonandoId = sonando?.id ?? null;
+  const sonandoNegocio = sonando?.negocio?.nombre ?? 'Un negocio';
   useEffect(() => {
-    if (pedidoId != null) quitarOferta(pedidoId).catch(() => {});
-  }, [pedidoId]);
+    if (sonandoId == null) return;
+    sonarOferta(sonandoId, 'Pedido listo para recoger 🛵', `${sonandoNegocio} tiene un pedido listo. ¡Tómalo antes que otro!`).catch(() => {});
+    return () => {
+      quitarOferta(sonandoId).catch(() => {});
+    };
+  }, [sonandoId, sonandoNegocio]);
 
   function rechazar() {
     if (pedidoId == null) return;

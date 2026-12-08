@@ -237,6 +237,41 @@ describe('aceptar desde la notificación', () => {
   });
 });
 
+describe('alarma', () => {
+  const mostrar = notifee.displayNotification as jest.Mock;
+  const cancelar = notifee.cancelNotification as jest.Mock;
+
+  test('mientras se ve la oferta suena como el pedido nuevo de un negocio, y se calla al rechazar', async () => {
+    mockDisponibles.mockResolvedValue(lista([pedido(12), pedido(13)]));
+    await montar();
+
+    expect(mostrar).toHaveBeenCalledTimes(1);
+    const { id, android } = mostrar.mock.calls[0][0];
+    expect(id).toBe('oferta-pedido-12');
+    expect(android).toEqual(expect.objectContaining({ loopSound: true, category: 'alarm', ongoing: true }));
+    expect((notifee.createChannel as jest.Mock).mock.calls[0][0]).toEqual(expect.objectContaining({ sound: 'alarma_pedido' }));
+
+    await tocar('Rechazar');
+    expect(cancelar).toHaveBeenCalledWith('oferta-pedido-12');
+    // Pasa al siguiente pedido: ese suena.
+    expect(mostrar.mock.calls.at(-1)[0].id).toBe('oferta-pedido-13');
+  });
+
+  test('al aceptar se calla mientras pregunta los minutos', async () => {
+    mockDisponibles.mockResolvedValue(lista([pedido(12)]));
+    await montar();
+    await tocar('Aceptar');
+    expect(cancelar).toHaveBeenCalledWith('oferta-pedido-12');
+  });
+
+  test('si el push ya la dejó sonando, no la vuelve a publicar (la dejaría muda)', async () => {
+    (notifee.getDisplayedNotifications as jest.Mock).mockResolvedValueOnce([{ id: 'oferta-pedido-12', notification: {} }]);
+    mockDisponibles.mockResolvedValue(lista([pedido(12)]));
+    await montar();
+    expect(mostrar).not.toHaveBeenCalled();
+  });
+});
+
 describe('notificación', () => {
   test('trae Aceptar, que abre la app, y Rechazar, que no', async () => {
     await mostrarOferta(30, 'Pedido listo', 'Arepas Ana');
