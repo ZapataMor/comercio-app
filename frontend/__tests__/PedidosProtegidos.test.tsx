@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React from 'react';
 import { AppState } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { crearPedido, getPedido, NuevoPedido, Producto } from '../src/api';
+import { ApiError, crearPedido, getPedido, NuevoPedido, Producto } from '../src/api';
 import { CartProvider, useCart } from '../src/CartContext';
 import { PedidoPendienteProvider, usePedidoPendiente } from '../src/PedidoPendienteContext';
 
@@ -136,4 +136,29 @@ test('una rebaja actualiza todas las variantes y elimina cualquier aviso de aume
   expect(api.cart.total).toBe(36000);
   expect(api.cart.cambiosPrecio).toHaveLength(0);
   expect(api.cart.items.map(i => i.precio_token)).toEqual(['rebaja', 'rebaja']);
+});
+
+test('si el servidor rechaza productos, «revisar» los devuelve y el carrito los marca hasta que el cliente los toca', async () => {
+  const leche: Producto = { ...producto, id: 5, nombre: 'Leche' };
+  crear.mockRejectedValueOnce(new ApiError('«Arepa» no se puede pedir ahora.', 422, undefined, {
+    codigo: 'productos_con_problema', productos: [{ producto_id: 4, nombre: 'Arepa', motivo: 'Tienda lo marcó como agotado.' }],
+  }));
+  const api = await montar();
+  await act(async () => { api.cart.agregar(3, 'Tienda', producto); });
+  await act(async () => { api.cart.agregar(3, 'Tienda', leche); });
+  await act(async () => { await api.envio.enviar(cuerpo, 'Tienda'); });
+  expect(api.envio.pendiente?.productos).toEqual([{ producto_id: 4, nombre: 'Arepa', motivo: 'Tienda lo marcó como agotado.' }]);
+  let problemas: Awaited<ReturnType<typeof api.envio.revisar>> = [];
+  await act(async () => { problemas = await api.envio.revisar(); });
+  expect(api.envio.pendiente).toBeNull();
+  act(() => api.cart.marcarProblemas(problemas));
+  expect(api.cart.problemas).toEqual({ 4: 'Tienda lo marcó como agotado.' });
+  // Cambiar la cantidad de otro producto no borra la marca; quitar el marcado sí.
+  act(() => api.cart.cambiar(api.cart.items[1].linea, 1));
+  expect(api.cart.problemas).toEqual({ 4: 'Tienda lo marcó como agotado.' });
+  act(() => api.cart.quitar(api.cart.items[0].linea));
+  expect(api.cart.problemas).toEqual({});
+  // Vuelto a agregar desde la tienda, ya no sale marcado.
+  await act(async () => { api.cart.agregar(3, 'Tienda', producto); });
+  expect(api.cart.problemas).toEqual({});
 });

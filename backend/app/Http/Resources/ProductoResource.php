@@ -17,7 +17,9 @@ class ProductoResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return PrecioCarrito::cotizar($this->resource, $request->user()?->id) + [
+        // El catálogo es público (rutas sin auth:sanctum): ahí $request->user()
+        // siempre es null y la sesión solo se lee con el guard «sanctum».
+        return PrecioCarrito::cotizar($this->resource, ($request->user() ?? $request->user('sanctum'))?->id) + [
             'id' => $this->id,
             'nombre' => $this->nombre,
             // Otros nombres con que lo buscan («bolígrafo» para un lapicero).

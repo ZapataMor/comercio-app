@@ -34,19 +34,36 @@ class PrecioCarrito
         ];
     }
 
-    public static function deItem(Producto $producto, array $item, int $usuarioId): float
+    public const MOTIVO_INVALIDO = 'No pudimos confirmar su precio. Quítalo y agrégalo de nuevo desde la tienda.';
+
+    /**
+     * ¿La cotización es de este producto y de este cliente (o de nadie)? Sin
+     * cuenta: lo agregó explorando antes de entrar, o la cotizó el catálogo
+     * público. Igual se cobra el precio vigente: la cotización no fija precio.
+     */
+    public static function valida(Producto $producto, array $item, int $usuarioId): bool
     {
         if (empty($item['precio_token'])) {
-            return (float) $producto->precio;
+            return true;
         }
         try {
             $reserva = self::reserva($item['precio_token']);
-            if ($reserva['producto_id'] === $producto->id && $reserva['usuario_id'] === $usuarioId && (float) $reserva['precio'] > 0) {
-                return (float) $producto->precio;
-            }
+
+            return $reserva['producto_id'] === $producto->id
+                && in_array($reserva['usuario_id'] ?? null, [null, $usuarioId], true)
+                && (float) $reserva['precio'] > 0;
         } catch (\Throwable) {
             // Una cotización alterada nunca permite fijar el precio desde la app.
+            return false;
         }
-        throw ValidationException::withMessages(['items' => 'Un producto del carrito ya no es válido. Quítalo y agrégalo de nuevo.']);
+    }
+
+    public static function deItem(Producto $producto, array $item, int $usuarioId): float
+    {
+        if (! self::valida($producto, $item, $usuarioId)) {
+            throw ValidationException::withMessages(['items' => 'Un producto del carrito ya no es válido. Quítalo y agrégalo de nuevo.']);
+        }
+
+        return (float) $producto->precio;
     }
 }

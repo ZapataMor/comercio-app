@@ -42,6 +42,9 @@ export type CartItem = {
   saleEn?: number;
 };
 
+/** Producto que el servidor no dejó pedir, con el motivo para el cliente. */
+export type ProblemaProducto = { producto_id: number; nombre?: string; motivo: string };
+
 type CartContextType = {
   negocioId: number | null;
   negocioNombre: string | null;
@@ -54,6 +57,13 @@ type CartContextType = {
   cambiosPrecio: CartItem[];
   revisarPrecios: (productos: Producto[]) => void;
   resolverCambioPrecio: (productoId: number, conservar: boolean) => void;
+  /**
+   * Por qué no se puede pedir cada producto (por producto_id), según el último
+   * pedido rechazado. Solo de los que siguen en el carrito; se borra el de un
+   * producto en cuanto el cliente lo cambia, lo quita o lo vuelve a agregar.
+   */
+  problemas: Record<number, string>;
+  marcarProblemas: (lista: ProblemaProducto[]) => void;
   /** Devuelve false si el producto es de otra tienda (carrito = 1 negocio). */
   agregar: (
     negocioId: number,
@@ -167,6 +177,25 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [negocioNombre, setNegocioNombre] = useState<string | null>(null);
   const [lineas, setLineas] = useState<CartItem[]>([]);
   const items = useMemo(() => lineas.filter(i => !i.saleEn), [lineas]);
+  const [todosProblemas, setTodosProblemas] = useState<Record<number, string>>({});
+  const problemas = useMemo(() => {
+    const vigentes: Record<number, string> = {};
+    for (const i of items) if (todosProblemas[i.producto_id]) vigentes[i.producto_id] = todosProblemas[i.producto_id];
+    return vigentes;
+  }, [items, todosProblemas]);
+  const marcarProblemas = (lista: ProblemaProducto[]) =>
+    setTodosProblemas(Object.fromEntries(lista.map(p => [p.producto_id, p.motivo])));
+  /** El cliente tocó ese producto: el servidor lo vuelve a revisar al pedir. */
+  const resolverProblema = (productoId?: number) => {
+    if (productoId == null) return;
+    setTodosProblemas(prev => {
+      if (!(productoId in prev)) return prev;
+      const next = { ...prev };
+      delete next[productoId];
+      return next;
+    });
+  };
+  const productoDe = (linea: string) => lineas.find(i => i.linea === linea)?.producto_id;
   // No se guarda nada hasta haber leído el carrito de esta cuenta (si no, el
   // carrito vacío inicial borraría el guardado).
   const cargadoPara = useRef<number | null>(null);
@@ -174,6 +203,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     cargadoPara.current = null;
     setLineas([]);
+    setTodosProblemas({});
     setNegocioId(null);
     setNegocioNombre(null);
     if (userId == null) return;
@@ -224,6 +254,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
     setNegocioId(nid);
     setNegocioNombre(nombre);
+    resolverProblema(p.id);
     // De otra tienda solo pueden quedar líneas saliendo: esas no se conservan.
     setLineas(prev => {
       const actuales = negocioId === nid ? prev : [];
@@ -254,11 +285,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   ) => {
     setNegocioId(nid);
     setNegocioNombre(nombre);
+    setTodosProblemas({});
     setLineas([crearLinea(p, opciones, cantidad)]);
   };
 
   const quitar = (linea: string) => {
     const saleEn = Date.now() + DURACION_RETIRO;
+    resolverProblema(productoDe(linea));
     setLineas(prev => prev.map(i => (i.linea === linea && !i.saleEn ? { ...i, saleEn } : i)));
     setTimeout(() => {
       animarDespliegue();
@@ -270,6 +303,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const cambiar = (linea: string, delta: number) => {
     const actual = lineas.find(i => i.linea === linea);
     if (!actual) return;
+    resolverProblema(actual.producto_id);
 
     if (!actual.saleEn && redondearCantidad(actual.cantidad + delta) < (esPorPeso(actual) ? 0.001 : 1)) {
       quitar(linea);
@@ -288,11 +322,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   };
 
   const fijarCantidad = (linea: string, cantidad: number) => {
+    resolverProblema(productoDe(linea));
     setLineas(prev => prev.map(i => i.linea === linea && cantidadValida(cantidad, esPorPeso(i))
       ? { ...i, cantidad: redondearCantidad(cantidad), saleEn: undefined } : i));
   };
 
   const personalizar = (linea: string, opciones: OpcionesLinea, unidades?: number) => {
+    resolverProblema(productoDe(linea));
     setLineas(prev => {
       const actual = prev.find(i => i.linea === linea);
       if (!actual) return prev;
@@ -366,6 +402,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setLineas([]);
     setNegocioId(null);
     setNegocioNombre(null);
+    setTodosProblemas({});
   };
 
   const count = items.reduce((s, i) => s + (esPorPeso(i) ? 1 : i.cantidad), 0);
@@ -383,6 +420,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         cambiosPrecio,
         revisarPrecios,
         resolverCambioPrecio,
+        problemas,
+        marcarProblemas,
         agregar,
         reemplazar,
         cambiar,

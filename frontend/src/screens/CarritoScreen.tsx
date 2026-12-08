@@ -60,9 +60,11 @@ type LineaProps = {
   onAjustar: () => void;
   /** Pregunta cómo quiere la unidad nueva. */
   onAgregarOtra: () => void;
+  /** Por qué el servidor no dejó pedir este producto (último intento). */
+  problema?: string;
 };
 
-function LineaCarrito({ item, onAjustar, onAgregarOtra }: LineaProps) {
+function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) {
   const { c } = useTheme();
   const styles = useStyles();
   const { cambiar, quitar, fijarCantidad } = useCart();
@@ -75,7 +77,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra }: LineaProps) {
   const preguntaAlSumar = !!ajuste && !saliendo;
 
   return (
-    <View style={styles.item}>
+    <View style={[styles.item, styles.itemBorde, !!problema && !saliendo && styles.itemProblema]}>
       {!!item.saleEn && <RellenoRetiro saleEn={item.saleEn} />}
       <View style={styles.thumb}>
         {uri ? (
@@ -100,6 +102,15 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra }: LineaProps) {
           </TouchableOpacity>
         </View>
 
+        {!!problema && !saliendo && (
+          <View style={styles.problema} accessibilityRole="alert">
+            <Icon name="alerta" size={14} color={c.danger} />
+            <Text style={styles.problemaTxt}>
+              <Text style={styles.problemaTitulo}>No se puede pedir. </Text>
+              {problema}
+            </Text>
+          </View>
+        )}
         {!!detalle && <Text style={styles.detalle} numberOfLines={3}>{detalle}</Text>}
         {!!ajuste && (
           <TouchableOpacity
@@ -147,7 +158,8 @@ export default function CarritoScreen({ navigation }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const confirmar = useConfirmar();
-  const { items, lineas, negocioId, negocioNombre, total, personalizar, sumarUnidad, vaciar } = useCart();
+  const { items, lineas, negocioId, negocioNombre, total, personalizar, sumarUnidad, vaciar, problemas } = useCart();
+  const conProblema = Object.keys(problemas).length;
   const domicilio = useTarifaDomicilio();
 
   /** Vuelve a la tienda del carrito para agregar más; sin tienda, a Explorar. */
@@ -183,6 +195,16 @@ export default function CarritoScreen({ navigation }: Props) {
             <Text style={styles.tienda}>{negocioNombre}</Text>
           </View>
         )}
+        {conProblema > 0 && (
+          <View style={styles.avisoProblemas} accessibilityRole="alert">
+            <Icon name="alerta" size={18} color={c.danger} />
+            <Text style={styles.avisoProblemasTxt}>
+              {conProblema === 1
+                ? 'Un producto de tu carrito no se puede pedir ahora. Te lo marcamos abajo con el motivo: quítalo o cámbialo para seguir.'
+                : `${conProblema} productos de tu carrito no se pueden pedir ahora. Te los marcamos abajo con el motivo: quítalos o cámbialos para seguir.`}
+            </Text>
+          </View>
+        )}
         {lineas.map((i, idx) => (
           <FadeInView key={i.linea} delay={idx * 45}>
             <Objetivo id="carrito.linea" activo={idx === 0}>
@@ -190,6 +212,7 @@ export default function CarritoScreen({ navigation }: Props) {
               item={i}
               onAjustar={() => setHoja({ linea: i.linea, modo: 'ajustar' })}
               onAgregarOtra={() => setHoja({ linea: i.linea, modo: 'agregar' })}
+              problema={problemas[i.producto_id]}
             />
             </Objetivo>
           </FadeInView>
@@ -220,10 +243,10 @@ export default function CarritoScreen({ navigation }: Props) {
         </Objetivo>
         <Objetivo id="carrito.continuar">
         <PressableScale
-          style={[styles.btn, items.length === 0 && styles.btnOff]}
-          disabled={items.length === 0}
+          style={[styles.btn, (items.length === 0 || conProblema > 0) && styles.btnOff]}
+          disabled={items.length === 0 || conProblema > 0}
           onPress={() => navigation.navigate('Checkout')}>
-          <Text style={styles.btnTxt}>Revisar y pedir</Text>
+          <Text style={styles.btnTxt}>{conProblema > 0 ? 'Quita o cambia lo marcado' : 'Revisar y pedir'}</Text>
         </PressableScale>
         </Objetivo>
       </View>
@@ -269,6 +292,15 @@ const useStyles = makeStyles((c, shadow) => ({
     transformOrigin: 'left',
     backgroundColor: c.dangerSoft,
   },
+  // Borde siempre puesto (solo cambia el color): Android dibuja sin esquinas
+  // lo que se le agrega a una vista ya montada.
+  itemBorde: { borderWidth: 1, borderColor: 'transparent' },
+  itemProblema: { borderColor: c.danger },
+  problema: { flexDirection: 'row', gap: 6, alignItems: 'flex-start', marginTop: 6, padding: 8, borderRadius: radius.sm, backgroundColor: c.dangerSoft },
+  problemaTxt: { flex: 1, color: c.textStrong, fontSize: 13, lineHeight: 18, fontFamily: font.regular },
+  problemaTitulo: { color: c.danger, fontFamily: font.bold },
+  avisoProblemas: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', padding: 12, marginBottom: 12, borderRadius: radius.md, backgroundColor: c.dangerSoft },
+  avisoProblemasTxt: { flex: 1, color: c.textStrong, fontSize: 14, lineHeight: 20, fontFamily: font.semibold },
   thumb: {
     width: 72,
     height: 72,

@@ -344,12 +344,25 @@ export default function CheckoutScreen({ navigation }: Props) {
       envio.pendiente?.error ? <>
         <Text style={styles.resumenTitulo}>El pedido no fue aceptado</Text>
         <Text style={styles.lineaTxt}>{envio.pendiente.error}</Text>
-        <TouchableOpacity style={styles.btn} onPress={async () => {
-          await envio.revisar();
+        {envio.pendiente.productos?.map(p => (
+          <View key={p.producto_id} style={styles.problema}>
+            <Icon name="alerta" size={16} color={c.danger} />
+            <Text style={styles.problemaTxt}>
+              <Text style={styles.problemaNombre}>{cart.items.find(i => i.producto_id === p.producto_id)?.nombre ?? p.nombre}: </Text>
+              {p.motivo}
+            </Text>
+          </View>
+        ))}
+        <TouchableOpacity style={[styles.btn, { marginTop: 16 }]} onPress={async () => {
+          const problemas = await envio.revisar();
           claveIntento.current = nuevaClaveIntento();
           cargarTarifa();
-          if (!cart.items.length) navigation.navigate('Carrito');
-        }}><Text style={styles.btnTxt}>Revisar pedido</Text></TouchableOpacity>
+          // Con productos señalados, se vuelve al carrito con cada uno marcado.
+          if (problemas.length) {
+            cart.marcarProblemas(problemas);
+            navigation.navigate('Carrito');
+          } else if (!cart.items.length) navigation.navigate('Carrito');
+        }}><Text style={styles.btnTxt}>{envio.pendiente.productos?.length ? 'Revisar en el carrito' : 'Revisar pedido'}</Text></TouchableOpacity>
       </> : <>
         <ActivityIndicator color={c.accent} size="large" />
         <Text style={styles.resumenTitulo}>{envio.cargando ? 'Comprobando envíos guardados' : 'Enviando tu pedido'}</Text>
@@ -793,4 +806,7 @@ const useStyles = makeStyles((c, shadow) => ({
   pagoTxtOn: { color: c.onAccent },
   btn: { backgroundColor: c.accent, borderRadius: radius.md, paddingVertical: 16, alignItems: 'center', ...shadow.gold },
   btnTxt: { color: c.onAccent, fontFamily: font.bold, fontSize: 16 },
+  problema: { flexDirection: 'row', gap: 8, alignItems: 'flex-start', marginTop: 10, padding: 10, borderRadius: radius.md, backgroundColor: c.dangerSoft },
+  problemaTxt: { flex: 1, color: c.textStrong, fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
+  problemaNombre: { fontFamily: font.bold },
 }));

@@ -7,6 +7,7 @@ use App\Models\Ajuste;
 use App\Models\BloqueoDomiciliario;
 use App\Models\Negocio;
 use App\Models\Pedido;
+use App\Models\Producto;
 use App\Models\ReputacionEvento;
 use App\Models\User;
 use App\Notifications\NuevoPedidoParaComercio;
@@ -105,16 +106,20 @@ class PedidoController extends Controller
             ->keyBy('id');
 
         // Todos los ítems deben corresponder a un producto válido del negocio.
-        foreach ($datos['items'] as $item) {
-            if (! $productos->has($item['producto_id'])) {
-                return response()->json(['message' => 'Hay un producto que ya no está disponible.'], 422);
-            }
+        // Se revisan todos de una vez y se dice cuál falla y por qué: la app los
+        // marca en el carrito para que el cliente sepa qué cambiar.
+        $problemas = $this->productosConProblema($negocio, $datos['items'], $productos, $request->user()->id);
+        if ($problemas) {
+            $nombres = collect($problemas)->pluck('nombre')->unique()->values();
+            $lista = $nombres->count() === 1
+                ? '«'.$nombres[0].'» no se puede pedir'
+                : $nombres->count().' productos no se pueden pedir';
 
-            CantidadPedido::validar($productos[$item['producto_id']], $item['cantidad']);
-            $problema = OpcionesPedido::problema($productos[$item['producto_id']], $item);
-            if ($problema) {
-                return response()->json(['message' => $problema], 422);
-            }
+            return response()->json([
+                'message' => $lista.' ahora. Revisa tu carrito: te mostramos por qué.',
+                'codigo' => 'productos_con_problema',
+                'productos' => $problemas,
+            ], 422);
         }
 
         // El domicilio se cobra aparte: la tarifa vigente queda copiada en el
@@ -191,6 +196,54 @@ class PedidoController extends Controller
         abort_unless($path, 404);
 
         return Storage::disk('local')->response($path, null, ['Cache-Control' => 'private, no-store, max-age=0', 'X-Content-Type-Options' => 'nosniff']);
+    }
+
+    /**
+     * Las líneas que no se pueden pedir, cada una con el motivo en palabras del
+     * cliente. Lista vacía si todo está bien.
+     *
+     * @return array<int, array{producto_id: int, nombre: string, motivo: string}>
+     */
+    private function productosConProblema(Negocio $negocio, array $items, $productos, int $usuarioId): array
+    {
+        $faltantes = collect($items)->pluck('producto_id')->reject(fn ($id) => $productos->has($id));
+        // De los que no se pueden vender se busca por qué (también si los borraron).
+        $otros = $faltantes->isEmpty() ? collect() : Producto::withTrashed()
+            ->whereIn('id', $faltantes)->get()->keyBy('id');
+
+        $problemas = [];
+        foreach ($items as $item) {
+            $id = (int) $item['producto_id'];
+            $producto = $productos->get($id);
+            if (! $producto) {
+                // De otra tienda no se cuenta ni el nombre: la app ya lo tiene.
+                $otro = $otros->get($id)?->negocio_id === $negocio->id ? $otros->get($id) : null;
+                $problemas[] = ['producto_id' => $id, 'nombre' => $otro?->nombre ?? 'Producto', 'motivo' => match (true) {
+                    ! $otro => 'Ya no está en el catálogo de '.$negocio->nombre.'.',
+                    $otro->trashed() => $negocio->nombre.' lo quitó de su catálogo.',
+                    ! $otro->disponible => $negocio->nombre.' lo marcó como agotado.',
+                    default => $negocio->nombre.' lo dejó sin precio por ahora.',
+                }];
+
+                continue;
+            }
+
+            $motivo = null;
+            try {
+                CantidadPedido::validar($producto, $item['cantidad']);
+            } catch (ValidationException $e) {
+                $motivo = collect($e->errors())->flatten()->first();
+            }
+            $motivo ??= OpcionesPedido::problema($producto, $item);
+            if (! $motivo && ! PrecioCarrito::valida($producto, $item, $usuarioId)) {
+                $motivo = PrecioCarrito::MOTIVO_INVALIDO;
+            }
+            if ($motivo) {
+                $problemas[] = ['producto_id' => $id, 'nombre' => $producto->nombre, 'motivo' => $motivo];
+            }
+        }
+
+        return $problemas;
     }
 
     private function pedidoCreado(Pedido $pedido): JsonResponse

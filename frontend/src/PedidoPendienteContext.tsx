@@ -3,10 +3,11 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { AppState } from 'react-native';
 import { ApiError, crearPedido, getPedido, NuevoPedido } from './api';
 import { useAuth } from './AuthContext';
-import { useCart } from './CartContext';
+import { ProblemaProducto, useCart } from './CartContext';
 import { useToast } from './Toast';
 
-type Envio = { body: NuevoPedido; negocioNombre: string; error?: string };
+/** `productos`: los que el servidor no dejó pedir, con el motivo de cada uno. */
+type Envio = { body: NuevoPedido; negocioNombre: string; error?: string; productos?: ProblemaProducto[] };
 type Confirmado = { id: number; negocioId: number; negocioNombre: string };
 type PendienteContexto = {
   pendiente: Envio | null;
@@ -16,9 +17,10 @@ type PendienteContexto = {
   errorCarga: string | null;
   recargar: () => void;
   enviar: (body: NuevoPedido, nombre: string) => Promise<void>;
-  revisar: () => Promise<void>;
+  /** Descarta el envío rechazado y devuelve los productos con problema (si los hubo). */
+  revisar: () => Promise<ProblemaProducto[]>;
 };
-const Contexto = createContext<PendienteContexto>({ pendiente: null, confirmado: null, consumirConfirmado: () => {}, cargando: false, errorCarga: null, recargar: () => {}, enviar: async () => {}, revisar: async () => {} });
+const Contexto = createContext<PendienteContexto>({ pendiente: null, confirmado: null, consumirConfirmado: () => {}, cargando: false, errorCarga: null, recargar: () => {}, enviar: async () => {}, revisar: async () => [] });
 const clave = (id: number) => `pedido-pendiente:${id}`;
 
 /** Un envío confirmado conserva su cuerpo y su clave hasta obtener una respuesta definitiva. */
@@ -68,7 +70,9 @@ export function PedidoPendienteProvider({ children }: { children: React.ReactNod
       // Una desconexión o un 5xx pueden ocurrir después de guardar el pedido.
       // Se reenvía exactamente el mismo intento; nunca se crea una clave nueva.
       if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)) {
-        const fallido = { ...envio, error: e.message };
+        const productos = e.data?.codigo === 'productos_con_problema' && Array.isArray(e.data.productos)
+          ? (e.data.productos as ProblemaProducto[]) : undefined;
+        const fallido = { ...envio, error: e.message, productos };
         trabajo.current = fallido;
         setPendiente(fallido);
         await AsyncStorage.setItem(clave(idUsuario), JSON.stringify(fallido)).catch(() => {});
@@ -123,11 +127,13 @@ export function PedidoPendienteProvider({ children }: { children: React.ReactNod
     procesar();
   }
 
-  async function revisar() {
-    if (!auth || !trabajo.current?.error) return;
+  async function revisar(): Promise<ProblemaProducto[]> {
+    const fallido = trabajo.current;
+    if (!auth || !fallido?.error) return [];
     await AsyncStorage.removeItem(clave(auth.user.id));
     trabajo.current = null;
     setPendiente(null);
+    return fallido.productos ?? [];
   }
 
   const consumirConfirmado = useCallback(() => setConfirmado(null), []);

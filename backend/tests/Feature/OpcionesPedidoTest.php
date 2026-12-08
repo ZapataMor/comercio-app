@@ -64,7 +64,8 @@ test('los productos por peso conservan decimales, unidad y precio proporcional',
 
 test('no se aceptan fracciones en productos por unidad', function () {
     pedir($this->negocio, ['producto_id' => $this->hamburguesa->id, 'cantidad' => 0.5])
-        ->assertUnprocessable()->assertJsonValidationErrors('items');
+        ->assertUnprocessable()->assertJsonPath('codigo', 'productos_con_problema')
+        ->assertJsonPath('productos.0.motivo', fn ($m) => str_contains($m, 'número entero'));
 });
 
 test('el domiciliario recibe la direccion real y el peso pero no el nombre privado', function () {
@@ -264,11 +265,11 @@ test('la ropa se pide con una talla y un color disponibles', function () {
 test('la ropa no se puede pedir sin elegir talla o color', function () {
     pedir($this->negocio, ['producto_id' => $this->camisa->id, 'cantidad' => 1, 'color' => 'Negro'])
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Falta elegir la talla de "Camisa". Quítalo del carrito y agrégalo de nuevo desde el catálogo.');
+        ->assertJsonPath('productos.0.motivo', 'Falta elegir la talla de "Camisa". Quítalo del carrito y agrégalo de nuevo desde el catálogo.');
 
     pedir($this->negocio, ['producto_id' => $this->camisa->id, 'cantidad' => 1, 'talla' => 'M'])
         ->assertStatus(422)
-        ->assertJsonPath('message', 'Falta elegir el color de "Camisa". Quítalo del carrito y agrégalo de nuevo desde el catálogo.');
+        ->assertJsonPath('productos.0.motivo', 'Falta elegir el color de "Camisa". Quítalo del carrito y agrégalo de nuevo desde el catálogo.');
 });
 
 test('la ropa no se puede pedir en una talla que ya no está disponible', function () {
@@ -276,7 +277,7 @@ test('la ropa no se puede pedir en una talla que ya no está disponible', functi
         'producto_id' => $this->camisa->id, 'cantidad' => 1, 'talla' => 'XL', 'color' => 'Negro',
     ])
         ->assertStatus(422)
-        ->assertJsonPath('message', 'La talla XL de "Camisa" ya no está disponible. Elige otra opción en tu carrito.');
+        ->assertJsonPath('productos.0.motivo', 'La talla XL de "Camisa" ya no está disponible. Elige otra opción en tu carrito.');
 
     expect($this->negocio->pedidos()->count())->toBe(0);
 });
