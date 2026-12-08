@@ -81,6 +81,8 @@
     @if(config('broadcasting.connections.reverb.key'))<script src="{{ asset('vendor/pusher-8.5.0.min.js') }}"></script>@endif
     <script src="{{ asset('panel-envivo.js') }}?v={{ filemtime(public_path('panel-envivo.js')) }}"></script>
     <script src="{{ asset('panel-parcial.js') }}?v={{ filemtime(public_path('panel-parcial.js')) }}"></script>
+    {{-- Achica las fotos en el navegador antes de subirlas. --}}
+    <script src="{{ asset('panel-fotos.js') }}?v={{ filemtime(public_path('panel-fotos.js')) }}"></script>
 @endisset
 @stack('pie')
 </body>
