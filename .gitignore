@@ -8,3 +8,5 @@
 # Archivos generados al ejecutar las herramientas locales.
 /load/__pycache__/
 /frontend/android/app/src/staging/res/raw/
+#publicidad
+/publicidad/*
