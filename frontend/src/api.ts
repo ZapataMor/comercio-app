@@ -3351,6 +3351,21 @@ export type CotizacionViaje = {
 /** incompleto: faltan sus fotos. pendiente: el administrador lo está revisando. */
 export type RevisionConductor = 'incompleto' | 'pendiente' | 'rechazado' | 'aprobado';
 
+export type ClaveDocumento = 'licencia' | 'soat' | 'tecnomecanica';
+
+/** Un documento del conductor: la foto (solo para él y el administrador) y hasta cuándo vale. */
+export type DocumentoConductor = {
+  clave: ClaveDocumento;
+  nombre: string;
+  /** 'AAAA-MM-DD': vale hasta ese día, incluido. */
+  vence: string | null;
+  /** Días que le quedan (negativo: ya venció). */
+  dias: number | null;
+  /** no_aplica: técnico-mecánica de un vehículo nuevo. */
+  estado: 'falta' | 'vigente' | 'por_vencer' | 'vencido' | 'no_aplica';
+  foto: string | null;
+};
+
 export type MiConductor = {
   vehiculo: Vehiculo;
   marca: string;
@@ -3361,6 +3376,12 @@ export type MiConductor = {
   revision: RevisionConductor;
   /** Qué debe corregir, si lo rechazaron. */
   motivo: string | null;
+  documentos?: DocumentoConductor[];
+  tecnomecanica_nueva?: boolean;
+  /** Renovó un documento y el administrador aún no lo mira (sigue trabajando). */
+  documentos_por_revisar?: boolean;
+  /** Aprobado y con los documentos al día. */
+  puede_trabajar?: boolean;
   en_linea: boolean;
   estrellas: number | null;
   viajes: number;
@@ -3468,10 +3489,21 @@ export function getConductor(token: string): Promise<EstadoConductor> {
   return authGet('/api/conductor', token);
 }
 
-export type DatosConductor = { vehiculo: Vehiculo; marca: string; color: string; placa: string };
+export type DatosConductor = {
+  vehiculo: Vehiculo;
+  marca: string;
+  color: string;
+  placa: string;
+  /** 'AAAA-MM-DD'. */
+  licencia_vence: string;
+  soat_vence: string;
+  tecnomecanica_vence: string | null;
+  /** Vehículo nuevo: todavía no le toca la técnico-mecánica. */
+  tecnomecanica_nueva: boolean;
+};
 
 /** Las fotos son obligatorias la primera vez; después, solo la que cambie. */
-export type FotosConductor = { foto_persona?: string; foto_vehiculo?: string };
+export type FotosConductor = Partial<Record<'foto_persona' | 'foto_vehiculo' | 'foto_licencia' | 'foto_soat' | 'foto_tecnomecanica', string>>;
 
 export function guardarConductor(token: string, d: DatosConductor, fotos: FotosConductor = {}): Promise<EstadoConductor & { message?: string }> {
   return authUpload('PUT', '/api/conductor', token, d, undefined, undefined, fotos as Record<string, string>);
@@ -3490,17 +3522,31 @@ export type AdminConductor = {
   en_linea: boolean;
   revision: RevisionConductor;
   motivo: string | null;
+  documentos?: DocumentoConductor[];
+  tecnomecanica_nueva?: boolean;
+  documentos_por_revisar?: boolean;
 };
 
-export type EstadoAdminConductores = 'pendientes' | 'aprobados' | 'rechazados';
+export type EstadoAdminConductores = 'pendientes' | 'documentos' | 'aprobados' | 'rechazados';
 
 export async function getAdminConductores(
   token: string,
   estado: EstadoAdminConductores,
   pagina = 1,
-): Promise<Pagina<AdminConductor> & { por_aprobar: number }> {
+): Promise<Pagina<AdminConductor> & { por_aprobar: number; documentos_por_revisar: number }> {
   const d = await authGet(`/api/admin/conductores?estado=${estado}&page=${pagina}`, token);
-  return { items: d.conductores ?? [], pagina: d.pagina ?? 1, ultima_pagina: d.ultima_pagina ?? 1, por_aprobar: d.por_aprobar ?? 0 };
+  return {
+    items: d.conductores ?? [],
+    pagina: d.pagina ?? 1,
+    ultima_pagina: d.ultima_pagina ?? 1,
+    por_aprobar: d.por_aprobar ?? 0,
+    documentos_por_revisar: d.documentos_por_revisar ?? 0,
+  };
+}
+
+/** Los documentos que renovó un conductor aprobado están bien. */
+export async function documentosConductorRevisados(token: string, id: number): Promise<string> {
+  return (await authSend('PUT', `/api/admin/conductores/${id}/documentos-revisados`, token)).message as string;
 }
 
 export async function aprobarConductor(token: string, id: number): Promise<string> {

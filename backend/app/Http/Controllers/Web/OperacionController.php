@@ -303,6 +303,7 @@ class OperacionController extends Controller
             'rechazar-negocio' => app(Api\AdminController::class)->rechazarNegocio($request, Negocio::findOrFail($id)),
             'aprobar-conductor' => app(Api\AdminConductorController::class)->aprobar($request, $id),
             'rechazar-conductor' => app(Api\AdminConductorController::class)->rechazar($request, $id),
+            'documentos-conductor' => app(Api\AdminConductorController::class)->documentosRevisados($id),
             'atender-emergencia' => $this->atenderEmergencia($request, $id),
             'crear-categoria' => app(Api\AdminCategoriaController::class)->store($request),
             'editar-categoria' => app(Api\AdminCategoriaController::class)->update($request, $id),

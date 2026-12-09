@@ -2,21 +2,26 @@
  * Modo conductor de Transporte.
  *
  * Sin vehículo registrado: cómo funciona (en tres pasos) y el formulario
- * corto para registrarse (sus fotos, tipo de vehículo, marca, color y placa).
+ * corto para registrarse (sus fotos, tipo de vehículo, marca, color, placa y
+ * sus documentos: licencia, SOAT y técnico-mecánica con la fecha en que vencen).
  * El administrador lo revisa: mientras tanto ve en qué va y, si le pidieron
  * corregir algo, qué es.
  *
  * Aprobado: un interruptor grande «En línea», lo que lleva hoy, y las
  * solicitudes cercanas. En cada una ve a dónde va el pasajero, a cuánto está
  * y cuánto ofrece; la acepta por ese precio o le propone uno mayor, y dice en
- * cuántos minutos llega. Si el pasajero lo elige, pasa al viaje.
+ * cuántos minutos llega. Si el pasajero lo elige, pasa al viaje. Cuando un
+ * documento está por vencer (o venció) se lo decimos arriba, con el botón para
+ * subir el nuevo.
  */
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, RefreshControl, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import {
+  ClaveDocumento,
   conductorEnLinea,
+  DocumentoConductor,
   dejarDeSerConductor,
   EstadoConductor,
   getConductor,
@@ -37,6 +42,7 @@ import { Estrellas } from '../components/PiezasViaje';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { avisoDocumentos, fechaCorta, isoDesdeTexto, mascaraFecha } from '../documentos';
 import { useToast } from '../Toast';
 import { useCompartirUbicacion } from '../ubicacion';
 import { useLectura } from '../useLectura';
@@ -197,6 +203,7 @@ export default function ConductorScreen({ navigation }: Props) {
 
   const v = vehiculo(yo.vehiculo);
   const aprobado = yo.revision === 'aprobado';
+  const avisoDocs = aprobado ? avisoDocumentos(yo.documentos) : null;
 
   return (
     <ScrollView
@@ -225,6 +232,23 @@ export default function ConductorScreen({ navigation }: Props) {
           />
         )}
       </View>
+      )}
+
+      {/* Un documento vencido (no puede trabajar) o que vence pronto. */}
+      {!!avisoDocs && (
+        <View style={[styles.avisoDocs, { backgroundColor: avisoDocs.urgente ? c.dangerSoft : c.warningSoft }]} accessibilityRole="alert">
+          <Icon name="alerta" size={22} color={avisoDocs.urgente ? c.danger : c.warning} />
+          <View style={styles.lleno}>
+            <Text style={styles.avisoDocsTitulo}>{avisoDocs.titulo}</Text>
+            <Text style={styles.avisoDocsTexto}>{avisoDocs.texto}</Text>
+            <PressableScale onPress={() => setEditando(true)} hitSlop={8} style={styles.avisoDocsBoton}>
+              <Text style={styles.enlace}>Subir el documento nuevo</Text>
+            </PressableScale>
+          </View>
+        </View>
+      )}
+      {aprobado && !avisoDocs && yo.documentos_por_revisar && (
+        <Text style={styles.docsRevision}>Recibimos tus documentos nuevos: puedes seguir trabajando mientras los revisamos.</Text>
       )}
 
       {/* Mi vehículo y cómo me ha ido. */}
@@ -451,17 +475,17 @@ function EnRevision({ yo, onCorregir }: { yo: MiConductor; onCorregir: () => voi
   return (
     <View style={[styles.revision, { borderColor: espera ? c.accent : c.danger }]}>
       <Icon name={espera ? 'reloj' : 'alerta'} size={34} color={espera ? c.goldText : c.danger} />
-      <Text style={styles.revisionTitulo}>{espera ? 'Estamos revisando tus datos' : yo.revision === 'incompleto' ? 'Faltan tus fotos' : 'Corrige esto'}</Text>
+      <Text style={styles.revisionTitulo}>{espera ? 'Estamos revisando tus datos' : yo.revision === 'incompleto' ? 'Faltan fotos o documentos' : 'Corrige esto'}</Text>
       <Text style={styles.revisionTexto}>
         {espera
           ? 'Te avisamos aquí mismo cuando puedas empezar a llevar pasajeros.'
           : yo.revision === 'incompleto'
-            ? 'Sube una foto tuya y una de tu vehículo. Así el pasajero sabe quién lo recoge.'
+            ? 'Sube tu foto, la de tu vehículo y las de tu licencia, el SOAT y la técnico-mecánica, con la fecha en que vencen.'
             : yo.motivo}
       </Text>
       {!espera && (
         <PressableScale style={[styles.aceptar, styles.ancho]} onPress={onCorregir}>
-          <Text style={styles.aceptarTxt}>{yo.revision === 'incompleto' ? 'Subir mis fotos' : 'Corregir'}</Text>
+          <Text style={styles.aceptarTxt}>{yo.revision === 'incompleto' ? 'Completar mis datos' : 'Corregir'}</Text>
         </PressableScale>
       )}
     </View>
@@ -503,6 +527,56 @@ function CampoFoto({ titulo, ayuda, uri, icono, onElegir }: { titulo: string; ay
   );
 }
 
+const AYUDA_DOCUMENTO: Record<ClaveDocumento, string> = {
+  licencia: 'Por el lado donde se ve la fecha de vencimiento.',
+  soat: 'El de este vehículo: que se vean la placa y la fecha.',
+  tecnomecanica: 'El certificado de la revisión vigente.',
+};
+
+const NOMBRE_DOCUMENTO: Record<ClaveDocumento, string> = { licencia: 'licencia', soat: 'SOAT', tecnomecanica: 'técnico-mecánica' };
+
+/** Un documento: su foto y hasta cuándo vale (DD/MM/AAAA). */
+function CampoDocumento({
+  clave,
+  actual,
+  uri,
+  fecha,
+  onFoto,
+  onFecha,
+}: {
+  clave: ClaveDocumento;
+  actual?: DocumentoConductor;
+  uri?: string;
+  fecha: string;
+  onFoto: (uri: string) => void;
+  onFecha: (texto: string) => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const nombre = actual?.nombre ?? { licencia: 'Licencia de conducción', soat: 'SOAT', tecnomecanica: 'Revisión técnico-mecánica' }[clave];
+  const vencido = actual?.estado === 'vencido' && !uri;
+  return (
+    <View>
+      <CampoFoto titulo={nombre} ayuda={AYUDA_DOCUMENTO[clave]} icono="tarjeta" uri={uri ?? imagenUrl(actual?.foto)} onElegir={onFoto} />
+      <View style={styles.vence}>
+        <Icon name="calendario" size={18} color={c.goldText} />
+        <Text style={styles.venceEtiqueta}>Vale hasta</Text>
+        <TextInput
+          style={[styles.campo, styles.venceCampo]}
+          value={fecha}
+          onChangeText={t => onFecha(mascaraFecha(t))}
+          placeholder="DD/MM/AAAA"
+          placeholderTextColor={c.mutedSoft}
+          keyboardType="number-pad"
+          maxLength={10}
+          accessibilityLabel={`${nombre}: vale hasta (día, mes y año)`}
+        />
+      </View>
+      {vencido && <Text style={styles.venceError}>Venció el {fechaCorta(actual?.vence)}: sube el nuevo con su fecha.</Text>}
+    </View>
+  );
+}
+
 /** Registrarse como conductor (o editar sus datos). */
 function Registro({
   inicial,
@@ -526,6 +600,14 @@ function Registro({
   const [placa, setPlaca] = useState(inicial?.placa ?? '');
   const [fotoPersona, setFotoPersona] = useState<string | null>(null);
   const [fotoVehiculo, setFotoVehiculo] = useState<string | null>(null);
+  const docInicial = (k: ClaveDocumento) => inicial?.documentos?.find(d => d.clave === k);
+  const [fotosDoc, setFotosDoc] = useState<Partial<Record<ClaveDocumento, string>>>({});
+  const [fechas, setFechas] = useState<Record<ClaveDocumento, string>>(() => ({
+    licencia: fechaCorta(docInicial('licencia')?.vence),
+    soat: fechaCorta(docInicial('soat')?.vence),
+    tecnomecanica: fechaCorta(docInicial('tecnomecanica')?.vence),
+  }));
+  const [tecnoNueva, setTecnoNueva] = useState(!!inicial?.tecnomecanica_nueva);
   const [guardando, setGuardando] = useState(false);
   const user = auth!.user;
   const misDatosCompletos = !!user.apellidos?.trim() && !!user.telefono?.trim();
@@ -544,13 +626,48 @@ function Registro({
       toast.error('Faltan datos', 'Escribe la marca, el color y la placa completa.');
       return;
     }
+    const vence: Partial<Record<ClaveDocumento, string>> = {};
+    for (const k of ['licencia', 'soat', 'tecnomecanica'] as ClaveDocumento[]) {
+      if (k === 'tecnomecanica' && tecnoNueva) continue;
+      const nombre = NOMBRE_DOCUMENTO[k];
+      if (!fotosDoc[k] && !docInicial(k)?.foto) {
+        toast.error('Faltan documentos', `Pon la foto de tu ${nombre}.`);
+        return;
+      }
+      const iso = isoDesdeTexto(fechas[k]);
+      if (!iso) {
+        toast.error('Revisa la fecha', `Escribe hasta cuándo vale tu ${nombre}, así: 24/01/2027.`);
+        return;
+      }
+      // Una fecha nueva va con la foto nueva: con ella la revisamos.
+      if (inicial?.revision === 'aprobado' && docInicial(k)?.vence && iso !== docInicial(k)?.vence && !fotosDoc[k]) {
+        toast.error('Falta la foto nueva', `Cambiaste la fecha: pon también la foto de tu ${nombre} nuevo.`);
+        return;
+      }
+      vence[k] = iso;
+    }
     setGuardando(true);
     try {
       onListo(
         await guardarConductor(
           token,
-          { vehiculo: tipo, marca, color, placa },
-          { ...(fotoPersona && { foto_persona: fotoPersona }), ...(fotoVehiculo && { foto_vehiculo: fotoVehiculo }) },
+          {
+            vehiculo: tipo,
+            marca,
+            color,
+            placa,
+            licencia_vence: vence.licencia!,
+            soat_vence: vence.soat!,
+            tecnomecanica_vence: tecnoNueva ? null : vence.tecnomecanica!,
+            tecnomecanica_nueva: tecnoNueva,
+          },
+          {
+            ...(fotoPersona && { foto_persona: fotoPersona }),
+            ...(fotoVehiculo && { foto_vehiculo: fotoVehiculo }),
+            ...(fotosDoc.licencia && { foto_licencia: fotosDoc.licencia }),
+            ...(fotosDoc.soat && { foto_soat: fotosDoc.soat }),
+            ...(fotosDoc.tecnomecanica && !tecnoNueva && { foto_tecnomecanica: fotosDoc.tecnomecanica }),
+          },
         ),
       );
     } catch (e) {
@@ -561,7 +678,7 @@ function Registro({
   }
 
   const pasos: { icono: IconName; titulo: string; texto: string }[] = [
-    { icono: 'check', titulo: 'Te aprobamos', texto: 'Revisamos tus fotos y tu placa, y te avisamos.' },
+    { icono: 'check', titulo: 'Te aprobamos', texto: 'Revisamos tus fotos, tu placa y tus documentos, y te avisamos.' },
     { icono: 'efectivo', titulo: 'Tú pones el precio', texto: 'Aceptas lo que ofrece el pasajero o le propones otro.' },
     { icono: 'carro', titulo: 'Lo llevas y cobras', texto: 'Te paga a ti, completo. Vitrina no cobra comisión.' },
   ];
@@ -655,11 +772,42 @@ function Registro({
         maxLength={6}
       />
 
+      <Text style={styles.seccion}>Tus documentos</Text>
+      <Text style={styles.registroTexto}>Solo los ve el equipo de Vitrina, nunca el pasajero. Te avisamos antes de que venzan.</Text>
+      {(['licencia', 'soat', 'tecnomecanica'] as ClaveDocumento[]).map(k =>
+        k === 'tecnomecanica' && tecnoNueva ? null : (
+          <CampoDocumento
+            key={k}
+            clave={k}
+            actual={docInicial(k)}
+            uri={fotosDoc[k]}
+            fecha={fechas[k]}
+            onFoto={uri => setFotosDoc(f => ({ ...f, [k]: uri }))}
+            onFecha={t => setFechas(f => ({ ...f, [k]: t }))}
+          />
+        ),
+      )}
+      <View style={styles.nuevo}>
+        <View style={styles.lleno}>
+          <Text style={styles.fotoTitulo}>Mi vehículo es nuevo</Text>
+          <Text style={styles.fotoAyuda}>Todavía no le toca la técnico-mecánica (los nuevos la hacen a los pocos años de la matrícula).</Text>
+        </View>
+        <Switch
+          value={tecnoNueva}
+          onValueChange={setTecnoNueva}
+          trackColor={{ false: c.switchOff, true: c.success }}
+          thumbColor={c.switchThumb}
+          accessibilityLabel="Mi vehículo es nuevo: no le toca la técnico-mecánica"
+        />
+      </View>
+
       <View style={styles.aviso}>
         <Icon name="escudo" size={18} color={c.info} />
         <Text style={styles.avisoTxt}>
-          Al registrarte confirmas que tienes licencia de conducción y los papeles del vehículo al día (SOAT y técnico-mecánica), y autorizas que el pasajero vea tu nombre, tu foto, tu vehículo y tu placa.
-          {inicial?.revision === 'aprobado' ? ' Si cambias algo, lo revisamos otra vez antes de que puedas trabajar.' : ''}
+          Al enviar confirmas que tus documentos son reales y están al día, y autorizas que el pasajero vea tu nombre, tu foto, tu vehículo y tu placa.
+          {inicial?.revision === 'aprobado'
+            ? ' Si cambias tu foto, el vehículo o la placa, lo revisamos otra vez antes de que puedas trabajar. Si solo renuevas un documento, sigues trabajando.'
+            : ''}
         </Text>
       </View>
 
@@ -779,6 +927,16 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.surface,
   },
   campoPlaca: { fontFamily: font.extra, letterSpacing: 2, fontSize: 18 },
+  vence: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, paddingHorizontal: 4 },
+  venceEtiqueta: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  venceCampo: { flex: 1, letterSpacing: 1, fontSize: 16 },
+  venceError: { color: c.danger, fontFamily: font.medium, fontSize: 13, marginTop: 6, paddingHorizontal: 4 },
+  nuevo: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
+  avisoDocs: { flexDirection: 'row', gap: 12, marginTop: 14, padding: 14, borderRadius: radius.md },
+  avisoDocsTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
+  avisoDocsTexto: { color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 19, marginTop: 2 },
+  avisoDocsBoton: { marginTop: 8, alignSelf: 'flex-start' },
+  docsRevision: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 10, textAlign: 'center' },
   aviso: { flexDirection: 'row', gap: 10, marginTop: 18, padding: 12, borderRadius: radius.md, backgroundColor: c.infoSoft },
   avisoTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
 }));

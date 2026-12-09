@@ -13,6 +13,7 @@ import {
   aceptarOfertaViaje,
   aprobarConductor,
   avanzarViaje,
+  documentosConductorRevisados,
   avisarEmergenciaViaje,
   buscarDestinosViaje,
   cotizarViaje,
@@ -30,6 +31,7 @@ import {
   subirPrecioViaje,
   Viaje,
 } from '../src/api';
+import { avisoDocumentos, isoDesdeTexto, mascaraFecha } from '../src/documentos';
 import AdminConductoresScreen from '../src/screens/AdminConductoresScreen';
 import ConductorScreen from '../src/screens/ConductorScreen';
 import ExplorarScreen from '../src/screens/ExplorarScreen';
@@ -91,6 +93,7 @@ jest.mock('../src/api', () => ({
   guardarConductor: jest.fn(),
   getAdminConductores: jest.fn(),
   aprobarConductor: jest.fn(),
+  documentosConductorRevisados: jest.fn(),
   avisarEmergenciaViaje: jest.fn(),
 }));
 jest.mock('../src/usePolling', () => ({
@@ -448,11 +451,16 @@ const abrirConductor = async () => {
   return raiz;
 };
 
-test('registrarse como conductor exige las dos fotos y queda en revisión', async () => {
+const ponerFoto = async (raiz: ReactTestRenderer.ReactTestRenderer, campo: string, uri: string) => {
+  (pick as jest.Mock).mockResolvedValueOnce([{ uri }]);
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === campo && n.props.onPress)[0].props.onPress());
+};
+
+test('registrarse como conductor exige las fotos y los documentos con su fecha, y queda en revisión', async () => {
   (getSolicitudesViaje as jest.Mock).mockRejectedValue({ status: 403 });
   (getConductor as jest.Mock).mockResolvedValue({ conductor: null, viaje_actual: null, compartir_ubicacion: false });
   const raiz = await abrirConductor();
-  const [marca, color, placa] = raiz.root.findAllByType(TextInput);
+  const [marca, color, placa, licencia, soat] = raiz.root.findAllByType(TextInput);
   await act(async () => {
     marca.props.onChangeText('AKT 125');
     color.props.onChangeText('Negra');
@@ -463,18 +471,33 @@ test('registrarse como conductor exige las dos fotos y queda en revisión', asyn
   expect(mockToast.error).toHaveBeenLastCalledWith('Faltan las fotos', expect.any(String));
   expect(guardarConductor).not.toHaveBeenCalled();
 
-  for (const [campo, uri] of [['Tu foto: poner foto', 'file://cara.jpg'], ['Foto del vehículo: poner foto', 'file://moto.jpg']]) {
-    (pick as jest.Mock).mockResolvedValueOnce([{ uri }]);
-    await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === campo && n.props.onPress)[0].props.onPress());
-  }
+  await ponerFoto(raiz, 'Tu foto: poner foto', 'file://cara.jpg');
+  await ponerFoto(raiz, 'Foto del vehículo: poner foto', 'file://moto.jpg');
+  await act(async () => boton(raiz, 'Enviar mis datos').props.onPress());
+  expect(mockToast.error).toHaveBeenLastCalledWith('Faltan documentos', 'Pon la foto de tu licencia.');
+
+  await ponerFoto(raiz, 'Licencia de conducción: poner foto', 'file://licencia.jpg');
+  await ponerFoto(raiz, 'SOAT: poner foto', 'file://soat.jpg');
+  await act(async () => {
+    licencia.props.onChangeText('31022030'); // no existe
+    soat.props.onChangeText('15082027');
+  });
+  await act(async () => boton(raiz, 'Enviar mis datos').props.onPress());
+  expect(mockToast.error).toHaveBeenLastCalledWith('Revisa la fecha', expect.stringContaining('licencia'));
+  await act(async () => licencia.props.onChangeText('30/03/2030'));
+  // El vehículo es nuevo: no pide la técnico-mecánica.
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Mi vehículo es nuevo: no le toca la técnico-mecánica')[0].props.onValueChange(true));
   const listo = { conductor: miConductor, viaje_actual: null, compartir_ubicacion: false };
   (guardarConductor as jest.Mock).mockResolvedValueOnce(listo);
   (getSolicitudesViaje as jest.Mock).mockResolvedValue({ ...listo, solicitudes: [] });
   await act(async () => boton(raiz, 'Enviar mis datos').props.onPress());
   expect(guardarConductor).toHaveBeenCalledWith(
     't',
-    { vehiculo: 'moto', marca: 'AKT 125', color: 'Negra', placa: 'ABC12D' },
-    { foto_persona: 'file://cara.jpg', foto_vehiculo: 'file://moto.jpg' },
+    {
+      vehiculo: 'moto', marca: 'AKT 125', color: 'Negra', placa: 'ABC12D',
+      licencia_vence: '2030-03-30', soat_vence: '2027-08-15', tecnomecanica_vence: null, tecnomecanica_nueva: true,
+    },
+    { foto_persona: 'file://cara.jpg', foto_vehiculo: 'file://moto.jpg', foto_licencia: 'file://licencia.jpg', foto_soat: 'file://soat.jpg' },
   );
   expect(textos(raiz)).toContain('Estamos revisando tus datos');
   expect(textos(raiz)).not.toContain('Estás fuera de línea');
@@ -526,5 +549,63 @@ test('el administrador revisa y aprueba a un conductor', async () => {
   await act(async () => boton(raiz, 'Aprobar').props.onPress());
   await act(async () => mockConfirmar.mock.calls[0][0].accion());
   expect(aprobarConductor).toHaveBeenCalledWith('t', 4);
+  act(() => raiz.unmount());
+});
+
+const docs = (soat: Partial<{ vence: string; dias: number; estado: string }> = {}) => [
+  { clave: 'licencia', nombre: 'Licencia de conducción', vence: '2031-01-01', dias: 1500, estado: 'vigente', foto: '/l' },
+  { clave: 'soat', nombre: 'SOAT', vence: '2026-12-16', dias: 7, estado: 'por_vencer', foto: '/s', ...soat },
+  { clave: 'tecnomecanica', nombre: 'Revisión técnico-mecánica', vence: '2027-06-01', dias: 170, estado: 'vigente', foto: '/t' },
+] as any;
+
+test('las fechas de los documentos se escriben DD/MM/AAAA y se avisa lo más urgente', () => {
+  expect(mascaraFecha('2401a2027')).toBe('24/01/2027');
+  expect(isoDesdeTexto('24/01/2027')).toBe('2027-01-24');
+  expect(isoDesdeTexto('29/02/2027')).toBeNull();
+  expect(avisoDocumentos(docs())).toEqual({ urgente: false, titulo: 'Tu SOAT vence en 7 días', texto: expect.stringContaining('16/12/2026') });
+  expect(avisoDocumentos(docs({ dias: -1, estado: 'vencido' }))?.titulo).toBe('Tu SOAT venció');
+  expect(avisoDocumentos(docs({ dias: 200, estado: 'vigente' }))).toBeNull();
+});
+
+test('al conductor con el SOAT por vencer se le avisa, y renovarlo pide la foto nueva', async () => {
+  const yo = { ...miConductor, revision: 'aprobado', en_linea: true, documentos: docs(), puede_trabajar: true };
+  (getSolicitudesViaje as jest.Mock).mockResolvedValue({ conductor: yo, viaje_actual: null, compartir_ubicacion: false, solicitudes: [] });
+  const raiz = await abrirConductor();
+  expect(textos(raiz)).toContain('Tu SOAT vence en 7 días');
+  await act(async () => boton(raiz, 'Subir el documento nuevo').props.onPress());
+  const soat = raiz.root.findAll(n => n.props.accessibilityLabel === 'SOAT: vale hasta (día, mes y año)' && n.props.onChangeText)[0];
+  expect(soat.props.value).toBe('16/12/2026');
+  await act(async () => soat.props.onChangeText('16122027'));
+  await act(async () => boton(raiz, 'Guardar y enviar').props.onPress());
+  expect(mockToast.error).toHaveBeenLastCalledWith('Falta la foto nueva', expect.stringContaining('SOAT'));
+  expect(guardarConductor).not.toHaveBeenCalled();
+
+  await ponerFoto(raiz, 'SOAT: cambiar foto', 'file://soat2.jpg');
+  (guardarConductor as jest.Mock).mockResolvedValueOnce({ conductor: yo, viaje_actual: null, compartir_ubicacion: false });
+  await act(async () => boton(raiz, 'Guardar y enviar').props.onPress());
+  expect(guardarConductor).toHaveBeenCalledWith(
+    't',
+    expect.objectContaining({ soat_vence: '2027-12-16', licencia_vence: '2031-01-01', tecnomecanica_vence: '2027-06-01' }),
+    { foto_soat: 'file://soat2.jpg' },
+  );
+  act(() => raiz.unmount());
+});
+
+test('el administrador ve los documentos y da por revisados los renovados', async () => {
+  (getAdminConductores as jest.Mock).mockResolvedValue({
+    items: [{ ...miConductor, id: 4, nombre: 'Carlos Pérez', telefono: '3004445566', revision: 'aprobado', documentos: docs(), documentos_por_revisar: true }],
+    pagina: 1, ultima_pagina: 1, por_aprobar: 0, documentos_por_revisar: 1,
+  });
+  (documentosConductorRevisados as jest.Mock).mockResolvedValue('ok');
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<AdminConductoresScreen navigation={{} as any} route={{ key: 'a', name: 'AdminConductores' } as any} />);
+  });
+  await espera();
+  expect(textos(raiz)).toContain('Vence 16/12/2026');
+  expect(textos(raiz)).toContain('Documentos nuevos|| (1)');
+  await act(async () => boton(raiz, 'Documentos bien').props.onPress());
+  await act(async () => mockConfirmar.mock.calls[0][0].accion());
+  expect(documentosConductorRevisados).toHaveBeenCalledWith('t', 4);
   act(() => raiz.unmount());
 });

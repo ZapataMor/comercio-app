@@ -3,7 +3,7 @@
 @section('titulo', 'Política de privacidad')
 @section('descripcion', 'Cómo Vitrina recoge, usa y protege tus datos personales, según la Ley 1581 de 2012.')
 @section('encabezado', 'Política de tratamiento de datos personales')
-@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 8 de diciembre de 2026.')
+@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 9 de diciembre de 2026.')
 
 @php
     $responsable = config('vitrina.responsable');
@@ -61,7 +61,7 @@
     <li><strong>De las devoluciones:</strong> la cuenta (Nequi, Daviplata, banco o llave) que escribes para que el negocio te devuelva una transferencia, y el comprobante que adjunte el negocio.</li>
     <li><strong>Si tienes un negocio:</strong> los datos del negocio y de su catálogo, sus cuentas para recibir transferencias, su ubicación en el mapa y quiénes forman su equipo. Si pagas una membresía, los datos del plan y de cada pago (no los de tu tarjeta).</li>
     <li><strong>Si eres domiciliario:</strong> las entregas que tomas y sus tiempos, el dinero que cobras por cuenta de cada negocio, y tu ubicación GPS mientras estás en turno, llevas una entrega o le debes dinero a un negocio, incluso con la pantalla apagada (la app muestra una notificación fija mientras la comparte).</li>
-    <li><strong>Si eres conductor de Transporte:</strong> tu foto, la foto de tu vehículo, la marca, el color y la placa, los viajes que haces y sus calificaciones, y tu ubicación GPS mientras estás en línea o llevas a un pasajero, incluso con la pantalla apagada.</li>
+    <li><strong>Si eres conductor de Transporte:</strong> tu foto, la foto de tu vehículo, la marca, el color y la placa, las fotos de tu licencia de conducción, del SOAT y de la revisión técnico-mecánica con sus fechas de vencimiento (solo las ve el equipo de Vitrina, nunca el pasajero), los viajes que haces y sus calificaciones, y tu ubicación GPS mientras estás en línea o llevas a un pasajero, incluso con la pantalla apagada.</li>
     <li><strong>Si pides un viaje:</strong> de dónde sales, a dónde vas, el precio acordado, lo que escribas para el conductor y las calificaciones. Si lo pides para otra persona, también su nombre y su celular: pídele permiso antes de dárnoslos. Si tocas «Emergencia», guardamos quién la tocó, el conductor y dónde iba el viaje.</li>
     <li><strong>De tu teléfono:</strong> un identificador para enviarte notificaciones (Firebase Cloud Messaging).</li>
     <li><strong>Si la app falla:</strong> un informe técnico del error, con el modelo del teléfono, la versión de Android y de la app, y lo que la app estaba haciendo. No incluye tu nombre, tu correo ni tu teléfono.</li>

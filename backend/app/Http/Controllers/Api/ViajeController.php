@@ -226,7 +226,7 @@ class ViajeController extends Controller
 
             // El conductor no puede quedar con dos pasajeros.
             $conductor = User::whereKey($o->conductor_id)->lockForUpdate()->first();
-            if (! $conductor || $conductor->suspendido_at || ! $conductor->conductor?->aprobado() || Viajes::conduciendo($conductor)) {
+            if (! $conductor || $conductor->suspendido_at || ! $conductor->conductor?->puedeTrabajar() || Viajes::conduciendo($conductor)) {
                 $o->update(['estado' => 'retirada']);
                 abort(409, 'Ese conductor ya no está disponible. Elige otra oferta.');
             }

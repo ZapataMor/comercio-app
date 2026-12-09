@@ -128,7 +128,8 @@
 <h3>Si eres conductor</h3>
 <ul>
     <li>Eres independiente: decides cuándo te pones en línea, qué viajes aceptas y a qué precio. Usar Vitrina no crea una relación laboral ni de vinculación con Vitrina.</li>
-    <li>Antes de llevar pasajeros revisamos tu foto, la de tu vehículo y la placa. Esa revisión no es una habilitación ni un permiso de transporte.</li>
+    <li>Antes de llevar pasajeros revisamos tu foto, la de tu vehículo, la placa y las fotos de tu licencia, el SOAT y la revisión técnico-mecánica. Esa revisión no es una habilitación ni un permiso de transporte, y no confirma que los documentos sean auténticos.</li>
+    <li>Cuando un documento se vence no puedes ponerte en línea hasta que subas el nuevo. Te avisamos antes de que venza. Subir un documento falso o con una fecha que no es la suya lleva a cerrar tu cuenta de conductor.</li>
     <li>Eres el único responsable de cumplir las normas para llevar pasajeros en tu vehículo: tener al día tu licencia de conducción, el SOAT, la revisión técnico-mecánica y los seguros, y contar con las habilitaciones y permisos que exija la autoridad de tránsito y transporte, incluidos los de salir del municipio. Si tu vehículo no los tiene, no aceptes viajes.</li>
     <li>Respondes por las multas, inmovilizaciones y sanciones que te impongan, y por tu seguridad social como independiente.</li>
     <li>Respeta las normas de tránsito, el precio acordado y la ruta, y usa los datos del pasajero solo para ese viaje.</li>

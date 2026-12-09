@@ -41,8 +41,10 @@ class ConductorController extends Controller
     }
 
     /**
-     * Registrarme como conductor o cambiar mis datos, con mi foto y la del
-     * vehículo. El administrador los revisa antes de que pueda trabajar.
+     * Registrarme como conductor o cambiar mis datos: mi foto, la del vehículo
+     * y mis documentos (licencia, SOAT y técnico-mecánica, con su fecha). El
+     * administrador los revisa antes de que pueda trabajar. Si ya estoy
+     * aprobado y solo renuevo un documento, sigo trabajando mientras lo mira.
      */
     public function guardar(Request $request): JsonResponse
     {
@@ -56,6 +58,10 @@ class ConductorController extends Controller
             $request->merge(['placa' => strtoupper(str_replace([' ', '-'], '', $request->input('placa')))]);
         }
         $conductor = $yo->conductor()->first();
+        $tiene = fn (string $foto) => (bool) $conductor?->{'foto_'.$foto};
+        $nueva = $request->boolean('tecnomecanica_nueva');
+        $fecha = fn (string $hasta) => ['date_format:Y-m-d', 'after_or_equal:today', 'before:'.$hasta];
+        $foto = fn (string $doc, bool $obligatoria = true) => [$obligatoria && ! $tiene($doc) ? 'required' : 'sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'];
         $datos = $request->validate([
             'vehiculo' => ['required', Rule::in(Conductor::VEHICULOS)],
             'marca' => ['required', 'string', 'min:2', 'max:60'],
@@ -66,7 +72,29 @@ class ConductorController extends Controller
                 : 'regex:/\A[A-Z]{3}[0-9]{2}[0-9A-Z]\z/'],
             'foto_persona' => [$conductor?->foto_persona ? 'sometimes' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
             'foto_vehiculo' => [$conductor?->foto_vehiculo ? 'sometimes' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            // La licencia dura hasta 10 años; el SOAT y la técnico-mecánica, uno.
+            'foto_licencia' => $foto('licencia'),
+            'licencia_vence' => ['required', ...$fecha(today()->addYears(11)->toDateString())],
+            'foto_soat' => $foto('soat'),
+            'soat_vence' => ['required', ...$fecha(today()->addMonths(13)->toDateString())],
+            'tecnomecanica_nueva' => ['sometimes', 'boolean'],
+            'foto_tecnomecanica' => $foto('tecnomecanica', ! $nueva),
+            'tecnomecanica_vence' => [$nueva ? 'nullable' : 'required', ...$fecha(today()->addMonths(13)->toDateString())],
         ], [
+            'foto_licencia.required' => 'Falta la foto de tu licencia de conducción.',
+            'foto_soat.required' => 'Falta la foto del SOAT del vehículo.',
+            'foto_tecnomecanica.required' => 'Falta la foto de la revisión técnico-mecánica (o marca que el vehículo es nuevo).',
+            'licencia_vence.required' => 'Escribe hasta cuándo vale tu licencia.',
+            'soat_vence.required' => 'Escribe hasta cuándo vale el SOAT.',
+            'tecnomecanica_vence.required' => 'Escribe hasta cuándo vale la técnico-mecánica.',
+            '*_vence.date_format' => 'Revisa la fecha: día, mes y año.',
+            'licencia_vence.after_or_equal' => 'Tu licencia ya venció: renuévala para poder llevar pasajeros.',
+            'soat_vence.after_or_equal' => 'El SOAT ya venció: renuévalo para poder llevar pasajeros.',
+            'tecnomecanica_vence.after_or_equal' => 'La técnico-mecánica ya venció: renuévala para poder llevar pasajeros.',
+            '*_vence.before' => 'Revisa el año de la fecha: parece mal escrito.',
+            'foto_licencia.max' => 'La foto de la licencia puede pesar hasta 10 MB.',
+            'foto_soat.max' => 'La foto del SOAT puede pesar hasta 10 MB.',
+            'foto_tecnomecanica.max' => 'La foto de la técnico-mecánica puede pesar hasta 10 MB.',
             'marca.required' => 'Escribe la marca y la referencia (ej.: AKT 125, Chevrolet Spark).',
             'color.required' => 'Escribe el color del vehículo.',
             'color.regex' => 'El color solo lleva letras (ej.: rojo, gris plata).',
@@ -79,34 +107,69 @@ class ConductorController extends Controller
         ]);
         abort_if(blank($yo->telefono), 422, 'Agrega tu celular en Mi información: el pasajero lo usa para llamarte.');
         abort_if(blank($yo->name) || blank($yo->apellidos), 422, 'Completa tu nombre y tus apellidos en Mi información: el pasajero los ve.');
-        unset($datos['foto_persona'], $datos['foto_vehiculo']);
+        $vehiculo = collect($datos)->only(['vehiculo', 'marca', 'color', 'placa'])->all();
 
         $nuevo = ! $conductor;
         $conductor ??= $yo->conductor()->make();
-        $conductor->fill($datos);
-        $subidas = array_filter(Conductor::FOTOS, fn (string $tipo) => $request->hasFile('foto_'.$tipo));
-        // Cambió algo que el administrador revisa (o corrige lo que le pidieron): se revisa otra vez.
-        $revisar = $nuevo || $conductor->isDirty() || $subidas !== [] || $conductor->rechazado_at !== null;
-        abort_if(! $nuevo && $revisar && Viajes::conduciendo($yo) !== null, 409, 'Termina el viaje que llevas antes de cambiar tus datos.');
+        $conductor->fill($vehiculo);
+        $subidas = array_values(array_filter(Conductor::FOTOS, fn (string $tipo) => $request->hasFile('foto_'.$tipo)));
+        // La cara, el vehículo o la placa (o corrige lo que le pidieron): se revisa todo otra vez.
+        $cambioVehiculo = $conductor->isDirty() || array_intersect($subidas, ['persona', 'vehiculo']) !== [];
+        $conductor->forceFill([
+            'licencia_vence' => $datos['licencia_vence'],
+            'soat_vence' => $datos['soat_vence'],
+            'tecnomecanica_vence' => $nueva ? null : $datos['tecnomecanica_vence'],
+            'tecnomecanica_nueva' => $nueva,
+        ]);
+        $cambioDocumentos = $conductor->isDirty(['licencia_vence', 'soat_vence', 'tecnomecanica_vence', 'tecnomecanica_nueva'])
+            || array_intersect($subidas, array_keys(Conductor::DOCUMENTOS)) !== [];
+        // Ya aprobado y solo renueva documentos: sigue trabajando y el administrador los mira.
+        $renueva = ! $nuevo && $conductor->aprobado() && ! $cambioVehiculo && $cambioDocumentos;
+        $revisar = ! $renueva && ($nuevo || $cambioVehiculo || $cambioDocumentos || $conductor->rechazado_at !== null);
+        abort_if($revisar && ! $nuevo && Viajes::conduciendo($yo) !== null, 409, 'Termina el viaje que llevas antes de cambiar tus datos.');
+        if ($renueva) {
+            // Una fecha nueva con la foto vieja no se puede revisar.
+            foreach (Conductor::DOCUMENTOS as $doc => $nombre) {
+                abort_if($conductor->isDirty($doc.'_vence') && $conductor->{$doc.'_vence'} !== null && ! in_array($doc, $subidas, true), 422,
+                    "Sube también la foto de tu {$nombre} nuevo: con ella revisamos la fecha.");
+            }
+        }
 
-        if ($revisar) {
+        if ($revisar || $renueva) {
             $viejas = [];
             foreach ($subidas as $tipo) {
+                if ($tipo === 'tecnomecanica' && $nueva) {
+                    continue;
+                }
                 $ruta = FotoOptimizada::guardarEn($request->file('foto_'.$tipo), 'conductores', 'local');
                 abort_if($ruta === '', 500, 'No se pudo guardar la foto. Intenta de nuevo.');
                 $viejas[] = $conductor->{'foto_'.$tipo};
                 $conductor->{'foto_'.$tipo} = $ruta;
             }
-            DB::transaction(function () use ($conductor) {
-                $conductor->forceFill(['aprobado_at' => null, 'aprobado_por' => null, 'rechazado_at' => null, 'rechazo_motivo' => null])->save();
-                AprobacionConductores::sacarDeLinea($conductor);
+            if ($nueva && $conductor->foto_tecnomecanica) {
+                $viejas[] = $conductor->foto_tecnomecanica;
+                $conductor->foto_tecnomecanica = null;
+            }
+            DB::transaction(function () use ($conductor, $revisar) {
+                if ($revisar) {
+                    $conductor->forceFill(['aprobado_at' => null, 'aprobado_por' => null, 'rechazado_at' => null, 'rechazo_motivo' => null, 'documentos_revisar_at' => null])->save();
+                    AprobacionConductores::sacarDeLinea($conductor);
+                } else {
+                    $conductor->forceFill(['documentos_revisar_at' => now()])->save();
+                }
             });
             Storage::disk('local')->delete(array_values(array_filter($viejas)));
-            AprobacionConductores::avisarAdministradores($conductor);
+            $revisar
+                ? AprobacionConductores::avisarAdministradores($conductor)
+                : AprobacionConductores::avisarDocumentosRenovados($conductor, array_values(array_intersect_key(Conductor::DOCUMENTOS, array_flip($subidas))));
         }
 
         return response()->json($this->estado($yo->fresh()) + [
-            'message' => $revisar ? 'Recibimos tus datos. Te avisamos cuando puedas empezar.' : 'No cambiaste nada: todo sigue igual.',
+            'message' => match (true) {
+                $renueva => 'Recibimos tus documentos. Puedes seguir trabajando mientras los revisamos.',
+                $revisar => 'Recibimos tus datos. Te avisamos cuando puedas empezar.',
+                default => 'No cambiaste nada: todo sigue igual.',
+            },
         ], $nuevo ? 201 : 200);
     }
 
@@ -127,7 +190,7 @@ class ConductorController extends Controller
     {
         $yo = $request->user();
         abort_if(Viajes::conduciendo($yo) !== null, 409, 'Tienes un viaje en curso. Termínalo antes de dejar de ser conductor.');
-        $fotos = array_filter($yo->conductor()->first()?->only(['foto_persona', 'foto_vehiculo']) ?? []);
+        $fotos = array_filter($yo->conductor()->first()?->only(array_map(fn ($f) => 'foto_'.$f, Conductor::FOTOS)) ?? []);
         DB::transaction(function () use ($yo) {
             ViajeOferta::where('conductor_id', $yo->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);
             $yo->conductor()->delete();
@@ -153,6 +216,12 @@ class ConductorController extends Controller
             'rechazado' => 'Corrige lo que te pedimos para poder trabajar.',
             default => 'Estamos revisando tus datos. Te avisamos cuando puedas empezar.',
         });
+        $pendiente = $conductor->documentoPendiente();
+        if ($datos['en_linea'] && $pendiente) {
+            abort(409, $pendiente['estado'] === 'vencido'
+                ? "Tu {$pendiente['nombre']} venció. Sube el nuevo en «Editar» para seguir trabajando."
+                : "Sube la foto de tu {$pendiente['nombre']} en «Editar» para poder trabajar.");
+        }
         $conductor->update(['en_linea' => $datos['en_linea']]);
         if (! $datos['en_linea']) {
             // Fuera de línea, mis ofertas sin responder ya no valen.
@@ -177,7 +246,7 @@ class ConductorController extends Controller
         $conductor = $this->perfil($yo);
         $posicion = Viajes::posicion($yo);
         // Sin saber dónde está no se le puede decir qué le queda cerca.
-        if (! $posicion || ! $conductor->en_linea || ! $conductor->aprobado() || $yo->suspendido_at || Viajes::conduciendo($yo)) {
+        if (! $posicion || ! $conductor->en_linea || ! $conductor->puedeTrabajar() || $yo->suspendido_at || Viajes::conduciendo($yo)) {
             return response()->json(['solicitudes' => [], 'sin_ubicacion' => ! $posicion] + $this->estado($yo));
         }
 
@@ -216,7 +285,7 @@ class ConductorController extends Controller
         ], ['minutos.required' => 'Elige en cuántos minutos llegas.']);
 
         [$viaje, $nueva] = DB::transaction(function () use ($yo, $conductor, $id, $datos) {
-            abort_unless($conductor->en_linea && $conductor->aprobado(), 409, 'Ponte en línea para responder solicitudes.');
+            abort_unless($conductor->en_linea && $conductor->puedeTrabajar(), 409, 'Ponte en línea para responder solicitudes.');
             abort_if($yo->suspendido_at, 403, 'Tu cuenta está suspendida.');
             // Primero los bloqueos (en el mismo orden que al elegir una oferta):
             // aceptar dos viajes a la vez no le deja los dos.
@@ -348,6 +417,24 @@ class ConductorController extends Controller
         return $conductor;
     }
 
+    /**
+     * Sus documentos para él o el administrador (nunca para el pasajero): la
+     * foto, hasta cuándo vale y cómo está.
+     *
+     * @return list<array{clave: string, nombre: string, vence: ?string, dias: ?int, estado: string, foto: ?string}>
+     */
+    public static function documentos(Conductor $c): array
+    {
+        return collect($c->documentos())->map(fn (array $d, string $clave) => [
+            'clave' => $clave,
+            'nombre' => $d['nombre'],
+            'vence' => $d['vence']?->toDateString(),
+            'dias' => $d['dias'],
+            'estado' => $d['estado'],
+            'foto' => $c->urlFoto($clave),
+        ])->values()->all();
+    }
+
     /** Lo que la pantalla del conductor necesita saber siempre. */
     private function estado(User $yo): array
     {
@@ -369,6 +456,10 @@ class ConductorController extends Controller
                 'foto_vehiculo' => $c->urlFoto('vehiculo'),
                 'revision' => $c->estadoRevision(),
                 'motivo' => $c->rechazo_motivo,
+                'documentos' => self::documentos($c),
+                'tecnomecanica_nueva' => $c->tecnomecanica_nueva,
+                'documentos_por_revisar' => $c->documentos_revisar_at !== null,
+                'puede_trabajar' => $c->puedeTrabajar(),
                 'en_linea' => $c->en_linea,
                 'estrellas' => $stats['estrellas'] ?? null,
                 'viajes' => $stats['viajes'] ?? 0,

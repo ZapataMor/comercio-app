@@ -106,6 +106,12 @@ Artisan::command('conductores:desconectar-olvidados', function () {
 })->purpose('Saca de línea a los conductores que llevan rato sin enviar su ubicación');
 Schedule::command('conductores:desconectar-olvidados')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('conductores:revisar-documentos', function () {
+    $r = AprobacionConductores::revisarDocumentos();
+    $this->info("Avisos de documentos: {$r['avisos']}. Sacados de línea por documentos vencidos: {$r['fuera']}.");
+})->purpose('Avisa a los conductores antes de que se venzan sus documentos y saca de línea a quien tenga uno vencido');
+Schedule::command('conductores:revisar-documentos')->dailyAt('07:00')->withoutOverlapping();
+
 Artisan::command('busqueda:reindexar', function () {
     $this->info('Filas reindexadas para la búsqueda: '.\App\Support\Busqueda::reindexar());
 })->purpose('Recalcula el texto normalizado de la búsqueda tolerante a errores');

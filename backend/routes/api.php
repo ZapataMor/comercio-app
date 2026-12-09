@@ -85,7 +85,7 @@ Route::get('/barrios/centro', [BarrioController::class, 'centro'])->middleware('
 // Fotos de los conductores de Transporte: enlace firmado que vence (ver
 // Conductor::urlFoto). Va sin token para que sirva en la app y en el panel web.
 Route::get('/conductores/{conductor}/foto/{tipo}', [ConductorController::class, 'foto'])
-    ->whereNumber('conductor')->whereIn('tipo', ['persona', 'vehiculo'])
+    ->whereNumber('conductor')->whereIn('tipo', \App\Models\Conductor::FOTOS)
     ->middleware(['signed:relative', 'throttle:catalogo'])->name('conductores.foto');
 
 // Hoja de vida de quien se postuló a una vacante: enlace firmado que vence (ver
@@ -416,6 +416,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         Route::get('/conductores', [AdminConductorController::class, 'index']);
         Route::put('/conductores/{id}/aprobar', [AdminConductorController::class, 'aprobar'])->whereNumber('id');
         Route::put('/conductores/{id}/rechazar', [AdminConductorController::class, 'rechazar'])->whereNumber('id');
+        Route::put('/conductores/{id}/documentos-revisados', [AdminConductorController::class, 'documentosRevisados'])->whereNumber('id');
         // Pedidos en curso y cierre manual de los que se atascan.
         Route::get('/pedidos', [AdminPedidoController::class, 'index']);
         Route::get('/reportes', [PedidoReporteController::class, 'index']);

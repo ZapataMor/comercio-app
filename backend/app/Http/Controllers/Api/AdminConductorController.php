@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 /** El administrador revisa a los conductores de Transporte (app y panel web). */
 class AdminConductorController extends Controller
 {
-    public const ESTADOS = ['pendientes', 'aprobados', 'rechazados', 'incompletos'];
+    public const ESTADOS = ['pendientes', 'documentos', 'aprobados', 'rechazados', 'incompletos'];
 
     /** `?estado=` (por defecto, los que esperan revisión: el más antiguo primero). */
     public function index(Request $request): JsonResponse
@@ -34,10 +34,14 @@ class AdminConductorController extends Controller
                 'en_linea' => $c->en_linea,
                 'revision' => $c->estadoRevision(),
                 'motivo' => $c->rechazo_motivo,
+                'documentos' => ConductorController::documentos($c),
+                'tecnomecanica_nueva' => $c->tecnomecanica_nueva,
+                'documentos_por_revisar' => $c->documentos_revisar_at !== null,
             ])->values(),
             'pagina' => $pagina->currentPage(),
             'ultima_pagina' => $pagina->lastPage(),
             'por_aprobar' => Conductor::porRevisar()->count(),
+            'documentos_por_revisar' => Conductor::documentosPorRevisar()->count(),
         ]);
     }
 
@@ -47,10 +51,11 @@ class AdminConductorController extends Controller
 
         return Conductor::with('user')->whereHas('user', fn ($q) => $q->whereNull('eliminado_at'))
             ->when($estado === 'pendientes', fn ($q) => $q->porRevisar())
+            ->when($estado === 'documentos', fn ($q) => $q->documentosPorRevisar())
             ->when($estado === 'aprobados', fn ($q) => $q->whereNotNull('aprobado_at'))
             ->when($estado === 'rechazados', fn ($q) => $q->whereNull('aprobado_at')->whereNotNull('rechazado_at'))
             ->when($estado === 'incompletos', fn ($q) => $q->whereNull('aprobado_at')->whereNull('rechazado_at')
-                ->where(fn ($f) => $f->whereNull('foto_persona')->orWhereNull('foto_vehiculo')))
+                ->whereNot(fn ($f) => $f->completos()))
             ->oldest('updated_at')->orderBy('id')->paginate(20)->withQueryString();
     }
 
@@ -59,6 +64,15 @@ class AdminConductorController extends Controller
         $conductor = AprobacionConductores::aprobar(Conductor::findOrFail($id), $request->user());
 
         return response()->json(['message' => "{$conductor->user->nombre_completo} ya puede llevar pasajeros. Le avisamos."]);
+    }
+
+    /** Los documentos que renovó un conductor aprobado están bien. */
+    public function documentosRevisados(int $id): JsonResponse
+    {
+        $conductor = Conductor::findOrFail($id);
+        AprobacionConductores::documentosRevisados($conductor);
+
+        return response()->json(['message' => "Listo: los documentos de {$conductor->user->nombre_completo} quedaron revisados."]);
     }
 
     /** Pedir que corrija, o quitarle el permiso a uno ya aprobado. */

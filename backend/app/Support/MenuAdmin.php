@@ -96,7 +96,7 @@ class MenuAdmin
         return once(fn () => [
             'pre_registros' => PreRegistro::count(),
             'negocios' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
-            'conductores' => Conductor::porRevisar()->count(),
+            'conductores' => Conductor::porRevisar()->count() + Conductor::documentosPorRevisar()->count(),
             'emergencias' => ViajeEmergencia::sinAtender()->count(),
             'reportes' => PedidoReporte::whereNull('resuelto_at')->count(),
             'resenas' => Resena::reportadas()->count(),

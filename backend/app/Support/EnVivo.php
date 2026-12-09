@@ -724,7 +724,7 @@ class EnVivo
                         break;
                     case 'aprobar-negocio': case 'rechazar-negocio': self::datosNegocio($id);
                         break;
-                    case 'aprobar-conductor': case 'rechazar-conductor': self::perfil(Conductor::whereKey($id)->value('user_id'));
+                    case 'aprobar-conductor': case 'rechazar-conductor': case 'documentos-conductor': self::perfil(Conductor::whereKey($id)->value('user_id'));
                         break;
                     case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
                         break;
@@ -770,6 +770,7 @@ class EnVivo
             // Revisión de conductores de Transporte: él y los administradores.
             Api\AdminConductorController::class.'@aprobar' => ['despues' => fn (Request $r) => self::perfil(Conductor::whereKey($id($r))->value('user_id'))],
             Api\AdminConductorController::class.'@rechazar' => ['despues' => fn (Request $r) => self::perfil(Conductor::whereKey($id($r))->value('user_id'))],
+            Api\AdminConductorController::class.'@documentosRevisados' => ['despues' => fn (Request $r) => self::perfil(Conductor::whereKey($id($r))->value('user_id'))],
             Web\AdminController::class.'@storeUsuario' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
             Web\AdminController::class.'@updateRol' => ['despues' => fn (Request $r) => self::perfil(self::idUsuarioRuta($r))],
             Api\AdminPedidoController::class.'@cerrar' => $pedido,

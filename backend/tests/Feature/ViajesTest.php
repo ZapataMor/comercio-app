@@ -35,11 +35,21 @@ function conductor(string $vehiculo = 'moto', array $cambios = []): User
 {
     $u = User::factory()->create(['name' => 'Carlos', 'apellidos' => 'Pérez', 'telefono' => '3004445566'] + $cambios);
     $u->conductor()->create(['vehiculo' => $vehiculo, 'marca' => 'AKT 125', 'color' => 'Negra', 'placa' => 'ABC12D', 'en_linea' => true])
-        ->forceFill(['foto_persona' => 'conductores/cara.jpg', 'foto_vehiculo' => 'conductores/moto.jpg', 'aprobado_at' => now()])->save();
+        ->forceFill(['foto_persona' => 'conductores/cara.jpg', 'foto_vehiculo' => 'conductores/moto.jpg', 'aprobado_at' => now()] + documentosAlDia())->save();
     // Cerca del centro: sin ubicación no le llegan solicitudes.
     UbicacionDomiciliario::guardar($u, 11.3820, -72.2430);
 
     return $u;
+}
+
+/** Licencia, SOAT y técnico-mecánica vigentes (en la base, sin subirlos). */
+function documentosAlDia(): array
+{
+    return [
+        'foto_licencia' => 'conductores/licencia.jpg', 'licencia_vence' => today()->addYears(5),
+        'foto_soat' => 'conductores/soat.jpg', 'soat_vence' => today()->addMonths(10),
+        'foto_tecnomecanica' => 'conductores/tecno.jpg', 'tecnomecanica_vence' => today()->addMonths(10),
+    ];
 }
 
 /** Centro de Maicao → barrio a ~2 km. */
@@ -230,7 +240,19 @@ function datosConductor(array $cambios = []): array
         'vehiculo' => 'moto', 'marca' => 'Yamaha FZ', 'color' => 'Azul', 'placa' => 'xyz 98e',
         'foto_persona' => UploadedFile::fake()->image('cara.jpg', 400, 400),
         'foto_vehiculo' => UploadedFile::fake()->image('moto.jpg', 600, 400),
+        'foto_licencia' => UploadedFile::fake()->image('licencia.jpg', 600, 400),
+        'licencia_vence' => today()->addYears(4)->toDateString(),
+        'foto_soat' => UploadedFile::fake()->image('soat.jpg', 600, 400),
+        'soat_vence' => today()->addMonths(8)->toDateString(),
+        'foto_tecnomecanica' => UploadedFile::fake()->image('tecno.jpg', 600, 400),
+        'tecnomecanica_vence' => today()->addMonths(6)->toDateString(),
     ];
+}
+
+/** Lo mismo, sin volver a subir ninguna foto. */
+function sinFotosConductor(array $cambios = []): array
+{
+    return array_filter(datosConductor($cambios), fn ($v) => ! $v instanceof UploadedFile);
 }
 
 function admin(): User
@@ -245,7 +267,7 @@ it('el conductor se registra con sus fotos, el administrador lo aprueba y ya pue
 
     $this->getJson('/api/conductor')->assertOk()->assertJsonPath('conductor', null);
     $this->putJson('/api/conductor', ['vehiculo' => 'moto', 'marca' => 'Yamaha', 'color' => 'Azul', 'placa' => '12'])
-        ->assertStatus(422)->assertJsonValidationErrors(['placa', 'foto_persona', 'foto_vehiculo']);
+        ->assertStatus(422)->assertJsonValidationErrors(['placa', 'foto_persona', 'foto_vehiculo', 'foto_licencia', 'licencia_vence', 'foto_soat', 'foto_tecnomecanica']);
     $this->putJson('/api/conductor', datosConductor())
         ->assertCreated()
         ->assertJsonPath('conductor.placa', 'XYZ98E')
@@ -264,8 +286,8 @@ it('el conductor se registra con sus fotos, el administrador lo aprueba y ya pue
     // Corrige (solo la foto del vehículo) y vuelve a la lista.
     Sanctum::actingAs($u);
     $this->getJson('/api/conductor')->assertJsonPath('conductor.revision', 'rechazado')->assertJsonPath('conductor.motivo', 'No se ve la placa');
-    $this->putJson('/api/conductor', array_diff_key(datosConductor(), ['foto_persona' => 1]))->assertOk()->assertJsonPath('conductor.revision', 'pendiente');
-    expect(Storage::disk('local')->files('conductores'))->toHaveCount(2);
+    $this->putJson('/api/conductor', sinFotosConductor() + ['foto_vehiculo' => UploadedFile::fake()->image('moto2.jpg', 600, 400)])->assertOk()->assertJsonPath('conductor.revision', 'pendiente');
+    expect(Storage::disk('local')->files('conductores'))->toHaveCount(5);
 
     Sanctum::actingAs($admin);
     $this->putJson("/api/admin/conductores/{$id}/aprobar")->assertOk();
@@ -276,7 +298,7 @@ it('el conductor se registra con sus fotos, el administrador lo aprueba y ya pue
     $this->putJson('/api/ubicacion', ['lat' => 11.38, 'lng' => -72.24])->assertJsonPath('compartir', true);
 
     // Guardar sin cambios no lo saca de línea; cambiar la placa sí, hasta otra revisión.
-    $sinFotos = array_diff_key(datosConductor(), ['foto_persona' => 1, 'foto_vehiculo' => 1]);
+    $sinFotos = sinFotosConductor();
     $this->putJson('/api/conductor', $sinFotos)->assertOk()->assertJsonPath('conductor.en_linea', true)->assertJsonPath('conductor.revision', 'aprobado');
     $this->putJson('/api/conductor', ['placa' => 'AAA11B'] + $sinFotos)->assertOk()
         ->assertJsonPath('conductor.en_linea', false)->assertJsonPath('conductor.revision', 'pendiente');
@@ -578,4 +600,83 @@ it('a otro municipio se va en taxi, carro o camión, y el administrador lo puede
     $this->postJson('/api/viajes/cotizar', $lejos)->assertJsonValidationErrors('destino_lat');
     $this->postJson('/api/viajes/cotizar', puntos())->assertOk();
     $this->getJson('/api/viajes/destinos')->assertJsonPath('municipios', []);
+});
+
+it('sin licencia, SOAT o técnico-mecánica al día no se registra, y con el vehículo nuevo no pide la técnico-mecánica', function () {
+    Storage::fake('local');
+    Sanctum::actingAs(User::factory()->create(['apellidos' => 'Ruiz', 'telefono' => '3009998877']));
+    $this->putJson('/api/conductor', datosConductor(['soat_vence' => today()->subDay()->toDateString()]))
+        ->assertJsonValidationErrors(['soat_vence' => 'El SOAT ya venció']);
+    $this->putJson('/api/conductor', datosConductor(['licencia_vence' => '2207-01-01']))->assertJsonValidationErrors(['licencia_vence' => 'Revisa el año']);
+    $sinTecno = array_diff_key(datosConductor(), ['foto_tecnomecanica' => 1, 'tecnomecanica_vence' => 1]);
+    $this->putJson('/api/conductor', $sinTecno)->assertJsonValidationErrors(['foto_tecnomecanica', 'tecnomecanica_vence']);
+    $this->putJson('/api/conductor', $sinTecno + ['tecnomecanica_nueva' => true])->assertCreated()
+        ->assertJsonPath('conductor.revision', 'pendiente')
+        ->assertJsonPath('conductor.documentos.2.estado', 'no_aplica')
+        ->assertJsonPath('conductor.documentos.1.estado', 'vigente');
+    expect(Conductor::porRevisar()->count())->toBe(1);
+});
+
+it('un aprobado renueva el SOAT sin dejar de trabajar, y el administrador lo revisa después', function () {
+    Notification::fake();
+    Storage::fake('local');
+    $c = conductor();
+    $admin = admin();
+    Sanctum::actingAs($c);
+    $renovar = sinFotosConductor(['vehiculo' => 'moto', 'marca' => 'AKT 125', 'color' => 'Negra', 'placa' => 'ABC12D',
+        'licencia_vence' => $c->conductor->licencia_vence->toDateString(), 'tecnomecanica_vence' => $c->conductor->tecnomecanica_vence->toDateString(),
+        'soat_vence' => today()->addYear()->toDateString()]);
+    // Una fecha nueva sin la foto nueva no se puede revisar.
+    $this->putJson('/api/conductor', $renovar)->assertStatus(422);
+    $this->putJson('/api/conductor', $renovar + ['foto_soat' => UploadedFile::fake()->image('soat2.jpg', 600, 400)])->assertOk()
+        ->assertJsonPath('conductor.revision', 'aprobado')->assertJsonPath('conductor.en_linea', true)
+        ->assertJsonPath('conductor.documentos_por_revisar', true)->assertJsonPath('message', 'Recibimos tus documentos. Puedes seguir trabajando mientras los revisamos.');
+    Notification::assertSentTo($admin, AvisoConductor::class, fn ($n) => str_contains($n->cuerpo, 'SOAT'));
+
+    $this->actingAs($admin, 'web')->get('/admin/conductores?estado=documentos')->assertOk()->assertSee('ABC12D')->assertSee('Documentos revisados');
+    $this->post('/admin/acciones/documentos-conductor/'.$c->conductor->id)->assertSessionHas('ok');
+    expect($c->conductor->fresh()->documentos_revisar_at)->toBeNull();
+});
+
+it('con un documento vencido no trabaja: se le avisa antes, sale de línea y el administrador no lo aprueba', function () {
+    Notification::fake();
+    $c = conductor();
+    $p = pasajero();
+    $c->conductor->forceFill(['soat_vence' => today()->addDays(7)])->save();
+    $this->artisan('conductores:revisar-documentos')->assertOk();
+    Notification::assertSentTo($c, AvisoConductor::class, fn ($n) => $n->titulo === 'Tu SOAT vence en 7 días 📄');
+
+    // Venció ayer: hoy ya no vale.
+    $c->conductor->forceFill(['soat_vence' => today()->subDay()])->save();
+    pedirViaje($p);
+    Sanctum::actingAs($c);
+    $this->getJson('/api/conductor/solicitudes')->assertJsonCount(0, 'solicitudes')->assertJsonPath('conductor.puede_trabajar', false);
+    $this->artisan('conductores:revisar-documentos')->assertOk();
+    Notification::assertSentTo($c, AvisoConductor::class, fn ($n) => $n->titulo === 'Tu SOAT venció 📄');
+    expect($c->conductor->fresh()->en_linea)->toBeFalse();
+    $this->putJson('/api/conductor/en-linea', ['en_linea' => true])->assertStatus(409)->assertJsonPath('message', 'Tu SOAT venció. Sube el nuevo en «Editar» para seguir trabajando.');
+
+    // Al que ya estaba registrado sin documentos se le piden.
+    $c->conductor->forceFill(['foto_licencia' => null, 'licencia_vence' => null, 'soat_vence' => today()->addYear()])->save();
+    $this->putJson('/api/conductor/en-linea', ['en_linea' => true])->assertStatus(409)->assertJsonPath('message', 'Sube la foto de tu Licencia de conducción en «Editar» para poder trabajar.');
+
+    $c->conductor->forceFill(['aprobado_at' => null, 'foto_licencia' => 'conductores/licencia.jpg', 'licencia_vence' => today()->subDays(3)])->save();
+    Sanctum::actingAs(admin());
+    $this->putJson("/api/admin/conductores/{$c->conductor->id}/aprobar")->assertStatus(409);
+});
+
+it('las fotos de los documentos las ven el conductor y el administrador, nunca el pasajero', function () {
+    Storage::fake('local');
+    $u = User::factory()->create(['apellidos' => 'Ruiz', 'telefono' => '3009998877']);
+    Sanctum::actingAs($u);
+    $url = $this->putJson('/api/conductor', datosConductor())->assertCreated()->json('conductor.documentos.1.foto');
+    expect($url)->toContain('/foto/soat');
+    $this->get($url)->assertOk();
+    $this->get(strtok($url, '?'))->assertForbidden();
+
+    $c = conductor();
+    $viaje = pedirViaje(pasajero(), ['automatico' => true]);
+    Sanctum::actingAs($c);
+    $json = $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk()->getContent();
+    expect($json)->not->toContain('/foto/soat')->not->toContain('/foto/licencia');
 });

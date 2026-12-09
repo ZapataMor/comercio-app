@@ -40,6 +40,15 @@ class ViajesDemoSeeder extends Seeder
             $conductor->forceFill([
                 'foto_persona' => $this->cara($user->id),
                 'foto_vehiculo' => $this->vehiculo($user->id, $datos['placa']),
+                'foto_licencia' => $this->documento($user->id, 'licencia', 'LICENCIA'),
+                'licencia_vence' => today()->addYears(6),
+                'foto_soat' => $this->documento($user->id, 'soat', 'SOAT '.$datos['placa']),
+                // El del camión se vence pronto: para ver el aviso en la app y el panel.
+                'soat_vence' => $datos['vehiculo'] === 'carga' ? today()->addDays(10) : today()->addMonths(9),
+                'foto_tecnomecanica' => $this->documento($user->id, 'tecnomecanica', 'TECNOMECANICA'),
+                'tecnomecanica_vence' => today()->addMonths(7),
+                'tecnomecanica_nueva' => false,
+                'documentos_revisar_at' => null,
                 'aprobado_at' => $datos['vehiculo'] === 'motocarro' ? null : now(),
                 'rechazado_at' => null,
                 'rechazo_motivo' => null,
@@ -87,6 +96,20 @@ class ViajesDemoSeeder extends Seeder
         imagecopyresized($im, $letrero, 326, 320, 0, 0, 248, 80, 62, 20);
 
         return $this->guardar($im, "conductores/demo-{$id}-vehiculo.jpg");
+    }
+
+    /** Un documento de mentiras con su nombre bien grande. */
+    private function documento(int $id, string $clave, string $texto): string
+    {
+        $im = imagecreatetruecolor(800, 600);
+        imagefill($im, 0, 0, imagecolorallocate($im, 236, 242, 247));
+        imagefilledrectangle($im, 0, 0, 800, 90, imagecolorallocate($im, 23, 110, 89));
+        $letrero = imagecreatetruecolor(160, 20);
+        imagefill($letrero, 0, 0, imagecolorallocate($letrero, 236, 242, 247));
+        imagestring($letrero, 5, 4, 2, $texto, imagecolorallocate($letrero, 30, 30, 35));
+        imagecopyresized($im, $letrero, 60, 240, 0, 0, 680, 85, 160, 20);
+
+        return $this->guardar($im, "conductores/demo-{$id}-{$clave}.jpg");
     }
 
     private function guardar(\GdImage $im, string $ruta): string
