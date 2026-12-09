@@ -46,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
         $respuesta = fn (Request $r, array $headers) => response()->json([
             'message' => 'Has realizado demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.',
         ], 429, $headers);
-        RateLimiter::for('api-ip', fn (Request $r) => Limit::perMinute(300)
+        RateLimiter::for('api-ip', fn (Request $r) => Limit::perMinute(config('vitrina.limite_api_ip'))
             ->by('ip|'.$r->ip())->response($respuesta));
         RateLimiter::for('api-usuario', fn (Request $r) => [
             Limit::perMinute(120)->by('usuario|'.$r->user()->id)->response($respuesta),

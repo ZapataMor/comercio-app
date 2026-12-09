@@ -62,7 +62,7 @@ for index in OUT.glob('*-runs.json'):
         }
         rows.append(row)
         endpoint_data = []
-        for name in ('catalog', 'search', 'detail', 'history', 'checkout', 'polling', 'login'):
+        for name in ('catalog', 'search', 'detail', 'history', 'checkout', 'polling', 'login', 'nuevas'):
             if name + '_duration' in metrics:
                 endpoint_data.append(f"{name}: p95 {metric(name + '_duration', 'p(95)'):.1f} ms")
         details.append(f"- **{run['run']}**: " + '; '.join(endpoint_data) + '.')

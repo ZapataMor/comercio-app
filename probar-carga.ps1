@@ -1,6 +1,6 @@
 param(
     [ValidateRange(1, 1000)][int[]]$Users = @(10, 50, 100, 300, 500, 1000),
-    [ValidateSet('mixed', 'balanced', 'polling', 'polling-open', 'login')][string]$Profile = 'mixed',
+    [ValidateSet('mixed', 'balanced', 'polling', 'polling-open', 'login', 'nuevas', 'todo')][string]$Profile = 'mixed',
     [string]$Hold = '60s', [string]$Ramp = '15s', [int]$Pause = 3,
     [ValidatePattern('^[a-z0-9-]+$')][string]$Prefix = 'base'
 )
@@ -14,6 +14,9 @@ if (-not (Test-Path "$OutputDir\fixtures.json")) {
     & $Docker @LoadArgs exec -T app php /load/fixtures.php
     if ($LASTEXITCODE -ne 0) { throw 'Fallo la preparacion de datos sinteticos.' }
 }
+# Modulos nuevos (propiedades, actividades, vacantes) y aprobacion de negocios; no duplica.
+& $Docker @LoadArgs exec -T app php /load/fixtures-nuevas.php
+if ($LASTEXITCODE -ne 0) { throw 'Fallo la preparacion de datos de los modulos nuevos.' }
 & $Docker cp vitrina-carga-https-1:/data/caddy/pki/authorities/local/root.crt "$OutputDir\root.crt"
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo exportar la CA de carga.' }
 $image = 'grafana/k6@sha256:3e4186aea62e11a45560bfc51e19eeafe82fc07ce069c78aff44b7ff893d9a5e'

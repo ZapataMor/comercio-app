@@ -130,6 +130,12 @@ docker compose --env-file .env.preproduccion -f compose.preproduccion.yaml logs 
 powershell -ExecutionPolicy Bypass -File .\detener-preproduccion.ps1
 ```
 
+Si el arranque termina con `container vitrina-preproduccion-https-1 is unhealthy`
+tras semanas sin usar el entorno, Caddy borro su certificado de `localhost`
+vencido y no logra renovarlo en caliente. Reinicialo (`docker restart
+vitrina-preproduccion-https-1`, o `vitrina-carga-https-1`) y vuelve a correr el
+arranque: emite uno nuevo con la misma CA, sin recompilar la APK.
+
 No uses `down -v` salvo que quieras borrar todos los datos y la CA del entorno.
 Si eliminas la CA, tendras que volver a compilar la APK. Los secretos,
 certificados generados y APK quedan fuera de Git. Las imagenes incluyen el

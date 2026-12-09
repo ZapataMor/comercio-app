@@ -5,6 +5,43 @@ e imagenes de preproduccion. No usan datos ni tokens de desarrollo o de la app
 instalada. El proyecto Docker es `vitrina-carga`, la BD `vitrina_load` y los
 volumenes son exclusivos de ese proyecto. Firebase queda deshabilitado.
 
+## Resultado del 9 de diciembre de 2026
+
+Mismos limites que en noviembre (PHP 2 CPU/512 MiB con 5 procesos FPM, MySQL
+2 CPU/1 GiB, k6 en el mismo PC). Codigo de `main` en b26cc95 mas los arreglos
+de ese dia. El perfil nuevo `todo` reparte a los usuarios desde el primer
+segundo entre catalogo, busqueda, ficha, historial, pedidos (recoger en la
+tienda) y los modulos nuevos: vitrina publica, propiedades y «¿Que hay
+cerca?», actividades, empleos, destinos y cotizacion de Transporte.
+
+| Perfil | Usuarios | Solicitudes/s | p50 | p95 | Errores | Criterio |
+|---|---:|---:|---:|---:|---:|---|
+| todo | 50 | 16 | 30 ms | 65 ms | 0% | Aprobado |
+| todo | 100 | 32 | 31 ms | 71 ms | 0% | Aprobado |
+| todo | 200 | 64 | 36 ms | 81 ms | 0% | Aprobado |
+| todo | 300 | 90 | 104 ms | 804 ms | 0% | Aprobado (al limite) |
+| todo | 500 | 99 | 1,77 s | 2,90 s | 0% | No aprobado |
+| nuevas (solo modulos nuevos) | 200 | 62 | 30 ms | 86 ms | 0% | Aprobado |
+| nuevas | 500 | 99 | 1,67 s | 2,64 s | 0% | No aprobado |
+| mixed (comparable con noviembre) | 200 | 64 | 37 ms | 333 ms | 0% | Aprobado |
+| polling (refresco cada 5 s) | 1000 | 135 | 930 ms | 2,70 s | 0% | No aprobado |
+
+El techo sigue en unas 90-100 solicitudes/s con 2 CPU de PHP: desde ahi PHP
+queda al 100% de su cuota y las respuestas hacen fila, sin errores ni 5xx.
+Los modulos nuevos no cambian ese techo: con 200 usuarios responden con p95
+de 86 ms. Frente a noviembre, mixed con 200 paso de 265 a 333 ms y polling con
+1000 de 2,30 a 2,70 s (mas logica por pedido y mas tablas); 300 usuarios en
+`todo` ahora cumplen el criterio.
+
+**Limites por IP.** Desde el 9 de noviembre la API limita a 300 solicitudes
+por minuto por IP (`throttle:api-ip`) y el nginx de Docker a 10/s por IP. Como
+k6 sale de una sola IP, con esos limites el 36% (50 usuarios) al 93% (500) de
+las respuestas eran 429. En el entorno de carga se suben con
+`VITRINA_LIMITE_API_IP` y el `command` de `web` en `compose.carga.yaml`; en
+preproduccion y produccion siguen igual. Ojo: los celulares de un mismo
+operador pueden compartir IP publica (CGNAT), y ese cupo de 300/min se reparte
+entre todos ellos aunque cada uno tenga su sesion.
+
 ## Resultado del 6 de noviembre de 2026
 
 Con PHP limitado a 2 CPU/512 MiB (5 procesos FPM) y MySQL a 2 CPU/1 GiB:
@@ -65,7 +102,10 @@ Set-ExecutionPolicy -Scope Process Bypass
 ```
 
 La primera vez crea 1000 cuentas, 100 negocios, 2000 productos y 20000 pedidos
-historicos. Genera un token Sanctum individual por cuenta; los ingresos se
+historicos. Cada ejecucion corre ademas `load/fixtures-nuevas.php`: aprueba los
+negocios de carga, crea 300 propiedades, 150 actividades y 300 vacantes (una
+sola vez) y renueva los tokens cuando tienen mas de 6 dias (Sanctum los vence
+a los 7). Genera un token Sanctum individual por cuenta; los ingresos se
 prueban por separado para no confundir bcrypt con la actividad ya autenticada.
 No ejecuta `migrate:fresh` ni borra datos de otro entorno.
 
@@ -91,6 +131,12 @@ Incluye rampa, meseta y descenso en cada escalon de concurrencia.
 
 # Usuarios repartidos entre pantallas desde el primer segundo
 .\probar-carga.ps1 -Users 1000 -Profile balanced -Hold 60s -Prefix distribuida
+
+# Todo junto, incluidos los modulos nuevos (propiedades, actividades, empleos, Transporte)
+.\probar-carga.ps1 -Users 50,100,200,300,500 -Profile todo -Prefix dic
+
+# Solo los modulos nuevos
+.\probar-carga.ps1 -Users 200,500 -Profile nuevas -Prefix dic
 
 # Informe legible y CSV (solo biblioteca estandar de Python)
 python .\load\report.py

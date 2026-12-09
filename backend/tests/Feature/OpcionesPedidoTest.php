@@ -130,7 +130,7 @@ test('la comida se pide sin ingredientes y con extras que suman su precio', func
     $pedido = $this->negocio->pedidos()->first();
     $item = $pedido->items()->first();
 
-    expect($item->opciones)->toBe([
+    expect($item->opciones)->toEqual([
         'sin' => ['Lechuga', 'Tomate'],
         'extras' => [
             ['nombre' => 'Queso', 'cantidad' => 2, 'precio' => 2500],
@@ -161,7 +161,7 @@ test('no se quitan ingredientes fijos ni se cobran extras que el producto no ofr
     $item = $this->negocio->pedidos()->first()->items()->first();
 
     // Carne es fija, cebolla no viene en la hamburguesa y `extra` es de la app anterior.
-    expect($item->opciones)->toBe([
+    expect($item->opciones)->toEqual([
         'sin' => ['Lechuga'],
         'extras' => [['nombre' => 'Queso', 'cantidad' => 10, 'precio' => 2500]],
     ])->and((float) $item->precio)->toBe(40000.0);

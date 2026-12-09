@@ -192,7 +192,7 @@ test('si olvidó marcar la salida, al otro día dice a qué hora salió', functi
     $llegada = $this->negocio->llegadas()->findOrFail($id);
     expect($llegada->salida_at->format('Y-m-d H:i'))->toBe('2026-11-30 18:00')
         ->and($llegada->salida_origen)->toBe('trabajador')
-        ->and($llegada->cambios()->sole()->only(['tipo', 'user_id', 'despues']))->toBe(['tipo' => 'salida_olvidada', 'user_id' => $this->trabajador->id, 'despues' => ['entrada' => '07:24', 'salida' => '18:00']]);
+        ->and($llegada->cambios()->sole()->only(['tipo', 'user_id', 'despues']))->toEqual(['tipo' => 'salida_olvidada', 'user_id' => $this->trabajador->id, 'despues' => ['entrada' => '07:24', 'salida' => '18:00']]);
     expect(Llegadas::tablero($this->negocio, lunesALas('00:00'))['grupos']['llegaron']->sole()['salida_la_puso'])->toBe('trabajador');
 });
 

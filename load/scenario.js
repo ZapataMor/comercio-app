@@ -21,6 +21,7 @@ const durations = {
   checkout: new Trend('checkout_duration', true),
   polling: new Trend('polling_duration', true),
   login: new Trend('login_duration', true),
+  nuevas: new Trend('nuevas_duration', true),
 };
 
 export const options = {
@@ -62,7 +63,8 @@ function request(method, path, token, body, expected = 200, readBody = false) {
     timeout: '15s', responseType: readBody ? 'text' : 'none',
   });
   apiDuration.add(response.timings.duration);
-  const category = path === '/api/login' ? 'login' : method === 'POST' ? 'checkout' : path.includes('/estado') ? 'polling'
+  const category = /^\/api\/(escaparate|propiedades|actividades|empleos|viajes)/.test(path) ? 'nuevas'
+    : path === '/api/login' ? 'login' : method === 'POST' ? 'checkout' : path.includes('/estado') ? 'polling'
     : path.includes('/productos?') ? 'search' : path === '/api/negocios' ? 'catalog'
     : path === '/api/pedidos' ? 'history' : 'detail';
   durations[category].add(response.timings.duration);
@@ -73,13 +75,43 @@ function request(method, path, token, body, expected = 200, readBody = false) {
   return response;
 }
 
-export default function () {
+// Ids reales de los modulos nuevos, leidos una vez antes de la carga.
+export function setup() {
+  const ids = {};
+  for (const modulo of ['propiedades', 'actividades', 'empleos']) {
+    const r = http.get(`https://localhost/api/${modulo}`, { headers: { Accept: 'application/json' }, responseType: 'text' });
+    const body = r.status === 200 ? r.json() : {};
+    const lista = Array.isArray(body) ? body : (body.data || body[modulo] || []);
+    ids[modulo] = lista.map(x => x.id).filter(Boolean).slice(0, 20);
+  }
+  return ids;
+}
+
+function nuevas(token, n, ids) {
+  const pick = lista => lista[n % lista.length];
+  switch (n % 10) {
+    case 0: request('GET', '/api/escaparate', token); break;
+    case 1: request('GET', '/api/propiedades', token); break;
+    case 2: if (ids.propiedades.length) request('GET', `/api/propiedades/${pick(ids.propiedades)}`, token); break;
+    case 3: if (ids.propiedades.length) request('GET', `/api/propiedades/${pick(ids.propiedades)}/cercanos`, token); break;
+    case 4: request('GET', '/api/actividades', token); break;
+    case 5: if (ids.actividades.length) request('GET', `/api/actividades/${pick(ids.actividades)}`, token); break;
+    case 6: request('GET', '/api/empleos', token); break;
+    case 7: if (ids.empleos.length) request('GET', `/api/empleos/${pick(ids.empleos)}`, token); break;
+    case 8: request('GET', '/api/viajes/destinos', token); request('GET', '/api/viajes/actual', token); break;
+    default: request('POST', '/api/viajes/cotizar', token, {
+      origen_lat: 11.3778, origen_lng: -72.2389, destino_lat: 11.3842 + (n % 7) / 1000, destino_lng: -72.2431,
+    });
+  }
+}
+
+export default function (ids) {
   const identity = profile === 'polling-open' ? execution.scenario.iterationInTest : __VU - 1;
   const token = users[identity % users.length];
   const store = stores[(identity + __ITER) % stores.length];
   // balanced distribuye usuarios entre pantallas desde el primer segundo;
   // mixed recorre el catalogo antes de llegar al pedido.
-  const step = profile === 'balanced' ? (__ITER + __VU) % 10 : __ITER % 10;
+  const step = profile === 'balanced' || profile === 'todo' ? (__ITER + __VU) % 10 : __ITER % 10;
   if (profile === 'login') {
     request('POST', '/api/login', token, {
       email: `usuario-${(__VU - 1) % users.length}@carga.invalid`, password: 'Carga-local-2026',
@@ -92,6 +124,11 @@ export default function () {
     if (profile === 'polling') sleep(5);
     return;
   }
+  if (profile === 'nuevas' || (profile === 'todo' && (__ITER + __VU) % 20 >= 10)) {
+    nuevas(token, __ITER + __VU, ids);
+    sleep(Number(__ENV.PAUSE || 3));
+    return;
+  }
   if (step < 4) request('GET', '/api/negocios', token);
   else if (step < 6) request('GET', '/api/productos?buscar=arroz', token);
   else if (step < 8) request('GET', `/api/negocios/${store.id}`, token);
@@ -99,7 +136,7 @@ export default function () {
   else {
     const created = request('POST', '/api/pedidos', token, {
       negocio_id: store.id, items: [{ producto_id: store.product, cantidad: 1 }],
-      metodo_pago: 'efectivo', direccion_entrega: 'Calle de carga 1', telefono_contacto: '3000000000',
+      metodo_pago: 'efectivo', tipo_entrega: 'recoger', telefono_contacto: '3000000000',
     }, 201, true);
     if (created.status === 201) {
       ordersCreated.add(1);

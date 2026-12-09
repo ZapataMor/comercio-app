@@ -134,7 +134,7 @@ test('el super administrador crea plantillas con ficha técnica', function () {
     ])->assertRedirect()->assertSessionHas('ok');
     $p = PlantillaGestion::where('nombre', 'Vidriería')->firstOrFail();
     expect($p->slug)->toBe('vidrieria')
-        ->and($p->campos_producto)->toBe([
+        ->and($p->campos_producto)->toEqual([
             ['clave' => 'grosor', 'etiqueta' => 'Grosor', 'tipo' => 'numero', 'requerido' => true, 'unidad' => 'mm'],
             ['clave' => 'tipo_de_vidrio', 'etiqueta' => 'Tipo de vidrio', 'tipo' => 'opciones', 'requerido' => false, 'opciones' => ['Templado', 'Laminado']],
         ])

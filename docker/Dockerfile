@@ -14,7 +14,7 @@ RUN mkdir -p storage/app/public storage/framework/cache/data storage/framework/s
 FROM source AS test
 RUN touch .env && composer install --no-interaction --prefer-dist --optimize-autoloader
 ENV APP_ENV=testing APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-CMD ["php", "artisan", "test", "--compact"]
+CMD ["php", "-d", "memory_limit=-1", "vendor/bin/pest", "--compact"]
 
 FROM source AS vendor
 RUN composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader

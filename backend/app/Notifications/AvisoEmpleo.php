@@ -20,6 +20,9 @@ class AvisoEmpleo extends Notification implements ShouldQueue
     use Queueable;
     use UsaCanalPedidosFcm;
 
+    /** Si borran la vacante antes de que la cola envíe el aviso, se descarta (no queda como fallido). */
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(public Empleo $empleo, public string $nombre)
     {
     }

@@ -47,11 +47,12 @@ function Invoke-Api([string]$Path, [string]$Method = 'GET', [object]$Body = $nul
 Invoke-Api /up -Text | Out-Null
 Invoke-Api /api/barrios | Out-Null
 Invoke-Api /api/user -Status 401 | Out-Null
-Invoke-Api /api/login POST @{email='inexistente@staging.example';password='incorrecta'} -Status 422 | Out-Null
+Invoke-Api /api/login POST @{telefono='3099999999';pin='0000'} -Status 422 | Out-Null
 
 # Crea una cuenta temporal en la BD de staging y la elimina al terminar.
 $email = "smoke-$([Guid]::NewGuid().ToString('N'))@staging.example"
-$password = "Smoke-$([Guid]::NewGuid().ToString('N'))"
+# Clave de 4 numeros: sin repetidos ni secuencias faciles (ver ClaveCuatro).
+$pin = '1920'
 # El registro exige confirmar el celular: en staging (WHATSAPP_DRIVER=log) el codigo sale en el log de la app.
 $telefono = '30' + (Get-Random -Minimum 10000000 -Maximum 99999999)
 Invoke-Api /api/telefono/codigo POST @{telefono=$telefono} | Out-Null
@@ -63,11 +64,13 @@ for ($attempt = 0; $attempt -lt 10 -and -not $codigo; $attempt++) {
 }
 if (-not $codigo) { throw 'No aparecio el codigo de WhatsApp de prueba en el log de la app.' }
 $verificacion = (Invoke-Api /api/telefono/verificar POST @{telefono=$telefono;codigo=$codigo}).verificacion
-$registered = Invoke-Api /api/register POST @{name='Prueba';apellidos='Preproduccion';email=$email;password=$password;password_confirmation=$password;direccion='Calle 1 # 2-3';barrio='Centro';telefono=$telefono;verificacion=$verificacion;acepta_terminos=$true} -Status 201
+$registered = Invoke-Api /api/register POST @{name='Prueba';apellidos='Preproduccion';email=$email;pin=$pin;pin_confirmation=$pin;nombre_dispositivo='Smoke';direccion='Calle 1 # 2-3';barrio='Centro';telefono=$telefono;verificacion=$verificacion;acepta_terminos=$true} -Status 201
 $token = $registered.token
 if (-not $token) { throw 'El registro no devolvio un token.' }
 try {
-    $login = Invoke-Api /api/login POST @{email=$email;password=$password}
+    # El registro deja este telefono de confianza: entrar con el no pide codigo.
+    $login = Invoke-Api /api/login POST @{telefono=$telefono;pin=$pin;dispositivo=$registered.dispositivo}
+    if (-not $login.token) { throw "POST /api/login no devolvio token: $($login | ConvertTo-Json -Compress)" }
     Invoke-Api /api/user -Token $token | Out-Null
     Invoke-Api /api/dashboard -Token $token | Out-Null
     Invoke-Api /api/negocios -Token $token | Out-Null
@@ -87,11 +90,8 @@ try {
         Invoke-Api "/api/propiedades/$($creada.propiedad.id)" -Token $token | Out-Null
         Invoke-Api "/api/propiedades/$($creada.propiedad.id)" DELETE -Token $token | Out-Null
     } finally { Remove-Item $foto -ErrorAction SilentlyContinue }
-    Invoke-Api /api/password/codigo POST @{email=$email} | Out-Null
-    Start-Sleep -Seconds 2
-    $mail = Invoke-RestMethod 'http://localhost:8025/api/v1/messages'
-    if (-not ($mail.messages | Where-Object { @($_.To | ForEach-Object { $_.Address }) -contains $email })) { throw 'No llego el correo de recuperacion a Mailpit.' }
-    Write-Host 'OK correo de recuperacion recibido en Mailpit'
+    # ¿Olvidaste tu clave?: el codigo va por WhatsApp (en staging, al log de la app).
+    Invoke-Api /api/password/codigo POST @{telefono=$telefono} | Out-Null
     $queueSubject = "Cola preproduccion $([Guid]::NewGuid().ToString('N'))"
     $queueCommand = "Illuminate\Support\Facades\Mail::to('$email')->queue((new Illuminate\Mail\Mailable)->subject('$queueSubject')->html('Prueba del trabajador de cola.'));"
     Invoke-Compose exec -T -e XDG_CONFIG_HOME=/tmp/psysh app php artisan tinker --execute=$queueCommand
@@ -106,7 +106,7 @@ try {
     Invoke-Api /api/logout POST -Token $login.token | Out-Null
     Invoke-Api /api/user -Token $login.token -Status 401 | Out-Null
 } finally {
-    Invoke-Api /api/cuenta DELETE @{password=$password} -Token $token | Out-Null
+    Invoke-Api /api/cuenta DELETE @{pin=$pin} -Token $token | Out-Null
 }
 Invoke-Compose exec -T app php artisan schedule:list
 Invoke-Compose exec -T app php artisan queue:failed

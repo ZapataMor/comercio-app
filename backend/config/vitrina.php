@@ -38,4 +38,9 @@ return [
     'soporte_desde' => '08:00',
     'soporte_hasta' => '18:00',
     'soporte_horario' => 'Lunes a viernes de 8:00 a. m. a 6:00 p. m.',
+
+    // Solicitudes por minuto a la API desde una misma IP (throttle:api-ip).
+    // Solo se sube en el entorno de pruebas de carga, donde todos los usuarios
+    // simulados salen de la misma IP.
+    'limite_api_ip' => (int) env('VITRINA_LIMITE_API_IP', 300),
 ];
