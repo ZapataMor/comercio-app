@@ -237,7 +237,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'empleo.postular',
         titulo: 'Postúlate',
-        texto: 'Toca «Me postulo», deja tu celular y un mensaje corto. Quien contrata te escribirá si le interesa.',
+        texto: 'Toca «Me postulo», deja tu celular, un mensaje corto y, si quieres, tu hoja de vida. Quien contrata te escribirá si le interesa.',
       },
     ],
   },

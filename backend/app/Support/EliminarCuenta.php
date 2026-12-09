@@ -104,9 +104,13 @@ class EliminarCuenta
             $fotos = array_merge($fotos, $user->actividades()->whereNotNull('foto')->pluck('foto')->all());
             $user->actividades()->delete();
             DB::table('actividad_participantes')->where('user_id', $user->id)->delete();
-            // Sus vacantes y sus postulaciones (con el celular que dejó) también.
+            // Sus vacantes y sus postulaciones (con el celular y la hoja de vida que dejó) también.
+            $hojasVida = \App\Models\EmpleoPostulacion::whereNotNull('hoja_vida')
+                ->where(fn ($q) => $q->where('user_id', $user->id)->orWhereIn('empleo_id', $user->empleos()->select('id')))
+                ->pluck('hoja_vida')->all();
             $user->empleos()->delete();
             DB::table('empleo_postulaciones')->where('user_id', $user->id)->delete();
+            DB::afterCommit(fn () => Storage::disk('local')->delete($hojasVida));
             // Transporte: deja de ser conductor y sus solicitudes abiertas se cancelan.
             $fotosConductor = array_values(array_filter($user->conductor()->first()?->only(['foto_persona', 'foto_vehiculo']) ?? []));
             $user->conductor()->delete();

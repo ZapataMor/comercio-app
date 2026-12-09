@@ -3,8 +3,10 @@
 use App\Models\Empleo;
 use App\Models\User;
 use App\Notifications\AvisoEmpleo;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
 // Empleos: vacantes de trabajo que publica una persona o un negocio que administra.
@@ -199,4 +201,84 @@ it('al eliminar la cuenta se van sus vacantes y sus postulaciones', function () 
 
     expect(Empleo::where('user_id', $ana->id)->count())->toBe(0)
         ->and($otro->postulaciones()->count())->toBe(0);
+});
+
+it('deja adjuntar la hoja de vida al postularse; solo quien publica y quien se postuló reciben el enlace', function () {
+    Storage::fake('local');
+    $ana = User::factory()->create();
+    $empleo = crearEmpleo($ana);
+    $luis = User::factory()->create();
+    $json = ['Accept' => 'application/json'];
+
+    Sanctum::actingAs($luis);
+    $this->post("/api/empleos/{$empleo->id}/postulacion", [
+        'telefono' => '3109876543', 'hoja_vida' => UploadedFile::fake()->create('virus.exe', 10, 'application/octet-stream'),
+    ], $json)->assertUnprocessable()->assertJsonValidationErrors(['hoja_vida']);
+    $this->post("/api/empleos/{$empleo->id}/postulacion", [
+        'telefono' => '3109876543', 'hoja_vida' => UploadedFile::fake()->create('grande.pdf', 6000, 'application/pdf'),
+    ], $json)->assertUnprocessable()->assertJsonValidationErrors(['hoja_vida']);
+
+    $this->post("/api/empleos/{$empleo->id}/postulacion", [
+        // Así llega el nombre desde el teléfono: con los espacios codificados.
+        'telefono' => '3109876543', 'hoja_vida' => UploadedFile::fake()->create('Hoja%20de%20vida%20Luis.pdf', 120, 'application/pdf'),
+    ], $json)->assertOk()
+        ->assertJsonPath('empleo.mi_postulacion.hoja_vida.nombre', 'Hoja de vida Luis.pdf');
+    $ruta = $empleo->postulaciones()->first()->hoja_vida;
+    Storage::disk('local')->assertExists($ruta);
+
+    // Quien publica la ve en la lista y la abre con el enlace firmado; sin firma, no.
+    Sanctum::actingAs($ana);
+    $url = $this->getJson("/api/empleos/{$empleo->id}")->assertOk()
+        ->assertJsonPath('empleo.lista_postulaciones.0.hoja_vida.nombre', 'Hoja de vida Luis.pdf')
+        ->json('empleo.lista_postulaciones.0.hoja_vida.url');
+    $this->get($url)->assertOk()->assertDownload('Hoja de vida Luis.pdf');
+    $this->get(strtok($url, '?'))->assertForbidden();
+
+    // Otra persona no recibe la lista ni el enlace.
+    Sanctum::actingAs(User::factory()->create());
+    $this->getJson("/api/empleos/{$empleo->id}")->assertJsonPath('empleo.lista_postulaciones', null);
+
+    // Una nueva reemplaza la anterior (se borra el archivo viejo).
+    Sanctum::actingAs($luis);
+    $this->post("/api/empleos/{$empleo->id}/postulacion", [
+        'telefono' => '3109876543', 'hoja_vida' => UploadedFile::fake()->image('hoja.jpg'),
+    ], $json)->assertOk()->assertJsonPath('empleo.mi_postulacion.hoja_vida.nombre', 'hoja.jpg');
+    Storage::disk('local')->assertMissing($ruta);
+    $nueva = $empleo->postulaciones()->first()->hoja_vida;
+    // Cambiar solo el mensaje la conserva; quitarla la borra.
+    $this->postJson("/api/empleos/{$empleo->id}/postulacion", ['telefono' => '3109876543', 'mensaje' => 'Hola'])->assertOk()
+        ->assertJsonPath('empleo.mi_postulacion.hoja_vida.nombre', 'hoja.jpg');
+    $this->postJson("/api/empleos/{$empleo->id}/postulacion", ['telefono' => '3109876543', 'quitar_hoja_vida' => true])->assertOk()
+        ->assertJsonPath('empleo.mi_postulacion.hoja_vida', null);
+    Storage::disk('local')->assertMissing($nueva);
+});
+
+it('borra la hoja de vida al retirar la postulación, al eliminar la vacante o la cuenta', function () {
+    Storage::fake('local');
+    $ana = User::factory()->conClave()->create();
+    $luis = User::factory()->conClave()->create();
+    $postularse = function (Empleo $empleo) {
+        $this->post("/api/empleos/{$empleo->id}/postulacion", [
+            'telefono' => '3109876543', 'hoja_vida' => UploadedFile::fake()->create('cv.pdf', 50, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertOk();
+
+        return $empleo->postulaciones()->first()->hoja_vida;
+    };
+
+    Sanctum::actingAs($luis);
+    $vacante = crearEmpleo($ana);
+    $primera = $postularse($vacante);
+    $this->deleteJson("/api/empleos/{$vacante->id}/postulacion")->assertOk();
+    Storage::disk('local')->assertMissing($primera);
+
+    $vacante = crearEmpleo($ana);
+    $segunda = $postularse($vacante);
+    Sanctum::actingAs($ana);
+    $this->deleteJson("/api/empleos/{$vacante->id}")->assertOk();
+    Storage::disk('local')->assertMissing($segunda);
+
+    Sanctum::actingAs($luis);
+    $tercera = $postularse(crearEmpleo($ana));
+    $this->deleteJson('/api/cuenta', ['pin' => '2468'])->assertOk();
+    Storage::disk('local')->assertMissing($tercera);
 });

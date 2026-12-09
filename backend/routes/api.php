@@ -88,6 +88,11 @@ Route::get('/conductores/{conductor}/foto/{tipo}', [ConductorController::class, 
     ->whereNumber('conductor')->whereIn('tipo', ['persona', 'vehiculo'])
     ->middleware(['signed:relative', 'throttle:catalogo'])->name('conductores.foto');
 
+// Hoja de vida de quien se postuló a una vacante: enlace firmado que vence (ver
+// EmpleoPostulacion::hojaVida). Va sin token para abrirla en el navegador del teléfono.
+Route::get('/empleos/postulaciones/{postulacion}/hoja-vida', [EmpleoController::class, 'hojaVida'])
+    ->whereNumber('postulacion')->middleware(['signed:relative', 'throttle:catalogo'])->name('empleos.hoja_vida');
+
 // --- Catálogo a la vista sin cuenta ---
 // Quien abre la app sin entrar puede explorar negocios, productos, reseñas y
 // propiedades; la cuenta se pide al pedir, agendar o publicar. Si llega un

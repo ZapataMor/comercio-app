@@ -674,6 +674,9 @@ async function authSend(method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: strin
   return data;
 }
 
+/** Un archivo elegido en el teléfono para subirlo tal cual (una hoja de vida en PDF, por ejemplo). */
+export type ArchivoElegido = { uri: string; nombre: string; tipo: string };
+
 /**
  * Envío multipart/form-data autenticado, para subir archivos (imágenes).
  * Como PHP no parsea archivos en peticiones PUT reales, los "PUT" se simulan
@@ -688,6 +691,7 @@ async function authUpload(
   imagenUri?: string,
   imagenesUri?: string[],
   archivos?: Record<string, string>,
+  documentos?: Record<string, ArchivoElegido>,
 ): Promise<any> {
   // Las fotos se achican en el teléfono antes de subirlas (ver src/fotos.ts).
   if (imagenUri) imagenUri = await comprimirFoto(imagenUri);
@@ -726,6 +730,10 @@ async function authUpload(
 
   for (const [campo, uri] of Object.entries(archivos ?? {})) {
     form.append(campo, { uri, name: `${campo}.jpg`, type: 'image/jpeg' } as any);
+  }
+  // Documentos (PDF, Word…): van tal cual, sin pasar por el compresor de fotos.
+  for (const [campo, doc] of Object.entries(documentos ?? {})) {
+    form.append(campo, { uri: doc.uri, name: doc.nombre, type: doc.tipo } as any);
   }
   let res: Response;
   try {
@@ -3108,7 +3116,17 @@ export type EmpleoResumen = {
   me_postule: boolean;
 };
 
-export type Postulado = { id: number; nombre: string; telefono: string; mensaje: string | null; fecha: string | null };
+/** Hoja de vida adjunta a una postulación: nombre del archivo y enlace temporal para abrirla. */
+export type HojaVida = { nombre: string; url: string };
+
+export type Postulado = {
+  id: number;
+  nombre: string;
+  telefono: string;
+  mensaje: string | null;
+  hoja_vida?: HojaVida | null;
+  fecha: string | null;
+};
 
 export type Empleo = EmpleoResumen & {
   descripcion: string;
@@ -3125,7 +3143,7 @@ export type Empleo = EmpleoResumen & {
   postulaciones: number | null;
   lista_postulaciones: Postulado[] | null;
   /** Lo que dejé al postularme. */
-  mi_postulacion: { telefono: string; mensaje: string | null; fecha: string | null } | null;
+  mi_postulacion: { telefono: string; mensaje: string | null; hoja_vida?: HojaVida | null; fecha: string | null } | null;
 };
 
 export type PaginaEmpleos = { empleos: EmpleoResumen[]; pagina: number; ultimaPagina: number; total: number };
@@ -3198,9 +3216,28 @@ export async function eliminarEmpleo(token: string, id: number): Promise<void> {
   await authSend('DELETE', `/api/empleos/${id}`, token);
 }
 
-/** «Me postulo» con el celular donde me escriben y un mensaje corto. */
-export async function postularmeEmpleo(token: string, id: number, telefono: string, mensaje: string | null): Promise<Empleo> {
-  return (await authSend('POST', `/api/empleos/${id}/postulacion`, token, { telefono, mensaje })).empleo as Empleo;
+/**
+ * «Me postulo» con el celular donde me escriben, un mensaje corto y, si
+ * quiero, mi hoja de vida. Postularme otra vez actualiza lo que dejé: sin
+ * `hojaVida` la que ya subí se conserva.
+ */
+export async function postularmeEmpleo(
+  token: string,
+  id: number,
+  telefono: string,
+  mensaje: string | null,
+  hojaVida?: ArchivoElegido,
+): Promise<Empleo> {
+  const ruta = `/api/empleos/${id}/postulacion`;
+  const d = hojaVida
+    ? await authUpload('POST', ruta, token, { telefono, mensaje }, undefined, undefined, undefined, { hoja_vida: hojaVida })
+    : await authSend('POST', ruta, token, { telefono, mensaje });
+  return d.empleo as Empleo;
+}
+
+/** Dirección completa para abrir una hoja de vida en el navegador del teléfono. */
+export function hojaVidaUrl(hoja: HojaVida): string {
+  return hoja.url.startsWith('http') ? hoja.url : `${API_URL}${hoja.url}`;
 }
 
 /** «Retirar postulación». null: la vacante ya no se ve (se pausó o venció). */

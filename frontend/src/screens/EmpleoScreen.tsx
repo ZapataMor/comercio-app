@@ -1,17 +1,28 @@
 /**
  * Detalle de una vacante: el cargo, quién contrata y dónde, cuánto paga, la
  * jornada, qué hará la persona y qué se pide. Abajo, siempre a la vista,
- * «Me postulo» (deja el celular y un mensaje corto) y escribirle por WhatsApp
- * a quien publica.
+ * «Me postulo» (deja el celular, un mensaje corto y, si quiere, su hoja de
+ * vida) y escribirle por WhatsApp a quien publica.
  *
- * Quien la publicó ve además a los postulados, con su mensaje y botones para
- * escribirles o llamarlos, y «Editar».
+ * Quien la publicó ve además a los postulados, con su mensaje, su hoja de vida
+ * y botones para escribirles o llamarlos, y «Editar».
  */
+import { errorCodes, isErrorWithCode, pick } from '@react-native-documents/picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Empleo, getEmpleo, imagenUrl, postularmeEmpleo, Postulado, retirarPostulacion } from '../api';
+import {
+  ArchivoElegido,
+  Empleo,
+  getEmpleo,
+  HojaVida,
+  hojaVidaUrl,
+  imagenUrl,
+  postularmeEmpleo,
+  Postulado,
+  retirarPostulacion,
+} from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import { telefonoInternacional } from '../components/BotonesContacto';
@@ -31,6 +42,34 @@ import { usePolling } from '../usePolling';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Empleo'>;
 
+/** PDF, Word (.doc y .docx) o una foto de la hoja de vida. */
+const TIPOS_HOJA_VIDA = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/jpeg',
+  'image/png',
+];
+const MAX_HOJA_VIDA = 5 * 1024 * 1024;
+
+/**
+ * Abre el selector de archivos del teléfono para elegir la hoja de vida.
+ * null = no eligió nada; si el archivo no sirve, lanza un Error con el porqué.
+ */
+async function elegirHojaVida(): Promise<ArchivoElegido | null> {
+  try {
+    const [archivo] = await pick({ type: TIPOS_HOJA_VIDA });
+    if (!archivo?.uri) return null;
+    if (archivo.size != null && archivo.size > MAX_HOJA_VIDA) {
+      throw new Error('La hoja de vida pesa más de 5 MB. Elige un archivo más liviano.');
+    }
+    return { uri: archivo.uri, nombre: archivo.name || 'hoja-de-vida.pdf', tipo: archivo.type || 'application/pdf' };
+  } catch (err) {
+    if (isErrorWithCode(err) && err.code === errorCodes.OPERATION_CANCELED) return null;
+    throw err;
+  }
+}
+
 export default function EmpleoScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { c } = useTheme();
@@ -45,6 +84,7 @@ export default function EmpleoScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [postulando, setPostulando] = useState(false);
   const [retirando, setRetirando] = useState(false);
+  const [subiendoHoja, setSubiendoHoja] = useState(false);
 
   const cargar = useCallback(() => {
     getEmpleo(token, id)
@@ -114,6 +154,33 @@ export default function EmpleoScreen({ navigation, route }: Props) {
     }
   }
 
+  function abrirHoja(hoja: HojaVida) {
+    Linking.openURL(hojaVidaUrl(hoja)).catch(() => toast.error('No se pudo abrir la hoja de vida', 'Intenta de nuevo.'));
+  }
+
+  /** Ya me postulé sin hoja de vida: la agrego sin cambiar el celular ni el mensaje. */
+  async function agregarHoja() {
+    const mia = e.mi_postulacion;
+    if (subiendoHoja || !mia) return;
+    let archivo: ArchivoElegido | null;
+    try {
+      archivo = await elegirHojaVida();
+    } catch (err) {
+      toast.error('No se pudo adjuntar', messageFromError(err, 'Elige otro archivo.'));
+      return;
+    }
+    if (!archivo) return;
+    setSubiendoHoja(true);
+    try {
+      setEmpleo(await postularmeEmpleo(token, e.id, mia.telefono, mia.mensaje, archivo));
+      toast.exito('Hoja de vida agregada', `${e.contacto_nombre} ya la puede ver.`);
+    } catch (err) {
+      toast.error('No se pudo subir la hoja de vida', messageFromError(err, 'Intenta de nuevo.'));
+    } finally {
+      setSubiendoHoja(false);
+    }
+  }
+
   function llamar(telefono: string) {
     Linking.openURL(`tel:${telefono}`).catch(() => toast.error('No se pudo llamar', telefono));
   }
@@ -161,6 +228,11 @@ export default function EmpleoScreen({ navigation, route }: Props) {
               </Text>
             </View>
           )}
+          {!!e.mi_postulacion && (e.mi_postulacion.hoja_vida ? (
+            <BotonHoja texto={`Tu hoja de vida: ${e.mi_postulacion.hoja_vida.nombre}`} onPress={() => abrirHoja(e.mi_postulacion!.hoja_vida!)} />
+          ) : abierta ? (
+            <BotonHoja texto="Agregar mi hoja de vida" icono="mas" cargando={subiendoHoja} onPress={agregarHoja} />
+          ) : null)}
 
           <View style={styles.datos}>
             {datos.map(d => (
@@ -210,6 +282,7 @@ export default function EmpleoScreen({ navigation, route }: Props) {
                       postulado={p}
                       separada={i > 0}
                       onEscribir={() => escribir(p.telefono, `Hola ${p.nombre.split(' ')[0]}, vi que te postulaste en Vitrina a «${e.titulo}».`)}
+                      onAbrirHoja={abrirHoja}
                       onLlamar={() => llamar(p.telefono)}
                     />
                   ))}
@@ -276,11 +349,13 @@ function FilaPostulado({
   separada,
   onEscribir,
   onLlamar,
+  onAbrirHoja,
 }: {
   postulado: Postulado;
   separada: boolean;
   onEscribir: () => void;
   onLlamar: () => void;
+  onAbrirHoja: (hoja: HojaVida) => void;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
@@ -302,13 +377,43 @@ function FilaPostulado({
         </TouchableOpacity>
       </View>
       {!!p.mensaje && <Text style={styles.personaMensaje}>«{p.mensaje}»</Text>}
+      {!!p.hoja_vida && (
+        <View style={styles.personaHoja}>
+          <BotonHoja texto="Ver hoja de vida" detalle={p.hoja_vida.nombre} onPress={() => onAbrirHoja(p.hoja_vida!)} />
+        </View>
+      )}
     </View>
+  );
+}
+
+/** Botón angosto con el ícono de documento: abrir o adjuntar una hoja de vida. */
+function BotonHoja({
+  texto,
+  detalle,
+  icono = 'lista',
+  cargando,
+  onPress,
+}: {
+  texto: string;
+  detalle?: string;
+  icono?: IconName;
+  cargando?: boolean;
+  onPress: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  return (
+    <TouchableOpacity style={styles.hoja} onPress={onPress} disabled={cargando} accessibilityRole="button" accessibilityLabel={texto}>
+      {cargando ? <ActivityIndicator size="small" color={c.accent} /> : <Icon name={icono} size={15} color={c.accent} strokeWidth={2.2} />}
+      <Text style={[styles.hojaTxt, !!detalle && styles.hojaTxtFijo]} numberOfLines={1}>{texto}</Text>
+      {!!detalle && <Text style={styles.hojaDetalle} numberOfLines={1}>{detalle}</Text>}
+    </TouchableOpacity>
   );
 }
 
 /**
  * Hoja para postularse: el celular donde quiere que le escriban (el de su
- * cuenta, si lo tiene) y un mensaje corto opcional.
+ * cuenta, si lo tiene), un mensaje corto opcional y su hoja de vida (opcional).
  */
 function Postularme({
   visible,
@@ -329,6 +434,7 @@ function Postularme({
   const { auth } = useAuth();
   const [telefono, setTelefono] = useState(telefonoInicial);
   const [mensaje, setMensaje] = useState('');
+  const [hoja, setHoja] = useState<ArchivoElegido | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [errorTelefono, setErrorTelefono] = useState<string | undefined>();
 
@@ -336,6 +442,7 @@ function Postularme({
     if (visible) {
       setTelefono(telefonoInicial);
       setMensaje('');
+      setHoja(null);
       setErrorTelefono(undefined);
     }
   }, [visible, telefonoInicial]);
@@ -348,13 +455,25 @@ function Postularme({
     }
     setEnviando(true);
     try {
-      onListo(await postularmeEmpleo(auth!.token, empleo.id, telefono, mensaje.trim() || null));
+      // Sin hoja de vida va como siempre (JSON); con ella, el archivo se sube.
+      const args = [auth!.token, empleo.id, telefono, mensaje.trim() || null] as const;
+      onListo(await (hoja ? postularmeEmpleo(...args, hoja) : postularmeEmpleo(...args)));
     } catch (err) {
       const campos = fieldErrorsFromError(err);
       if (campos.telefono) setErrorTelefono(campos.telefono);
+      else if (campos.hoja_vida) toast.error('Revisa la hoja de vida', campos.hoja_vida);
       else toast.error('No se pudo postular', messageFromError(err, 'Intenta de nuevo.'));
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function adjuntar() {
+    try {
+      const archivo = await elegirHojaVida();
+      if (archivo) setHoja(archivo);
+    } catch (err) {
+      toast.error('No se pudo adjuntar', messageFromError(err, 'Elige otro archivo.'));
     }
   }
 
@@ -364,7 +483,7 @@ function Postularme({
         <View style={styles.caja}>
           <Text style={styles.cajaTitulo}>Postularme</Text>
           <Text style={styles.cajaTexto}>
-            {empleo.contacto_nombre} verá tu nombre, este celular y tu mensaje para escribirte por WhatsApp.
+            {empleo.contacto_nombre} verá tu nombre, este celular, tu mensaje y tu hoja de vida para escribirte por WhatsApp.
           </Text>
           <Text style={styles.label}>Celular / WhatsApp *</Text>
           <TextInput
@@ -391,6 +510,22 @@ function Postularme({
             placeholderTextColor={c.mutedSoft}
             accessibilityLabel="Mensaje"
           />
+          <Text style={styles.label}>Hoja de vida (opcional)</Text>
+          {hoja ? (
+            <View style={styles.archivo}>
+              <Icon name="lista" size={16} color={c.accent} strokeWidth={2.2} />
+              <Text style={styles.archivoNombre} numberOfLines={1}>{hoja.nombre}</Text>
+              <TouchableOpacity onPress={() => setHoja(null)} disabled={enviando} hitSlop={8} accessibilityLabel="Quitar la hoja de vida">
+                <Icon name="cerrar" size={16} color={c.muted} strokeWidth={2.4} />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity style={styles.adjuntar} onPress={adjuntar} disabled={enviando} accessibilityRole="button">
+              <Icon name="mas" size={16} color={c.textStrong} strokeWidth={2.4} />
+              <Text style={styles.adjuntarTxt}>Adjuntar hoja de vida</Text>
+            </TouchableOpacity>
+          )}
+          <Text style={styles.archivoAyuda}>PDF, Word o una foto, de hasta 5 MB.</Text>
           <PressableScale style={[styles.enviar, enviando && styles.enviarOcupado]} disabled={enviando} onPress={enviar}>
             {enviando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.principalTxt}>Enviar postulación</Text>}
           </PressableScale>
@@ -467,6 +602,7 @@ const useStyles = makeStyles((c, shadow) => ({
     borderWidth: 1, borderColor: c.borderStrong,
   },
   personaMensaje: { color: c.text, fontFamily: font.regular, fontSize: 13.5, lineHeight: 19, marginTop: 8, marginLeft: 44 },
+  personaHoja: { marginLeft: 44 },
   barra: {
     position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10,
     paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface,
@@ -495,6 +631,24 @@ const useStyles = makeStyles((c, shadow) => ({
     paddingVertical: 11, fontSize: 15, fontFamily: font.regular, color: c.textStrong, marginBottom: 8,
   },
   campoLargo: { minHeight: 90, textAlignVertical: 'top' },
+  adjuntar: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 11,
+    borderRadius: radius.md, borderWidth: 1, borderStyle: 'dashed', borderColor: c.borderStrong,
+  },
+  adjuntarTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
+  archivo: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 11, paddingHorizontal: 12,
+    borderRadius: radius.md, backgroundColor: c.accentSoft,
+  },
+  archivoNombre: { flex: 1, color: c.textStrong, fontFamily: font.medium, fontSize: 14 },
+  archivoAyuda: { color: c.muted, fontFamily: font.regular, fontSize: 12, marginTop: 6 },
+  hoja: {
+    flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', maxWidth: '100%', marginTop: 8,
+    paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: c.borderStrong,
+  },
+  hojaTxt: { flexShrink: 1, color: c.textStrong, fontFamily: font.semibold, fontSize: 13 },
+  hojaTxtFijo: { flexShrink: 0 },
+  hojaDetalle: { flexShrink: 1, color: c.muted, fontFamily: font.regular, fontSize: 12 },
   enviar: { backgroundColor: c.brand, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', marginTop: 10 },
   enviarOcupado: { opacity: 0.85 },
   volver: { textAlign: 'center', color: c.muted, fontFamily: font.semibold, marginTop: 14 },
