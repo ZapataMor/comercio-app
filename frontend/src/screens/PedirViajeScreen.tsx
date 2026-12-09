@@ -1,37 +1,42 @@
 /**
- * Pedir un viaje (Transporte), en tres pasos cortos para que cualquiera lo
- * entienda:
+ * Pedir un viaje (Transporte) en tres toques, para que cualquiera lo entienda:
  *
- *   1. «¿Dónde te recogemos?»: el mapa abre donde está la persona; lo mueve
- *      hasta el punto exacto bajo el pin (o toca «Estoy aquí»).
- *   2. «¿Para dónde vas?»: mueve el mapa hasta el destino y escribe el nombre
- *      del sitio (el conductor lo lee antes de aceptar).
- *   3. «¿Cuánto ofreces?»: elige moto, carro o carga; Vitrina sugiere un
- *      precio justo y la persona lo sube o lo baja de a $500. «Buscar
- *      conductor» la lleva al viaje, donde le llegan las ofertas.
+ *   1. «¿A dónde vas?»: botones grandes (mi casa, hospital, terminal…), los
+ *      últimos viajes o escribir el nombre del sitio. El mapa es lo último.
+ *   2. «¿En qué te vas?»: cada vehículo con su precio ya puesto.
+ *   3. «Pedir»: el primer conductor que acepte ese precio va por la persona.
  *
- * Arriba de la hoja, una barrita de tres puntos dice en qué paso va.
+ * La recogida es donde está la persona, según el GPS. Solo si no hay ubicación
+ * precisa (sin permiso o GPS apagado) se le pide marcarla en el mapa.
+ * Proponer otro precio o dejar una nota es opcional y está escondido.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CotizacionViaje, Coordenadas, cotizarViaje, getViajeActual, pedirViaje, Vehiculo } from '../api';
+import { ApiError, buscarDestinosViaje, CotizacionViaje, Coordenadas, cotizarViaje, DestinoViaje, getViajeActual, pedirViaje, PersonaViaje, Vehiculo } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
-import Icon from '../components/Icon';
+import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
+import Icon, { iconoSeguro, IconName } from '../components/Icon';
 import { MAICAO, MapaRef, MapaVitrina, vistaDe, ZOOM } from '../components/Mapa';
 import { AvisoPago, ControlPrecio, LineaViaje, PinViaje } from '../components/PiezasViaje';
+import { casaEn, guardarCasa, SIN_NOMBRE, textoDestino, useDestinosViaje } from '../destinosViaje';
+import { telefonoValido } from '../direccion';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
-import { distanciaMetros, miUbicacion, pedirPermisoUbicacion, permisoUbicacion } from '../ubicacion';
-import { distanciaTexto, duracionTexto, pesos, redondearPrecio, VEHICULOS } from '../viajes';
+import { distanciaMetros, miUbicacion, permisoUbicacion } from '../ubicacion';
+import { pesos, primerNombre, redondearPrecio, vehiculo, VEHICULOS } from '../viajes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PedirViaje'>;
 
-type Fase = 'origen' | 'destino' | 'oferta';
+/** persona: quién viaja. municipios: los pueblos cercanos. casa: guardar dónde queda mi casa. mapa: marcar el destino (o la casa). origen: marcar la recogida. */
+type Fase = 'destinos' | 'municipios' | 'casa' | 'mapa' | 'origen' | 'persona' | 'vehiculo';
+
+/** Si el GPS puede fallar por más que esto, el punto se confirma en el mapa. */
+const MARGEN_MAX_M = 100;
 
 /** Más cerca que esto el destino es casi el mismo punto de recogida. */
 const MIN_VIAJE_M = 150;
@@ -44,25 +49,37 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const { height } = useWindowDimensions();
   const { auth } = useAuth();
   const token = auth!.token;
+  const userId = auth!.user.id;
+  const abrir = route.params?.abrir;
   const mapa = useRef<MapaRef>(null);
+  const destinos = useDestinosViaje();
 
-  const [fase, setFase] = useState<Fase>('origen');
+  const [fase, setFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : abrir && abrir !== 'buscar' ? abrir : 'destinos');
+  const [marcandoCasa, setMarcandoCasa] = useState(false);
+  const [destino, setDestino] = useState<DestinoViaje | null>(route.params?.destino ?? null);
+  const [nombreSitio, setNombreSitio] = useState('');
+  /** Quién viaja; null: yo. */
+  const repetida = route.params?.persona;
+  const [persona, setPersona] = useState<PersonaViaje | null>(repetida ? { nombre: repetida.nombre, telefono: repetida.telefono } : null);
+  const [origen, setOrigen] = useState<Coordenadas | null>(repetida?.origen ?? null);
+  const [origenEnMapa, setOrigenEnMapa] = useState(!!repetida);
+  const [origenTexto, setOrigenTexto] = useState(repetida?.origenTexto ?? '');
+  const [gps, setGps] = useState<'buscando' | 'si' | 'no'>('buscando');
   const [centro, setCentro] = useState<Coordenadas>(MAICAO.centro);
-  const [origen, setOrigen] = useState<Coordenadas | null>(null);
-  const [destino, setDestino] = useState<Coordenadas | null>(null);
-  const [origenTexto, setOrigenTexto] = useState('');
-  const [destinoTexto, setDestinoTexto] = useState('');
-  const [notas, setNotas] = useState('');
-  const [vehiculoElegido, setVehiculo] = useState<Vehiculo>(route.params?.vehiculo ?? 'moto');
-  const [cotizacion, setCotizacion] = useState<CotizacionViaje | null>(null);
-  const [cotizando, setCotizando] = useState(false);
-  const [precio, setPrecio] = useState(0);
-  const [enviando, setEnviando] = useState(false);
   const [conPermiso, setConPermiso] = useState(false);
-  const [ubicando, setUbicando] = useState(true);
-  const [faltaDestino, setFaltaDestino] = useState(false);
+  const [elegido, setElegido] = useState<Vehiculo | null>(route.params?.vehiculo ?? null);
+  const [cotizacion, setCotizacion] = useState<CotizacionViaje | null>(null);
+  const [problema, setProblema] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
+  const [masOpciones, setMasOpciones] = useState(false);
+  /** null: el precio sugerido. */
+  const [miPrecio, setMiPrecio] = useState<number | null>(null);
+  const [notas, setNotas] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [guardandoCasa, setGuardandoCasa] = useState(false);
   const [altoHoja, setAltoHoja] = useState(220);
-  const tocado = useRef(false);
+  /** Lo último que dijo el GPS, aunque sea aproximado: ahí abre el mapa. */
+  const aqui = useRef<Coordenadas | null>(null);
 
   // Si ya tiene un viaje andando, se lo mostramos en vez de pedir otro.
   useEffect(() => {
@@ -73,20 +90,25 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       .catch(() => {});
   }, [token, navigation]);
 
-  // Al abrir, el mapa va a donde está la persona.
+  // La recogida es donde está la persona. Con ubicación «aproximada» o un GPS
+  // que falla por mucho (bajo techo) se le pide confirmarla en el mapa.
   useEffect(() => {
     let vigente = true;
     (async () => {
       try {
-        if ((await permisoUbicacion(false)) === 'denegado' && !(await pedirPermisoUbicacion())) return;
+        const permiso = await permisoUbicacion(true);
         if (!vigente) return;
+        if (permiso !== 'precisa' && permiso !== 'aproximada') throw new Error('sin permiso');
         setConPermiso(true);
-        const aqui = await miUbicacion();
-        if (vigente && !tocado.current) mapa.current?.irA(aqui, ZOOM.puerta);
+        const { margen = 0, ...punto } = await miUbicacion();
+        if (!vigente) return;
+        aqui.current = punto;
+        if (permiso !== 'precisa' || margen > MARGEN_MAX_M) throw new Error('aproximada');
+        // Si mientras tanto la marcó en el mapa, vale la del mapa.
+        setOrigen(o => o ?? punto);
+        setGps('si');
       } catch {
-        // Sin GPS: queda en el centro de Maicao y la persona mueve el mapa.
-      } finally {
-        if (vigente) setUbicando(false);
+        if (vigente) setGps('no');
       }
     })();
     return () => {
@@ -94,101 +116,153 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
     };
   }, []);
 
-  // Con la oferta a la vista se ven la recogida y el destino juntos, arriba de
-  // la hoja. Espera su alto real: crece cuando llega el precio.
+  function marcarOrigen() {
+    setFase('origen');
+    mapa.current?.irA(origen ?? aqui.current ?? MAICAO.centro, origen || aqui.current ? ZOOM.puerta : ZOOM.zona);
+  }
+
+  const faltaOrigen = fase === 'vehiculo' && !origen && gps === 'no';
   useEffect(() => {
-    if (fase !== 'oferta' || !origen || !destino) return;
-    mapa.current?.encuadrar([origen, destino], { top: 100, right: 60, bottom: altoHoja + 40, left: 60 });
+    if (!faltaOrigen) return;
+    setFase('origen');
+    mapa.current?.irA(aqui.current ?? MAICAO.centro, aqui.current ? ZOOM.puerta : ZOOM.zona);
+  }, [faltaOrigen]);
+
+  // Con la recogida y el destino, los precios.
+  useEffect(() => {
+    if (fase !== 'vehiculo' || !origen || !destino) return;
+    setCotizacion(null);
+    setMiPrecio(null);
+    if (distanciaMetros(origen, destino) < MIN_VIAJE_M) {
+      setProblema('La recogida y el destino son el mismo sitio. Toca «Cambiar» y elige otro.');
+      return;
+    }
+    setProblema(null);
+    let vigente = true;
+    cotizarViaje(token, origen, destino)
+      .then(cot => {
+        if (!vigente) return;
+        setCotizacion(cot);
+        // La moto que traía elegida no va hasta otro municipio.
+        setElegido(e => (e && cot.no_disponibles?.includes(e) ? null : e));
+      })
+      .catch(e => vigente && setProblema(messageFromError(e, 'No pudimos calcular el precio. Revisa tu internet.')));
+    return () => {
+      vigente = false;
+    };
+  }, [fase, origen, destino, token, intento]);
+
+  // La recogida y el destino juntos, arriba de la hoja (que crece con los precios).
+  useEffect(() => {
+    if (fase !== 'vehiculo' || !origen || !destino) return;
+    mapa.current?.encuadrar([origen, destino], { top: 70, right: 60, bottom: altoHoja + 20, left: 60 });
   }, [fase, origen, destino, altoHoja]);
 
-  async function estoyAqui() {
+  function elegirDestino(d: DestinoViaje) {
+    setDestino(d);
+    setFase('vehiculo');
+  }
+
+  function abrirMapa(paraCasa: boolean) {
+    setMarcandoCasa(paraCasa);
+    setFase('mapa');
+    const desde = aqui.current ?? MAICAO.centro;
+    mapa.current?.irA(desde, ZOOM.zona);
+  }
+
+  async function confirmarMapa() {
+    if (!marcandoCasa) {
+      elegirDestino({ nombre: nombreSitio.trim() || SIN_NOMBRE, detalle: null, icono: 'bandera', lat: centro.lat, lng: centro.lng });
+      return;
+    }
     try {
-      if (!(await pedirPermisoUbicacion())) {
-        toast.error('Sin permiso', 'Activa la ubicación de Vitrina en los ajustes del celular.');
+      await guardarCasa(userId, centro);
+      elegirDestino(casaEn(centro));
+    } catch {
+      toast.error('No se pudo guardar tu casa', 'Intenta de nuevo.');
+    }
+  }
+
+  async function estoyEnCasa() {
+    if (guardandoCasa) return;
+    setGuardandoCasa(true);
+    try {
+      if ((await permisoUbicacion(true)) !== 'precisa') {
+        toast.error('Falta tu ubicación', 'Permite la ubicación precisa de Vitrina, o marca tu casa en el mapa.');
         return;
       }
-      setConPermiso(true);
-      const aqui = await miUbicacion();
-      tocado.current = true;
-      mapa.current?.irA(aqui, ZOOM.puerta);
+      const { margen = 0, ...punto } = await miUbicacion();
+      if (margen > MARGEN_MAX_M) {
+        toast.error('El GPS no te ubica bien', 'Sal un momento a la puerta e intenta de nuevo, o busca tu casa en el mapa.');
+        return;
+      }
+      await guardarCasa(userId, punto);
+      toast.exito('Guardamos tu casa', 'Cuando quieras volver, toca «Mi casa».');
+      setFase('destinos');
     } catch (e) {
       toast.error('No se pudo ubicar', e instanceof Error ? e.message : 'Revisa que el GPS esté encendido.');
-    }
-  }
-
-  function confirmarOrigen() {
-    setOrigen(centro);
-    setFase('destino');
-    // El destino se busca desde un poco más lejos, con el barrio a la vista.
-    mapa.current?.irA(destino ?? centro, destino ? ZOOM.cuadra : ZOOM.zona);
-  }
-
-  async function confirmarDestino() {
-    if (destinoTexto.trim().length < 3) {
-      setFaltaDestino(true);
-      return;
-    }
-    if (origen && distanciaMetros(origen, centro) < MIN_VIAJE_M) {
-      toast.error('Mueve el mapa a donde vas', 'El destino está pegado al punto de recogida.');
-      return;
-    }
-    const hasta = centro;
-    setDestino(hasta);
-    setFase('oferta');
-    setCotizando(true);
-    try {
-      const cot = await cotizarViaje(token, origen!, hasta);
-      setCotizacion(cot);
-      setPrecio(cot.precios[vehiculoElegido]);
-    } catch (e) {
-      toast.error('No pudimos calcular el precio', messageFromError(e, 'Revisa tu conexión e intenta de nuevo.'));
-      setFase('destino');
     } finally {
-      setCotizando(false);
+      setGuardandoCasa(false);
     }
   }
 
-  function elegirVehiculo(v: Vehiculo) {
-    setVehiculo(v);
-    if (cotizacion) setPrecio(cotizacion.precios[v]);
+  /** Viaja otra persona: hay que decir dónde está ella, no dónde estoy yo. */
+  function viajaOtra(p: PersonaViaje) {
+    setPersona(p);
+    setOrigenTexto('');
+    marcarOrigen();
   }
 
-  function volver(a: Fase) {
-    setFase(a);
-    const punto = a === 'origen' ? origen : destino;
-    if (punto) mapa.current?.irA(punto, ZOOM.puerta);
+  function viajoYo() {
+    if (persona) {
+      setPersona(null);
+      setOrigen(gps === 'si' ? aqui.current : null);
+      setOrigenEnMapa(false);
+      setOrigenTexto('');
+    }
+    setFase('vehiculo');
   }
 
-  const sugerido = cotizacion?.precios[vehiculoElegido] ?? 0;
-  const minimo = cotizacion?.minimos[vehiculoElegido] ?? 0;
-  const muyPoco = !!cotizacion && precio < minimo;
+  function confirmarOrigen(punto = centro, texto = origenTexto) {
+    setOrigen(punto);
+    setOrigenTexto(texto);
+    setOrigenEnMapa(true);
+    setFase(destino ? 'vehiculo' : 'destinos');
+  }
 
-  async function buscar() {
-    if (!origen || !destino || !cotizacion || enviando) return;
-    if (muyPoco) {
+  const sugerido = elegido && cotizacion ? cotizacion.precios[elegido] : 0;
+  const minimo = elegido && cotizacion ? cotizacion.minimos[elegido] : 0;
+  const precio = miPrecio ?? sugerido;
+
+  async function pedir() {
+    if (!origen || !destino || !cotizacion || !elegido || enviando) return;
+    if (precio < minimo) {
       toast.error('Ofrece un poco más', `Con menos de ${pesos(minimo)} ningún conductor acepta este viaje.`);
       return;
     }
     setEnviando(true);
     try {
       const viaje = await pedirViaje(token, {
-        vehiculo: vehiculoElegido,
+        vehiculo: elegido,
         origen,
-        origenTexto,
+        origenTexto: origenEnMapa ? origenTexto : '',
         destino,
-        destinoTexto,
+        destinoTexto: textoDestino(destino),
         precio: redondearPrecio(precio),
         notas,
+        persona,
       });
       navigation.replace('Viaje', { id: viaje.id });
     } catch (e) {
       toast.error('No se pudo pedir el viaje', messageFromError(e, 'Intenta de nuevo.'));
       setEnviando(false);
+      // Si el administrador cambió las tarifas mientras tanto, salen los precios nuevos.
+      if (e instanceof ApiError && e.status === 422) setIntento(n => n + 1);
     }
   }
 
-  const eligiendoPunto = fase !== 'oferta';
-  const paso = fase === 'origen' ? 0 : fase === 'destino' ? 1 : 2;
+  const quien = persona ? primerNombre(persona.nombre) : null;
+  const enMapa = fase === 'mapa' || fase === 'origen';
 
   return (
     <View style={styles.container}>
@@ -197,184 +271,347 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
         style={styles.lleno}
         vistaInicial={vistaDe(MAICAO.centro, ZOOM.zona)}
         miUbicacion={conPermiso}
-        quieto={!eligiendoPunto}
+        quieto={!enMapa}
         creditos={{ bottom: altoHoja + 8, left: 8 }}
-        onMover={setCentro}
-        onArrastrar={() => {
-          tocado.current = true;
-        }}>
-        {fase !== 'origen' && origen && <PinViaje punto={origen} tipo="recogida" />}
-        {fase === 'oferta' && destino && <PinViaje punto={destino} tipo="destino" />}
-        {fase === 'oferta' && origen && destino && <LineaViaje linea={cotizacion?.linea} desde={origen} hasta={destino} />}
+        onMover={setCentro}>
+        {fase === 'vehiculo' && origen && <PinViaje punto={origen} tipo="recogida" />}
+        {fase === 'vehiculo' && destino && <PinViaje punto={destino} tipo="destino" />}
+        {fase === 'vehiculo' && origen && destino && <LineaViaje linea={cotizacion?.linea} desde={origen} hasta={destino} />}
       </MapaVitrina>
 
-      {/* Pin fijo en el centro mientras se elige un punto: el mapa se mueve debajo. */}
-      {eligiendoPunto && (
-        // key: el pin cambia de color con el paso y se vuelve a crear (en Android
-        // cambiar el fondo de una vista redonda ya montada la deja cuadrada).
+      {/* Pin fijo en el centro mientras se marca un punto: el mapa se mueve debajo. */}
+      {enMapa && (
+        // key: el pin cambia de color y se vuelve a crear (en Android cambiar el
+        // fondo de una vista redonda ya montada la deja cuadrada).
         <View key={fase} style={styles.centroPin} pointerEvents="none">
-          <View style={[styles.pinGota, fase === 'destino' && styles.pinDestino]}>
-            <Icon name={fase === 'origen' ? 'usuario' : 'bandera'} size={20} color={fase === 'origen' ? c.onAccent : c.onBrand} />
+          <View style={[styles.pinGota, fase === 'mapa' && styles.pinDestino]}>
+            <Icon name={fase === 'origen' ? 'usuario' : marcandoCasa ? 'casa' : 'bandera'} size={20} color={fase === 'origen' ? c.onAccent : c.onBrand} />
           </View>
-          <View style={[styles.pinPunta, fase === 'destino' && styles.pinPuntaDestino]} />
+          <View style={[styles.pinPunta, fase === 'mapa' && styles.pinPuntaDestino]} />
         </View>
       )}
 
-      {ubicando && fase === 'origen' && (
-        <View style={styles.arriba} pointerEvents="none">
-          <View style={styles.ubicando}>
-            <ActivityIndicator size="small" color={c.accent} />
-            <Text style={styles.ubicandoTxt}>Buscando dónde estás…</Text>
-          </View>
-        </View>
-      )}
-
-      <View style={[styles.hoja, { paddingBottom: 16 + insets.bottom }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height)}>
-        <View style={styles.pasos} accessibilityLabel={`Paso ${paso + 1} de 3`}>
-          {[0, 1, 2].map(i => (
-            <View key={i} style={[styles.pasoBarra, { backgroundColor: i <= paso ? c.accent : c.border }]} />
-          ))}
-        </View>
-
-        {fase === 'origen' && (
-          <FadeInView key="origen" duration={180}>
-            <Text style={styles.titulo}>¿Dónde te recogemos?</Text>
-            <Text style={styles.ayuda}>Mueve el mapa hasta que el pin quede donde vas a esperar.</Text>
+      {enMapa && (
+        <View style={[styles.hoja, { paddingBottom: 16 + insets.bottom }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height)}>
+          <Text style={styles.titulo}>{fase === 'origen' ? (quien ? `¿Dónde recogemos a ${quien}?` : '¿Dónde te recogemos?') : marcandoCasa ? '¿Dónde queda tu casa?' : '¿A dónde vas?'}</Text>
+          <Text style={styles.ayuda}>Mueve el mapa con el dedo hasta que el pin quede en el sitio.</Text>
+          {!(fase === 'mapa' && marcandoCasa) && (
             <TextInput
               style={styles.campo}
-              value={origenTexto}
-              onChangeText={setOrigenTexto}
-              placeholder="Referencia (opcional): frente a la tienda…"
-              placeholderTextColor={c.mutedSoft}
-              maxLength={120}
-            />
-            <View style={styles.botones}>
-              <PressableScale style={styles.secundario} onPress={estoyAqui}>
-                <Icon name="ubicacion" size={16} color={c.text} />
-                <Text style={styles.secundarioTxt}>Estoy aquí</Text>
-              </PressableScale>
-              <PressableScale style={[styles.primario, styles.lleno, styles.enFila]} onPress={confirmarOrigen}>
-                <Text style={styles.primarioTxt}>Recógeme aquí</Text>
-              </PressableScale>
-            </View>
-          </FadeInView>
-        )}
-
-        {fase === 'destino' && (
-          <FadeInView key="destino" duration={180}>
-            <PressableScale style={styles.resumenPunto} onPress={() => volver('origen')}>
-              <Icon name="usuario" size={15} color={c.goldText} />
-              <Text style={styles.resumenPuntoTxt} numberOfLines={1}>
-                Recogida: {origenTexto.trim() || 'punto del mapa'}
-              </Text>
-              <Text style={styles.cambiar}>Cambiar</Text>
-            </PressableScale>
-            <Text style={styles.titulo}>¿Para dónde vas?</Text>
-            <Text style={styles.ayuda}>Mueve el mapa hasta tu destino y escribe cómo se llama el sitio.</Text>
-            <TextInput
-              style={[styles.campo, faltaDestino && styles.campoError]}
-              value={destinoTexto}
-              onChangeText={t => {
-                setDestinoTexto(t);
-                if (faltaDestino) setFaltaDestino(false);
-              }}
-              placeholder="Ej.: Terminal, barrio San José, el hospital"
+              value={fase === 'origen' ? origenTexto : nombreSitio}
+              onChangeText={fase === 'origen' ? setOrigenTexto : setNombreSitio}
+              placeholder={fase === 'origen' ? 'Frente a la tienda… (opcional)' : 'Nombre del sitio (opcional)'}
               placeholderTextColor={c.mutedSoft}
               maxLength={120}
               returnKeyType="done"
             />
-            {faltaDestino && <Text style={styles.error}>Escribe a dónde vas: el conductor lo lee antes de aceptar.</Text>}
-            <PressableScale style={styles.primario} onPress={confirmarDestino}>
-              <Text style={styles.primarioTxt}>Voy aquí</Text>
+          )}
+          <PressableScale style={styles.primario} onPress={fase === 'origen' ? () => confirmarOrigen() : confirmarMapa} accessibilityRole="button">
+            <Text style={styles.primarioTxt}>{fase === 'origen' ? (quien ? 'Recoger aquí' : 'Recógeme aquí') : marcandoCasa ? 'Aquí es mi casa' : 'Voy aquí'}</Text>
+          </PressableScale>
+          {fase === 'origen' && !!quien && !!destinos?.casa && (
+            <PressableScale style={styles.secundario} onPress={() => confirmarOrigen({ lat: destinos.casa!.lat, lng: destinos.casa!.lng }, 'Casa')} accessibilityRole="button">
+              <Text style={styles.secundarioTxt}>Está en mi casa</Text>
             </PressableScale>
-          </FadeInView>
-        )}
-
-        {fase === 'oferta' && (
-          <FadeInView key="oferta" duration={180}>
-            <ScrollView style={{ maxHeight: height * 0.58 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <PressableScale style={styles.resumenPunto} onPress={() => volver('destino')}>
-                <Icon name="bandera" size={15} color={c.goldText} />
-                <Text style={styles.resumenPuntoTxt} numberOfLines={1}>
-                  {destinoTexto.trim()}
-                  {cotizacion ? ` · ${distanciaTexto(cotizacion.distancia_m)} · ${duracionTexto(cotizacion.duracion_s)}` : ''}
-                </Text>
-                <Text style={styles.cambiar}>Cambiar</Text>
-              </PressableScale>
-
-              <Text style={styles.subtitulo}>¿En qué te vas?</Text>
-              <View style={styles.vehiculos} accessibilityRole="radiogroup">
-                {VEHICULOS.map(v => {
-                  const activo = v.valor === vehiculoElegido;
-                  return (
-                    <PressableScale
-                      key={v.valor}
-                      style={[styles.vehiculo, { borderColor: activo ? c.accent : c.border, backgroundColor: activo ? c.accentSoft : c.surface }]}
-                      onPress={() => elegirVehiculo(v.valor)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: activo }}
-                      accessibilityLabel={`${v.texto}. ${v.detalle}`}>
-                      <Icon name={v.icono} size={26} color={activo ? c.goldText : c.text} strokeWidth={activo ? 2.2 : 1.8} />
-                      <Text style={styles.vehiculoTxt}>{v.texto}</Text>
-                      <Text style={styles.vehiculoPrecio}>{cotizacion ? pesos(cotizacion.precios[v.valor]) : '…'}</Text>
-                    </PressableScale>
-                  );
-                })}
-              </View>
-              <Text style={styles.vehiculoDetalle}>{VEHICULOS.find(v => v.valor === vehiculoElegido)?.detalle}</Text>
-
-              <Text style={styles.subtitulo}>¿Cuánto ofreces?</Text>
-              {cotizando ? (
-                <ActivityIndicator color={c.accent} style={styles.cargando} />
-              ) : (
-                <>
-                  <ControlPrecio valor={precio} onCambiar={setPrecio} minimo={minimo} />
-                  <Text style={[styles.sugerido, muyPoco && { color: c.danger }]}>
-                    {muyPoco
-                      ? `Muy poco: ofrece al menos ${pesos(minimo)}.`
-                      : precio < sugerido
-                        ? `Sugerido ${pesos(sugerido)}. Con menos puede tardar en aceptar alguien.`
-                        : precio > sugerido
-                          ? `Sugerido ${pesos(sugerido)}. Ofreciendo más, consigues conductor más rápido.`
-                          : 'Es el precio sugerido para este recorrido.'}
-                  </Text>
-                </>
-              )}
-
-              <TextInput
-                style={styles.campo}
-                value={notas}
-                onChangeText={setNotas}
-                placeholder="Nota para el conductor (opcional): llevo maleta, somos dos…"
-                placeholderTextColor={c.mutedSoft}
-                maxLength={200}
-              />
-              <View style={styles.separado}>
-                <AvisoPago />
-              </View>
-            </ScrollView>
-
-            <PressableScale
-              style={[styles.primario, styles.buscar, (cotizando || enviando) && styles.primarioOff]}
-              onPress={buscar}
-              disabled={cotizando || enviando}
-              accessibilityRole="button">
-              {enviando ? (
-                <ActivityIndicator color={c.onBrand} />
-              ) : (
-                <Text style={styles.primarioTxt}>Buscar conductor{precio ? ` · ${pesos(precio)}` : ''}</Text>
-              )}
+          )}
+          {fase === 'mapa' && (
+            <PressableScale style={styles.enlace} onPress={() => setFase('destinos')}>
+              <Text style={styles.enlaceTxt}>Volver</Text>
             </PressableScale>
-          </FadeInView>
-        )}
-      </View>
+          )}
+        </View>
+      )}
+
+      {fase === 'vehiculo' && !!destino && (
+        <View style={[styles.hoja, { paddingBottom: 16 + insets.bottom }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height)}>
+          <ScrollView style={{ maxHeight: height * 0.62 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+            <View style={styles.resumen}>
+              <Punto icono="ubicacion" texto={origenEnMapa ? (quien ? `Recogida: ${origenTexto.trim() || 'en el mapa'}` : origenTexto.trim() || 'Te recogemos en el mapa') : 'Te recogemos donde estás'} onCambiar={marcarOrigen} etiqueta="Cambiar dónde te recogen" />
+              <Punto icono={iconoSeguro(destino.icono === 'reloj' ? 'bandera' : destino.icono)} texto={`${quien ? 'Va a' : 'Vas a'}: ${destino.nombre}`} onCambiar={() => setFase('destinos')} etiqueta="Cambiar a dónde vas" />
+              <Punto icono="usuarios" texto={quien ? `Viaja ${quien}` : 'Viajas tú'} onCambiar={() => setFase('persona')} etiqueta="Cambiar quién viaja" />
+            </View>
+
+            <Text style={styles.titulo}>{quien ? '¿En qué se va?' : '¿En qué te vas?'}</Text>
+            {problema ? (
+              <View style={styles.problema}>
+                <Text style={styles.problemaTxt}>{problema}</Text>
+                {!!origen && distanciaMetros(origen, destino) >= MIN_VIAJE_M && (
+                  <PressableScale style={styles.enlace} onPress={() => setIntento(n => n + 1)}>
+                    <Text style={styles.enlaceTxt}>Intentar otra vez</Text>
+                  </PressableScale>
+                )}
+              </View>
+            ) : !origen ? (
+              <View style={styles.problema}>
+                <ActivityIndicator color={c.accent} />
+                <Text style={styles.problemaTxt}>Buscando dónde estás…</Text>
+                <PressableScale style={styles.enlace} onPress={marcarOrigen}>
+                  <Text style={styles.enlaceTxt}>Mejor lo marco en el mapa</Text>
+                </PressableScale>
+              </View>
+            ) : (
+              <>
+                {!!cotizacion?.recargo_noche_pct && <Text style={styles.noche}>De noche cuesta {cotizacion.recargo_noche_pct} % más. Ya está incluido.</Text>}
+                <View accessibilityRole="radiogroup">
+                  {VEHICULOS.filter(v => !cotizacion?.no_disponibles?.includes(v.valor)).map(v => {
+                    const activo = v.valor === elegido;
+                    return (
+                      <PressableScale
+                        key={v.valor}
+                        scaleTo={0.98}
+                        style={[styles.vehiculo, { borderColor: activo ? c.accent : c.border, backgroundColor: activo ? c.accentSoft : c.surface }]}
+                        onPress={() => {
+                          setElegido(v.valor);
+                          setMiPrecio(null);
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: activo }}
+                        accessibilityLabel={`${v.texto}. ${v.detalle}${cotizacion ? `. ${pesos(cotizacion.precios[v.valor])}` : ''}`}>
+                        <Icon name={v.icono} size={36} color={activo ? c.goldText : c.text} strokeWidth={activo ? 2.2 : 1.8} />
+                        <View style={styles.lleno}>
+                          <Text style={styles.vehiculoTxt}>{v.texto}</Text>
+                          <Text style={styles.vehiculoDetalle} numberOfLines={2}>
+                            {v.detalle}
+                          </Text>
+                        </View>
+                        {cotizacion ? <Text style={styles.vehiculoPrecio}>{pesos(cotizacion.precios[v.valor])}</Text> : <ActivityIndicator color={c.accent} />}
+                      </PressableScale>
+                    );
+                  })}
+                </View>
+
+                {destino.municipio && !masOpciones && (
+                  <TextInput style={styles.campo} value={notas} onChangeText={setNotas} placeholder={`¿A qué parte de ${destino.nombre}? (opcional)`} placeholderTextColor={c.mutedSoft} maxLength={200} />
+                )}
+                {masOpciones ? (
+                  <View style={styles.opciones}>
+                    {!!elegido && !!cotizacion && (
+                      <>
+                        <Text style={styles.subtitulo}>¿Cuánto ofreces?</Text>
+                        <ControlPrecio valor={precio} onCambiar={setMiPrecio} minimo={minimo} />
+                        <Text style={[styles.sugerido, precio < minimo && { color: c.danger }]}>
+                          {precio < minimo
+                            ? `Muy poco: ofrece al menos ${pesos(minimo)}.`
+                            : precio < sugerido
+                              ? 'Con menos, puede tardar en aceptar alguien.'
+                              : precio > sugerido
+                                ? 'Ofreciendo más, consigues conductor más rápido.'
+                                : 'Es el precio normal de este recorrido.'}
+                        </Text>
+                      </>
+                    )}
+                    <TextInput
+                      style={styles.campo}
+                      value={notas}
+                      onChangeText={setNotas}
+                      placeholder="Nota: llevo maleta, somos dos…"
+                      placeholderTextColor={c.mutedSoft}
+                      maxLength={200}
+                    />
+                  </View>
+                ) : (
+                  <PressableScale style={styles.enlace} onPress={() => setMasOpciones(true)} accessibilityRole="button">
+                    <Text style={styles.enlaceTxt}>Ofrecer otro precio o dejar una nota</Text>
+                  </PressableScale>
+                )}
+                <AvisoPago texto={quien ? `${quien} le paga al conductor al llegar, o le pagas tú por transferencia.` : undefined} />
+              </>
+            )}
+          </ScrollView>
+
+          <PressableScale
+            style={[styles.primario, (!elegido || !cotizacion || enviando) && styles.primarioOff]}
+            onPress={pedir}
+            disabled={!elegido || !cotizacion || enviando}
+            accessibilityRole="button">
+            {enviando ? (
+              <ActivityIndicator color={c.onBrand} />
+            ) : (
+              <Text style={styles.primarioTxt}>
+                {elegido ? `Pedir ${vehiculo(elegido).texto.toLowerCase()}${cotizacion ? ` · ${pesos(precio)}` : ''}` : 'Elige en qué te vas'}
+              </Text>
+            )}
+          </PressableScale>
+        </View>
+      )}
+
+      {fase === 'destinos' && (
+        <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+          <Text style={styles.tituloGrande}>¿A dónde vas?</Text>
+          <Buscador token={token} enfocar={abrir === 'buscar' && !destino} onElegir={elegirDestino} onMapa={() => abrirMapa(false)}>
+            <BotonesDestino datos={destinos} onElegir={elegirDestino} onCasa={() => setFase('casa')} onMapa={() => abrirMapa(false)} onMunicipios={() => setFase('municipios')} />
+          </Buscador>
+        </ScrollView>
+      )}
+
+      {fase === 'municipios' && (
+        <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]}>
+          <Text style={styles.tituloGrande}>¿A qué municipio?</Text>
+          {!destinos && <ActivityIndicator color={c.accent} style={styles.cargando} />}
+          {destinos?.municipios?.map(m => (
+            <FilaDestino key={m.nombre} icono="bus" texto={m.nombre} onPress={() => elegirDestino(m)} />
+          ))}
+          <PressableScale style={styles.enlace} onPress={() => setFase('destinos')}>
+            <Text style={styles.enlaceTxt}>Volver</Text>
+          </PressableScale>
+        </ScrollView>
+      )}
+
+      {fase === 'persona' && (
+        <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
+          <QuienViaja actual={persona} onYo={viajoYo} onOtra={viajaOtra} />
+        </ScrollView>
+      )}
+
+      {fase === 'casa' && (
+        <FadeInView style={[styles.encima, styles.encimaContenido]} duration={180}>
+          <Text style={styles.tituloGrande}>¿Dónde queda tu casa?</Text>
+          <Text style={styles.ayuda}>Solo te lo preguntamos una vez. Después vuelves con un toque.</Text>
+          <PressableScale style={styles.primario} onPress={estoyEnCasa} disabled={guardandoCasa} accessibilityRole="button">
+            {guardandoCasa ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.primarioTxt}>Estoy en mi casa ahora</Text>}
+          </PressableScale>
+          <PressableScale style={styles.secundario} onPress={() => abrirMapa(true)} accessibilityRole="button">
+            <Text style={styles.secundarioTxt}>Buscarla en el mapa</Text>
+          </PressableScale>
+          <PressableScale style={styles.enlace} onPress={() => setFase('destinos')}>
+            <Text style={styles.enlaceTxt}>Volver</Text>
+          </PressableScale>
+        </FadeInView>
+      )}
     </View>
+  );
+}
+
+/** Viajo yo u otra persona («para mi mamá»): su nombre y el celular al que la llama el conductor. */
+function QuienViaja({ actual, onYo, onOtra }: { actual: PersonaViaje | null; onYo: () => void; onOtra: (p: PersonaViaje) => void }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const [nombre, setNombre] = useState(actual?.nombre ?? '');
+  const [telefono, setTelefono] = useState(actual?.telefono ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  function seguir() {
+    const n = nombre.trim().replace(/\s+/g, ' ');
+    if (n.length < 2) setError('Escribe el nombre de quien va a viajar.');
+    else if (!telefonoValido(telefono)) setError('Escribe su celular: 10 números, empieza por 3.');
+    else onOtra({ nombre: n, telefono });
+  }
+
+  return (
+    <>
+      <Text style={styles.tituloGrande}>¿Quién va a viajar?</Text>
+      <PressableScale style={styles.secundario} onPress={onYo} accessibilityRole="button">
+        <Text style={styles.secundarioTxt}>Yo</Text>
+      </PressableScale>
+      <Text style={[styles.titulo, styles.otraPersona]}>Otra persona</Text>
+      <Text style={styles.ayuda}>El conductor la recoge y la llama a ella.</Text>
+      <TextInput style={styles.campo} value={nombre} onChangeText={setNombre} placeholder="Su nombre" placeholderTextColor={c.mutedSoft} maxLength={60} autoCapitalize="words" accessibilityLabel="Nombre de quien viaja" />
+      <TextInput
+        style={styles.campo}
+        value={telefono}
+        onChangeText={t => setTelefono(t.replace(/\D/g, '').replace(/^57(?=3\d{9}$)/, ''))}
+        placeholder="Su celular"
+        placeholderTextColor={c.mutedSoft}
+        keyboardType="phone-pad"
+        maxLength={16}
+        accessibilityLabel="Celular de quien viaja"
+      />
+      {!!error && <Text style={styles.error}>{error}</Text>}
+      <PressableScale style={styles.primario} onPress={seguir} accessibilityRole="button">
+        <Text style={styles.primarioTxt}>Seguir</Text>
+      </PressableScale>
+    </>
+  );
+}
+
+/** De dónde o a dónde, con su «Cambiar». */
+function Punto({ icono, texto, etiqueta, onCambiar }: { icono: IconName; texto: string; etiqueta: string; onCambiar: () => void }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  return (
+    <PressableScale style={styles.punto} scaleTo={0.98} onPress={onCambiar} accessibilityRole="button" accessibilityLabel={`${texto}. ${etiqueta}`}>
+      <Icon name={icono} size={20} color={c.goldText} />
+      <Text style={styles.puntoTxt} numberOfLines={1}>
+        {texto}
+      </Text>
+      <Text style={styles.cambiar}>Cambiar</Text>
+    </PressableScale>
+  );
+}
+
+/** Escribir el nombre del sitio. Sin escribir nada, muestra los botones (`children`). */
+function Buscador({
+  token,
+  enfocar,
+  onElegir,
+  onMapa,
+  children,
+}: {
+  token: string;
+  enfocar: boolean;
+  onElegir: (d: DestinoViaje) => void;
+  onMapa: () => void;
+  children: React.ReactNode;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const [texto, setTexto] = useState('');
+  const [resultados, setResultados] = useState<DestinoViaje[] | null>(null);
+  const [fallo, setFallo] = useState(false);
+  const consulta = texto.trim();
+  const buscando = consulta.length >= 2;
+
+  useEffect(() => {
+    setResultados(null);
+    setFallo(false);
+    if (consulta.length < 2) return;
+    let vigente = true;
+    const t = setTimeout(() => {
+      buscarDestinosViaje(token, consulta)
+        .then(r => vigente && setResultados(r))
+        .catch(() => vigente && setFallo(true));
+    }, 350);
+    return () => {
+      vigente = false;
+      clearTimeout(t);
+    };
+  }, [token, consulta]);
+
+  return (
+    <>
+      <TextInput
+        style={[styles.campo, styles.buscador]}
+        value={texto}
+        onChangeText={setTexto}
+        autoFocus={enfocar}
+        placeholder="Escribe el sitio, barrio o negocio"
+        placeholderTextColor={c.mutedSoft}
+        maxLength={80}
+        returnKeyType="search"
+        accessibilityLabel="Escribe a dónde vas"
+      />
+      {!buscando ? (
+        children
+      ) : (
+        <>
+          {!resultados && !fallo && <ActivityIndicator color={c.accent} style={styles.cargando} />}
+          {fallo && <Text style={styles.nada}>No pudimos buscar. Revisa tu internet o márcalo en el mapa.</Text>}
+          {resultados?.length === 0 && <Text style={styles.nada}>No encontramos «{consulta}». Márcalo en el mapa.</Text>}
+          {resultados?.map(r => (
+            <FilaDestino key={`${r.nombre}-${r.lat},${r.lng}`} icono={iconoSeguro(r.icono)} texto={r.nombre} detalle={r.detalle} onPress={() => onElegir(r)} />
+          ))}
+          {(!!resultados || fallo) && <FilaDestino icono="mapa" texto="Otro lugar" detalle="Márcalo en el mapa" onPress={onMapa} />}
+        </>
+      )}
+    </>
   );
 }
 
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
+  encima: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: c.bg },
+  encimaContenido: { padding: 20 },
   centroPin: {
     position: 'absolute',
     left: 0,
@@ -410,18 +647,6 @@ const useStyles = makeStyles((c, shadow) => ({
     borderTopColor: c.accent,
   },
   pinPuntaDestino: { borderTopColor: c.brand },
-  arriba: { position: 'absolute', top: 12, left: 16, right: 16, alignItems: 'center' },
-  ubicando: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 20,
-    backgroundColor: c.surface,
-    ...shadow.card,
-  },
-  ubicandoTxt: { color: c.text, fontFamily: font.medium, fontSize: 13 },
   hoja: {
     position: 'absolute',
     left: 0,
@@ -431,78 +656,66 @@ const useStyles = makeStyles((c, shadow) => ({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingTop: 18,
     ...shadow.card,
   },
-  pasos: { flexDirection: 'row', gap: 6, alignSelf: 'center', marginBottom: 14 },
-  pasoBarra: { width: 28, height: 5, borderRadius: 3 },
-  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 22 },
-  subtitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 16, marginBottom: 10 },
-  ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginTop: 4 },
+  tituloGrande: { color: c.textStrong, fontFamily: font.display, fontSize: 28, lineHeight: 35 },
+  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 23 },
+  subtitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 18, marginBottom: 10 },
+  ayuda: { color: c.text, fontFamily: font.regular, fontSize: 16, lineHeight: 22, marginTop: 4 },
   campo: {
     marginTop: 12,
     borderWidth: 1,
     borderColor: c.borderStrong,
     borderRadius: radius.md,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 13,
     color: c.textStrong,
     fontFamily: font.medium,
-    fontSize: 15,
+    fontSize: 17,
     backgroundColor: c.surface,
   },
-  campoError: { borderColor: c.danger },
-  error: { color: c.danger, fontFamily: font.medium, fontSize: 13, marginTop: 6 },
-  botones: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  secundario: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    borderRadius: radius.md,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-  },
-  secundarioTxt: { color: c.text, fontFamily: font.semibold, fontSize: 15 },
+  buscador: { marginBottom: 16 },
+  otraPersona: { marginTop: 28 },
+  error: { color: c.danger, fontFamily: font.semibold, fontSize: 16, marginTop: 10 },
+  cargando: { marginVertical: 18 },
+  nada: { color: c.text, fontFamily: font.medium, fontSize: 17, lineHeight: 24, marginTop: 4 },
   primario: {
     marginTop: 14,
+    minHeight: 60,
+    paddingHorizontal: 12,
     backgroundColor: c.brand,
     borderRadius: radius.md,
-    paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  enFila: { marginTop: 0 },
-  separado: { marginTop: 12 },
   primarioOff: { opacity: 0.5 },
-  primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
-  buscar: { marginTop: 12 },
-  resumenPunto: {
+  primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 20, textAlign: 'center' },
+  secundario: { marginTop: 12, minHeight: 60, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+  secundarioTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 18 },
+  enlace: { alignSelf: 'center', paddingVertical: 14, paddingHorizontal: 12 },
+  enlaceTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 16 },
+  resumen: { borderRadius: radius.md, backgroundColor: c.surface2, marginBottom: 16 },
+  punto: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14 },
+  puntoTxt: { flex: 1, color: c.textStrong, fontFamily: font.semibold, fontSize: 16 },
+  cambiar: { color: c.goldText, fontFamily: font.semibold, fontSize: 15 },
+  problema: { alignItems: 'center', gap: 10, paddingVertical: 24 },
+  problemaTxt: { color: c.text, fontFamily: font.medium, fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  noche: { color: c.text, fontFamily: font.medium, fontSize: 16, lineHeight: 22, marginTop: 4, marginBottom: 2 },
+  vehiculo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: radius.md,
-    backgroundColor: c.surface2,
-    marginBottom: 12,
-  },
-  resumenPuntoTxt: { flex: 1, color: c.text, fontFamily: font.semibold, fontSize: 14 },
-  cambiar: { color: c.goldText, fontFamily: font.semibold, fontSize: 13 },
-  vehiculos: { flexDirection: 'row', gap: 10 },
-  vehiculo: {
-    flex: 1,
-    alignItems: 'center',
-    gap: 4,
-    paddingVertical: 12,
+    gap: 14,
+    minHeight: 66,
+    marginTop: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radius.md,
     borderWidth: 2,
   },
-  vehiculoTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 14 },
-  vehiculoPrecio: { color: c.muted, fontFamily: font.semibold, fontSize: 13 },
-  vehiculoDetalle: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 8, textAlign: 'center' },
-  cargando: { marginVertical: 18 },
-  sugerido: { color: c.muted, fontFamily: font.medium, fontSize: 13, textAlign: 'center', marginTop: 8, lineHeight: 18 },
+  vehiculoTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 19 },
+  vehiculoDetalle: { color: c.muted, fontFamily: font.regular, fontSize: 14 },
+  vehiculoPrecio: { color: c.textStrong, fontFamily: font.display, fontSize: 21 },
+  opciones: { marginTop: 18, marginBottom: 14 },
+  sugerido: { color: c.text, fontFamily: font.medium, fontSize: 15, textAlign: 'center', marginTop: 8, lineHeight: 21 },
 }));

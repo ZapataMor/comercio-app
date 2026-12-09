@@ -72,10 +72,11 @@ export async function pedirPermisoUbicacion(): Promise<boolean> {
   return p === 'precisa' || p === 'aproximada';
 }
 
-export function miUbicacion(): Promise<Coordenadas> {
+/** `margen`: en cuántos metros puede estar fallando (bajo techo, hasta cientos). */
+export function miUbicacion(): Promise<Coordenadas & { margen?: number }> {
   return new Promise((resolve, reject) =>
     Geolocation.getCurrentPosition(
-      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude }),
+      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, margen: p.coords.accuracy }),
       e => reject(new Error(e.code === 1 ? 'Sin permiso de ubicación.' : 'No se pudo leer el GPS. ¿Está encendido?')),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
     ),

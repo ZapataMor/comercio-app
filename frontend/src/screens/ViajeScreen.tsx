@@ -6,8 +6,9 @@
  * Abajo una hoja que siempre dice qué está pasando y qué hacer ahora:
  *
  *  Pasajero
- *   - buscando: las ofertas de los conductores llegan aquí (precio, estrellas,
- *     vehículo, en cuánto llega) y elige una. Si nadie responde, sube su oferta.
+ *   - buscando: el primer conductor que acepta su precio va por él. Si alguno
+ *     pide más, su oferta llega aquí (precio, estrellas, vehículo, en cuánto
+ *     llega) y decide. Si nadie responde, sube su oferta.
  *   - aceptado / en_sitio: quién lo recoge, con la placa grande para revisarla,
  *     llamar o escribirle, y compartir el viaje con alguien de confianza.
  *   - en_curso: va en camino; puede compartir el viaje.
@@ -21,7 +22,7 @@
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Linking, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   aceptarOfertaViaje,
@@ -40,10 +41,12 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BotonesContacto from '../components/BotonesContacto';
 import { useConfirmar } from '../components/Confirmacion';
+import EmergenciaViaje from '../components/EmergenciaViaje';
 import Icon from '../components/Icon';
 import { MapaRef, MapaVitrina, usePuntoSuave, vistaDe, ZOOM } from '../components/Mapa';
-import { AvisoPago, ElegirEstrellas, Estrellas, LineaViaje, PinConductor, PinViaje, TarjetaConductor } from '../components/PiezasViaje';
+import { AvisoPago, ElegirEstrellas, Estrellas, FotoVehiculo, LineaViaje, PinConductor, PinViaje, TarjetaConductor } from '../components/PiezasViaje';
 import { comoLlegar } from '../comoLlegar';
+import { SIN_NOMBRE } from '../destinosViaje';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -53,11 +56,13 @@ import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
 import { useSoporte } from '../useSoporte';
 import {
+  aumentos,
+  conEmergencia,
   distanciaTexto,
   duracionTexto,
   estadoTexto,
   mensajeCompartir,
-  PASO_PRECIO,
+  mensajeParaPersona,
   pesos,
   primerNombre,
   restanteTexto,
@@ -88,6 +93,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
   const [ahora, setAhora] = useState(Date.now());
   const [conPermiso, setConPermiso] = useState(false);
   const [altoHoja, setAltoHoja] = useState(300);
+  const [emergencia, setEmergencia] = useState(false);
   const encuadrado = useRef<string | null>(null);
 
   const cargar = useCallback(() => {
@@ -234,8 +240,17 @@ export default function ViajeScreen({ navigation, route }: Props) {
         {!!conductorAqui && <PinConductor punto={conductorAqui} tipo={v.vehiculo} nombre={v.conductor?.nombre} />}
       </MapaVitrina>
 
-      {/* Ayuda siempre a mano (soporte de Vitrina por WhatsApp). */}
-      {soporte.disponible && vivo && (
+      {/* Con alguien al volante, emergencia; mientras busca, el soporte de Vitrina por WhatsApp. */}
+      {conEmergencia(v) && (
+        <>
+          <PressableScale style={styles.emergencia} onPress={() => setEmergencia(true)} accessibilityRole="button" accessibilityLabel="Emergencia">
+            <Icon name="alerta" size={20} color={c.surface} strokeWidth={2.2} />
+            <Text style={styles.emergenciaTxt}>Emergencia</Text>
+          </PressableScale>
+          <EmergenciaViaje viaje={v} token={token} visible={emergencia} onCerrar={() => setEmergencia(false)} onSoporte={soporte.disponible ? pedirAyuda : undefined} />
+        </>
+      )}
+      {soporte.disponible && v.estado === 'buscando' && (
         <PressableScale style={styles.ayudaBoton} onPress={pedirAyuda} accessibilityRole="button" accessibilityLabel="Pedir ayuda a Vitrina">
           <Icon name="ayuda" size={20} color={c.text} />
         </PressableScale>
@@ -273,7 +288,14 @@ export default function ViajeScreen({ navigation, route }: Props) {
                 onRechazar={o => hacer(`rechazar-${o.id}`, () => rechazarOfertaViaje(token, v.id, o.id))}
                 onCalificar={n => hacer('calificar', () => calificarViaje(token, v.id, n), ['¡Gracias por calificar!'])}
                 onCompartir={compartir}
-                onOtro={() => navigation.replace('PedirViaje', { vehiculo: v.vehiculo })}
+                onOtro={() =>
+                  // El mismo viaje otra vez: solo falta tocar «Pedir».
+                  navigation.replace('PedirViaje', {
+                    vehiculo: v.vehiculo,
+                    destino: { nombre: v.destino.texto ?? SIN_NOMBRE, detalle: null, icono: 'reloj', lat: v.destino.lat, lng: v.destino.lng },
+                    persona: v.para ? { ...v.para, origen: { lat: v.origen.lat, lng: v.origen.lng }, origenTexto: v.origen.texto ?? '' } : undefined,
+                  })
+                }
                 onListo={() => navigation.goBack()}
               />
             ) : (
@@ -413,7 +435,7 @@ function ParaPasajero({
           <View style={styles.esperando}>
             <Text style={styles.esperandoTxt}>¿Nadie responde? Sube un poco tu oferta y más conductores se animan:</Text>
             <View style={styles.subirFila}>
-              {[PASO_PRECIO, PASO_PRECIO * 2, PASO_PRECIO * 4].map(m => (
+              {aumentos(v.precio_ofrecido).map(m => (
                 <PressableScale key={m} style={styles.subir} onPress={() => onSubir(m)} disabled={!!ocupado || v.precio_ofrecido + m > v.precio_maximo}>
                   <Text style={styles.subirTxt}>+ {pesos(m)}</Text>
                 </PressableScale>
@@ -436,6 +458,9 @@ function ParaPasajero({
                     </View>
                   }
                 />
+                <View style={styles.ofertaFoto}>
+                  <FotoVehiculo conductor={o.conductor} alto={120} conPlaca />
+                </View>
                 {o.precio > v.precio_ofrecido && (
                   <Text style={styles.ofertaMas}>Pide {pesos(o.precio - v.precio_ofrecido)} más de lo que ofreces</Text>
                 )}
@@ -461,8 +486,9 @@ function ParaPasajero({
       <>
         <View style={styles.bloque}>
           <TarjetaConductor conductor={c2} />
+          {v.estado !== 'en_curso' && <FotoVehiculo conductor={c2} />}
           {v.estado === 'aceptado' && km != null && (
-            <Text style={styles.distancia}>{`Está a ${distanciaTexto(km)} de ti`}</Text>
+            <Text style={styles.distancia}>{`Está a ${distanciaTexto(km)} de ${v.para ? primerNombre(v.para.nombre) : 'ti'}`}</Text>
           )}
           {v.estado !== 'en_curso' && (
             <View style={styles.revisa}>
@@ -471,12 +497,26 @@ function ParaPasajero({
             </View>
           )}
         </View>
-        <BotonesContacto telefono={c2.telefono} mensaje={`Hola ${primerNombre(c2.nombre)}, soy tu pasajero de Vitrina.`} />
+        {!!v.para && v.estado !== 'en_curso' && (
+          <PressableScale
+            style={styles.primario}
+            onPress={() => Linking.openURL(`https://wa.me/57${v.para!.telefono}?text=${encodeURIComponent(mensajeParaPersona(v))}`).catch(() => {})}
+            accessibilityRole="button">
+            <Text style={styles.primarioTxt}>Enviarle los datos a {primerNombre(v.para.nombre)}</Text>
+          </PressableScale>
+        )}
+        <BotonesContacto
+          telefono={c2.telefono}
+          mensaje={v.para ? `Hola ${primerNombre(c2.nombre)}, pedí el viaje de ${primerNombre(v.para.nombre)} en Vitrina.` : `Hola ${primerNombre(c2.nombre)}, soy tu pasajero de Vitrina.`}
+        />
         <PressableScale style={styles.secundario} onPress={onCompartir}>
           <Icon name="escudo" size={16} color={c.text} />
-          <Text style={styles.secundarioTxt}>Compartir mi viaje</Text>
+          <Text style={styles.secundarioTxt}>{v.para ? 'Compartir el viaje' : 'Compartir mi viaje'}</Text>
         </PressableScale>
-        <AvisoPago precio={v.precio_final} />
+        <AvisoPago
+          precio={v.precio_final}
+          texto={v.para ? `${primerNombre(v.para.nombre)} le paga ${pesos(v.precio_final ?? v.precio_ofrecido)} al conductor al llegar, o le pagas tú por transferencia.` : undefined}
+        />
       </>
     );
   }
@@ -504,7 +544,7 @@ function ParaPasajero({
 
   return (
     <PressableScale style={styles.primario} onPress={onOtro}>
-      <Text style={styles.primarioTxt}>Pedir otro viaje</Text>
+      <Text style={styles.primarioTxt}>Pedirlo otra vez</Text>
     </PressableScale>
   );
 }
@@ -545,6 +585,12 @@ function ParaConductor({
                 <Estrellas estrellas={p.estrellas} viajes={p.viajes} />
               </View>
             </View>
+            {!!p.pidio && (
+              <View style={styles.nota}>
+                <Icon name="usuarios" size={15} color={c.goldText} />
+                <Text style={styles.notaTxt}>{`Lo pidió ${p.pidio.nombre}${p.pidio.telefono ? ` · ${p.pidio.telefono}` : ''}`}</Text>
+              </View>
+            )}
             {!!v.notas && (
               <View style={styles.nota}>
                 <Icon name="sobre" size={15} color={c.goldText} />
@@ -603,6 +649,20 @@ const useStyles = makeStyles((c, shadow) => ({
   errorTxt: { color: c.text, fontFamily: font.medium, fontSize: 15, textAlign: 'center' },
   reintentar: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, backgroundColor: c.brand },
   reintentarTxt: { color: c.onBrand, fontFamily: font.semibold, fontSize: 14 },
+  emergencia: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    backgroundColor: c.danger,
+    ...shadow.card,
+  },
+  emergenciaTxt: { color: c.surface, fontFamily: font.bold, fontSize: 16 },
   ayudaBoton: {
     position: 'absolute',
     top: 12,
@@ -628,8 +688,8 @@ const useStyles = makeStyles((c, shadow) => ({
     ...shadow.card,
   },
   cabeza: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 20 },
-  texto: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 19, marginTop: 3 },
+  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 22 },
+  texto: { color: c.text, fontFamily: font.regular, fontSize: 16, lineHeight: 22, marginTop: 3 },
   estadoIcono: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   radar: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   radarOnda: { position: 'absolute', width: 52, height: 52, borderRadius: 26, backgroundColor: c.accent },
@@ -646,7 +706,7 @@ const useStyles = makeStyles((c, shadow) => ({
   recorridoLinea: { alignItems: 'center', paddingVertical: 4 },
   punto: { width: 10, height: 10, borderRadius: 5 },
   rayita: { width: 2, height: 16, backgroundColor: c.borderStrong, marginVertical: 2 },
-  recorridoTxt: { color: c.text, fontFamily: font.medium, fontSize: 14 },
+  recorridoTxt: { color: c.text, fontFamily: font.medium, fontSize: 16 },
   recorridoDestino: { color: c.textStrong, fontFamily: font.semibold, marginTop: 10 },
   recorridoDatos: { alignItems: 'flex-end' },
   recorridoPrecio: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },
@@ -656,17 +716,18 @@ const useStyles = makeStyles((c, shadow) => ({
   ofrecesMonto: { color: c.textStrong, fontFamily: font.bold },
   reloj: { color: c.muted, fontFamily: font.semibold, fontSize: 13 },
   esperando: { marginTop: 12, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed' },
-  esperandoTxt: { color: c.text, fontFamily: font.medium, fontSize: 14, lineHeight: 19 },
+  esperandoTxt: { color: c.text, fontFamily: font.medium, fontSize: 16, lineHeight: 22 },
   subirFila: { flexDirection: 'row', gap: 8, marginTop: 10 },
   subir: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: radius.md, backgroundColor: c.accentSoft },
-  subirTxt: { color: c.goldText, fontFamily: font.bold, fontSize: 14 },
+  subirTxt: { color: c.goldText, fontFamily: font.bold, fontSize: 16 },
   subtitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 18, marginBottom: 4 },
   subtituloCentro: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 18, textAlign: 'center' },
   oferta: { marginTop: 10, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, ...shadow.low },
+  ofertaFoto: { marginTop: 10 },
   ofertaPrecio: { alignItems: 'flex-end' },
   ofertaMonto: { color: c.textStrong, fontFamily: font.display, fontSize: 19 },
-  ofertaMin: { color: c.success, fontFamily: font.semibold, fontSize: 12, marginTop: 2 },
-  ofertaMas: { color: c.warning, fontFamily: font.medium, fontSize: 12, marginTop: 8 },
+  ofertaMin: { color: c.success, fontFamily: font.semibold, fontSize: 14, marginTop: 2 },
+  ofertaMas: { color: c.warning, fontFamily: font.medium, fontSize: 15, marginTop: 8 },
   ofertaBotones: { flexDirection: 'row', gap: 10, marginTop: 12 },
   ofertaNo: {
     flex: 1,
@@ -677,13 +738,13 @@ const useStyles = makeStyles((c, shadow) => ({
     borderWidth: 1,
     borderColor: c.borderStrong,
   },
-  ofertaNoTxt: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  ofertaNoTxt: { color: c.text, fontFamily: font.semibold, fontSize: 16 },
   ofertaSi: { flex: 2, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: radius.md, backgroundColor: c.brand },
-  ofertaSiTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 15 },
+  ofertaSiTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 17 },
   bloque: { marginTop: 14, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, gap: 10 },
   distancia: { color: c.success, fontFamily: font.semibold, fontSize: 14 },
   revisa: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.sm, backgroundColor: c.infoSoft },
-  revisaTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 13 },
+  revisaTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 16 },
   secundario: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -706,7 +767,7 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
   cancelar: { marginTop: 8, paddingVertical: 12, alignItems: 'center' },
-  cancelarTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 14 },
+  cancelarTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 16 },
   cobro: { marginTop: 14, alignItems: 'center', padding: 18, borderRadius: radius.lg, backgroundColor: c.successSoft },
   cobroEtiqueta: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
   cobroMonto: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 36, marginVertical: 2 },

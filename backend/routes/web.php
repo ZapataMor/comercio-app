@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
 use App\Http\Controllers\Web\SitioController;
 use App\Http\Controllers\Web\TrabajadoresController;
+use App\Http\Controllers\Web\TransporteController;
 use App\Http\Middleware\AdminWeb;
 use App\Http\Middleware\NegocioWeb;
 use Illuminate\Support\Facades\Route;
@@ -83,6 +84,8 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/negocios/{negocio}', 'negocio')->whereNumber('negocio')->name('negocio');
         Route::get('/negocios/{negocio}/pedidos/exportar', 'negocioExportar')->whereNumber('negocio')->name('negocio.exportar');
         Route::get('/negocios/{negocio}/pedidos/{pedido}', 'negocioPedido')->whereNumber('negocio')->whereNumber('pedido')->name('negocio.pedido');
+        Route::get('/conductores', 'conductores')->name('conductores');
+        Route::get('/emergencias', 'emergencias')->name('emergencias');
         Route::get('/configuracion', 'configuracion')->name('configuracion');
         Route::get('/categorias', 'categorias')->name('categorias');
         Route::get('/mapa', 'mapa')->name('mapa');
@@ -91,6 +94,13 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/reputacion/{tipo}/{id}', 'reputacionDetalle')->whereIn('tipo', ['negocio', 'domiciliario'])->whereNumber('id')->name('reputacion-detalle');
         Route::get('/auditoria', 'auditoria')->name('auditoria');
         Route::post('/acciones/{accion}/{id?}', 'accion')->whereNumber('id')->name('accion');
+    });
+
+    // Tarifas de Transporte, recargo nocturno y sitios que se piden con un toque.
+    Route::controller(TransporteController::class)->prefix('transporte')->name('transporte')->group(function () {
+        Route::get('/', 'index');
+        Route::put('/tarifas', 'tarifas')->name('.tarifas');
+        Route::put('/lugares', 'lugares')->name('.lugares');
     });
 
     // --- Vitrina Gestión: configuración del super administrador (ADR-005) ---

@@ -1,15 +1,27 @@
 <?php
 
+use App\Models\Barrio;
 use App\Models\Conductor;
+use App\Models\Negocio;
 use App\Models\User;
 use App\Models\Viaje;
+use App\Models\ViajeEmergencia;
+use App\Notifications\AvisoConductor;
+use App\Notifications\AvisoViaje;
+use App\Support\AjustesTransporte;
+use App\Support\TarifaViaje;
 use App\Support\UbicacionDomiciliario;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Role;
 
 // Transporte: viajes al estilo «propón tu precio» (pasajero ofrece, conductores aceptan o contraofertan).
 
 beforeEach(function () {
+    Role::findOrCreate('administrador', 'web');
     // Sin servidor de rutas: la distancia se estima con la línea recta.
     Http::fake(['*' => Http::response(['code' => 'Error'], 500)]);
 });
@@ -22,7 +34,10 @@ function pasajero(): User
 function conductor(string $vehiculo = 'moto', array $cambios = []): User
 {
     $u = User::factory()->create(['name' => 'Carlos', 'apellidos' => 'Pérez', 'telefono' => '3004445566'] + $cambios);
-    $u->conductor()->create(['vehiculo' => $vehiculo, 'marca' => 'AKT 125', 'color' => 'Negra', 'placa' => 'ABC12D', 'en_linea' => true]);
+    $u->conductor()->create(['vehiculo' => $vehiculo, 'marca' => 'AKT 125', 'color' => 'Negra', 'placa' => 'ABC12D', 'en_linea' => true])
+        ->forceFill(['foto_persona' => 'conductores/cara.jpg', 'foto_vehiculo' => 'conductores/moto.jpg', 'aprobado_at' => now()])->save();
+    // Cerca del centro: sin ubicación no le llegan solicitudes.
+    UbicacionDomiciliario::guardar($u, 11.3820, -72.2430);
 
     return $u;
 }
@@ -49,7 +64,7 @@ function pedirViaje(User $p, array $cambios = []): array
     ] + $cambios)->assertCreated()->json('viaje');
 }
 
-it('cotiza un viaje con precio sugerido para moto, carro y carga', function () {
+it('cotiza un viaje con precio sugerido para cada vehículo', function () {
     Sanctum::actingAs(pasajero());
 
     $res = $this->postJson('/api/viajes/cotizar', puntos())->assertOk();
@@ -58,6 +73,8 @@ it('cotiza un viaje con precio sugerido para moto, carro y carga', function () {
         ->and($res->json('precios.moto'))->toBeGreaterThanOrEqual(3000)
         ->and($res->json('precios.carro'))->toBeGreaterThan($res->json('precios.moto'))
         ->and($res->json('precios.carga'))->toBeGreaterThan($res->json('precios.carro'))
+        ->and($res->json('precios.motocarro'))->toBeGreaterThan($res->json('precios.moto'))
+        ->and($res->json('precios.taxi'))->toBeGreaterThan($res->json('precios.motocarro'))
         ->and($res->json('precios.moto') % 500)->toBe(0)
         ->and($res->json('minimos.moto'))->toBeLessThan($res->json('precios.moto'));
 });
@@ -207,26 +224,141 @@ it('el conductor solo ve solicitudes de su vehículo y cerca de donde está', fu
     $this->getJson('/api/conductor/solicitudes')->assertJsonCount(0, 'solicitudes');
 });
 
-it('registrarse como conductor valida la placa y queda en línea', function () {
-    $u = User::factory()->create(['telefono' => '3009998877']);
+function datosConductor(array $cambios = []): array
+{
+    return $cambios + [
+        'vehiculo' => 'moto', 'marca' => 'Yamaha FZ', 'color' => 'Azul', 'placa' => 'xyz 98e',
+        'foto_persona' => UploadedFile::fake()->image('cara.jpg', 400, 400),
+        'foto_vehiculo' => UploadedFile::fake()->image('moto.jpg', 600, 400),
+    ];
+}
+
+function admin(): User
+{
+    return User::factory()->create()->assignRole(Role::findOrCreate('administrador', 'web'));
+}
+
+it('el conductor se registra con sus fotos, el administrador lo aprueba y ya puede trabajar', function () {
+    Storage::fake('local');
+    $u = User::factory()->create(['apellidos' => 'Ruiz', 'telefono' => '3009998877']);
     Sanctum::actingAs($u);
 
     $this->getJson('/api/conductor')->assertOk()->assertJsonPath('conductor', null);
     $this->putJson('/api/conductor', ['vehiculo' => 'moto', 'marca' => 'Yamaha', 'color' => 'Azul', 'placa' => '12'])
-        ->assertStatus(422)->assertJsonValidationErrors('placa');
-    $this->putJson('/api/conductor', ['vehiculo' => 'moto', 'marca' => 'Yamaha FZ', 'color' => 'Azul', 'placa' => 'xyz 98e'])
+        ->assertStatus(422)->assertJsonValidationErrors(['placa', 'foto_persona', 'foto_vehiculo']);
+    $this->putJson('/api/conductor', datosConductor())
         ->assertCreated()
         ->assertJsonPath('conductor.placa', 'XYZ98E')
-        ->assertJsonPath('conductor.en_linea', true)
-        ->assertJsonPath('compartir_ubicacion', true);
+        ->assertJsonPath('conductor.revision', 'pendiente')
+        ->assertJsonPath('conductor.en_linea', false);
+    $this->putJson('/api/conductor/en-linea', ['en_linea' => true])->assertStatus(409);
+    $id = Conductor::sole()->id;
+    $this->putJson("/api/admin/conductores/{$id}/aprobar")->assertForbidden();
 
-    // La ubicación se guarda mientras está en línea.
+    $admin = admin();
+    Sanctum::actingAs($admin);
+    $this->getJson('/api/admin/stats')->assertJsonPath('conductores_por_aprobar', 1);
+    $this->getJson('/api/admin/conductores')->assertOk()->assertJsonCount(1, 'conductores')->assertJsonPath('conductores.0.placa', 'XYZ98E');
+    $this->putJson("/api/admin/conductores/{$id}/rechazar", ['motivo' => 'No se ve la placa'])->assertOk();
+
+    // Corrige (solo la foto del vehículo) y vuelve a la lista.
+    Sanctum::actingAs($u);
+    $this->getJson('/api/conductor')->assertJsonPath('conductor.revision', 'rechazado')->assertJsonPath('conductor.motivo', 'No se ve la placa');
+    $this->putJson('/api/conductor', array_diff_key(datosConductor(), ['foto_persona' => 1]))->assertOk()->assertJsonPath('conductor.revision', 'pendiente');
+    expect(Storage::disk('local')->files('conductores'))->toHaveCount(2);
+
+    Sanctum::actingAs($admin);
+    $this->putJson("/api/admin/conductores/{$id}/aprobar")->assertOk();
+    $this->putJson("/api/admin/conductores/{$id}/aprobar")->assertStatus(409);
+
+    Sanctum::actingAs($u);
+    $this->putJson('/api/conductor/en-linea', ['en_linea' => true])->assertOk()->assertJsonPath('compartir_ubicacion', true);
     $this->putJson('/api/ubicacion', ['lat' => 11.38, 'lng' => -72.24])->assertJsonPath('compartir', true);
-    $this->putJson('/api/conductor/en-linea', ['en_linea' => false])->assertOk();
+
+    // Guardar sin cambios no lo saca de línea; cambiar la placa sí, hasta otra revisión.
+    $sinFotos = array_diff_key(datosConductor(), ['foto_persona' => 1, 'foto_vehiculo' => 1]);
+    $this->putJson('/api/conductor', $sinFotos)->assertOk()->assertJsonPath('conductor.en_linea', true)->assertJsonPath('conductor.revision', 'aprobado');
+    $this->putJson('/api/conductor', ['placa' => 'AAA11B'] + $sinFotos)->assertOk()
+        ->assertJsonPath('conductor.en_linea', false)->assertJsonPath('conductor.revision', 'pendiente');
     $this->putJson('/api/ubicacion', ['lat' => 11.38, 'lng' => -72.24])->assertJsonPath('compartir', false);
 
     $this->deleteJson('/api/conductor')->assertOk()->assertJsonPath('conductor', null);
-    expect(Conductor::count())->toBe(0);
+    expect(Conductor::count())->toBe(0)->and(Storage::disk('local')->files('conductores'))->toBe([]);
+});
+
+it('acepta la placa de motocarro solo para motocarros', function () {
+    Storage::fake('local');
+    Sanctum::actingAs(User::factory()->create(['apellidos' => 'Ruiz', 'telefono' => '3009998877']));
+    $this->putJson('/api/conductor', datosConductor(['placa' => '123ABC']))->assertStatus(422)->assertJsonValidationErrors('placa');
+    $this->putJson('/api/conductor', datosConductor(['placa' => '123ABC', 'vehiculo' => 'motocarro']))->assertCreated();
+});
+
+it('las fotos del conductor solo se ven con el enlace firmado', function () {
+    Storage::fake('local');
+    $u = User::factory()->create(['apellidos' => 'Ruiz', 'telefono' => '3009998877']);
+    Sanctum::actingAs($u);
+    $url = $this->putJson('/api/conductor', datosConductor())->assertCreated()->json('conductor.foto_persona');
+
+    expect($url)->toStartWith('/api/conductores/');
+    $this->get($url)->assertOk();
+    $this->get(strtok($url, '?'))->assertForbidden();
+    $this->get(str_replace('/persona?', '/vehiculo?', $url))->assertForbidden();
+    $this->travel(3)->days();
+    $this->get($url)->assertForbidden();
+});
+
+it('quitarle la aprobación a un conductor lo saca de línea y tumba sus ofertas', function () {
+    $p = pasajero();
+    $c = conductor();
+    $viaje = pedirViaje($p);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk();
+
+    $this->actingAs(admin(), 'web')->get('/admin/conductores?estado=aprobados')->assertOk()->assertSee('ABC12D');
+    $this->post('/admin/acciones/rechazar-conductor/'.$c->conductor->id, ['motivo' => 'Quejas de pasajeros'])->assertSessionHas('ok');
+
+    Sanctum::actingAs($p);
+    $this->getJson('/api/viajes/actual')->assertJsonCount(0, 'viaje.ofertas');
+    Sanctum::actingAs($c->fresh());
+    $this->getJson('/api/conductor/solicitudes')->assertJsonCount(0, 'solicitudes')->assertJsonPath('conductor.en_linea', false);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertStatus(409);
+});
+
+it('saca de línea al conductor que olvidó desconectarse, pero no al que lleva a alguien', function () {
+    $olvidado = conductor();
+    $activo = conductor();
+    $llevando = conductor();
+    Viaje::create(puntos() + ['pasajero_id' => pasajero()->id, 'conductor_id' => $llevando->id, 'vehiculo' => 'moto', 'estado' => 'en_curso',
+        'destino_texto' => 'San José', 'distancia_m' => 2000, 'duracion_s' => 300, 'precio_sugerido' => 4000, 'precio_ofrecido' => 4000]);
+    $this->travel(31)->minutes();
+    UbicacionDomiciliario::guardar($activo, 11.38, -72.24);
+
+    $this->artisan('conductores:desconectar-olvidados')->assertSuccessful();
+
+    expect($olvidado->conductor()->first()->en_linea)->toBeFalse()
+        ->and($olvidado->fresh()->ubicacion_at)->toBeNull()
+        ->and($activo->conductor()->first()->en_linea)->toBeTrue()
+        ->and($llevando->conductor()->first()->en_linea)->toBeTrue();
+});
+
+it('avisa solo a los conductores cercanos, con ubicación, y una vez por minuto al subir la oferta', function () {
+    config(['firebase.projects.'.config('firebase.default', 'app').'.credentials' => 'testing']);
+    Notification::fake();
+    $cerca = conductor();
+    $lejos = conductor();
+    UbicacionDomiciliario::guardar($lejos, 11.5444, -72.9072);
+    $sinGps = conductor();
+    UbicacionDomiciliario::borrar($sinGps);
+    $viaje = pedirViaje(pasajero());
+    Notification::assertSentToTimes($cerca, AvisoViaje::class, 1);
+
+    $this->putJson("/api/viajes/{$viaje['id']}/precio", ['precio' => $viaje['precio_ofrecido'] + 500])->assertOk();
+    $this->putJson("/api/viajes/{$viaje['id']}/precio", ['precio' => $viaje['precio_ofrecido'] + 1000])->assertOk();
+    Notification::assertSentToTimes($cerca, AvisoViaje::class, 2);
+    Notification::assertNotSentTo([$lejos, $sinGps], AvisoViaje::class);
+
+    Sanctum::actingAs($sinGps);
+    $this->getJson('/api/conductor/solicitudes')->assertJsonCount(0, 'solicitudes')->assertJsonPath('sin_ubicacion', true);
 });
 
 it('nadie más ve ni toca un viaje ajeno', function () {
@@ -237,4 +369,212 @@ it('nadie más ve ni toca un viaje ajeno', function () {
     $this->putJson("/api/viajes/{$viaje['id']}/cancelar")->assertNotFound();
     $this->putJson("/api/viajes/{$viaje['id']}/precio", ['precio' => 50000])->assertNotFound();
     expect(Viaje::find($viaje['id'])->estado)->toBe('buscando');
+});
+
+it('en un viaje automático el primer conductor que acepta el precio se queda con él', function () {
+    Notification::fake();
+    $p = pasajero();
+    $c = conductor();
+    $otro = conductor();
+    $viaje = pedirViaje($p, ['automatico' => true]);
+    expect($viaje['automatico'])->toBeTrue();
+
+    // Proponer más no lo asigna: eso lo decide el pasajero.
+    Sanctum::actingAs($otro);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'] + 1000, 'minutos' => 3])
+        ->assertOk()->assertJsonPath('viaje.estado', 'buscando');
+
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])
+        ->assertOk()->assertJsonPath('viaje.estado', 'aceptado')->assertJsonPath('viaje.pasajero.telefono', '3001112233');
+    expect(Viaje::find($viaje['id']))->conductor_id->toBe($c->id)->precio_final->toBe($viaje['precio_ofrecido']);
+    Notification::assertSentTo($p, AvisoViaje::class);
+
+    // El otro llega tarde, y quien ya va ocupado no puede tomar un segundo viaje.
+    Sanctum::actingAs($otro);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 3])->assertConflict();
+    $segundo = pedirViaje(pasajero(), ['automatico' => true]);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$segundo['id']}/oferta", ['precio' => $segundo['precio_ofrecido'], 'minutos' => 3])->assertConflict();
+});
+
+it('sin automático (versiones viejas de la app) el pasajero sigue eligiendo', function () {
+    $viaje = pedirViaje(pasajero());
+    Sanctum::actingAs(conductor());
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])
+        ->assertOk()->assertJsonPath('viaje.estado', 'buscando')->assertJsonPath('viaje.automatico', false);
+});
+
+it('ofrece destinos de un toque: mi casa, los últimos y los sitios conocidos', function () {
+    $this->getJson('/api/viajes/destinos')->assertOk()
+        ->assertJsonPath('casa', null)->assertJsonPath('recientes', [])->assertJsonPath('lugares.0.nombre', 'Hospital');
+
+    $p = pasajero();
+    $p->clienteDirecciones()->create(['direccion' => 'Calle 1', 'barrio' => 'Centro', 'es_principal' => true, 'lat' => 11.39, 'lng' => -72.25]);
+    $base = ['vehiculo' => 'moto', 'origen_lat' => 11.38, 'origen_lng' => -72.24, 'distancia_m' => 1, 'duracion_s' => 1, 'precio_sugerido' => 1, 'precio_ofrecido' => 1, 'estado' => 'terminado'];
+    $terminal = config('viajes.lugares.1');
+    foreach ([['Donde Rosa', 11.365, -72.235], ['Punto en el mapa', 11.36, -72.22], ['La terminal', $terminal['lat'], $terminal['lng']], ['Donde mi hermana Rosa', 11.3651, -72.2351]] as [$texto, $lat, $lng]) {
+        Viaje::create($base + ['pasajero_id' => $p->id, 'destino_texto' => $texto, 'destino_lat' => $lat, 'destino_lng' => $lng]);
+    }
+    Sanctum::actingAs($p);
+    $this->getJson('/api/viajes/destinos')->assertOk()
+        ->assertJsonPath('casa.detalle', 'Centro')
+        ->assertJsonCount(1, 'recientes')->assertJsonPath('recientes.0.nombre', 'Donde mi hermana Rosa');
+});
+
+it('busca un destino por nombre entre sitios, barrios y negocios públicos', function () {
+    Barrio::create(['nombre' => 'El Carmen', 'aprobado' => true]);
+    Barrio::create(['nombre' => 'Sin Punto Carmen', 'aprobado' => true]);
+    $datos = ['user_id' => pasajero()->id, 'categoria' => 'Panadería', 'direccion' => 'Calle 12', 'barrio' => 'El Carmen', 'activo' => true, 'lat' => 11.377, 'lng' => -72.248];
+    Negocio::forceCreate($datos + ['nombre' => 'Panadería La Espiga'] + ['aprobado_at' => now()]);
+    Negocio::forceCreate($datos + ['nombre' => 'Panadería Escondida'] + ['aprobado_at' => null]);
+
+    $nombres = fn (string $q) => collect($this->getJson('/api/viajes/destinos?buscar='.urlencode($q))->assertOk()->json('resultados'))->pluck('nombre');
+    expect($nombres('el hospital')->all())->toContain('Hospital')
+        ->and($nombres('barrio el carmen')->all())->toContain('El Carmen')->not->toContain('Sin Punto Carmen')
+        ->and($nombres('panaderia')->all())->toBe(['Panadería La Espiga'])
+        ->and($nombres('%')->all())->toBe([]);
+});
+
+// ---------- Panel del administrador: Tarifas de transporte ----------
+
+function adminTransporte(): User
+{
+    Role::findOrCreate('administrador', 'web');
+
+    return User::factory()->create()->assignRole('administrador');
+}
+
+function formTarifas(array $moto = [], array $noche = []): array
+{
+    $tarifas = AjustesTransporte::tarifas();
+    $tarifas['moto'] = $moto + $tarifas['moto'];
+
+    return ['municipios' => 1, 'tarifas' => $tarifas, 'noche' => $noche + ['activo' => 0, 'pct' => 20, 'desde' => '21:00', 'hasta' => '05:00']];
+}
+
+it('el administrador cambia las tarifas y valen para los viajes nuevos, no para los ya pedidos', function () {
+    $p = pasajero();
+    $viejo = pedirViaje($p);
+    $this->actingAs($p, 'web')->get('/admin/transporte')->assertForbidden();
+
+    $this->actingAs(adminTransporte(), 'web')->get('/admin/transporte')->assertOk()->assertSee('Motocarro')->assertSee('Hospital San José');
+    $this->put('/admin/transporte/tarifas', formTarifas(['minima' => 3200]))->assertSessionHasErrors('tarifas.moto.minima');
+    $this->put('/admin/transporte/tarifas', formTarifas(['base' => -1]))->assertSessionHasErrors('tarifas.moto.base');
+    $this->flushSession();
+    $this->actingAs(adminTransporte(), 'web')->put('/admin/transporte/tarifas', formTarifas(['base' => 50000, 'minima' => 60000]))->assertSessionHas('ok');
+
+    expect(TarifaViaje::sugerido('moto', 1000, 60))->toBe(60000)
+        ->and(TarifaViaje::ofertaMinima('moto', 60000))->toBe(60000)
+        ->and(TarifaViaje::sugerido('taxi', 1000, 60))->toBe(7000)
+        ->and(Viaje::find($viejo['id'])->precio_sugerido)->toBe($viejo['precio_sugerido']);
+    // Queda en el registro de acciones, en palabras, y la página lo muestra.
+    $this->get('/admin/auditoria')->assertOk()->assertSee('mínima $60.000');
+});
+
+it('el recargo nocturno solo suma entre sus horas, también pasando la medianoche', function () {
+    AjustesTransporte::guardarTarifas(AjustesTransporte::tarifas(), ['activo' => true, 'pct' => 20, 'desde' => '21:00', 'hasta' => '05:00']);
+    $alas = fn (string $hora) => AjustesTransporte::recargo(now()->setTimeFromTimeString($hora));
+    expect([$alas('20:59'), $alas('21:00'), $alas('00:30'), $alas('04:59'), $alas('05:00')])->toBe([0, 20, 20, 20, 0]);
+
+    $this->travelTo(now()->setTime(23, 0));
+    expect(TarifaViaje::sugerido('taxi', 1000, 60))->toBe(8500); // 7.000 + 20 % = 8.400, de 500 en 500
+    Sanctum::actingAs(pasajero());
+    $this->postJson('/api/viajes/cotizar', puntos())->assertOk()->assertJsonPath('recargo_noche_pct', 20);
+    $this->travelTo(now()->setTime(12, 0));
+    expect(TarifaViaje::sugerido('taxi', 1000, 60))->toBe(7000);
+
+    AjustesTransporte::guardarTarifas(AjustesTransporte::tarifas(), ['activo' => true, 'pct' => 20, 'desde' => '01:00', 'hasta' => '05:00']);
+    expect([$alas('23:00'), $alas('02:00')])->toBe([0, 20]);
+});
+
+it('el administrador cambia los sitios de un toque y la app los recibe', function () {
+    $sitio = ['nombre' => 'Estadio', 'detalle' => 'Estadio San José', 'icono' => 'bandera', 'lat' => '11.38748', 'lng' => '-72.23795'];
+    $this->actingAs(adminTransporte(), 'web');
+    $this->put('/admin/transporte/lugares', ['lugares' => []])->assertSessionHasErrors('lugares');
+    $this->put('/admin/transporte/lugares', ['lugares' => [['lat' => '4.6'] + $sitio]])->assertSessionHasErrors('lugares.0.lat');
+    $this->put('/admin/transporte/lugares', ['lugares' => [$sitio, ['nombre' => 'estadio'] + $sitio]])->assertSessionHasErrors('lugares.0.nombre');
+    $this->flushSession();
+    $this->actingAs(adminTransporte(), 'web')->put('/admin/transporte/lugares', ['lugares' => [$sitio]])->assertSessionHas('ok');
+
+    $this->getJson('/api/viajes/destinos')->assertOk()->assertJsonCount(1, 'lugares')
+        ->assertJsonPath('lugares.0.nombre', 'Estadio')->assertJsonPath('lugares.0.lat', 11.38748);
+});
+
+it('un viaje para otra persona: el conductor la recoge y la llama a ella, y ve quién lo pidió', function () {
+    Notification::fake();
+    $p = pasajero();
+    Sanctum::actingAs($p);
+    $this->postJson('/api/viajes', puntos(['vehiculo' => 'moto', 'destino_texto' => 'Terminal', 'precio' => 10000, 'para_nombre' => 'Rosa Pérez', 'para_telefono' => '123']))
+        ->assertJsonValidationErrors('para_telefono');
+    $this->postJson('/api/viajes', puntos(['vehiculo' => 'moto', 'destino_texto' => 'Terminal', 'precio' => 10000, 'para_nombre' => 'Rosa Pérez']))
+        ->assertJsonValidationErrors('para_telefono');
+    $viaje = pedirViaje($p, ['automatico' => true, 'para_nombre' => 'Rosa Pérez', 'para_telefono' => '3009998877']);
+    expect($viaje['para'])->toBe(['nombre' => 'Rosa Pérez', 'telefono' => '3009998877']);
+
+    // Antes de aceptar: solo el primer nombre, sin celulares.
+    $c = conductor();
+    Sanctum::actingAs($c);
+    $this->getJson('/api/conductor/solicitudes')->assertOk()
+        ->assertJsonPath('solicitudes.0.pasajero.nombre', 'Rosa')->assertJsonPath('solicitudes.0.pasajero.telefono', null)
+        ->assertJsonPath('solicitudes.0.pasajero.pidio.telefono', null)->assertJsonPath('solicitudes.0.para', null);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk()
+        ->assertJsonPath('viaje.pasajero.nombre', 'Rosa Pérez')->assertJsonPath('viaje.pasajero.telefono', '3009998877')
+        ->assertJsonPath('viaje.pasajero.pidio.telefono', '3001112233');
+    Notification::assertSentTo($p, AvisoViaje::class, fn ($n) => str_contains($n->titulo, 'va por Rosa'));
+});
+
+it('emergencia: avisa una sola vez al administrador, que la atiende en el panel', function () {
+    Notification::fake();
+    $admin = adminTransporte();
+    $p = pasajero();
+    $c = conductor();
+    $viaje = pedirViaje($p, ['automatico' => true]);
+    $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertConflict();
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk();
+
+    Sanctum::actingAs(pasajero());
+    $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertNotFound();
+    Sanctum::actingAs($p);
+    $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertOk();
+    $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertOk();
+    Notification::assertSentToTimes($admin, AvisoConductor::class, 1);
+    $e = ViajeEmergencia::sole();
+    expect($e->conductor_id)->toBe($c->id)->and($e->lat)->not->toBeNull();
+
+    $this->actingAs($admin, 'web')->get('/admin')->assertOk()->assertSee('1 emergencia');
+    $this->get('/admin/emergencias')->assertOk()->assertSee('3001112233')->assertSee($c->conductor->placa);
+    $this->post("/admin/acciones/atender-emergencia/{$e->id}", ['motivo' => 'La llamé: está bien'])->assertSessionHas('ok');
+    expect($e->fresh()->atendida_at)->not->toBeNull();
+    $this->get('/admin/emergencias')->assertSee('La llamé: está bien')->assertDontSee('Ya la atendí');
+
+    // Terminar el viaje no quita la ayuda enseguida.
+    Sanctum::actingAs($p);
+    Viaje::whereKey($viaje['id'])->update(['estado' => 'terminado', 'terminado_at' => now()->subMinutes(10)]);
+    $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertOk();
+    expect(ViajeEmergencia::count())->toBe(2);
+    Viaje::whereKey($viaje['id'])->update(['terminado_at' => now()->subHours(2)]);
+    $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertConflict();
+});
+
+it('a otro municipio se va en taxi, carro o camión, y el administrador lo puede apagar', function () {
+    Http::fake(['*' => Http::response([], 500)]);
+    $riohacha = config('viajes.municipios.0');
+    $lejos = puntos(['destino_lat' => $riohacha['lat'], 'destino_lng' => $riohacha['lng']]);
+    $this->getJson('/api/viajes/destinos')->assertJsonPath('municipios.0.nombre', 'Riohacha')->assertJsonPath('municipios.0.municipio', true);
+    expect($this->getJson('/api/viajes/destinos?buscar=riohacha')->json('resultados.0.nombre'))->toBe('Riohacha');
+
+    Sanctum::actingAs(pasajero());
+    $cot = $this->postJson('/api/viajes/cotizar', $lejos)->assertOk()->assertJsonPath('no_disponibles', ['moto', 'motocarro'])->json();
+    // Sin servidor de rutas se estima por carretera (son unos 79 km), no por calles.
+    expect($cot['distancia_m'])->toBeGreaterThan(75000)->toBeLessThan(95000);
+    $this->postJson('/api/viajes', $lejos + ['vehiculo' => 'moto', 'destino_texto' => 'Riohacha', 'precio' => $cot['precios']['moto']])->assertJsonValidationErrors('vehiculo');
+    $this->postJson('/api/viajes', $lejos + ['vehiculo' => 'taxi', 'destino_texto' => 'Riohacha', 'precio' => $cot['precios']['taxi']])->assertCreated();
+    $this->postJson('/api/viajes/cotizar', puntos())->assertOk()->assertJsonPath('no_disponibles', []);
+
+    AjustesTransporte::guardarMunicipios(false);
+    $this->postJson('/api/viajes/cotizar', $lejos)->assertJsonValidationErrors('destino_lat');
+    $this->postJson('/api/viajes/cotizar', puntos())->assertOk();
+    $this->getJson('/api/viajes/destinos')->assertJsonPath('municipios', []);
 });

@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\CitaController;
 use App\Http\Controllers\Api\ClaveController;
 use App\Http\Controllers\Api\ClienteDireccionController;
 use App\Http\Controllers\Api\ComercioPedidoController;
+use App\Http\Controllers\Api\AdminConductorController;
 use App\Http\Controllers\Api\ConductorController;
 use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\CuentaPagoController;
@@ -81,6 +82,12 @@ Route::get('/barrios', [BarrioController::class, 'index'])->middleware('throttle
 // Más o menos dónde queda un barrio (para abrir ahí el mapa de la dirección).
 Route::get('/barrios/centro', [BarrioController::class, 'centro'])->middleware('throttle:publico');
 
+// Fotos de los conductores de Transporte: enlace firmado que vence (ver
+// Conductor::urlFoto). Va sin token para que sirva en la app y en el panel web.
+Route::get('/conductores/{conductor}/foto/{tipo}', [ConductorController::class, 'foto'])
+    ->whereNumber('conductor')->whereIn('tipo', ['persona', 'vehiculo'])
+    ->middleware(['signed:relative', 'throttle:catalogo'])->name('conductores.foto');
+
 // --- Catálogo a la vista sin cuenta ---
 // Quien abre la app sin entrar puede explorar negocios, productos, reseñas y
 // propiedades; la cuenta se pide al pedir, agendar o publicar. Si llega un
@@ -94,6 +101,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     // opciones del formulario de producto. Las crea el administrador.
     Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
     Route::get('/negocios', [CatalogoController::class, 'index']);
+    // Transporte: destinos que se eligen con un toque o buscando por nombre.
+    Route::get('/viajes/destinos', [ViajeController::class, 'destinos']);
     // Negocios con su pin, para el mapa (sin paginar).
     Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
     // Búsqueda de productos (por relevancia) con el negocio que los vende.
@@ -201,7 +210,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/empleos/{id}/postulacion', [EmpleoController::class, 'postular']);
     Route::delete('/empleos/{id}/postulacion', [EmpleoController::class, 'retirar']);
 
-    // --- Transporte: viajes al estilo «propón tu precio» (moto, carro o carga) ---
+    // --- Transporte: viajes al estilo «propón tu precio» (moto, motocarro, taxi, carro o camión) ---
     // Pasajero: cotizar, pedir, ver ofertas y elegir. Cualquiera de los dos: cancelar y calificar.
     Route::post('/viajes/cotizar', [ViajeController::class, 'cotizar'])->middleware('throttle:60,1');
     Route::post('/viajes', [ViajeController::class, 'store']);
@@ -213,6 +222,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/viajes/{id}/ofertas/{oferta}/rechazar', [ViajeController::class, 'rechazarOferta'])->whereNumber(['id', 'oferta']);
     Route::put('/viajes/{id}/cancelar', [ViajeController::class, 'cancelar'])->whereNumber('id');
     Route::put('/viajes/{id}/calificar', [ViajeController::class, 'calificar'])->whereNumber('id');
+    Route::post('/viajes/{id}/emergencia', [ViajeController::class, 'emergencia'])->whereNumber('id');
     // Conductor: su vehículo, en línea, solicitudes cercanas, ofertas y los pasos del viaje.
     Route::get('/conductor', [ConductorController::class, 'show']);
     Route::put('/conductor', [ConductorController::class, 'guardar']);
@@ -395,6 +405,10 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         // Revisión de negocios nuevos: publicar o pedir que corrijan.
         Route::put('/negocios/{negocio}/aprobar', [AdminController::class, 'aprobarNegocio'])->whereNumber('negocio');
         Route::put('/negocios/{negocio}/rechazar', [AdminController::class, 'rechazarNegocio'])->whereNumber('negocio');
+        // Conductores de Transporte: aprobarlos, pedir que corrijan o quitarles el permiso.
+        Route::get('/conductores', [AdminConductorController::class, 'index']);
+        Route::put('/conductores/{id}/aprobar', [AdminConductorController::class, 'aprobar'])->whereNumber('id');
+        Route::put('/conductores/{id}/rechazar', [AdminConductorController::class, 'rechazar'])->whereNumber('id');
         // Pedidos en curso y cierre manual de los que se atascan.
         Route::get('/pedidos', [AdminPedidoController::class, 'index']);
         Route::get('/reportes', [PedidoReporteController::class, 'index']);

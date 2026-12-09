@@ -48,4 +48,26 @@ class Barrio extends Model
             ]);
         }
     }
+
+    /**
+     * Más o menos dónde queda un barrio: el promedio de los negocios y las
+     * propiedades publicadas en él que tienen su punto en el mapa. Solo se usan
+     * puntos públicos: nunca la casa de un cliente. null si no hay ninguno.
+     *
+     * @return array{lat: float, lng: float}|null
+     */
+    public static function centro(string $nombre): ?array
+    {
+        $nombre = mb_strtolower(trim($nombre));
+        $puntos = Negocio::query()
+            ->publicos()
+            ->whereNotNull('lat')->whereNotNull('lng')
+            ->whereRaw('LOWER(barrio) = ?', [$nombre])
+            ->get(['lat', 'lng'])
+            ->concat(Propiedad::publicadas()->whereRaw('LOWER(barrio) = ?', [$nombre])->get(['lat', 'lng']))
+            ->map(fn ($p) => ['lat' => (float) $p->lat, 'lng' => (float) $p->lng])
+            ->filter(fn ($p) => $p['lat'] && $p['lng']);
+
+        return $puntos->isEmpty() ? null : ['lat' => round($puntos->avg('lat'), 6), 'lng' => round($puntos->avg('lng'), 6)];
+    }
 }

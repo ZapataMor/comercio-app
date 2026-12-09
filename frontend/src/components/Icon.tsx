@@ -65,6 +65,11 @@ export type IconName =
   | 'maletin'
   | 'bus'
   | 'carro'
+  | 'taxi'
+  | 'motocarro'
+  | 'camion'
+  | 'camara'
+  | 'hospital'
   | 'ayuda'
   | 'cuadricula'
   | 'correr'
@@ -429,6 +434,46 @@ const GLYPHS: Record<IconName, React.ReactNode> = {
       <Circle cx="17" cy="17" r="2" />
     </>
   ),
+  taxi: (
+    <>
+      <Path d="M5 18H3v-5l2-5h14l2 5v5h-2" />
+      <Path d="M3 13h18" />
+      <Path d="M9 18h6" />
+      <Path d="M9 8V4.5h6V8" />
+      <Circle cx="7" cy="18" r="2" />
+      <Circle cx="17" cy="18" r="2" />
+    </>
+  ),
+  // Tres ruedas: cabina adelante y carpa atrás.
+  motocarro: (
+    <>
+      <Path d="M4 17H2.5V5H15l4.5 7 2 1.5V17H20" />
+      <Path d="M8 17h8" />
+      <Path d="M2.5 11.5H19M12 5v12" />
+      <Circle cx="6" cy="17.5" r="2" />
+      <Circle cx="18" cy="17.5" r="2" />
+    </>
+  ),
+  camion: (
+    <>
+      <Path d="M5 17H2V5h12v12H9" />
+      <Path d="M14 9h4l4 4.5V17h-2M14 17h2" />
+      <Circle cx="7" cy="17.5" r="2" />
+      <Circle cx="18" cy="17.5" r="2" />
+    </>
+  ),
+  hospital: (
+    <>
+      <Rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+      <Path d="M12 8v8M8 12h8" />
+    </>
+  ),
+  camara: (
+    <>
+      <Path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      <Circle cx="12" cy="13" r="4" />
+    </>
+  ),
   ayuda: (
     <>
       <Circle cx="12" cy="12" r="9" />
@@ -473,6 +518,9 @@ export type IconProps = {
   /** Acepta también estilos de texto (p. ej. heredados de un emoji) por comodidad. */
   style?: StyleProp<ViewStyle | TextStyle>;
 };
+
+/** Un nombre de ícono que llega del servidor: si esta versión no lo tiene, uno de ubicación. */
+export const iconoSeguro = (nombre: string): IconName => (nombre in GLYPHS ? (nombre as IconName) : 'ubicacion');
 
 export default function Icon({ name, size = 22, color = '#0f172a', strokeWidth = 1.8, style }: IconProps) {
   return (

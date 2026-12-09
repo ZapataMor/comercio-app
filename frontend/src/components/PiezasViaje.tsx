@@ -6,8 +6,8 @@
  */
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import React, { useMemo } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import { ConductorViaje, Coordenadas, Vehiculo } from '../api';
+import { Image, Text, TextInput, View } from 'react-native';
+import { ConductorViaje, Coordenadas, imagenUrl, Vehiculo } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { estrellasTexto, PASO_PRECIO, pesos, vehiculo, vehiculoDescripcion } from '../viajes';
 import { PressableScale } from './anim';
@@ -106,7 +106,7 @@ export function ElegirEstrellas({ valor, onCambiar, disabled }: { valor: number 
 }
 
 /**
- * Quién es el conductor: inicial, nombre, estrellas y su vehículo con la
+ * Quién es el conductor: su foto (o la inicial), nombre, estrellas y su vehículo con la
  * placa resaltada (para revisarla antes de subirse).
  */
 export function TarjetaConductor({ conductor, derecha }: { conductor: ConductorViaje; derecha?: React.ReactNode }) {
@@ -116,7 +116,11 @@ export function TarjetaConductor({ conductor, derecha }: { conductor: ConductorV
   return (
     <View style={styles.conductor}>
       <View style={styles.avatar}>
-        <Text style={styles.avatarTxt}>{conductor.nombre.trim().charAt(0).toUpperCase()}</Text>
+        {conductor.foto_persona ? (
+          <Image source={{ uri: imagenUrl(conductor.foto_persona) }} style={styles.avatarFoto} resizeMethod="resize" accessibilityLabel={`Foto de ${conductor.nombre}`} />
+        ) : (
+          <Text style={styles.avatarTxt}>{conductor.nombre.trim().charAt(0).toUpperCase()}</Text>
+        )}
         <View style={styles.avatarVehiculo}>
           <Icon name={v.icono} size={12} color={c.onAccent} strokeWidth={2.2} />
         </View>
@@ -126,9 +130,9 @@ export function TarjetaConductor({ conductor, derecha }: { conductor: ConductorV
           {conductor.nombre}
         </Text>
         <Estrellas estrellas={conductor.estrellas} viajes={conductor.viajes} />
-        <Text style={styles.conductorVehiculo} numberOfLines={1}>
-          {/* Con algo a la derecha (el precio de una oferta) la placa va aquí. */}
-          {derecha ? vehiculoDescripcion(conductor) : [conductor.marca, conductor.color?.toLowerCase()].filter(Boolean).join(' ')}
+        <Text style={styles.conductorVehiculo} numberOfLines={2}>
+          {/* Con algo a la derecha (el precio de una oferta) la placa va sobre la foto del vehículo o, si no hay, aquí. */}
+          {derecha && !conductor.foto_vehiculo ? vehiculoDescripcion(conductor) : [conductor.marca, conductor.color?.toLowerCase()].filter(Boolean).join(' ')}
         </Text>
       </View>
       {derecha ?? (!!conductor.placa && (
@@ -136,6 +140,27 @@ export function TarjetaConductor({ conductor, derecha }: { conductor: ConductorV
           <Text style={styles.placaTxt}>{conductor.placa}</Text>
         </View>
       ))}
+    </View>
+  );
+}
+
+/** La foto del vehículo, para reconocerlo en la calle (nada si no la hay); `conPlaca` la escribe encima. */
+export function FotoVehiculo({ conductor, alto = 150, conPlaca }: { conductor: ConductorViaje; alto?: number; conPlaca?: boolean }) {
+  const styles = useStyles();
+  if (!conductor.foto_vehiculo) return null;
+  return (
+    <View>
+      <Image
+        source={{ uri: imagenUrl(conductor.foto_vehiculo) }}
+        style={[styles.fotoVehiculo, { height: alto }]}
+        resizeMethod="resize"
+        accessibilityLabel={`${vehiculo(conductor.vehiculo).texto} de ${conductor.nombre}`}
+      />
+      {conPlaca && !!conductor.placa && (
+        <View style={[styles.placa, styles.placaSobreFoto]} accessibilityLabel={`Placa ${conductor.placa}`}>
+          <Text style={styles.placaTxt}>{conductor.placa}</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -224,14 +249,16 @@ const useStyles = makeStyles(c => ({
   elegir: { flexDirection: 'row', justifyContent: 'center', gap: 10, paddingVertical: 6 },
   conductor: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 60,
+    height: 60,
+    borderRadius: 30,
     backgroundColor: c.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarTxt: { color: c.onBrand, fontFamily: font.display, fontSize: 20 },
+  avatarFoto: { width: 60, height: 60, borderRadius: 30 },
+  fotoVehiculo: { width: '100%', borderRadius: radius.md, backgroundColor: c.surface2 },
   avatarVehiculo: {
     position: 'absolute',
     right: -3,
@@ -255,7 +282,8 @@ const useStyles = makeStyles(c => ({
     borderColor: c.textStrong,
     backgroundColor: c.warningSoft,
   },
-  placaTxt: { color: c.textStrong, fontFamily: font.extra, fontSize: 15, letterSpacing: 1 },
+  placaSobreFoto: { position: 'absolute', left: 8, bottom: 8, backgroundColor: c.surface },
+  placaTxt: { color: c.textStrong, fontFamily: font.extra, fontSize: 20, letterSpacing: 1 },
   precio: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   precioBoton: {
     width: 52,

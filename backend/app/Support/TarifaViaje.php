@@ -12,7 +12,7 @@ use Throwable;
  * el precio lo acuerdan pasajero y conductor.
  *
  * La distancia es por calles (el mismo servidor de rutas de «Cómo llegar»);
- * si no responde o el viaje es largo, se estima con la línea recta y un
+ * si no responde, se estima con la línea recta y un
  * recargo por las vueltas de las calles.
  */
 class TarifaViaje
@@ -21,7 +21,12 @@ class TarifaViaje
     private const FACTOR_CALLES = 1.35;
 
     /** Velocidad media para estimar el tiempo sin servidor de rutas (km/h). */
-    private const KMH = 28;
+    public const KMH = 28;
+
+    /** Por carretera se va más derecho y más rápido que por las calles. */
+    private const FACTOR_CARRETERA = 1.2;
+
+    private const KMH_CARRETERA = 60;
 
     /** Los precios se redondean a esto (no hay monedas de menos en la calle). */
     public const REDONDEO = 500;
@@ -29,7 +34,7 @@ class TarifaViaje
     /**
      * @param  array{lat: float, lng: float}  $desde
      * @param  array{lat: float, lng: float}  $hasta
-     * @return array{distancia_m: int, duracion_s: int, linea: list<array{0: float, 1: float}>|null, precios: array<string, int>}
+     * @return array{distancia_m: int, duracion_s: int, linea: list<array{0: float, 1: float}>|null, precios: array<string, int>, recargo_noche_pct: int, no_disponibles: list<string>}
      */
     public static function cotizar(array $desde, array $hasta): array
     {
@@ -44,8 +49,9 @@ class TarifaViaje
             }
         }
 
-        $metros = $ruta['distancia_m'] ?? (int) round($recta * self::FACTOR_CALLES * 1000);
-        $segundos = $ruta['duracion_s'] ?? (int) round($metros / 1000 / self::KMH * 3600);
+        $lejos = self::otroMunicipio($desde, $hasta);
+        $metros = $ruta['distancia_m'] ?? (int) round($recta * ($lejos ? self::FACTOR_CARRETERA : self::FACTOR_CALLES) * 1000);
+        $segundos = $ruta['duracion_s'] ?? (int) round($metros / 1000 / ($lejos ? self::KMH_CARRETERA : self::KMH) * 3600);
 
         return [
             'distancia_m' => $metros,
@@ -53,16 +59,25 @@ class TarifaViaje
             'linea' => $ruta['linea'] ?? null,
             'precios' => collect(Conductor::VEHICULOS)
                 ->mapWithKeys(fn (string $v) => [$v => self::sugerido($v, $metros, $segundos)])->all(),
+            // Para decirle al pasajero por qué de noche cuesta más.
+            'recargo_noche_pct' => AjustesTransporte::recargo(),
+            'no_disponibles' => $lejos ? config('viajes.solo_ciudad') : [],
         ];
     }
 
-    /** Precio sugerido para un vehículo: arranque + kilómetros + minutos, nunca menos que la mínima. */
+    /** ¿Queda tan lejos que es un viaje a otro municipio? */
+    public static function otroMunicipio(array $desde, array $hasta): bool
+    {
+        return TiempoEntrega::km($desde['lat'], $desde['lng'], $hasta['lat'], $hasta['lng']) > (float) config('viajes.ciudad_km');
+    }
+
+    /** Precio sugerido para un vehículo: arranque + kilómetros + minutos, nunca menos que la mínima, y el recargo si es de noche. */
     public static function sugerido(string $vehiculo, int $metros, int $segundos): int
     {
-        $t = config("viajes.tarifas.{$vehiculo}");
+        $t = AjustesTransporte::tarifas()[$vehiculo];
         $precio = $t['base'] + $t['km'] * $metros / 1000 + $t['minuto'] * $segundos / 60;
 
-        return max($t['minima'], self::redondear($precio));
+        return self::redondear(max($t['minima'], self::redondear($precio)) * (100 + AjustesTransporte::recargo()) / 100);
     }
 
     /** Lo menos que puede ofrecer el pasajero por un viaje con este sugerido. */
@@ -70,7 +85,7 @@ class TarifaViaje
     {
         $pct = (int) config('viajes.oferta_minima_pct');
 
-        return max((int) config("viajes.tarifas.{$vehiculo}.minima"), self::redondear($sugerido * $pct / 100));
+        return max(AjustesTransporte::tarifas()[$vehiculo]['minima'], self::redondear($sugerido * $pct / 100));
     }
 
     public static function ofertaMaxima(int $sugerido): int

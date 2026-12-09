@@ -1655,6 +1655,9 @@ export type AdminStats = {
   resenas_reportadas?: number;
   /** Negocios nuevos esperando la revisión del administrador. */
   negocios_por_aprobar?: number;
+  /** Conductores de Transporte esperando revisión. */
+  conductores_por_aprobar?: number;
+  emergencias_sin_atender?: number;
   /** Pesos cobrados en pedidos entregados (incluye domicilio). */
   ventas_hoy?: number;
   ventas_mes?: number;
@@ -3163,8 +3166,8 @@ export async function retirarPostulacion(token: string, id: number): Promise<Emp
 
 // ---------- Transporte: viajes al estilo «propón tu precio» ----------
 
-/** moto: mototaxi; carro: taxi o particular; carga: acarreos y mudanzas. */
-export type Vehiculo = 'moto' | 'carro' | 'carga';
+/** carga: camión o camioneta para acarreos y mudanzas. */
+export type Vehiculo = 'moto' | 'motocarro' | 'taxi' | 'carro' | 'carga';
 
 /**
  * buscando: los conductores cercanos lo ven y ofrecen. aceptado: el pasajero
@@ -3184,13 +3187,28 @@ export type ConductorViaje = {
   marca: string | null;
   color: string | null;
   placa: string | null;
+  /** Enlaces firmados (ver imagenUrl); null si aún no las sube. */
+  foto_persona?: string | null;
+  foto_vehiculo?: string | null;
   /** Promedio de 1 a 5; null si aún nadie lo califica. */
   estrellas: number | null;
   viajes: number;
   ubicacion?: UbicacionEnVivo | null;
 };
 
-export type PasajeroViaje = { id: number; nombre: string; telefono: string | null; estrellas: number | null; viajes: number };
+export type PasajeroViaje = {
+  id: number;
+  /** A quien recoge el conductor. */
+  nombre: string;
+  telefono: string | null;
+  estrellas: number | null;
+  viajes: number;
+  /** Quién lo pidió, si fue para otra persona. */
+  pidio?: { nombre: string; telefono: string | null } | null;
+};
+
+/** La persona que viaja cuando el viaje lo pide alguien más. */
+export type PersonaViaje = { nombre: string; telefono: string };
 
 export type OfertaViaje = { id: number; precio: number; minutos: number; conductor: ConductorViaje; creada_at: string | null };
 
@@ -3208,6 +3226,8 @@ export type Viaje = {
   precio_ofrecido: number;
   precio_final: number | null;
   precio_maximo: number;
+  /** El primer conductor que acepte el precio se queda con el viaje. */
+  automatico?: boolean;
   notas: string | null;
   expira_at: string | null;
   creado_at: string | null;
@@ -3223,6 +3243,8 @@ export type Viaje = {
   conductor: ConductorViaje | null;
   /** Para el conductor. */
   pasajero: PasajeroViaje | null;
+  /** Para quién lo pedí, si no soy yo. */
+  para?: PersonaViaje | null;
   /** Las estrellas que yo di. */
   mis_estrellas: number | null;
   /** Para el conductor que mira una solicitud: lo que ya le ofrecí. */
@@ -3237,13 +3259,25 @@ export type CotizacionViaje = {
   linea: [number, number][] | null;
   precios: Record<Vehiculo, number>;
   minimos: Record<Vehiculo, number>;
+  /** Lo que ya va sumado por ser de noche (0: nada). */
+  recargo_noche_pct?: number;
+  /** Los que no hacen este viaje (moto y motocarro, a otro municipio). */
+  no_disponibles?: Vehiculo[];
 };
+
+/** incompleto: faltan sus fotos. pendiente: el administrador lo está revisando. */
+export type RevisionConductor = 'incompleto' | 'pendiente' | 'rechazado' | 'aprobado';
 
 export type MiConductor = {
   vehiculo: Vehiculo;
   marca: string;
   color: string;
   placa: string;
+  foto_persona: string | null;
+  foto_vehiculo: string | null;
+  revision: RevisionConductor;
+  /** Qué debe corregir, si lo rechazaron. */
+  motivo: string | null;
   en_linea: boolean;
   estrellas: number | null;
   viajes: number;
@@ -3263,7 +3297,23 @@ const puntosViaje = (origen: Coordenadas, destino: Coordenadas) => ({
   destino_lng: destino.lng,
 });
 
-/** Distancia, tiempo y precio sugerido en moto, carro y carga. */
+/** Un sitio al que se va con un toque. `icono` lo decide el servidor (ver iconoSeguro). */
+export type DestinoViaje = { nombre: string; detalle: string | null; icono: string; lat: number; lng: number; municipio?: boolean };
+
+export type DestinosViaje = { casa: DestinoViaje | null; recientes: DestinoViaje[]; lugares: DestinoViaje[]; municipios?: DestinoViaje[] };
+
+/** Mi casa, mis últimos destinos y los sitios conocidos (sin cuenta, solo estos). */
+export async function getDestinosViaje(token: string): Promise<DestinosViaje> {
+  const d = await authGet('/api/viajes/destinos', token);
+  return { casa: d.casa ?? null, recientes: d.recientes ?? [], lugares: d.lugares ?? [], municipios: d.municipios ?? [] };
+}
+
+/** Sitios conocidos, barrios y negocios que se llaman así. */
+export async function buscarDestinosViaje(token: string, texto: string): Promise<DestinoViaje[]> {
+  return ((await authGet(`/api/viajes/destinos?buscar=${encodeURIComponent(texto)}`, token)).resultados ?? []) as DestinoViaje[];
+}
+
+/** Distancia, tiempo y precio sugerido en cada vehículo. */
 export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas): Promise<CotizacionViaje> {
   return authSend('POST', '/api/viajes/cotizar', token, puntosViaje(origen, destino));
 }
@@ -3276,6 +3326,8 @@ export type DatosViaje = {
   destinoTexto: string;
   precio: number;
   notas: string;
+  /** Si viaja otra persona. */
+  persona?: PersonaViaje | null;
 };
 
 export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
@@ -3287,6 +3339,10 @@ export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
       destino_texto: d.destinoTexto.trim(),
       precio: d.precio,
       notas: d.notas.trim() || null,
+      // El primer conductor que acepte ese precio va por el pasajero.
+      automatico: true,
+      para_nombre: d.persona?.nombre ?? null,
+      para_telefono: d.persona?.telefono ?? null,
     })
   ).viaje as Viaje;
 }
@@ -3331,8 +3387,46 @@ export function getConductor(token: string): Promise<EstadoConductor> {
 
 export type DatosConductor = { vehiculo: Vehiculo; marca: string; color: string; placa: string };
 
-export function guardarConductor(token: string, d: DatosConductor): Promise<EstadoConductor & { message?: string }> {
-  return authSend('PUT', '/api/conductor', token, d);
+/** Las fotos son obligatorias la primera vez; después, solo la que cambie. */
+export type FotosConductor = { foto_persona?: string; foto_vehiculo?: string };
+
+export function guardarConductor(token: string, d: DatosConductor, fotos: FotosConductor = {}): Promise<EstadoConductor & { message?: string }> {
+  return authUpload('PUT', '/api/conductor', token, d, undefined, undefined, fotos as Record<string, string>);
+}
+
+export type AdminConductor = {
+  id: number;
+  nombre: string;
+  telefono: string | null;
+  vehiculo: Vehiculo;
+  marca: string;
+  color: string;
+  placa: string;
+  foto_persona: string | null;
+  foto_vehiculo: string | null;
+  en_linea: boolean;
+  revision: RevisionConductor;
+  motivo: string | null;
+};
+
+export type EstadoAdminConductores = 'pendientes' | 'aprobados' | 'rechazados';
+
+export async function getAdminConductores(
+  token: string,
+  estado: EstadoAdminConductores,
+  pagina = 1,
+): Promise<Pagina<AdminConductor> & { por_aprobar: number }> {
+  const d = await authGet(`/api/admin/conductores?estado=${estado}&page=${pagina}`, token);
+  return { items: d.conductores ?? [], pagina: d.pagina ?? 1, ultima_pagina: d.ultima_pagina ?? 1, por_aprobar: d.por_aprobar ?? 0 };
+}
+
+export async function aprobarConductor(token: string, id: number): Promise<string> {
+  return (await authSend('PUT', `/api/admin/conductores/${id}/aprobar`, token)).message as string;
+}
+
+/** Pedirle que corrija (o quitarle la aprobación): recibe el motivo. */
+export async function rechazarConductor(token: string, id: number, motivo: string): Promise<string> {
+  return (await authSend('PUT', `/api/admin/conductores/${id}/rechazar`, token, { motivo })).message as string;
 }
 
 export function dejarDeSerConductor(token: string): Promise<EstadoConductor & { message?: string }> {
@@ -3343,11 +3437,16 @@ export function conductorEnLinea(token: string, enLinea: boolean): Promise<Estad
   return authSend('PUT', '/api/conductor/en-linea', token, { en_linea: enLinea });
 }
 
-export function getSolicitudesViaje(token: string): Promise<EstadoConductor & { solicitudes: Viaje[] }> {
+export function getSolicitudesViaje(token: string): Promise<EstadoConductor & { solicitudes: Viaje[]; sin_ubicacion?: boolean }> {
   return authGet('/api/conductor/solicitudes', token);
 }
 
 /** Aceptar el precio del pasajero (el mismo) u ofrecer otro, y en cuántos minutos llego. */
+/** Tocó «Llamar al 123»: Vitrina queda avisada. */
+export async function avisarEmergenciaViaje(token: string, id: number): Promise<void> {
+  await authSend('POST', `/api/viajes/${id}/emergencia`, token);
+}
+
 export async function ofertarViaje(token: string, id: number, precio: number, minutos: number): Promise<Viaje> {
   return (await authSend('PUT', `/api/conductor/solicitudes/${id}/oferta`, token, { precio, minutos })).viaje as Viaje;
 }

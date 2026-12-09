@@ -1,17 +1,19 @@
 /**
  * Transporte del cliente (Explorar → Más → «Transporte»): pedir un viaje en
- * moto, carro o con carga, al estilo «propón tu precio».
+ * moto, motocarro, taxi, carro o camión en tres toques: a dónde, en qué, pedir.
  *
- * Arriba, la caja «¿A dónde vas?» que abre el pedido (PedirViaje). Si hay un
- * viaje andando, una franja lo muestra primero. Luego los vehículos, cómo
- * funciona en tres pasos, por qué es seguro, la invitación a ser conductor y
- * los últimos viajes. Sin cuenta también se ve; para pedir hay que entrar.
+ * Arriba «¿A dónde vas?» con botones grandes de los sitios de siempre (y para
+ * escribir otro). Si hay un viaje andando, una franja lo muestra primero.
+ * Luego los vehículos, cómo funciona, por qué es seguro, la invitación a ser
+ * conductor y los últimos viajes. Sin cuenta también se ve; para pedir hay
+ * que entrar.
  */
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { getHistorialViajes, getViajeActual, Vehiculo, Viaje } from '../api';
+import { getHistorialViajes, getViajeActual, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
+import { useDestinosViaje } from '../destinosViaje';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
@@ -21,14 +23,15 @@ import { usePolling } from '../usePolling';
 import { estadoTexto, pesos, VEHICULOS } from '../viajes';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
+import BotonesDestino from './BotonesDestino';
 import Icon, { IconName } from './Icon';
 
 type Props = { navigation: NativeStackNavigationProp<RootStackParamList> };
 
 const PASOS: { icono: IconName; titulo: string; texto: string }[] = [
-  { icono: 'ubicacion', titulo: 'Marca a dónde vas', texto: 'Mueve el mapa hasta el sitio. Te recogemos donde estás.' },
-  { icono: 'efectivo', titulo: 'Propón tu precio', texto: 'Te sugerimos uno justo; lo subes o lo bajas como quieras.' },
-  { icono: 'usuarios', titulo: 'Elige tu conductor', texto: 'Ves su precio, sus estrellas, su vehículo y en cuánto llega.' },
+  { icono: 'ubicacion', titulo: 'Toca a dónde vas', texto: 'Te recogemos donde estás.' },
+  { icono: 'moto', titulo: 'Elige en qué te vas', texto: 'Cada vehículo ya dice cuánto cuesta.' },
+  { icono: 'check', titulo: 'Toca «Pedir»', texto: 'El primer conductor que acepte va por ti.' },
 ];
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
@@ -62,13 +65,15 @@ export default function ExplorarTransporte({ navigation }: Props) {
   useLectura(cargar, [cargar]);
   usePolling(cargar, 30000, ['viajes']);
 
-  function pedir(vehiculo?: Vehiculo) {
+  const destinos = useDestinosViaje();
+
+  function pedir(params?: RootStackParamList['PedirViaje']) {
     if (!exigirCuenta('Para pedir un viaje entra con tu celular o crea tu cuenta: el conductor necesita cómo llamarte.')) return;
     if (actual && actual.estado !== 'terminado' && actual.estado !== 'cancelado') {
       navigation.navigate('Viaje', { id: actual.id });
       return;
     }
-    navigation.navigate('PedirViaje', vehiculo ? { vehiculo } : undefined);
+    navigation.navigate('PedirViaje', params);
   }
 
   function conducir() {
@@ -87,14 +92,14 @@ export default function ExplorarTransporte({ navigation }: Props) {
       scrollEventThrottle={16}>
       <View style={styles.cabecera}>
         <Text style={styles.saludo}>Transporte en Maicao</Text>
-        <Text style={styles.titular}>¿Para dónde vas?</Text>
+        <Text style={styles.titular}>¿A dónde vas?</Text>
 
         <Objetivo id="transporte.pedir">
-          <PressableScale style={styles.buscador} scaleTo={0.98} onPress={() => pedir()} accessibilityRole="button" accessibilityLabel="Pedir un viaje: ¿A dónde vas?">
+          <PressableScale style={styles.buscador} scaleTo={0.98} onPress={() => pedir({ abrir: 'buscar' })} accessibilityRole="button" accessibilityLabel="Pedir un viaje: ¿A dónde vas?">
             <View style={styles.buscadorIcono}>
-              <Icon name="ubicacion" size={18} color={c.onAccent} strokeWidth={2.2} />
+              <Icon name="lupa" size={18} color={c.onAccent} strokeWidth={2.2} />
             </View>
-            <Text style={styles.buscadorTxt}>¿A dónde vas?</Text>
+            <Text style={styles.buscadorTxt}>Escribe el sitio</Text>
             <Icon name="chevron" size={18} color={c.chevron} />
           </PressableScale>
         </Objetivo>
@@ -117,10 +122,21 @@ export default function ExplorarTransporte({ navigation }: Props) {
         </FadeInView>
       )}
 
+      <View style={styles.destinos}>
+        <BotonesDestino
+          datos={destinos}
+          onElegir={destino => pedir({ destino })}
+          onCasa={() => pedir({ abrir: 'casa' })}
+          onMapa={() => pedir({ abrir: 'mapa' })}
+          onMunicipios={() => pedir({ abrir: 'municipios' })}
+        />
+      </View>
+
       {/* Los vehículos: un toque y abre el pedido con ese ya elegido. */}
+      <Text style={styles.seccion}>¿Qué vehículo necesitas?</Text>
       <View style={styles.vehiculos}>
         {VEHICULOS.map(v => (
-          <PressableScale key={v.valor} style={styles.vehiculo} onPress={() => pedir(v.valor)} accessibilityLabel={`Pedir ${v.texto}: ${v.detalle}`}>
+          <PressableScale key={v.valor} style={styles.vehiculo} onPress={() => pedir({ vehiculo: v.valor })} accessibilityLabel={`Pedir ${v.texto}: ${v.detalle}`}>
             <View style={styles.vehiculoIcono}>
               <Icon name={v.icono} size={28} color={c.goldText} />
             </View>
@@ -150,7 +166,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
       <View style={styles.sellos}>
         <Sello icono="efectivo" texto="Le pagas directo al conductor: efectivo o transferencia" />
-        <Sello icono="escudo" texto="Ves su nombre, estrellas y placa, y puedes compartir tu viaje" />
+        <Sello icono="escudo" texto="Ves su foto, su vehículo y la placa, y puedes compartir tu viaje" />
       </View>
 
       <Objetivo id="transporte.conductor">
@@ -159,7 +175,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
             <Icon name="moto" size={22} color={c.accent} strokeWidth={2} />
           </View>
           <View style={styles.lleno}>
-            <Text style={styles.conductorTitulo}>{esConductor ? 'Modo conductor' : '¿Tienes moto, carro o camión?'}</Text>
+            <Text style={styles.conductorTitulo}>{esConductor ? 'Modo conductor' : '¿Tienes moto, motocarro, taxi o camión?'}</Text>
             <Text style={styles.conductorTexto}>
               {esConductor ? 'Conéctate y mira las solicitudes cerca de ti.' : 'Gana llevando pasajeros. Tú pones el precio y no cobramos comisión.'}
             </Text>
@@ -236,9 +252,11 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   actualTitulo: { color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
   actualTexto: { color: c.onAccent, fontFamily: font.medium, fontSize: 13, marginTop: 1, opacity: 0.85 },
-  vehiculos: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginTop: 18 },
+  destinos: { paddingHorizontal: 20, marginTop: 16 },
+  vehiculos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, marginTop: 12 },
   vehiculo: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
     alignItems: 'center',
     paddingVertical: 14,
     paddingHorizontal: 6,
@@ -248,19 +266,19 @@ const useStyles = makeStyles((c, shadow) => ({
     borderColor: c.border,
   },
   vehiculoIcono: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
-  vehiculoTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, marginTop: 8 },
-  vehiculoDetalle: { color: c.muted, fontFamily: font.regular, fontSize: 11.5, textAlign: 'center', marginTop: 2, lineHeight: 15 },
+  vehiculoTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 8 },
+  vehiculoDetalle: { color: c.muted, fontFamily: font.regular, fontSize: 13, textAlign: 'center', marginTop: 2, lineHeight: 17 },
   seccion: { color: c.textStrong, fontFamily: font.display, fontSize: 18, marginTop: 26, marginHorizontal: 20 },
   tarjeta: { marginHorizontal: 20, marginTop: 10, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
   paso: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pasoSeparado: { marginTop: 14 },
   pasoNumero: { width: 30, height: 30, borderRadius: 15, backgroundColor: c.brand, alignItems: 'center', justifyContent: 'center' },
   pasoNumeroTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 14 },
-  pasoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
-  pasoTexto: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 1, lineHeight: 18 },
+  pasoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 17 },
+  pasoTexto: { color: c.muted, fontFamily: font.regular, fontSize: 15, marginTop: 1, lineHeight: 20 },
   sellos: { marginHorizontal: 20, marginTop: 12, gap: 8 },
   sello: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: c.successSoft },
-  selloTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 13, lineHeight: 18 },
+  selloTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 15, lineHeight: 20 },
   conductor: {
     flexDirection: 'row',
     alignItems: 'center',

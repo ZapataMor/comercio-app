@@ -5,23 +5,43 @@
  * @format
  */
 import React from 'react';
-import { Text } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { pick } from '@react-native-documents/picker';
+import { Linking, Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import {
   aceptarOfertaViaje,
+  aprobarConductor,
   avanzarViaje,
+  avisarEmergenciaViaje,
+  buscarDestinosViaje,
+  cotizarViaje,
+  getAdminConductores,
+  getConductor,
+  getDestinosViaje,
   getHistorialViajes,
   getNegocios,
+  getSolicitudesViaje,
   getViaje,
   getViajeActual,
+  guardarConductor,
+  ofertarViaje,
+  pedirViaje,
   subirPrecioViaje,
   Viaje,
 } from '../src/api';
+import AdminConductoresScreen from '../src/screens/AdminConductoresScreen';
+import ConductorScreen from '../src/screens/ConductorScreen';
 import ExplorarScreen from '../src/screens/ExplorarScreen';
+import PedirViajeScreen from '../src/screens/PedirViajeScreen';
 import ViajeScreen from '../src/screens/ViajeScreen';
-import { distanciaTexto, duracionTexto, estadoTexto, estrellasTexto, redondearPrecio, restanteTexto, vehiculoDescripcion } from '../src/viajes';
+import { miUbicacion, permisoUbicacion } from '../src/ubicacion';
+import { aumentos, conEmergencia, contraofertas, distanciaTexto, duracionTexto, estadoTexto, estrellasTexto, mensajeCompartir, mensajeParaPersona, redondearPrecio, restanteTexto, vehiculoDescripcion } from '../src/viajes';
 
-const mockSesion: { auth: any } = { auth: { token: 't', user: { id: 7, name: 'Ana', roles: ['usuario'] } } };
+const mockSesion: { auth: any } = {
+  auth: { token: 't', user: { id: 7, name: 'Ana', apellidos: 'Ruiz', telefono: '3001112233', roles: ['usuario'] } },
+  actualizarUsuario: jest.fn(),
+} as any;
 const mockConfirmar = jest.fn();
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -36,9 +56,11 @@ jest.mock('../src/components/Mapa', () => ({
   PinDomiciliario: () => null,
   usePuntoSuave: () => null,
   vistaDe: () => ({}),
-  ZOOM: { barrio: 15 },
+  MAICAO: { centro: { lat: 11.3776, lng: -72.2408 } },
+  ZOOM: { zona: 13, barrio: 15, puerta: 17 },
 }));
 jest.mock('@maplibre/maplibre-react-native', () => ({ GeoJSONSource: () => null, Layer: () => null }));
+jest.mock('@react-native-documents/picker', () => ({ pick: jest.fn(), types: { images: 'image/*' }, isErrorWithCode: () => false, errorCodes: {} }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
 jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
@@ -46,11 +68,17 @@ jest.mock('../src/useSoporte', () => ({ useSoporte: () => ({ disponible: false, 
 jest.mock('../src/ubicacion', () => ({
   ...jest.requireActual('../src/ubicacion'),
   permisoUbicacion: jest.fn().mockResolvedValue('denegado'),
+  miUbicacion: jest.fn(),
   useCompartirUbicacion: jest.fn(),
 }));
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getNegocios: jest.fn(),
+  getDestinosViaje: jest.fn(),
+  buscarDestinosViaje: jest.fn(),
+  cotizarViaje: jest.fn(),
+  pedirViaje: jest.fn(),
+  ofertarViaje: jest.fn(),
   getViajeActual: jest.fn(),
   getHistorialViajes: jest.fn(),
   getViaje: jest.fn(),
@@ -58,6 +86,12 @@ jest.mock('../src/api', () => ({
   aceptarOfertaViaje: jest.fn(),
   subirPrecioViaje: jest.fn(),
   avanzarViaje: jest.fn(),
+  getConductor: jest.fn(),
+  getSolicitudesViaje: jest.fn(),
+  guardarConductor: jest.fn(),
+  getAdminConductores: jest.fn(),
+  aprobarConductor: jest.fn(),
+  avisarEmergenciaViaje: jest.fn(),
 }));
 jest.mock('../src/usePolling', () => ({
   ...jest.requireActual('../src/usePolling'),
@@ -87,7 +121,12 @@ const textos = (raiz: ReactTestRenderer.ReactTestRenderer) => raiz.root.findAllB
 const boton = (raiz: ReactTestRenderer.ReactTestRenderer, texto: string) =>
   raiz.root.findAll(n => n.props.onPress && n.findAllByType(Text).some(t => [t.props.children].flat(3).join('') === texto))[0];
 
-beforeEach(() => jest.clearAllMocks());
+const hospital = { nombre: 'Hospital', detalle: 'Hospital San José', icono: 'hospital', lat: 11.38151, lng: -72.26625 };
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  (getDestinosViaje as jest.Mock).mockResolvedValue({ casa: null, recientes: [], lugares: [hospital] });
+});
 
 test('distancias, tiempos, estrellas y precios en palabras', () => {
   expect(distanciaTexto(850)).toBe('850 m');
@@ -131,7 +170,7 @@ test('Transporte en Explorar invita a pedir, muestra el viaje andando y lleva al
   await act(async () => pedir.props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('Viaje', { id: 1 });
 
-  await act(async () => boton(raiz, '¿Tienes moto, carro o camión?').props.onPress());
+  await act(async () => boton(raiz, '¿Tienes moto, motocarro, taxi o camión?').props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('Conductor');
   act(() => raiz.unmount());
 
@@ -146,6 +185,10 @@ test('Transporte en Explorar invita a pedir, muestra el viaje andando y lleva al
   const carro = raiz.root.findAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Pedir Carro') && n.props.onPress)[0];
   await act(async () => carro.props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { vehiculo: 'carro' });
+
+  // Y el botón de un sitio lo abre con el destino ya puesto.
+  await act(async () => boton(raiz, 'Hospital').props.onPress());
+  expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { destino: hospital });
   act(() => raiz.unmount());
 });
 
@@ -168,6 +211,89 @@ test('sin cuenta, pedir un viaje pide entrar', async () => {
   mockSesion.auth = sesion;
 });
 
+async function abrirPedir(params?: object) {
+  (getViajeActual as jest.Mock).mockResolvedValue(null);
+  (cotizarViaje as jest.Mock).mockResolvedValue({
+    distancia_m: 2400, duracion_s: 420, linea: null, recargo_noche_pct: 20,
+    precios: { moto: 3000, motocarro: 5000, taxi: 8000, carro: 9000, carga: 30000 },
+    minimos: { moto: 2000, motocarro: 3000, taxi: 5000, carro: 6000, carga: 20000 },
+  });
+  (pedirViaje as jest.Mock).mockResolvedValue(viaje({ id: 55 }));
+  const navigation = { navigate: jest.fn(), replace: jest.fn() };
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<PedirViajeScreen navigation={navigation as any} route={{ key: 'p', name: 'PedirViaje', params } as any} />);
+  });
+  await espera();
+  return { raiz, navigation };
+}
+const AQUI = { lat: 11.3776, lng: -72.2408 };
+
+test('pedir en tres toques: a dónde, en qué y pedir, con el precio ya puesto', async () => {
+  (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
+  (miUbicacion as jest.Mock).mockResolvedValueOnce(AQUI);
+  const { raiz, navigation } = await abrirPedir();
+
+  await act(async () => boton(raiz, 'Hospital').props.onPress());
+  await espera();
+  expect(cotizarViaje).toHaveBeenCalledWith('t', AQUI, hospital);
+  expect(textos(raiz)).toContain('Te recogemos donde estás');
+  expect(textos(raiz)).toContain('De noche cuesta |20| % más. Ya está incluido.');
+  expect(boton(raiz, 'Elige en qué te vas').props.disabled).toBe(true);
+
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel?.startsWith?.('Moto.') && n.props.onPress)[0].props.onPress());
+  await act(async () => boton(raiz, 'Pedir moto · $3.000').props.onPress());
+  expect(pedirViaje).toHaveBeenCalledWith('t', expect.objectContaining({ vehiculo: 'moto', origen: AQUI, destinoTexto: 'Hospital San José', precio: 3000 }));
+  expect(navigation.replace).toHaveBeenLastCalledWith('Viaje', { id: 55 });
+  act(() => raiz.unmount());
+});
+
+test.each([
+  ['aproximada', 10],
+  ['precisa', 800],
+])('con ubicación %s y margen de %i m se pide marcar la recogida en el mapa', async (permiso, margen) => {
+  (permisoUbicacion as jest.Mock).mockResolvedValueOnce(permiso);
+  (miUbicacion as jest.Mock).mockResolvedValueOnce({ ...AQUI, margen });
+  const { raiz } = await abrirPedir({ destino: hospital, vehiculo: 'moto' });
+  expect(textos(raiz)).toContain('¿Dónde te recogemos?');
+  expect(cotizarViaje).not.toHaveBeenCalled();
+
+  await act(async () => boton(raiz, 'Recógeme aquí').props.onPress());
+  await espera();
+  expect(cotizarViaje).toHaveBeenCalledTimes(1);
+  expect(boton(raiz, 'Pedir moto · $3.000')).toBeTruthy();
+  act(() => raiz.unmount());
+});
+
+test('«Mi casa» se guarda una vez y después es un toque', async () => {
+  (permisoUbicacion as jest.Mock).mockResolvedValue('precisa');
+  (miUbicacion as jest.Mock).mockResolvedValue(AQUI);
+  const { raiz } = await abrirPedir();
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Ir a Mi casa' && n.props.onPress)[0].props.onPress());
+  await act(async () => boton(raiz, 'Estoy en mi casa ahora').props.onPress());
+  await espera();
+  expect(textos(raiz)).toContain('Cambiar dónde queda mi casa');
+
+  // Estando en la casa no hay viaje que pedir: se dice, sin cotizar.
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Ir a Mi casa' && n.props.onPress)[0].props.onPress());
+  await espera();
+  expect(textos(raiz)).toContain('son el mismo sitio');
+  expect(cotizarViaje).not.toHaveBeenCalled();
+  act(() => raiz.unmount());
+  (permisoUbicacion as jest.Mock).mockResolvedValue('denegado');
+});
+
+test('escribiendo el nombre aparecen los sitios que se llaman así', async () => {
+  (buscarDestinosViaje as jest.Mock).mockResolvedValue([{ nombre: 'Ferretería El Tornillo', detalle: 'Carrera 9', icono: 'tienda', lat: 11.3755, lng: -72.2365 }]);
+  const { raiz } = await abrirPedir();
+  await act(async () => raiz.root.findByType(TextInput).props.onChangeText('tornillo'));
+  await act(async () => { await new Promise<void>(r => setTimeout(() => r(), 400)); });
+  expect(buscarDestinosViaje).toHaveBeenCalledWith('t', 'tornillo');
+  expect(textos(raiz)).toContain('Ferretería El Tornillo');
+  expect(textos(raiz)).toContain('Otro lugar');
+  act(() => raiz.unmount());
+});
+
 async function abrirViaje(v: Viaje) {
   (getViaje as jest.Mock).mockResolvedValue(v);
   const navigation = { navigate: jest.fn(), goBack: jest.fn(), replace: jest.fn() };
@@ -178,6 +304,78 @@ async function abrirViaje(v: Viaje) {
   await espera();
   return { raiz, navigation };
 }
+
+test('para otra persona: su nombre y celular, y se recoge donde está ella', async () => {
+  // Sin la casa que guardó otra prueba: vale la del servidor.
+  await AsyncStorage.clear();
+  const casa = { nombre: 'Mi casa', detalle: null, icono: 'inicio', lat: 11.39, lng: -72.25 };
+  (getDestinosViaje as jest.Mock).mockResolvedValue({ casa, recientes: [], lugares: [hospital] });
+  (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
+  (miUbicacion as jest.Mock).mockResolvedValueOnce({ ...AQUI, margen: 10 });
+  const { raiz } = await abrirPedir({ destino: hospital, vehiculo: 'moto' });
+  expect(textos(raiz)).toContain('Viajas tú');
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Viajas tú. Cambiar quién viaja' && n.props.onPress)[0].props.onPress());
+  const campo = (etiqueta: string) => raiz.root.findAllByType(TextInput).find(t => t.props.accessibilityLabel === etiqueta)!;
+  await act(async () => campo('Nombre de quien viaja').props.onChangeText('Rosa Pérez'));
+  await act(async () => boton(raiz, 'Seguir').props.onPress());
+  expect(textos(raiz)).toContain('Escribe su celular');
+  // Pegado desde los contactos, con el 57 y espacios.
+  await act(async () => campo('Celular de quien viaja').props.onChangeText('+57 300 999 8877'));
+  await act(async () => boton(raiz, 'Seguir').props.onPress());
+  expect(textos(raiz)).toContain('¿Dónde recogemos a Rosa?');
+  await act(async () => boton(raiz, 'Está en mi casa').props.onPress());
+  await espera();
+  expect(textos(raiz)).toContain('Viaja Rosa');
+  const pedir = raiz.root.findAll(n => n.props.onPress && n.findAllByType(Text).some(t => [t.props.children].flat(3).join('').startsWith('Pedir')));
+  await act(async () => pedir[pedir.length - 1].props.onPress());
+  expect(pedirViaje).toHaveBeenCalledWith('t', expect.objectContaining({
+    persona: { nombre: 'Rosa Pérez', telefono: '3009998877' }, origen: { lat: 11.39, lng: -72.25 },
+  }));
+  act(() => raiz.unmount());
+
+  const v = viaje({ estado: 'aceptado', conductor: { ...conductor, telefono: '3115550000' }, precio_final: 5000, para: { nombre: 'Rosa Pérez', telefono: '3009998877' } });
+  expect(estadoTexto(v).titulo).toBe('Carlos va por Rosa');
+  expect(mensajeParaPersona(v)).toContain('ABC12D');
+  expect(mensajeCompartir(v)).toContain('Rosa va en un viaje');
+});
+
+test('a otro municipio no se ofrecen moto ni motocarro', async () => {
+  const riohacha = { nombre: 'Riohacha', detalle: null, icono: 'bus', lat: 11.544938, lng: -72.915052, municipio: true };
+  (getDestinosViaje as jest.Mock).mockResolvedValue({ casa: null, recientes: [], lugares: [hospital], municipios: [riohacha] });
+  (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
+  (miUbicacion as jest.Mock).mockResolvedValueOnce({ ...AQUI, margen: 10 });
+  const { raiz } = await abrirPedir({ vehiculo: 'moto' });
+  (cotizarViaje as jest.Mock).mockResolvedValue({
+    distancia_m: 79000, duracion_s: 3500, linea: null, recargo_noche_pct: 0, no_disponibles: ['moto', 'motocarro'],
+    precios: { moto: 1, motocarro: 1, taxi: 150000, carro: 160000, carga: 300000 }, minimos: { moto: 1, motocarro: 1, taxi: 90000, carro: 90000, carga: 200000 },
+  });
+  await act(async () => boton(raiz, 'Otro municipio').props.onPress());
+  await act(async () => boton(raiz, 'Riohacha').props.onPress());
+  await espera();
+  const radios = raiz.root.findAll(n => n.props.accessibilityRole === 'radio' && n.props.onPress).map(n => n.props.accessibilityLabel as string);
+  expect(radios.some(r => r.startsWith('Moto'))).toBe(false);
+  expect(radios.some(r => r.startsWith('Taxi'))).toBe(true);
+  expect(textos(raiz)).toContain('Elige en qué te vas');
+  expect(raiz.root.findAllByType(TextInput).some(t => t.props.placeholder === '¿A qué parte de Riohacha? (opcional)')).toBe(true);
+  act(() => raiz.unmount());
+});
+
+test('el botón de emergencia llama al 123 y avisa a Vitrina, aunque el aviso falle', async () => {
+  const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  (avisarEmergenciaViaje as jest.Mock).mockRejectedValue(new Error('sin internet'));
+  const { raiz } = await abrirViaje(viaje({ estado: 'en_curso', conductor, precio_final: 5000 }));
+  await act(async () => boton(raiz, 'Emergencia').props.onPress());
+  expect(textos(raiz)).toContain('ABC12D');
+  await act(async () => boton(raiz, 'Llamar al 123').props.onPress());
+  expect(abrir).toHaveBeenCalledWith('tel:123');
+  expect(avisarEmergenciaViaje).toHaveBeenCalledWith('t', 1);
+  act(() => raiz.unmount());
+  abrir.mockRestore();
+
+  expect(conEmergencia(viaje())).toBe(false);
+  expect(conEmergencia(viaje({ estado: 'terminado', terminado_at: new Date(Date.now() - 600_000).toISOString() }))).toBe(true);
+  expect(conEmergencia(viaje({ estado: 'terminado', terminado_at: new Date(Date.now() - 7200_000).toISOString() }))).toBe(false);
+});
 
 test('el pasajero ve las ofertas, sube su precio y elige un conductor', async () => {
   const { raiz } = await abrirViaje(viaje());
@@ -225,5 +423,106 @@ test('el conductor avanza el viaje: ya llegué, empezar y terminar', async () =>
   expect(avanzarViaje).toHaveBeenLastCalledWith('t', 1, 'terminar');
   expect(textos(raiz)).toContain('Cobra al pasajero');
   expect(textos(raiz)).toContain('Vitrina no cobra comisión');
+  act(() => raiz.unmount());
+});
+
+test('en un acarreo los precios con un toque suben más que en una carrera corta', () => {
+  expect(contraofertas(5000)).toEqual([6000, 7000, 8000]);
+  expect(contraofertas(80000)).toEqual([88000, 96000, 104000]);
+  expect(aumentos(5000)).toEqual([500, 1000, 2000]);
+  expect(aumentos(80000)).toEqual([4000, 8000, 16000]);
+});
+
+const miConductor = {
+  vehiculo: 'moto' as const, marca: 'AKT 125', color: 'Negra', placa: 'ABC12D', foto_persona: '/a', foto_vehiculo: '/b',
+  revision: 'pendiente' as const, motivo: null, en_linea: false, estrellas: null, viajes: 0, hoy: { viajes: 0, ganado: 0 },
+};
+const abrirConductor = async () => {
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<ConductorScreen navigation={{ navigate: jest.fn() } as any} route={{ key: 'c', name: 'Conductor' } as any} />);
+  });
+  await espera();
+  return raiz;
+};
+
+test('registrarse como conductor exige las dos fotos y queda en revisión', async () => {
+  (getSolicitudesViaje as jest.Mock).mockRejectedValue({ status: 403 });
+  (getConductor as jest.Mock).mockResolvedValue({ conductor: null, viaje_actual: null, compartir_ubicacion: false });
+  const raiz = await abrirConductor();
+  const [marca, color, placa] = raiz.root.findAllByType(TextInput);
+  await act(async () => {
+    marca.props.onChangeText('AKT 125');
+    color.props.onChangeText('Negra');
+    placa.props.onChangeText('abc12d');
+  });
+
+  await act(async () => boton(raiz, 'Enviar mis datos').props.onPress());
+  expect(mockToast.error).toHaveBeenLastCalledWith('Faltan las fotos', expect.any(String));
+  expect(guardarConductor).not.toHaveBeenCalled();
+
+  for (const [campo, uri] of [['Tu foto: poner foto', 'file://cara.jpg'], ['Foto del vehículo: poner foto', 'file://moto.jpg']]) {
+    (pick as jest.Mock).mockResolvedValueOnce([{ uri }]);
+    await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === campo && n.props.onPress)[0].props.onPress());
+  }
+  const listo = { conductor: miConductor, viaje_actual: null, compartir_ubicacion: false };
+  (guardarConductor as jest.Mock).mockResolvedValueOnce(listo);
+  (getSolicitudesViaje as jest.Mock).mockResolvedValue({ ...listo, solicitudes: [] });
+  await act(async () => boton(raiz, 'Enviar mis datos').props.onPress());
+  expect(guardarConductor).toHaveBeenCalledWith(
+    't',
+    { vehiculo: 'moto', marca: 'AKT 125', color: 'Negra', placa: 'ABC12D' },
+    { foto_persona: 'file://cara.jpg', foto_vehiculo: 'file://moto.jpg' },
+  );
+  expect(textos(raiz)).toContain('Estamos revisando tus datos');
+  expect(textos(raiz)).not.toContain('Estás fuera de línea');
+  act(() => raiz.unmount());
+});
+
+test('al conductor rechazado se le dice qué corregir', async () => {
+  (getSolicitudesViaje as jest.Mock).mockResolvedValue({
+    conductor: { ...miConductor, revision: 'rechazado', motivo: 'No se ve la placa' }, viaje_actual: null, compartir_ubicacion: false, solicitudes: [],
+  });
+  const raiz = await abrirConductor();
+  expect(textos(raiz)).toContain('No se ve la placa');
+  await act(async () => boton(raiz, 'Corregir').props.onPress());
+  expect(boton(raiz, 'Guardar y enviar')).toBeTruthy();
+  act(() => raiz.unmount());
+});
+
+test('si al aceptar el viaje queda asignado, el conductor va directo a él', async () => {
+  const solicitud = viaje({ soy: null as any, automatico: true, km_hasta_recogida: 1, pasajero: { id: 7, nombre: 'Laura Gómez', telefono: null, estrellas: null, viajes: 0 } });
+  (getSolicitudesViaje as jest.Mock).mockResolvedValue({
+    conductor: { ...miConductor, revision: 'aprobado', en_linea: true }, viaje_actual: null, compartir_ubicacion: false, solicitudes: [solicitud],
+  });
+  (ofertarViaje as jest.Mock).mockResolvedValue({ ...solicitud, estado: 'aceptado' });
+  const navigate = jest.fn();
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<ConductorScreen navigation={{ navigate } as any} route={{ key: 'c', name: 'Conductor' } as any} />);
+  });
+  await espera();
+  const llevar = raiz.root.findAll(n => n.props.onPress && n.findAllByType(Text).some(t => [t.props.children].flat(3).join('').startsWith('Llevarl'))).pop()!;
+  await act(async () => llevar.props.onPress());
+  await espera();
+  expect(mockToast.exito).toHaveBeenLastCalledWith('¡El viaje es tuyo!', 'Ve por Laura.');
+  expect(navigate).toHaveBeenLastCalledWith('Viaje', { id: 1 });
+  act(() => raiz.unmount());
+});
+
+test('el administrador revisa y aprueba a un conductor', async () => {
+  (getAdminConductores as jest.Mock).mockResolvedValue({
+    items: [{ ...miConductor, id: 4, nombre: 'Carlos Pérez', telefono: '3004445566' }], pagina: 1, ultima_pagina: 1, por_aprobar: 1,
+  });
+  (aprobarConductor as jest.Mock).mockResolvedValue('ok');
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<AdminConductoresScreen navigation={{} as any} route={{ key: 'a', name: 'AdminConductores' } as any} />);
+  });
+  await espera();
+  expect(textos(raiz)).toContain('ABC12D');
+  await act(async () => boton(raiz, 'Aprobar').props.onPress());
+  await act(async () => mockConfirmar.mock.calls[0][0].accion());
+  expect(aprobarConductor).toHaveBeenCalledWith('t', 4);
   act(() => raiz.unmount());
 });

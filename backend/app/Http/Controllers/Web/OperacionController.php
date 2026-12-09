@@ -10,6 +10,7 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\Resena;
 use App\Models\User;
+use App\Models\ViajeEmergencia;
 use App\Support\ModeracionResenas;
 use App\Support\Parcial;
 use Illuminate\Http\Request;
@@ -43,6 +44,37 @@ class OperacionController extends Controller
             ->when($d['hasta'] ?? null, fn ($q, $v) => $q->whereDate($fecha, '<=', $v))
             ->when($d['demorados'] ?? false, fn ($q) => $q->whereIn('estado', Pedido::EN_CURSO)->where('updated_at', '<=', now()->subMinutes(30)))
             ->when($d['negocio'] ?? null, fn ($q, $v) => $q->where('negocio_id', $v));
+    }
+
+    /** Conductores de Transporte: los que esperan revisión, los aprobados y los demás. */
+    public function conductores(Request $request)
+    {
+        $conductores = Api\AdminConductorController::listar($request);
+        $estado = $request->input('estado', 'pendientes');
+        $n = $conductores->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'conductor' : 'conductores');
+
+        // Las pestañas y la paginación cambian solo la zona «conductores» (panel-parcial.js).
+        return Parcial::o($request, 'admin.conductores', compact('conductores', 'estado', 'cuentaTexto'), ['conductores' => 'admin._conductores-lista']);
+    }
+
+    /** Quién tocó «Llamar al 123» durante un viaje, con los teléfonos para hacer seguimiento. */
+    public function emergencias(Request $request)
+    {
+        $emergencias = ViajeEmergencia::with(['user', 'conductor.conductor', 'viaje.pasajero'])
+            ->orderByRaw('atendida_at is not null')->latest('id')->paginate(20);
+
+        return Parcial::o($request, 'admin.emergencias', compact('emergencias'), ['emergencias' => 'admin._emergencias-lista']);
+    }
+
+    private function atenderEmergencia(Request $request, int $id)
+    {
+        $datos = $request->validate(['motivo' => ['required', 'string', 'max:255']], ['motivo.required' => 'Escribe qué pasó y qué hiciste.']);
+        $emergencia = ViajeEmergencia::findOrFail($id);
+        abort_if($emergencia->atendida_at !== null, 409, 'Otro administrador ya la atendió.');
+        $emergencia->update(['atendida_at' => now(), 'atendida_por' => $request->user()->id, 'nota' => $datos['motivo']]);
+
+        return response()->json(['message' => 'Emergencia marcada como atendida.']);
     }
 
     public function pedidos(Request $request)
@@ -269,6 +301,9 @@ class OperacionController extends Controller
             'rechazar-barrio' => app(Api\BarrioController::class)->rechazar($id),
             'aprobar-negocio' => app(Api\AdminController::class)->aprobarNegocio($request, Negocio::findOrFail($id)),
             'rechazar-negocio' => app(Api\AdminController::class)->rechazarNegocio($request, Negocio::findOrFail($id)),
+            'aprobar-conductor' => app(Api\AdminConductorController::class)->aprobar($request, $id),
+            'rechazar-conductor' => app(Api\AdminConductorController::class)->rechazar($request, $id),
+            'atender-emergencia' => $this->atenderEmergencia($request, $id),
             'crear-categoria' => app(Api\AdminCategoriaController::class)->store($request),
             'editar-categoria' => app(Api\AdminCategoriaController::class)->update($request, $id),
             'eliminar-categoria' => app(Api\AdminCategoriaController::class)->destroy($id),

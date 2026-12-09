@@ -78,18 +78,29 @@ class Viajes
             'marca' => $c?->marca,
             'color' => $c?->color,
             'placa' => $c?->placa,
+            'foto_persona' => $c?->urlFoto('persona'),
+            'foto_vehiculo' => $c?->urlFoto('vehiculo'),
             'estrellas' => $stats['estrellas'] ?? null,
             'viajes' => $stats['viajes'] ?? 0,
         ];
     }
 
-    /** Lo que el conductor ve del pasajero: el nombre completo y el celular solo cuando lo lleva. */
-    public static function pasajero(User $u, ?array $stats, bool $conContacto): array
+    /**
+     * Lo que el conductor ve del pasajero: el nombre completo y el celular solo
+     * cuando lo lleva. Si lo pidieron para otra persona, es a ella a quien
+     * recoge y llama; quien lo pidió va en `pidio`.
+     */
+    public static function pasajero(Viaje $v, ?array $stats, bool $conContacto): array
     {
-        return [
+        $u = $v->pasajero;
+        $pidio = ['nombre' => $conContacto ? $u->nombre_completo : $u->name, 'telefono' => $conContacto ? $u->telefono : null];
+
+        return ($v->para_nombre ? [
+            'nombre' => $conContacto ? $v->para_nombre : $v->para(),
+            'telefono' => $conContacto ? $v->para_telefono : null,
+            'pidio' => $pidio,
+        ] : $pidio + ['pidio' => null]) + [
             'id' => $u->id,
-            'nombre' => $conContacto ? $u->nombre_completo : $u->name,
-            'telefono' => $conContacto ? $u->telefono : null,
             'estrellas' => $stats['estrellas'] ?? null,
             'viajes' => $stats['viajes'] ?? 0,
         ];
@@ -140,6 +151,10 @@ class Viajes
             'precio_sugerido' => $v->precio_sugerido,
             'precio_ofrecido' => $v->precio_ofrecido,
             'precio_final' => $v->precio_final,
+            // El primer conductor que acepte ese precio se queda con el viaje.
+            'automatico' => (bool) $v->automatico,
+            // Para quién lo pedí, si no soy yo.
+            'para' => $soyPasajero && $v->para_nombre ? ['nombre' => $v->para_nombre, 'telefono' => $v->para_telefono] : null,
             'precio_maximo' => TarifaViaje::ofertaMaxima($v->precio_sugerido),
             'notas' => $v->notas,
             'expira_at' => $v->expira_at?->toIso8601String(),
@@ -153,7 +168,7 @@ class Viajes
             'motivo_cancelacion' => $v->motivo_cancelacion,
             'ofertas' => $ofertas,
             'conductor' => $conductor,
-            'pasajero' => $soyPasajero ? null : self::pasajero($v->pasajero, $statsPasajero[$v->pasajero_id] ?? null, $conConductor || $v->estado === 'terminado'),
+            'pasajero' => $soyPasajero ? null : self::pasajero($v, $statsPasajero[$v->pasajero_id] ?? null, $conConductor || $v->estado === 'terminado'),
             // Las estrellas que YO di (al conductor si soy pasajero, y al revés).
             'mis_estrellas' => $soyPasajero ? $v->estrellas_conductor : $v->estrellas_pasajero,
             // Solo para el conductor que mira una solicitud.
@@ -168,25 +183,60 @@ class Viajes
         Push::enviar($destinatarios, new AvisoViaje($viaje, $titulo, $cuerpo, $para));
     }
 
-    /** Conductores en línea con ese vehículo y cerca del punto de recogida (o sin posición conocida). */
+    /**
+     * Dónde está el conductor, para saber qué solicitudes le quedan cerca. Vale
+     * la última posición aunque el GPS lleve unos minutos sin señal.
+     *
+     * @return array{lat: float, lng: float, hace_segundos: int}|null
+     */
+    public static function posicion(User $u): ?array
+    {
+        $p = UbicacionDomiciliario::de($u, true);
+
+        return $p && $p['hace_segundos'] <= (int) config('viajes.minutos_sin_senal') * 60 ? $p : null;
+    }
+
+    /** Conductores aprobados y en línea con ese vehículo, cerca del punto de recogida. */
     public static function conductoresCerca(Viaje $viaje): \Illuminate\Support\Collection
     {
         $radio = (float) config('viajes.radio_km');
 
         return User::query()
-            ->whereHas('conductor', fn ($q) => $q->where('en_linea', true)->where('vehiculo', $viaje->vehiculo))
+            ->whereHas('conductor', fn ($q) => $q->where('en_linea', true)->whereNotNull('aprobado_at')->where('vehiculo', $viaje->vehiculo))
             ->whereKeyNot($viaje->pasajero_id)
             ->whereNull('suspendido_at')->whereNull('eliminado_at')
             // Quien ya lleva a alguien no recibe solicitudes nuevas.
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('viajes as v2')
                 ->whereColumn('v2.conductor_id', 'users.id')->whereIn('v2.estado', Viaje::CON_CONDUCTOR))
+            // Ni a quien el pasajero ya le dijo que no, ni al que canceló este viaje.
+            ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('viaje_ofertas as o')
+                ->whereColumn('o.conductor_id', 'users.id')->where('o.viaje_id', $viaje->id)->where('o.estado', 'rechazada'))
             ->get()
             ->filter(function (User $u) use ($viaje, $radio) {
-                $p = UbicacionDomiciliario::de($u);
+                $p = self::posicion($u);
 
-                return $p === null || TiempoEntrega::km($p['lat'], $p['lng'], $viaje->origen_lat, $viaje->origen_lng) <= $radio;
+                return $p !== null && TiempoEntrega::km($p['lat'], $p['lng'], $viaje->origen_lat, $viaje->origen_lng) <= $radio;
             })
             ->values();
+    }
+
+    /**
+     * El viaje queda con el conductor de esa oferta. Va dentro de una
+     * transacción con el viaje y el conductor ya bloqueados.
+     */
+    public static function asignar(Viaje $viaje, ViajeOferta $oferta): void
+    {
+        $viaje->update([
+            'conductor_id' => $oferta->conductor_id,
+            'precio_final' => $oferta->precio,
+            'estado' => 'aceptado',
+            'aceptado_at' => now(),
+        ]);
+        $oferta->update(['estado' => 'aceptada']);
+        $viaje->ofertas()->whereKeyNot($oferta->id)->where('estado', 'pendiente')->update(['estado' => 'rechazada']);
+        // Sus otras ofertas se retiran: ya va ocupado.
+        ViajeOferta::where('conductor_id', $oferta->conductor_id)->where('viaje_id', '!=', $viaje->id)
+            ->where('estado', 'pendiente')->update(['estado' => 'retirada']);
     }
 
     /** ¿Tiene esta persona un viaje en curso como conductor? */
@@ -198,9 +248,8 @@ class Viajes
     public static function vehiculoTexto(string $vehiculo): string
     {
         return match ($vehiculo) {
-            'moto' => 'moto',
-            'carro' => 'carro',
-            default => 'acarreo',
+            'carga' => 'acarreo',
+            default => $vehiculo,
         };
     }
 

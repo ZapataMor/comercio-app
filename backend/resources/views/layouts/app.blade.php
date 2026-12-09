@@ -15,7 +15,7 @@
 {{-- Antes de pintar: con JS los filtros se aplican solos y el botón «Filtrar» sobra (.sin-js). --}}
 <script>document.documentElement.classList.add('con-js')</script>
 <link rel="stylesheet" href="{{ asset('admin.css') }}?v={{ filemtime(public_path('admin.css')) }}">
-<script src="{{ asset('admin.js') }}" defer></script>
+<script src="{{ asset('admin.js') }}?v={{ filemtime(public_path('admin.js')) }}" defer></script>
 @endif
 </head>
 <body class="{{ request()->routeIs('admin.*') ? 'admin-shell' : '' }} web-legacy bg-slate-100 text-slate-800 min-h-screen">

@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Cita;
+use App\Models\Conductor;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
 use App\Models\Producto;
 use App\Models\Resena;
 use App\Models\User;
+use App\Models\ViajeEmergencia;
 use App\Support\AprobacionNegocios;
 use App\Support\Busqueda;
 use App\Support\HorarioNegocio;
@@ -65,6 +67,10 @@ class AdminController extends Controller
             'negocios_vetados' => Negocio::whereNotNull('vetado_at')->count(),
             // Negocios nuevos esperando revisión (revisar en Negocios).
             'negocios_por_aprobar' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
+            // Conductores de Transporte esperando revisión (revisar en Conductores).
+            'conductores_por_aprobar' => Conductor::porRevisar()->count(),
+            // «Llamar al 123» durante un viaje, sin seguimiento todavía (Emergencias, en el panel web).
+            'emergencias_sin_atender' => ViajeEmergencia::sinAtender()->count(),
             // Reseñas con reportes sin atender (revisar en Reseñas).
             'resenas_reportadas' => Resena::reportadas()->count(),
         ]);

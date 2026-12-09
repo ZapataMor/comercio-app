@@ -3,7 +3,7 @@
 @section('titulo', 'Política de privacidad')
 @section('descripcion', 'Cómo Vitrina recoge, usa y protege tus datos personales, según la Ley 1581 de 2012.')
 @section('encabezado', 'Política de tratamiento de datos personales')
-@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 23 de noviembre de 2026.')
+@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 8 de diciembre de 2026.')
 
 @php
     $responsable = config('vitrina.responsable');
@@ -61,6 +61,8 @@
     <li><strong>De las devoluciones:</strong> la cuenta (Nequi, Daviplata, banco o llave) que escribes para que el negocio te devuelva una transferencia, y el comprobante que adjunte el negocio.</li>
     <li><strong>Si tienes un negocio:</strong> los datos del negocio y de su catálogo, sus cuentas para recibir transferencias, su ubicación en el mapa y quiénes forman su equipo. Si pagas una membresía, los datos del plan y de cada pago (no los de tu tarjeta).</li>
     <li><strong>Si eres domiciliario:</strong> las entregas que tomas y sus tiempos, el dinero que cobras por cuenta de cada negocio, y tu ubicación GPS mientras estás en turno, llevas una entrega o le debes dinero a un negocio, incluso con la pantalla apagada (la app muestra una notificación fija mientras la comparte).</li>
+    <li><strong>Si eres conductor de Transporte:</strong> tu foto, la foto de tu vehículo, la marca, el color y la placa, los viajes que haces y sus calificaciones, y tu ubicación GPS mientras estás en línea o llevas a un pasajero, incluso con la pantalla apagada.</li>
+    <li><strong>Si pides un viaje:</strong> de dónde sales, a dónde vas, el precio acordado, lo que escribas para el conductor y las calificaciones. Si lo pides para otra persona, también su nombre y su celular: pídele permiso antes de dárnoslos. Si tocas «Emergencia», guardamos quién la tocó, el conductor y dónde iba el viaje.</li>
     <li><strong>De tu teléfono:</strong> un identificador para enviarte notificaciones (Firebase Cloud Messaging).</li>
     <li><strong>Si la app falla:</strong> un informe técnico del error, con el modelo del teléfono, la versión de Android y de la app, y lo que la app estaba haciendo. No incluye tu nombre, tu correo ni tu teléfono.</li>
     <li><strong>Si visitas este sitio:</strong> las cookies necesarias para que funcione (ver la <a href="{{ route('cookies') }}">política de cookies</a>) y los registros técnicos del servidor (dirección IP, fecha y página pedida), que guardamos por seguridad.</li>
@@ -78,6 +80,7 @@
     <li>Medir la calidad del servicio (tiempos, calificaciones) y prevenir abusos o fraudes.</li>
     <li>Publicar las reseñas que escribes de tiendas y productos, con tu nombre y la inicial de tu apellido. Si eliminas tu cuenta, se borra lo que escribiste. Si reportas una reseña, el equipo de Vitrina recibe el reporte, que no se muestra en público; ese equipo puede ocultar reseñas.</li>
     <li>Mostrar en el mapa al domiciliario mientras lleva un pedido.</li>
+    <li>Revisar a los conductores de Transporte antes de que lleven pasajeros, y que el pasajero reconozca a quien lo recoge. Las fotos las mira una persona: no usamos reconocimiento facial.</li>
     <li>Cobrar y llevar el registro de las membresías de los negocios, y emitir sus comprobantes.</li>
     <li>Encontrar y corregir fallas de la app y del sitio.</li>
     <li>Atender tus consultas, peticiones, quejas y reclamos.</li>
@@ -89,6 +92,7 @@
 <ul>
     <li><strong>El negocio</strong> al que le pides y <strong>el domiciliario</strong> que toma tu pedido ven tu nombre, dirección de entrega y teléfono, solo para atender ese pedido.</li>
     <li><strong>La ubicación del domiciliario</strong> la ve el cliente mientras le lleva su pedido, y el negocio mientras lo lleva o mientras le deba dinero de ese pedido.</li>
+    <li><strong>En un viaje de Transporte,</strong> el pasajero ve el nombre, la foto, el vehículo, la placa y las calificaciones de los conductores que le responden; del que elige, también su teléfono y su ubicación mientras dura el viaje. Los conductores cercanos ven el nombre del pasajero, de dónde sale y a dónde va; el elegido, también sus apellidos y su teléfono, y los de la persona que viaja si lo pediste para ella.</li>
     <li><strong>Proveedores técnicos</strong> que nos prestan el servidor, el envío de notificaciones (Google Firebase), los códigos por WhatsApp (Meta), el acceso con tu cuenta de Google, los mapas (OpenFreeMap, con datos de OpenStreetMap: al ver el mapa, tu teléfono les pide las imágenes de la zona y ellos ven tu dirección IP), el cobro de las membresías (la pasarela de pagos) y el reporte de errores (Sentry). Cada uno trata los datos bajo sus propias obligaciones de seguridad.</li>
     <li><strong>Autoridades</strong>, solo cuando la ley lo exija o un juez lo ordene.</li>
 </ul>

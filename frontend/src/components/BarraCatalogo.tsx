@@ -43,7 +43,7 @@ export const SECCIONES_PRINCIPALES: Seccion[] = [
 export const SECCIONES_MAS: (Seccion & { detalle: string })[] = [
   { valor: 'propiedades', titulo: 'Propiedades', icono: 'casa', detalle: 'Casas, alquileres y patios' },
   { valor: 'empleos', titulo: 'Empleos', icono: 'maletin', detalle: 'Ofertas de trabajo' },
-  { valor: 'transporte', titulo: 'Transporte', icono: 'bus', detalle: 'Moto, carro y acarreos' },
+  { valor: 'transporte', titulo: 'Transporte', icono: 'bus', detalle: 'Moto, taxi y acarreos' },
   { valor: 'actividades', titulo: 'Actividades', icono: 'correr', detalle: 'Trote, bici, baile y más' },
 ];
 
