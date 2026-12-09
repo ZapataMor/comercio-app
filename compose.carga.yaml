@@ -4,8 +4,6 @@ x-load-env: &load-env
   APP_URL: https://localhost:9443
   DB_DATABASE: vitrina_load
   FIREBASE_CREDENTIALS: ""
-  # k6 sale desde una sola IP: sin esto, el limite por IP (300/min) frena la medicion.
-  VITRINA_LIMITE_API_IP: "1000000"
 
 services:
   db:
@@ -42,9 +40,6 @@ services:
   web:
     cpus: 0.5
     mem_limit: 256m
-    # Igual que con VITRINA_LIMITE_API_IP: el limite de rafagas por IP de nginx
-    # (10/s) frenaria a todos los usuarios simulados, que comparten la IP de k6.
-    command: [sh, -ec, "sed -i 's#rate=10r/s#rate=100000r/s#; s#burst=30 nodelay#burst=100000 nodelay#' /etc/nginx/conf.d/default.conf && exec nginx -g 'daemon off;'"]
   https:
     cpus: 0.5
     mem_limit: 128m

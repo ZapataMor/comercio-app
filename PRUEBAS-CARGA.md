@@ -33,14 +33,16 @@ de 86 ms. Frente a noviembre, mixed con 200 paso de 265 a 333 ms y polling con
 1000 de 2,30 a 2,70 s (mas logica por pedido y mas tablas); 300 usuarios en
 `todo` ahora cumplen el criterio.
 
-**Limites por IP.** Desde el 9 de noviembre la API limita a 300 solicitudes
+**Limites por IP.** Desde el 9 de noviembre la API limitaba a 300 solicitudes
 por minuto por IP (`throttle:api-ip`) y el nginx de Docker a 10/s por IP. Como
-k6 sale de una sola IP, con esos limites el 36% (50 usuarios) al 93% (500) de
-las respuestas eran 429. En el entorno de carga se suben con
-`VITRINA_LIMITE_API_IP` y el `command` de `web` en `compose.carga.yaml`; en
-preproduccion y produccion siguen igual. Ojo: los celulares de un mismo
-operador pueden compartir IP publica (CGNAT), y ese cupo de 300/min se reparte
-entre todos ellos aunque cada uno tenga su sesion.
+k6 sale de una sola IP, del 36% (50 usuarios) al 93% (500) de las respuestas
+fueron 429, y lo mismo les pasaria a los celulares de un operador que comparten
+IP publica (CGNAT). Desde el 9 de diciembre, con sesion ambos limites cuentan
+por persona (Laravel por usuario, `VITRINA_LIMITE_API_USUARIO`, 300/min; nginx
+por token, 10/s) y sin sesion siguen por IP. Las mediciones de la tabla se
+hicieron con los limites relajados; repetidas con la configuracion real dieron
+0 respuestas 429: con 100 usuarios p95 de 72 ms y con 300, de 1,09 s (al techo
+de CPU, igual que antes). El entorno de carga ya no relaja ningun limite.
 
 ## Resultado del 6 de noviembre de 2026
 

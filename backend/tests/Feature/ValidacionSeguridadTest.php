@@ -59,6 +59,23 @@ test('rotar celulares no evade el limite general por IP', function () {
     $this->postJson('/api/login', ['telefono' => '3109998877', 'pin' => '2468'])->assertStatus(429)->assertHeader('Retry-After');
 });
 
+test('con sesion, varias personas detras de la misma IP no se reparten el cupo de la IP', function () {
+    // CGNAT: los celulares de un operador pueden salir con la misma IP pública.
+    foreach (User::factory()->count(3)->create() as $persona) {
+        Sanctum::actingAs($persona);
+        for ($i = 0; $i < 110; $i++) $this->getJson('/api/user')->assertOk();
+    }
+});
+
+test('agotar el cupo de la IP sin sesion no bloquea a quien entro desde esa IP', function () {
+    for ($i = 0; $i < 300; $i++) $this->postJson('/api/login', ['telefono' => '30000'.str_pad((string) $i, 5, '0', STR_PAD_LEFT), 'pin' => '2468'])->assertStatus(422);
+    $this->postJson('/api/login', ['telefono' => '3109998877', 'pin' => '2468'])->assertStatus(429);
+    // Un token inventado no sirve para saltarse el cupo de la IP.
+    $this->withToken('1|token-que-no-existe')->getJson('/api/negocios')->assertStatus(429);
+    Sanctum::actingAs(User::factory()->create());
+    $this->getJson('/api/user')->assertOk();
+});
+
 test('las escrituras se limitan a cuarenta por minuto sin bloquear lecturas', function () {
     Sanctum::actingAs(User::factory()->create());
     for ($i = 0; $i < 40; $i++) $this->putJson('/api/carrito', ['items' => []])->assertOk();

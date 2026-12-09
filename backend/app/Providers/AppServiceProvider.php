@@ -46,8 +46,17 @@ class AppServiceProvider extends ServiceProvider
         $respuesta = fn (Request $r, array $headers) => response()->json([
             'message' => 'Has realizado demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.',
         ], 429, $headers);
-        RateLimiter::for('api-ip', fn (Request $r) => Limit::perMinute(config('vitrina.limite_api_ip'))
-            ->by('ip|'.$r->ip())->response($respuesta));
+        // Toda la API. Con sesión cuenta por persona: los celulares de un
+        // mismo operador pueden salir con la misma IP pública (CGNAT) y no
+        // deben repartirse un solo cupo. Sin sesión (o con un token que no
+        // sirve), por IP.
+        RateLimiter::for('api-ip', function (Request $r) use ($respuesta) {
+            $user = $r->user('sanctum');
+
+            return $user
+                ? Limit::perMinute(config('vitrina.limite_api_usuario'))->by('api|u'.$user->id)->response($respuesta)
+                : Limit::perMinute(config('vitrina.limite_api_ip'))->by('ip|'.$r->ip())->response($respuesta);
+        });
         RateLimiter::for('api-usuario', fn (Request $r) => [
             Limit::perMinute(120)->by('usuario|'.$r->user()->id)->response($respuesta),
             Limit::perMinute($r->isMethod('GET') ? 120 : 40)
