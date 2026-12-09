@@ -2741,18 +2741,23 @@ export type Cita = {
   a_nombre_de: string | null; servicio_id: number | null;
 };
 export type DisponibilidadCitas = {
-  fecha: string; profesional_id: number; profesionales: { id: number; nombre: string }[]; horas: string[]; duracion_minutos: number; mensaje: string | null;
+  /** null: «Cualquiera», el negocio asigna a quien esté libre. */
+  fecha: string; profesional_id: number | null; profesionales: { id: number; nombre: string }[]; horas: string[]; duracion_minutos: number; mensaje: string | null;
   /** Citas vigentes de quien consulta ese día en el negocio, y el máximo permitido. */
   citas_del_dia?: number; max_citas_dia?: number;
 };
-export type NuevaCita = { servicio_id: number; profesional_id: number; fecha: string; hora: string; notas?: string; cliente_nombre?: string; cliente_telefono?: string; a_nombre_de?: string };
+export type NuevaCita = { servicio_id: number; profesional_id: number | null; fecha: string; hora: string; notas?: string; cliente_nombre?: string; cliente_telefono?: string; a_nombre_de?: string };
 export type PaginaCitas = { citas: Cita[]; pagina: number; ultima_pagina: number };
-/** `citaId`: al reprogramar, esa cita no ocupa su horario ni cuenta para el límite diario. */
-export async function getDisponibilidadCitas(token: string, negocioId: number, servicioId: number, fecha: string, profesionalId?: number, citaId?: number): Promise<DisponibilidadCitas> {
-  return authGet(`/api/negocios/${negocioId}/disponibilidad?servicio_id=${servicioId}&fecha=${fecha}${profesionalId ? `&profesional_id=${profesionalId}` : ''}${citaId ? `&cita_id=${citaId}` : ''}`, token);
+/**
+ * `profesionalId`: 'cualquiera' une las horas de todo el equipo; sin él, el primer profesional.
+ * `citaId`: al reprogramar, esa cita no ocupa su horario ni cuenta para el límite diario.
+ */
+export async function getDisponibilidadCitas(token: string, negocioId: number, servicioId: number, fecha: string, profesionalId?: number | 'cualquiera', citaId?: number): Promise<DisponibilidadCitas> {
+  const quien = profesionalId === 'cualquiera' ? '&cualquiera=1' : profesionalId ? `&profesional_id=${profesionalId}` : '';
+  return authGet(`/api/negocios/${negocioId}/disponibilidad?servicio_id=${servicioId}&fecha=${fecha}${quien}${citaId ? `&cita_id=${citaId}` : ''}`, token);
 }
 /** Mueve la cita a otra fecha, hora o profesional; vuelve a quedar pendiente de confirmación. */
-export async function reprogramarCita(token: string, id: number, datos: { profesional_id: number; fecha: string; hora: string }): Promise<Cita> {
+export async function reprogramarCita(token: string, id: number, datos: { profesional_id: number | null; fecha: string; hora: string }): Promise<Cita> {
   return (await authSend('PUT', `/api/citas/${id}/reprogramar`, token, datos)).cita;
 }
 export async function solicitarCita(token: string, negocioId: number, datos: NuevaCita, presencial = false): Promise<Cita> {

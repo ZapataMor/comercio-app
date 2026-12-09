@@ -67,7 +67,7 @@ const disponible = {
 test('volver a tocar la fecha seleccionada conserva sus horas disponibles', async () => {
   await montar();
   await tocarEtiqueta('Elegir 2026-11-09');
-  expect(textos()).toContain('2:00 p. m.');
+  expect(etiquetas()).toContain('Hora 2 p. m.');
   expect(mockDisponibilidad).toHaveBeenCalledTimes(1);
 });
 const mockDisponibilidad = getDisponibilidadCitas as jest.Mock;
@@ -109,6 +109,16 @@ async function tocarEtiqueta(etiqueta: string) {
     await nodo.props.onPress();
   });
 }
+const etiquetas = () =>
+  raiz.root
+    .findAll(n => typeof n.props.onPress === 'function' && typeof n.props.accessibilityLabel === 'string')
+    .map(n => n.props.accessibilityLabel);
+/** En el reloj: primero la hora de la carátula y luego los minutos. */
+async function elegirHora(hhmm: string) {
+  const h = Number(hhmm.slice(0, 2));
+  await tocarEtiqueta(`Hora ${h % 12 || 12} ${h < 12 ? 'a. m.' : 'p. m.'}`);
+  await tocarEtiqueta(`Elegir hora ${hhmm}`);
+}
 async function tocarTexto(texto: string) {
   const nodo = raiz.root.findAll(
     n =>
@@ -135,9 +145,9 @@ test('solicita la fecha, profesional y hora elegidos y abre Mis citas', async ()
     1,
     8,
     '2026-11-09',
-    undefined,
+    'cualquiera',
   );
-  await tocarEtiqueta('Elegir hora 14:00');
+  await elegirHora('14:00');
   await tocarTexto('Solicitar cita');
   expect(mockSolicitar).toHaveBeenCalledWith(
     'token',
@@ -163,14 +173,14 @@ test('muestra un calendario alternativo cuando no hay horas y vuelve a consultar
     1,
     8,
     '2026-11-10',
-    undefined,
+    'cualquiera',
   );
   expect(mockSolicitar).not.toHaveBeenCalled();
 });
 
 test('cambiar de profesional borra la selección de hora anterior', async () => {
   await montar();
-  await tocarEtiqueta('Elegir hora 14:00');
+  await elegirHora('14:00');
   mockDisponibilidad.mockResolvedValue({
     ...disponible,
     profesional_id: 3,
@@ -184,13 +194,13 @@ test('cambiar de profesional borra la selección de hora anterior', async () => 
     '2026-11-09',
     3,
   );
-  expect(textos()).not.toContain('2:00 p. m.');
+  expect(textos().some(t => t.includes('a las'))).toBe(false);
   expect(mockSolicitar).not.toHaveBeenCalled();
 });
 
 test('un conflicto refresca las horas y conserva el mensaje para elegir otra', async () => {
   await montar();
-  await tocarEtiqueta('Elegir hora 14:00');
+  await elegirHora('14:00');
   mockSolicitar.mockRejectedValueOnce(
     new Error('Ese horario ya está ocupado.'),
   );
@@ -203,7 +213,7 @@ test('un conflicto refresca las horas y conserva el mensaje para elegir otra', a
 
 test('una cita presencial exige el nombre y se registra como tal en la agenda del negocio', async () => {
   await montar(true);
-  await tocarEtiqueta('Elegir hora 14:00');
+  await elegirHora('14:00');
   await tocarTexto('Registrar cita presencial');
   expect(textos()).toContain('Escribe el nombre del cliente.');
   expect(mockSolicitar).not.toHaveBeenCalled();
@@ -341,7 +351,7 @@ test('muestra No asistió y permite al cliente volver a los servicios para renov
 
 test('pide la cita a nombre de otra persona y exige su nombre', async () => {
   await montar();
-  await tocarEtiqueta('Elegir hora 14:00');
+  await elegirHora('14:00');
   await tocarTexto('Para otra persona');
   await tocarTexto('Solicitar cita');
   expect(textos()).toContain('Escribe el nombre de la persona que recibirá el servicio.');
@@ -365,7 +375,7 @@ test('con 3 citas ese día no ofrece horas y bloquea la solicitud', async () => 
   mockDisponibilidad.mockResolvedValue({ ...disponible, citas_del_dia: 3, max_citas_dia: 3 });
   await montar();
   expect(textos().some(t => t.includes('Ya tienes 3 citas este día'))).toBe(true);
-  expect(textos()).not.toContain('2:00 p. m.');
+  expect(etiquetas()).not.toContain('Hora 2 p. m.');
 });
 
 test('reprograma la cita desde Mis citas sin crear una nueva', async () => {
@@ -373,7 +383,7 @@ test('reprograma la cita desde Mis citas sin crear una nueva', async () => {
   await montar(false, { reprogramar: { citaId: 12, fecha: '2026-11-10', profesionalId: 3 } });
   expect(mockDisponibilidad).toHaveBeenCalledWith('token', 1, 8, '2026-11-10', 3, 12);
   expect(textos()).not.toContain('¿Para quién es la cita?');
-  await tocarEtiqueta('Elegir hora 15:00');
+  await elegirHora('15:00');
   await tocarTexto('Reprogramar cita');
   expect(reprogramarCita).toHaveBeenCalledWith('token', 12, { profesional_id: 2, fecha: '2026-11-10', hora: '15:00' });
   expect(mockSolicitar).not.toHaveBeenCalled();
@@ -407,4 +417,42 @@ test('el trabajador agenda la cita presencial a su nombre, sin elegir a otro', a
   expect(textos()).toContain('Yo');
   expect(textos()).not.toContain('Ana');
   expect(textos()).not.toContain('Luis');
+  expect(textos()).not.toContain('Cualquiera');
+});
+
+test('«Cualquiera» viene elegido: consulta las horas de todo el equipo y no fija profesional', async () => {
+  mockDisponibilidad.mockResolvedValue({ ...disponible, profesional_id: null });
+  await montar();
+  expect(mockDisponibilidad).toHaveBeenCalledWith('token', 1, 8, '2026-11-09', 'cualquiera');
+  expect(textos()).toContain('Te atenderá quien esté libre a la hora que elijas.');
+  await elegirHora('15:00');
+  expect(textos().some(t => t.includes('a las 3:00 p. m. con quien esté libre'))).toBe(true);
+  await tocarTexto('Solicitar cita');
+  expect(mockSolicitar).toHaveBeenCalledWith('token', 1, expect.objectContaining({ profesional_id: null, hora: '15:00' }), false);
+});
+
+test('se puede volver a «Cualquiera» después de elegir a alguien', async () => {
+  await montar();
+  await tocarTexto('Luis');
+  expect(mockDisponibilidad).toHaveBeenLastCalledWith('token', 1, 8, '2026-11-09', 3);
+  await tocarTexto('Cualquiera');
+  expect(mockDisponibilidad).toHaveBeenLastCalledWith('token', 1, 8, '2026-11-09', 'cualquiera');
+});
+
+test('el reloj solo deja tocar las horas y minutos libres', async () => {
+  mockDisponibilidad.mockResolvedValue({ ...disponible, horas: ['14:00', '14:30', '15:15'] });
+  await montar();
+  const boton = (etiqueta: string) =>
+    raiz.root.findAll(n => n.props.accessibilityLabel === etiqueta && typeof n.props.onPress === 'function')[0];
+  expect(boton('Hora 2 p. m.').props.disabled).toBe(false);
+  expect(boton('Hora 4 p. m.').props.disabled).toBe(true);
+  await tocarEtiqueta('Hora 2 p. m.');
+  expect(boton('Elegir hora 14:30').props.disabled).toBe(false);
+  expect(boton('Elegir hora 14:15').props.disabled).toBe(true);
+  await tocarEtiqueta('Elegir hora 14:30');
+  expect(textos().some(t => t.includes('a las 2:30 p. m.'))).toBe(true);
+  // Cambiar de hora borra los minutos elegidos.
+  await tocarEtiqueta('Cambiar la hora');
+  await tocarEtiqueta('Hora 3 p. m.');
+  expect(textos().some(t => t.includes('a las'))).toBe(false);
 });

@@ -362,3 +362,44 @@ it('cada trabajador ve y atiende solo sus citas; el dueño, todas', function () 
     $this->getJson($this->ruta.'/citas')->assertOk()->assertJsonCount(3, 'citas');
     $this->putJson($this->ruta.'/citas/'.$delDueno, ['estado' => 'confirmada'])->assertOk();
 });
+
+it('con «Cualquiera» une las horas del equipo y asigna a quien esté libre', function () {
+    $otro = User::factory()->create(['name' => 'Zoe']);
+    $this->negocio->miembros()->attach($otro, ['rol' => 'trabajador', 'activo' => true]);
+    // El dueño ya está ocupado a las 14:00; Zoe no.
+    Sanctum::actingAs($this->dueno);
+    $this->postJson($this->ruta.'/citas', [...$this->datos, 'cliente_nombre' => 'Presencial'])->assertCreated();
+    Sanctum::actingAs($this->cliente);
+    $consulta = ['servicio_id' => $this->servicio->id, 'fecha' => '2026-11-09'];
+    $d = $this->getJson($this->ruta.'/disponibilidad?'.http_build_query([...$consulta, 'cualquiera' => 1]))->assertOk()->json();
+    expect($d['profesional_id'])->toBeNull()->and($d['horas'])->toContain('14:00')
+        ->and($d['horas'])->toBe(collect($d['horas'])->sort()->values()->all());
+    $sin = [...$this->datos, 'profesional_id' => null];
+    $this->postJson($this->ruta.'/solicitudes-cita', $sin)->assertCreated()->assertJsonPath('cita.profesional_id', $otro->id);
+    // Ya nadie está libre a esa hora.
+    $this->postJson($this->ruta.'/solicitudes-cita', $sin)->assertConflict();
+    expect($this->getJson($this->ruta.'/disponibilidad?'.http_build_query([...$consulta, 'cualquiera' => 1]))->json('horas'))->not->toContain('14:00');
+    // Sin el parámetro conserva el comportamiento anterior: el primer profesional.
+    expect($this->getJson($this->ruta.'/disponibilidad?'.http_build_query($consulta))->json('profesional_id'))->toBe($this->dueno->id);
+});
+
+it('con «Cualquiera» reparte entre el equipo y reprograma con quien esté libre', function () {
+    $otro = User::factory()->create(['name' => 'Zoe']);
+    $this->negocio->miembros()->attach($otro, ['rol' => 'trabajador', 'activo' => true]);
+    $sin = [...$this->datos, 'profesional_id' => null];
+    $primera = $this->postJson($this->ruta.'/solicitudes-cita', [...$sin, 'hora' => '09:00'])->assertCreated()->json('cita.profesional_id');
+    $segunda = $this->postJson($this->ruta.'/solicitudes-cita', [...$sin, 'hora' => '15:00'])->assertCreated()->json('cita.profesional_id');
+    expect($segunda)->not->toBe($primera);
+    $id = $this->postJson($this->ruta.'/solicitudes-cita', [...$sin, 'fecha' => '2026-11-23'])->assertCreated()->json('cita');
+    // Misma hora con «Cualquiera»: pasa al otro profesional.
+    $this->putJson('/api/citas/'.$id['id'].'/reprogramar', ['profesional_id' => null, 'fecha' => '2026-11-23', 'hora' => '14:00'])->assertOk()
+        ->assertJsonPath('cita.profesional_id', $id['profesional_id'] === $otro->id ? $this->dueno->id : $otro->id);
+    $this->putJson('/api/citas/'.$id['id'].'/reprogramar', ['profesional_id' => null, 'fecha' => '2026-11-23', 'hora' => '20:00'])->assertUnprocessable();
+});
+
+it('un trabajador no puede registrar una cita presencial con «Cualquiera»', function () {
+    $trabajador = User::factory()->create();
+    $this->negocio->miembros()->attach($trabajador, ['rol' => 'trabajador', 'activo' => true]);
+    Sanctum::actingAs($trabajador);
+    $this->postJson($this->ruta.'/citas', [...$this->datos, 'profesional_id' => null, 'cliente_nombre' => 'X'])->assertForbidden();
+});

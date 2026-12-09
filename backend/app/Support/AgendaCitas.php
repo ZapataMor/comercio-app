@@ -122,6 +122,30 @@ class AgendaCitas
         }
     }
 
+    /** Bloquea, en orden de id, a todo el equipo activo (y a `$ademas`, si ya no es miembro). */
+    private static function bloquearEquipo(Negocio $negocio, ?int $ademas = null): void
+    {
+        $ids = $negocio->miembrosActivos()->pluck('users.id')->push($ademas)->filter()->unique()->all();
+        User::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+    }
+
+    /**
+     * Para «Cualquiera»: el profesional activo libre en ese intervalo que menos
+     * citas tiene ese día. Si nadie está libre devuelve el primero, y
+     * validarEspacio() responde con el motivo (fuera de horario u ocupado).
+     */
+    private static function profesionalLibre(Negocio $negocio, Carbon $inicio, Carbon $fin, ?int $excepto = null, ?int $evitar = null): User
+    {
+        $equipo = $negocio->miembrosActivos()->orderBy('name')->get()->reject(fn ($p) => $p->id === $evitar)->values();
+        abort_if($equipo->isEmpty(), 422, 'No hay otro profesional activo en este negocio.');
+        $desde = $inicio->copy()->startOfDay();
+        $libres = $equipo->filter(fn ($p) => ! self::ocupadas($p->id)->when($excepto, fn ($q) => $q->whereKeyNot($excepto))
+            ->where('inicio', '<', $fin)->where('fin', '>', $inicio)->exists());
+
+        return $libres->sortBy(fn ($p) => self::ocupadas($p->id)->where('inicio', '>=', $desde)
+            ->where('inicio', '<', $desde->copy()->addDay())->count())->first() ?? $equipo->first();
+    }
+
     public static function vencer(?int $negocioId = null, ?int $clienteId = null): int
     {
         $vencidas = Cita::where('estado', 'pendiente')
@@ -150,11 +174,17 @@ class AgendaCitas
             if ($presencial) {
                 abort_unless($negocio->esMiembroActivo($usuario), 403);
             }
-            $profesional = User::lockForUpdate()->findOrFail($datos['profesional_id']);
-            abort_unless($negocio->esMiembroActivo($profesional), 422, 'El profesional ya no está disponible en este negocio.');
+            if (empty($datos['profesional_id'])) {
+                // «Cualquiera»: se bloquea a todo el equipo para elegir sin cruces.
+                self::bloquearEquipo($negocio);
+            } else {
+                $profesional = User::lockForUpdate()->findOrFail($datos['profesional_id']);
+                abort_unless($negocio->esMiembroActivo($profesional), 422, 'El profesional ya no está disponible en este negocio.');
+            }
             $servicio = Servicio::where('negocio_id', $negocio->id)->where('disponible', true)->where('permite_citas', true)->lockForUpdate()->findOrFail($datos['servicio_id']);
             $inicio = Carbon::createFromFormat('!Y-m-d H:i', $datos['fecha'].' '.$datos['hora'], config('app.timezone'));
             $fin = $inicio->copy()->addMinutes($servicio->duracion_minutos);
+            $profesional ??= self::profesionalLibre($negocio, $inicio, $fin);
             self::validarEspacio($negocio, $profesional->id, $inicio, $fin, $presencial ? null : $usuario->id);
 
             return Cita::create([
@@ -197,17 +227,26 @@ class AgendaCitas
             // Mismo orden de bloqueos que crear(): negocio, profesionales, servicio.
             $negocio = Negocio::lockForUpdate()->findOrFail($cita->negocio_id);
             abort_if($negocio->archivado_at || $negocio->desactivado_at || $negocio->estaVetado(), 409, 'El negocio no está recibiendo citas.');
-            $ids = array_values(array_unique(array_filter([$cita->profesional_id, (int) $datos['profesional_id']])));
-            User::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            $cualquiera = empty($datos['profesional_id']);
+            if ($cualquiera) {
+                self::bloquearEquipo($negocio, $cita->profesional_id);
+            } else {
+                $ids = array_values(array_unique(array_filter([$cita->profesional_id, (int) $datos['profesional_id']])));
+                User::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            }
             $cita = Cita::where('cliente_id', $cliente->id)->lockForUpdate()->findOrFail($cita->id);
             abort_unless(in_array($cita->estado, ['pendiente', 'confirmada']) && $cita->inicio->gt(now()), 409, 'Esta cita ya no se puede reprogramar.');
             abort_if($cita->llegada_at, 409, 'Ya registraron tu llegada; esta cita no se puede reprogramar.');
-            $profesional = User::findOrFail($datos['profesional_id']);
-            abort_unless($negocio->esMiembroActivo($profesional), 422, 'El profesional ya no está disponible en este negocio.');
+            if (! $cualquiera) {
+                $profesional = User::findOrFail($datos['profesional_id']);
+                abort_unless($negocio->esMiembroActivo($profesional), 422, 'El profesional ya no está disponible en este negocio.');
+            }
             $servicio = Servicio::where('negocio_id', $negocio->id)->where('disponible', true)->where('permite_citas', true)->lockForUpdate()->find($cita->servicio_id);
             abort_unless($servicio, 409, 'El servicio ya no recibe citas. Cancela esta cita y elige otro servicio.');
             $inicio = Carbon::createFromFormat('!Y-m-d H:i', $datos['fecha'].' '.$datos['hora'], config('app.timezone'));
             $fin = $inicio->copy()->addMinutes($servicio->duracion_minutos);
+            // A la misma hora, «Cualquiera» busca a otro profesional distinto del actual.
+            $profesional ??= self::profesionalLibre($negocio, $inicio, $fin, $cita->id, $inicio->eq($cita->inicio) ? $cita->profesional_id : null);
             abort_if($inicio->eq($cita->inicio) && $profesional->id === $cita->profesional_id, 422, 'Elige una fecha, hora o profesional diferente.');
             self::validarEspacio($negocio, $profesional->id, $inicio, $fin, $cliente->id, $cita->id);
             $cita->update([

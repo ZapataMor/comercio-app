@@ -30,18 +30,26 @@ class CitaController extends Controller
             'fecha' => ['required', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.now()->addDays(90)->format('Y-m-d')],
             'servicio_id' => ['required', 'integer'], 'profesional_id' => ['nullable', 'integer'],
             'cita_id' => ['nullable', 'integer'],
+            // «Cualquiera»: horas en que al menos un profesional está libre.
+            'cualquiera' => ['nullable', 'boolean'],
         ]);
         $servicio = $negocio->servicios()->where('disponible', true)->where('permite_citas', true)->findOrFail($d['servicio_id']);
         $profesionales = $negocio->miembrosActivos()->orderBy('name')->get();
+        $cualquiera = (bool) ($d['cualquiera'] ?? false);
         $profesional = isset($d['profesional_id']) ? $profesionales->firstWhere('id', $d['profesional_id']) : $profesionales->first();
-        abort_unless($profesional, 422, 'Selecciona un profesional activo del negocio.');
+        abort_unless($cualquiera ? $profesionales->isNotEmpty() : $profesional, 422, 'Selecciona un profesional activo del negocio.');
         $dia = Carbon::parse($d['fecha'])->startOfDay();
         // Al reprogramar, la cita propia no ocupa su horario ni cuenta para el límite diario.
         $excepto = isset($d['cita_id']) ? Cita::where('cliente_id', $request->user()->id)->where('negocio_id', $negocio->id)->findOrFail($d['cita_id'])->id : null;
-        $horas = AgendaCitas::horasLibres($negocio, $servicio, $profesional->id, $dia, $excepto);
+        if ($cualquiera) {
+            $horas = $profesionales->flatMap(fn ($p) => AgendaCitas::horasLibres($negocio, $servicio, $p->id, $dia, $excepto))
+                ->unique()->sort()->values()->all();
+        } else {
+            $horas = AgendaCitas::horasLibres($negocio, $servicio, $profesional->id, $dia, $excepto);
+        }
 
         return response()->json([
-            'fecha' => $d['fecha'], 'profesional_id' => $profesional->id,
+            'fecha' => $d['fecha'], 'profesional_id' => $cualquiera ? null : $profesional->id,
             'profesionales' => $profesionales->map(fn ($p) => ['id' => $p->id, 'nombre' => trim($p->name.' '.$p->apellidos)]),
             'horas' => $horas, 'duracion_minutos' => $servicio->duracion_minutos,
             'citas_del_dia' => AgendaCitas::citasDelDia($request->user()->id, $negocio->id, $dia, $excepto),
@@ -67,7 +75,8 @@ class CitaController extends Controller
     private function crear(Request $request, Negocio $negocio, bool $presencial): JsonResponse
     {
         $d = $request->validate([
-            'servicio_id' => ['required', 'integer'], 'profesional_id' => ['required', 'integer'],
+            // Sin profesional («Cualquiera»), se asigna uno libre a esa hora.
+            'servicio_id' => ['required', 'integer'], 'profesional_id' => ['nullable', 'integer'],
             'fecha' => ['required', 'date_format:Y-m-d'], 'hora' => ['required', AgendaCitas::REGLA_HORA],
             'notas' => ['nullable', 'string', 'max:1000'],
             'cliente_nombre' => [$presencial ? 'required' : 'nullable', 'string', 'max:150'],
@@ -177,7 +186,7 @@ class CitaController extends Controller
     {
         $cita = Cita::where('cliente_id', $request->user()->id)->findOrFail($id);
         $d = $request->validate([
-            'profesional_id' => ['required', 'integer'],
+            'profesional_id' => ['nullable', 'integer'],
             'fecha' => ['required', 'date_format:Y-m-d'], 'hora' => ['required', AgendaCitas::REGLA_HORA],
         ], self::MENSAJES);
         AgendaCitas::vencer(clienteId: $request->user()->id);

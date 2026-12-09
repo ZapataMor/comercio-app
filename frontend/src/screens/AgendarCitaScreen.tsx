@@ -22,6 +22,7 @@ import { useNegocio } from '../NegocioContext';
 import { fechaCita, hoyColombia } from '../citas';
 import CalendarioCitas from '../components/CalendarioCitas';
 import { hora12 } from '../components/EditorHorario';
+import RelojHoras from '../components/RelojHoras';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -48,8 +49,11 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
   const soloAMiNombre =
     presencial && !tienePermiso(negocios.find(n => n.id === negocioId), 'administrador');
   const [fecha, setFecha] = useState(() => reprogramar?.fecha ?? hoyColombia());
-  const [profesional, setProfesional] = useState<number | undefined>(
-    reprogramar?.profesionalId ?? (soloAMiNombre ? auth!.user.id : undefined),
+  // 'cualquiera': el negocio asigna a quien esté libre a esa hora. Es lo
+  // primero que ve el cliente; en la cita presencial se elige a alguien.
+  const [profesional, setProfesional] = useState<number | 'cualquiera' | undefined>(
+    reprogramar?.profesionalId ??
+      (soloAMiNombre ? auth!.user.id : presencial ? undefined : 'cualquiera'),
   );
   // Vacío: la cita es para quien la pide. Con nombre: para otra persona.
   const [paraOtra, setParaOtra] = useState(false);
@@ -210,6 +214,30 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
       <Text style={styles.detalle}>{fechaCita(fecha)} · Hora de Colombia</Text>
       <Text style={styles.subtitulo}>2. Elige quién te atiende</Text>
       <View style={styles.opciones}>
+        {disponibilidad && !soloAMiNombre && (
+          <TouchableOpacity
+            disabled={guardando}
+            style={[
+              styles.chip,
+              disponibilidad.profesional_id === null && styles.seleccion,
+            ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: disponibilidad.profesional_id === null }}
+            onPress={() => {
+              setProfesional('cualquiera');
+              setHora('');
+            }}
+          >
+            <Text
+              style={[
+                styles.chipTexto,
+                disponibilidad.profesional_id === null && styles.seleccionTexto,
+              ]}
+            >
+              Cualquiera
+            </Text>
+          </TouchableOpacity>
+        )}
         {disponibilidad?.profesionales.filter(p => !soloAMiNombre || p.id === auth!.user.id).map(p => (
           <TouchableOpacity
             key={p.id}
@@ -238,7 +266,12 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
           </TouchableOpacity>
         ))}
       </View>
-      <Text style={styles.subtitulo}>3. Horas disponibles</Text>
+      {disponibilidad?.profesional_id === null && (
+        <Text style={styles.detalle}>
+          Te atenderá quien esté libre a la hora que elijas.
+        </Text>
+      )}
+      <Text style={styles.subtitulo}>3. Elige la hora</Text>
       {cargando ? (
         <ActivityIndicator color={c.accent} />
       ) : (
@@ -253,32 +286,17 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
               </Text>
             ) : disponibilidad.horas.length === 0 ? (
               <Text style={styles.aviso}>
-                No hay horas disponibles para este profesional en esta fecha.
-                Elige otra fecha u otro profesional.
+                {disponibilidad.profesional_id === null
+                  ? 'No hay horas disponibles con nadie del equipo en esta fecha. Elige otra fecha.'
+                  : 'No hay horas disponibles para este profesional en esta fecha. Elige otra fecha u otro profesional.'}
               </Text>
             ) : (
-              <View style={styles.opciones}>
-                {disponibilidad.horas.map(h => (
-                  <TouchableOpacity
-                    key={h}
-                    disabled={guardando}
-                    accessibilityLabel={`Elegir hora ${h}`}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: hora === h }}
-                    style={[styles.chip, hora === h && styles.seleccion]}
-                    onPress={() => setHora(h)}
-                  >
-                    <Text
-                      style={[
-                        styles.chipTexto,
-                        hora === h && styles.seleccionTexto,
-                      ]}
-                    >
-                      {hora12(h)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <RelojHoras
+                horas={disponibilidad.horas}
+                valor={hora}
+                onCambiar={setHora}
+                disabled={guardando}
+              />
             )}
           </>
         )
@@ -380,12 +398,14 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
       )}
       {!!hora && (
         <Text style={styles.aviso}>
-          {fechaCita(fecha)} a las {hora12(hora)} con{' '}
-          {
-            disponibilidad?.profesionales.find(
-              p => p.id === disponibilidad.profesional_id,
-            )?.nombre
-          }
+          {fechaCita(fecha)} a las {hora12(hora)}{' '}
+          {disponibilidad?.profesional_id === null
+            ? 'con quien esté libre'
+            : `con ${
+                disponibilidad?.profesionales.find(
+                  p => p.id === disponibilidad.profesional_id,
+                )?.nombre
+              }`}
           .
         </Text>
       )}
