@@ -181,6 +181,11 @@ class NegocioController extends Controller
                     'nombre' => $negocio->nombre,
                     'cierra_texto' => HorarioNegocio::hora($cierre->format('H:i')),
                     'segundos' => (int) $ahora->diffInSeconds($cierre),
+                    // Para el reloj de «otra hora»: se acepta lo que va después
+                    // de `ahora` y hasta `hasta` (el cierre + MAX_HORAS_AJUSTE).
+                    'cierra' => $cierre->format('H:i'),
+                    'ahora' => $ahora->format('H:i'),
+                    'hasta' => $cierre->copy()->addHours(HorarioNegocio::MAX_HORAS_AJUSTE)->format('H:i'),
                 ] : null;
             })
             ->filter()

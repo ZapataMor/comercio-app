@@ -1234,6 +1234,10 @@ export type CierrePorConfirmar = {
   /** "8:00 p. m." */
   cierra_texto: string;
   segundos: number;
+  /** HH:mm. Se acepta una hora después de `ahora` y hasta `hasta` (puede pasar de medianoche). */
+  cierra?: string;
+  ahora?: string;
+  hasta?: string;
 };
 
 export async function getCierresPorConfirmar(token: string): Promise<CierrePorConfirmar[]> {

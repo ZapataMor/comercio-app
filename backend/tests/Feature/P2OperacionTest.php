@@ -85,7 +85,10 @@ test('al dueño se le pregunta solo en los últimos 20 minutos y una vez', funct
     Carbon::setTestNow('2026-11-09 19:40:00');
     $this->getJson('/api/negocios/mios/por-cerrar')
         ->assertJsonPath('cierres.0.id', $negocio->id)
-        ->assertJsonPath('cierres.0.cierra_texto', '8:00 p. m.');
+        ->assertJsonPath('cierres.0.cierra_texto', '8:00 p. m.')
+        ->assertJsonPath('cierres.0.cierra', '20:00')
+        ->assertJsonPath('cierres.0.ahora', '19:40')
+        ->assertJsonPath('cierres.0.hasta', '08:00');
 
     $this->putJson("/api/negocios/mios/{$negocio->id}/cierre", ['hora' => null])->assertOk();
     $this->getJson('/api/negocios/mios/por-cerrar')->assertJsonCount(0, 'cierres');

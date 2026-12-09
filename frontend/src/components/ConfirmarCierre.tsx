@@ -1,6 +1,6 @@
 /**
  * Pregunta al dueño, 20 minutos antes del cierre del horario automático, si de
- * verdad cierra a esa hora. Si no, escribe la hora aproximada en el mismo modal:
+ * verdad cierra a esa hora. Si no, elige la hora aproximada en un reloj del mismo modal:
  * vale solo para este cierre, el horario automático no cambia.
  *
  * Va encima de cualquier pantalla con la app abierta. Con la app cerrada le
@@ -10,7 +10,7 @@
  * Mientras se ve, los Toast quedan detrás del Modal: los errores van en la tarjeta.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Modal, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, ScrollView, Text, View } from 'react-native';
 import { CierrePorConfirmar, confirmarCierre, getCierresPorConfirmar } from '../api';
 import { useAuth } from '../AuthContext';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -19,14 +19,36 @@ import { alCambiarEnVivo } from '../enVivo';
 import { useNegocio } from '../NegocioContext';
 import { alCambiarDesdePush, respaldoEnVivo } from '../usePolling';
 import { PressableScale } from './anim';
-import { completarHora, formatearHora, hora12 } from './EditorHorario';
+import { hora12 } from './EditorHorario';
 import Icon from './Icon';
-import { EspacioTecladoModal } from './EspacioTeclado';
+import RelojHoras from './RelojHoras';
 
 /** Cada cuánto se pregunta al servidor con la app abierta. */
 const CADA_MS = 30000;
 
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PASO = 5;
+
+const aMinutos = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/**
+ * Horas que el reloj deja elegir, de 5 en 5 minutos: después de `ahora` y
+ * hasta `hasta`, contando el paso de medianoche. Sin esos datos (servidor
+ * anterior), todas: el servidor responde si alguna no sirve.
+ */
+export function horasDeCierre(ahora?: string, hasta?: string): string[] {
+  const todas = Array.from({ length: (24 * 60) / PASO }, (_, i) => {
+    const m = i * PASO;
+    return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  });
+  if (!ahora || !hasta || !HORA.test(ahora) || !HORA.test(hasta)) return todas;
+  const desde = aMinutos(ahora);
+  const largo = (aMinutos(hasta) - desde + 24 * 60) % (24 * 60);
+  return todas.filter(h => {
+    const d = (aMinutos(h) - desde + 24 * 60) % (24 * 60);
+    return d > 0 && d <= largo;
+  });
+}
 
 export default function ConfirmarCierre() {
   const { c } = useTheme();
@@ -115,7 +137,8 @@ export default function ConfirmarCierre() {
   return (
     <Modal visible={!!cierre} transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
       {cierre && (
-        <EspacioTecladoModal style={styles.fondo}>
+        // Con el reloj la tarjeta es alta: en pantallas pequeñas se desplaza.
+        <ScrollView style={styles.fondo} contentContainerStyle={styles.centrado}>
           <View style={styles.tarjeta} accessibilityViewIsModal>
             <View style={styles.icono}>
               <Icon name="reloj" size={28} color={c.goldText} />
@@ -128,23 +151,20 @@ export default function ConfirmarCierre() {
             {otraHora ? (
               <>
                 <Text style={styles.etiqueta}>¿A qué hora cerrarás, más o menos?</Text>
-                <TextInput
-                  style={styles.input}
-                  value={hora}
-                  onChangeText={v => {
-                    setHora(formatearHora(v));
+                <RelojHoras
+                  horas={horasDeCierre(cierre.ahora, cierre.hasta)}
+                  valor={hora}
+                  onCambiar={h => {
+                    setHora(h);
                     setError(null);
                   }}
-                  onBlur={() => setHora(completarHora(hora))}
-                  placeholder="21:30"
-                  placeholderTextColor={c.mutedSoft}
-                  keyboardType="number-pad"
-                  maxLength={5}
-                  editable={!enviando}
-                  accessibilityLabel="Hora de cierre de hoy"
+                  disabled={enviando}
+                  paso={PASO}
+                  sugerida={cierre.cierra}
+                  sinMarco
                 />
                 <Text style={styles.nota}>
-                  {horaLista ? `Hoy cierra a las ${hora12(hora)} ` : 'En formato de 24 horas. '}
+                  {horaLista ? `Hoy cierra a las ${hora12(hora)} ` : ''}
                   Solo vale para hoy: tu horario automático no cambia.
                 </Text>
                 {!!error && <Text style={styles.error}>{error}</Text>}
@@ -184,14 +204,15 @@ export default function ConfirmarCierre() {
               </>
             )}
           </View>
-        </EspacioTecladoModal>
+        </ScrollView>
       )}
     </Modal>
   );
 }
 
 const useStyles = makeStyles((c, shadow) => ({
-  fondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 24 },
+  fondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' },
+  centrado: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   tarjeta: { backgroundColor: c.surface, borderRadius: radius.xl, padding: 24, ...shadow.card },
   icono: {
     alignSelf: 'center',
@@ -206,17 +227,6 @@ const useStyles = makeStyles((c, shadow) => ({
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 22, lineHeight: 28, textAlign: 'center' },
   detalle: { color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginTop: 8, textAlign: 'center' },
   etiqueta: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14, marginTop: 18, marginBottom: 8 },
-  input: {
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    color: c.textStrong,
-    fontFamily: font.semibold,
-    fontSize: 18,
-    textAlign: 'center',
-  },
   nota: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: 8 },
   error: { color: c.danger, fontFamily: font.medium, fontSize: 13, lineHeight: 18, marginTop: 10, textAlign: 'center' },
   boton: {

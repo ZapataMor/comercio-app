@@ -4,7 +4,8 @@ import { font, makeStyles, radius } from '../theme';
 
 /**
  * Reloj para elegir la hora de una cita: primero la hora en la carátula y
- * luego los minutos (00, 15, 30, 45). Solo se pueden tocar las horas libres.
+ * luego los minutos (de 15 en 15, o de 5 en 5 con `paso`). Solo se pueden
+ * tocar las horas de `horas`.
  *
  * Fondos y manecilla siempre montados, cambiando solo su opacidad: en Android
  * un fondo agregado a una vista con borde redondeado ya montada sale cuadrado.
@@ -12,7 +13,6 @@ import { font, makeStyles, radius } from '../theme';
 const TAMANO = 264;
 const BOTON = 44;
 const RADIO = TAMANO / 2 - BOTON / 2 - 6;
-const MINUTOS = ['00', '15', '30', '45'];
 
 type Periodo = 'am' | 'pm';
 const dos = (n: number) => String(n).padStart(2, '0');
@@ -23,15 +23,25 @@ export default function RelojHoras({
   valor,
   onCambiar,
   disabled,
+  paso = 15,
+  sugerida,
+  sinMarco,
 }: {
-  /** Horas libres en formato HH:mm, en intervalos de 15 minutos. */
+  /** Horas que se pueden elegir, en formato HH:mm y múltiplos de `paso`. */
   horas: string[];
   valor: string;
   onCambiar: (hora: string) => void;
   disabled?: boolean;
+  /** Minutos entre opciones: 15 (citas) o 5. */
+  paso?: 5 | 15;
+  /** Hora con la que abre el reloj (a. m. o p. m.) si no hay una elegida. */
+  sugerida?: string;
+  /** Sin borde: para ponerlo dentro de una tarjeta. */
+  sinMarco?: boolean;
 }) {
   const styles = useStyles();
-  const inicial = valor || horas[0] || '';
+  const minutos = Array.from({ length: 60 / paso }, (_, i) => dos(i * paso));
+  const inicial = valor || sugerida || horas[0] || '';
   const [periodo, setPeriodo] = useState<Periodo>(inicial ? periodoDe(inicial) : 'am');
   const [hora24, setHora24] = useState<number | null>(valor ? Number(valor.slice(0, 2)) : null);
   const [modo, setModo] = useState<'hora' | 'minuto'>(valor ? 'minuto' : 'hora');
@@ -42,7 +52,8 @@ export default function RelojHoras({
     if (valor && horas.includes(valor)) return;
     setHora24(null);
     setModo('hora');
-    if (horas[0]) setPeriodo(periodoDe(horas[0]));
+    const base = sugerida || horas[0];
+    if (base) setPeriodo(periodoDe(base));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave]);
 
@@ -68,7 +79,7 @@ export default function RelojHoras({
           etiqueta: `Hora ${n} ${periodo === 'am' ? 'a. m.' : 'p. m.'}`,
           tocar: () => elegirHora(n),
         }))
-      : MINUTOS.map(m => {
+      : minutos.map(m => {
           const hhmm = `${dos(hora24 ?? 0)}:${m}`;
           return {
             clave: `m${m}`,
@@ -83,7 +94,7 @@ export default function RelojHoras({
   const elegida = opciones.find(o => o.elegida);
 
   return (
-    <View style={styles.reloj}>
+    <View style={[styles.reloj, sinMarco && styles.sinMarco]}>
       <View style={styles.pantalla}>
         <TouchableOpacity
           accessibilityRole="button"
@@ -198,6 +209,7 @@ const useStyles = makeStyles(c => ({
     borderWidth: 1,
     borderColor: c.borderStrong,
   },
+  sinMarco: { borderWidth: 0, padding: 0 },
   pantalla: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   digitos: { color: c.muted, fontFamily: font.display, fontSize: 40 },
   digitosActivos: { color: c.accent },
