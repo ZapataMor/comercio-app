@@ -11,6 +11,7 @@ use App\Http\Controllers\Web\LugaresController;
 use App\Http\Controllers\Web\ModelosController;
 use App\Http\Controllers\Web\OperacionController;
 use App\Http\Controllers\Web\PanelNegocioController;
+use App\Http\Controllers\Web\PreRegistroController;
 use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
 use App\Http\Controllers\Web\SitioController;
@@ -40,6 +41,10 @@ Route::get('/cookies', [PublicoController::class, 'cookies'])->name('cookies');
 Route::get('/cancelaciones', [PublicoController::class, 'cancelaciones'])->name('cancelaciones');
 Route::get('/eliminar-cuenta', [PublicoController::class, 'eliminarCuentaForm'])->name('eliminar-cuenta');
 Route::post('/eliminar-cuenta', [PublicoController::class, 'eliminarCuenta'])->middleware('throttle:eliminar-cuenta');
+
+// --- Pre-registro de probadores (temporal, antes de publicar en Play Store) ---
+Route::get('/pre-registro', [PreRegistroController::class, 'formulario'])->name('pre-registro');
+Route::post('/pre-registro', [PreRegistroController::class, 'guardar'])->middleware('throttle:pre-registro');
 
 // --- Archivos para buscadores e investigadores de seguridad ---
 Route::get('/robots.txt', [SitioController::class, 'robots']);
@@ -110,6 +115,14 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::post('/', 'store')->name('.crear');
         Route::put('/{lugar}', 'update')->whereNumber('lugar')->name('.guardar');
         Route::delete('/{lugar}', 'destroy')->whereNumber('lugar')->name('.eliminar');
+    });
+
+    // Pre-registros del formulario público (temporal).
+    Route::controller(PreRegistroController::class)->prefix('pre-registros')->name('pre-registros')->group(function () {
+        Route::get('/', 'lista');
+        Route::get('/{preRegistro}', 'ver')->whereNumber('preRegistro')->name('.ver');
+        Route::get('/{preRegistro}/foto/{cual}', 'foto')->whereNumber('preRegistro')->name('.foto');
+        Route::delete('/{preRegistro}', 'eliminar')->whereNumber('preRegistro')->name('.eliminar');
     });
 
     // --- Vitrina Gestión: configuración del super administrador (ADR-005) ---

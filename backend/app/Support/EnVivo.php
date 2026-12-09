@@ -749,6 +749,9 @@ class EnVivo
             Web\LugaresController::class.'@store' => ['despues' => fn () => self::avisar(self::ADMIN, 'lugares')],
             Web\LugaresController::class.'@update' => ['despues' => fn () => self::avisar(self::ADMIN, 'lugares')],
             Web\LugaresController::class.'@destroy' => ['despues' => fn () => self::avisar(self::ADMIN, 'lugares')],
+            // Pre-registro público (temporal): la lista del administrador no se refresca en vivo.
+            Web\PreRegistroController::class.'@guardar' => null,
+            Web\PreRegistroController::class.'@eliminar' => null,
 
             Api\AdminController::class.'@storeUsuario' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
             Api\AdminController::class.'@updateRol' => ['despues' => fn (Request $r) => self::perfil(self::idUsuarioRuta($r))],

@@ -105,6 +105,13 @@ class AppServiceProvider extends ServiceProvider
         // Eliminar la cuenta desde la web pública.
         RateLimiter::for('eliminar-cuenta', fn (Request $r) => Limit::perMinute(5)->by('eliminar|'.mb_strtolower(trim((string) $r->input('usuario', $r->input('email')))).'|'.$r->ip()));
 
+        // Pre-registro público (temporal). Holgado por IP: en un evento muchos
+        // lo llenan desde el mismo wifi.
+        RateLimiter::for('pre-registro', fn (Request $r) => [
+            Limit::perMinute(10)->by('pre-registro-min|'.$r->ip()),
+            Limit::perHour(60)->by('pre-registro-hora|'.$r->ip()),
+        ]);
+
         // Códigos de recogida y entrega: 4 dígitos, así que se limitan los
         // intentos por persona y pedido para que no se puedan adivinar.
         RateLimiter::for('codigo-pedido', fn (Request $r) => Limit::perMinute(6)

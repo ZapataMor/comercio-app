@@ -1,7 +1,7 @@
 <nav class="admin-nav" aria-label="Administración">
 <div class="nav-label">OPERACIÓN</div>
-@foreach(['panel'=>'Resumen','usuarios'=>'Usuarios','negocios'=>'Negocios','mapa'=>'Domiciliarios','conductores'=>'Conductores','transporte'=>'Tarifas de transporte','lugares'=>'Lugares cercanos','emergencias'=>'Emergencias','reportes'=>'Reportes','categorias'=>'Categorías','configuracion'=>'Configuración','gestion'=>'Vitrina Gestión','auditoria'=>'Registro de acciones'] as $ruta=>$label)
-@php $activa = request()->routeIs('admin.'.$ruta) || ($ruta==='negocios' && request()->routeIs('admin.negocio*')) || ($ruta==='gestion' && request()->routeIs('admin.gestion*')); @endphp
+@foreach(['panel'=>'Resumen','usuarios'=>'Usuarios','negocios'=>'Negocios','mapa'=>'Domiciliarios','conductores'=>'Conductores','transporte'=>'Tarifas de transporte','lugares'=>'Lugares cercanos','emergencias'=>'Emergencias','reportes'=>'Reportes','categorias'=>'Categorías','configuracion'=>'Configuración','gestion'=>'Vitrina Gestión','pre-registros'=>'Pre-registros','auditoria'=>'Registro de acciones'] as $ruta=>$label)
+@php $activa = request()->routeIs('admin.'.$ruta) || ($ruta==='negocios' && request()->routeIs('admin.negocio*')) || ($ruta==='gestion' && request()->routeIs('admin.gestion*')) || ($ruta==='pre-registros' && request()->routeIs('admin.pre-registros*')); @endphp
 <a href="{{ route('admin.'.$ruta) }}" @class(['selected'=>$activa]) @if($activa) aria-current="page" @endif>{{ $label }}</a>
 @endforeach
 </nav>

@@ -1,0 +1,133 @@
+<?php
+
+use App\Models\PreRegistro;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Role;
+
+// Pre-registro público (temporal) en /pre-registro: la persona, su negocio
+// con productos y servicios, y sus propiedades, cada uno con su punto en el mapa.
+
+function datosPreRegistro(array $cambios = []): array
+{
+    return array_replace_recursive([
+        'nombre' => 'María José', 'apellidos' => 'Pérez Gómez', 'telefono' => '300 123 4567',
+        'email' => '', 'calle' => '15', 'carrera' => '', 'numero' => '10-20', 'barrio' => 'Centro',
+        'lat' => '11.3826', 'lng' => '-72.2432', 'acepta_terminos' => '1',
+        'tiene_negocio' => '0', 'tiene_propiedad' => '0',
+    ], $cambios);
+}
+
+function negocioPreRegistro(string $oferta = 'ambos'): array
+{
+    return [
+        'tiene_negocio' => '1', 'oferta' => $oferta,
+        'negocio' => [
+            'nombre' => 'Panadería La Espiga', 'tipo' => 'Panadería', 'descripcion' => 'Pan artesanal',
+            'telefono' => '', 'calle' => '12', 'carrera' => '9', 'numero' => '8-30', 'barrio' => 'Centro',
+            'lat' => '11.38', 'lng' => '-72.24', 'domicilios' => '1',
+            'dias' => ['lun', 'mar', 'mie'], 'abre' => '07:00', 'cierra' => '19:00',
+        ],
+        'productos' => [['nombre' => 'Pan de bono', 'precio' => '2.500', 'descripcion' => '']],
+        'servicios' => [['nombre' => 'Tortas por encargo', 'precio' => '45.000', 'duracion' => '60']],
+    ];
+}
+
+function adminPreRegistros(): User
+{
+    Role::findOrCreate('administrador', 'web');
+
+    return User::factory()->create()->assignRole('administrador');
+}
+
+it('muestra el formulario público sin sesión', function () {
+    $this->get('/pre-registro')->assertOk()
+        ->assertSee('¿Tienes un negocio?')
+        ->assertSee('¿Ofreces solo productos?')
+        ->assertSee('¿Ofreces solo servicios?')
+        ->assertSee('¿Ofreces servicios y productos?');
+});
+
+it('guarda a una persona sin negocio con su casa en el mapa', function () {
+    $this->postJson('/pre-registro', datosPreRegistro())->assertOk()->assertJson(['ok' => true]);
+
+    $r = PreRegistro::sole();
+    expect($r->telefono)->toBe('3001234567')
+        ->and($r->direccion)->toBe('Calle 15 # 10-20')
+        ->and($r->tiene_negocio)->toBeFalse()
+        ->and($r->negocio)->toBeNull()
+        ->and($r->email)->toBeNull();
+});
+
+it('guarda el negocio con sus productos, servicios y la foto de la fachada', function () {
+    Storage::fake('local');
+    $datos = datosPreRegistro(negocioPreRegistro());
+    $datos['negocio']['foto'] = UploadedFile::fake()->image('fachada.jpg', 800, 600);
+
+    $this->post('/pre-registro', $datos, ['Accept' => 'application/json'])->assertOk();
+
+    $r = PreRegistro::sole();
+    expect($r->oferta)->toBe('ambos')
+        ->and($r->negocio['direccion'])->toBe('Calle 12 Carrera 9 # 8-30')
+        ->and($r->negocio['horario'])->toBe(['dias' => ['lun', 'mar', 'mie'], 'abre' => '07:00', 'cierra' => '19:00'])
+        ->and($r->productos[0])->toMatchArray(['nombre' => 'Pan de bono', 'precio' => 2500])
+        ->and($r->servicios[0])->toMatchArray(['precio' => 45000, 'duracion_minutos' => 60]);
+    Storage::disk('local')->assertExists($r->negocio['foto']);
+
+    $r->delete();
+    Storage::disk('local')->assertMissing($r->negocio['foto']);
+});
+
+it('si solo ofrece productos no guarda servicios', function () {
+    $this->postJson('/pre-registro', datosPreRegistro(negocioPreRegistro('productos')))->assertOk();
+
+    expect(PreRegistro::sole()->servicios)->toBeNull();
+});
+
+it('no deja más de 5 productos ni un negocio sin su punto en el mapa', function () {
+    $datos = datosPreRegistro(negocioPreRegistro('productos'));
+    $datos['productos'] = array_fill(0, 6, ['nombre' => 'Pan', 'precio' => '1000']);
+    $datos['negocio']['lat'] = '';
+
+    $this->postJson('/pre-registro', $datos)->assertUnprocessable()
+        ->assertJsonValidationErrors(['productos', 'negocio.lat']);
+});
+
+it('guarda las propiedades con su mapa y solo las características de su tipo', function () {
+    $this->postJson('/pre-registro', datosPreRegistro(['tiene_propiedad' => '1', 'propiedades' => [[
+        'tipo' => 'eventos', 'titulo' => 'Patio La Ceiba', 'precio' => '800.000', 'calle' => '20', 'numero' => '5',
+        'barrio' => 'Centro', 'lat' => '11.37', 'lng' => '-72.23', 'capacidad' => '120', 'habitaciones' => '3',
+        'caracteristicas' => ['Sonido', 'Garaje'],
+    ]]]))->assertOk();
+
+    $p = PreRegistro::sole()->propiedades[0];
+    expect($p)->toMatchArray(['tipo' => 'eventos', 'precio' => 800000, 'capacidad' => 120, 'habitaciones' => null])
+        ->and($p['caracteristicas'])->toBe(['Sonido']);
+});
+
+it('pide dirección válida, términos y no repite el celular', function () {
+    $this->postJson('/pre-registro', datosPreRegistro(['calle' => '', 'acepta_terminos' => '0']))
+        ->assertUnprocessable()->assertJsonValidationErrors(['direccion', 'acepta_terminos']);
+
+    $this->postJson('/pre-registro', datosPreRegistro())->assertOk();
+    $this->postJson('/pre-registro', datosPreRegistro(['telefono' => '3001234567']))
+        ->assertUnprocessable()->assertJsonValidationErrors(['telefono']);
+});
+
+it('solo el administrador ve los pre-registros y sus fotos', function () {
+    Storage::fake('local');
+    $datos = datosPreRegistro(negocioPreRegistro());
+    $datos['negocio']['foto'] = UploadedFile::fake()->image('fachada.jpg');
+    $this->post('/pre-registro', $datos, ['Accept' => 'application/json'])->assertOk();
+    $r = PreRegistro::sole();
+
+    $this->actingAs(User::factory()->create(), 'web')->get('/admin/pre-registros')->assertForbidden();
+
+    $admin = adminPreRegistros();
+    $this->actingAs($admin, 'web')->get('/admin/pre-registros')->assertOk()->assertSee('Panadería La Espiga');
+    $this->actingAs($admin, 'web')->get("/admin/pre-registros/{$r->id}")->assertOk()->assertSee('Pan de bono');
+    $this->actingAs($admin, 'web')->get("/admin/pre-registros/{$r->id}/foto/negocio")->assertOk();
+    $this->actingAs($admin, 'web')->delete("/admin/pre-registros/{$r->id}")->assertRedirect('/admin/pre-registros');
+    expect(PreRegistro::count())->toBe(0);
+});
