@@ -42,7 +42,7 @@ import BotonesContacto from '../components/BotonesContacto';
 import { useConfirmar } from '../components/Confirmacion';
 import Icon from '../components/Icon';
 import { MapaRef, MapaVitrina, usePuntoSuave, vistaDe, ZOOM } from '../components/Mapa';
-import { AvisoPago, ElegirEstrellas, Estrellas, LineaViaje, PinConductor, PinViaje, TarjetaConductor } from '../components/PiezasViaje';
+import { AvisoPago, ElegirEstrellas, Estrellas, FotoVehiculo, LineaViaje, PinConductor, PinViaje, TarjetaConductor } from '../components/PiezasViaje';
 import { comoLlegar } from '../comoLlegar';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
@@ -53,11 +53,11 @@ import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
 import { useSoporte } from '../useSoporte';
 import {
+  aumentos,
   distanciaTexto,
   duracionTexto,
   estadoTexto,
   mensajeCompartir,
-  PASO_PRECIO,
   pesos,
   primerNombre,
   restanteTexto,
@@ -413,7 +413,7 @@ function ParaPasajero({
           <View style={styles.esperando}>
             <Text style={styles.esperandoTxt}>¿Nadie responde? Sube un poco tu oferta y más conductores se animan:</Text>
             <View style={styles.subirFila}>
-              {[PASO_PRECIO, PASO_PRECIO * 2, PASO_PRECIO * 4].map(m => (
+              {aumentos(v.precio_ofrecido).map(m => (
                 <PressableScale key={m} style={styles.subir} onPress={() => onSubir(m)} disabled={!!ocupado || v.precio_ofrecido + m > v.precio_maximo}>
                   <Text style={styles.subirTxt}>+ {pesos(m)}</Text>
                 </PressableScale>
@@ -436,6 +436,9 @@ function ParaPasajero({
                     </View>
                   }
                 />
+                <View style={styles.ofertaFoto}>
+                  <FotoVehiculo conductor={o.conductor} alto={120} conPlaca />
+                </View>
                 {o.precio > v.precio_ofrecido && (
                   <Text style={styles.ofertaMas}>Pide {pesos(o.precio - v.precio_ofrecido)} más de lo que ofreces</Text>
                 )}
@@ -461,6 +464,7 @@ function ParaPasajero({
       <>
         <View style={styles.bloque}>
           <TarjetaConductor conductor={c2} />
+          {v.estado !== 'en_curso' && <FotoVehiculo conductor={c2} />}
           {v.estado === 'aceptado' && km != null && (
             <Text style={styles.distancia}>{`Está a ${distanciaTexto(km)} de ti`}</Text>
           )}
@@ -663,6 +667,7 @@ const useStyles = makeStyles((c, shadow) => ({
   subtitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 18, marginBottom: 4 },
   subtituloCentro: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 18, textAlign: 'center' },
   oferta: { marginTop: 10, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, ...shadow.low },
+  ofertaFoto: { marginTop: 10 },
   ofertaPrecio: { alignItems: 'flex-end' },
   ofertaMonto: { color: c.textStrong, fontFamily: font.display, fontSize: 19 },
   ofertaMin: { color: c.success, fontFamily: font.semibold, fontSize: 12, marginTop: 2 },

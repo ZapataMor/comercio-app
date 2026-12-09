@@ -7,6 +7,8 @@ use App\Models\Conductor;
 use App\Models\User;
 use App\Models\Viaje;
 use App\Models\ViajeOferta;
+use App\Support\AprobacionConductores;
+use App\Support\FotoOptimizada;
 use App\Support\TarifaViaje;
 use App\Support\TiempoEntrega;
 use App\Support\UbicacionDomiciliario;
@@ -14,15 +16,18 @@ use App\Support\Viajes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Transporte, lado del CONDUCTOR: registrar su vehículo, ponerse «en línea»,
  * ver las solicitudes cercanas, aceptar el precio del pasajero u ofrecer
  * otro, y llevar el viaje: «Ya llegué» → «Empezar viaje» → «Terminar».
  *
- * Cualquier persona con cuenta puede ser conductor (y sigue siendo cliente).
+ * Cualquier persona con cuenta puede pedir ser conductor (y sigue siendo
+ * cliente); trabaja cuando el administrador lo aprueba.
  * Lo que cobra es todo suyo: Vitrina no cobra comisión.
  */
 class ConductorController extends Controller
@@ -35,7 +40,10 @@ class ConductorController extends Controller
         return response()->json($this->estado($yo));
     }
 
-    /** Registrarme como conductor o cambiar mi vehículo. */
+    /**
+     * Registrarme como conductor o cambiar mis datos, con mi foto y la del
+     * vehículo. El administrador los revisa antes de que pueda trabajar.
+     */
     public function guardar(Request $request): JsonResponse
     {
         $yo = $request->user();
@@ -47,35 +55,71 @@ class ConductorController extends Controller
         if (is_string($request->input('placa'))) {
             $request->merge(['placa' => strtoupper(str_replace([' ', '-'], '', $request->input('placa')))]);
         }
+        $conductor = $yo->conductor()->first();
         $datos = $request->validate([
             'vehiculo' => ['required', Rule::in(Conductor::VEHICULOS)],
             'marca' => ['required', 'string', 'min:2', 'max:60'],
             'color' => ['required', 'string', 'min:3', 'max:30', 'regex:/\A[\p{L} ]+\z/u'],
-            // Placas de Colombia: ABC123 (carro), ABC12D (moto) o parecidas.
-            'placa' => ['required', 'string', 'regex:/\A[A-Z]{3}[0-9]{2}[0-9A-Z]\z/'],
+            // Placas de Colombia: ABC123 (carro), ABC12D (moto); los motocarros, 123ABC.
+            'placa' => ['required', 'string', $request->input('vehiculo') === 'motocarro'
+                ? 'regex:/\A([0-9]{3}[A-Z]{3}|[A-Z]{3}[0-9]{2}[0-9A-Z])\z/'
+                : 'regex:/\A[A-Z]{3}[0-9]{2}[0-9A-Z]\z/'],
+            'foto_persona' => [$conductor?->foto_persona ? 'sometimes' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
+            'foto_vehiculo' => [$conductor?->foto_vehiculo ? 'sometimes' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
         ], [
             'marca.required' => 'Escribe la marca y la referencia (ej.: AKT 125, Chevrolet Spark).',
             'color.required' => 'Escribe el color del vehículo.',
             'color.regex' => 'El color solo lleva letras (ej.: rojo, gris plata).',
             'placa.required' => 'Escribe la placa.',
-            'placa.regex' => 'Revisa la placa: tres letras y tres números o letras (ej.: ABC123 o ABC12D).',
+            'placa.regex' => 'Revisa la placa (ej.: carro ABC123, moto ABC12D, motocarro 123ABC).',
+            'foto_persona.required' => 'Falta tu foto: el pasajero la usa para reconocerte.',
+            'foto_vehiculo.required' => 'Falta la foto del vehículo, con la placa a la vista.',
+            'foto_persona.max' => 'Tu foto puede pesar hasta 10 MB.',
+            'foto_vehiculo.max' => 'La foto del vehículo puede pesar hasta 10 MB.',
         ]);
         abort_if(blank($yo->telefono), 422, 'Agrega tu celular en Mi información: el pasajero lo usa para llamarte.');
+        abort_if(blank($yo->name) || blank($yo->apellidos), 422, 'Completa tu nombre y tus apellidos en Mi información: el pasajero los ve.');
+        unset($datos['foto_persona'], $datos['foto_vehiculo']);
 
-        $conductor = $yo->conductor()->first();
-        if ($conductor && $conductor->vehiculo !== $datos['vehiculo'] && Viajes::conduciendo($yo)) {
-            abort(409, 'Termina el viaje que llevas antes de cambiar de vehículo.');
-        }
         $nuevo = ! $conductor;
-        $conductor = $yo->conductor()->updateOrCreate([], $datos);
-        if ($nuevo) {
-            // Recién registrado queda en línea: puede empezar de una.
-            $conductor->update(['en_linea' => true]);
+        $conductor ??= $yo->conductor()->make();
+        $conductor->fill($datos);
+        $subidas = array_filter(Conductor::FOTOS, fn (string $tipo) => $request->hasFile('foto_'.$tipo));
+        // Cambió algo que el administrador revisa (o corrige lo que le pidieron): se revisa otra vez.
+        $revisar = $nuevo || $conductor->isDirty() || $subidas !== [] || $conductor->rechazado_at !== null;
+        abort_if(! $nuevo && $revisar && Viajes::conduciendo($yo) !== null, 409, 'Termina el viaje que llevas antes de cambiar tus datos.');
+
+        if ($revisar) {
+            $viejas = [];
+            foreach ($subidas as $tipo) {
+                $ruta = FotoOptimizada::guardarEn($request->file('foto_'.$tipo), 'conductores', 'local');
+                abort_if($ruta === '', 500, 'No se pudo guardar la foto. Intenta de nuevo.');
+                $viejas[] = $conductor->{'foto_'.$tipo};
+                $conductor->{'foto_'.$tipo} = $ruta;
+            }
+            DB::transaction(function () use ($conductor) {
+                $conductor->forceFill(['aprobado_at' => null, 'aprobado_por' => null, 'rechazado_at' => null, 'rechazo_motivo' => null])->save();
+                AprobacionConductores::sacarDeLinea($conductor);
+            });
+            Storage::disk('local')->delete(array_values(array_filter($viejas)));
+            AprobacionConductores::avisarAdministradores($conductor);
         }
 
         return response()->json($this->estado($yo->fresh()) + [
-            'message' => $nuevo ? '¡Listo! Ya puedes recibir solicitudes de viaje.' : 'Guardamos los datos de tu vehículo.',
+            'message' => $revisar ? 'Recibimos tus datos. Te avisamos cuando puedas empezar.' : 'No cambiaste nada: todo sigue igual.',
         ], $nuevo ? 201 : 200);
+    }
+
+    /**
+     * Una foto del conductor. Sin sesión pero con enlace firmado y temporal:
+     * solo lo tiene quien recibió sus datos (él, su pasajero o el administrador).
+     */
+    public function foto(Conductor $conductor, string $tipo): StreamedResponse
+    {
+        $ruta = $conductor->{'foto_'.$tipo};
+        abort_unless($ruta && Storage::disk('local')->exists($ruta), 404);
+
+        return Storage::disk('local')->response($ruta, null, ['Cache-Control' => 'private, max-age=86400', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /** Dejar de ser conductor (sin viajes en curso). */
@@ -83,10 +127,12 @@ class ConductorController extends Controller
     {
         $yo = $request->user();
         abort_if(Viajes::conduciendo($yo) !== null, 409, 'Tienes un viaje en curso. Termínalo antes de dejar de ser conductor.');
+        $fotos = array_filter($yo->conductor()->first()?->only(['foto_persona', 'foto_vehiculo']) ?? []);
         DB::transaction(function () use ($yo) {
             ViajeOferta::where('conductor_id', $yo->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);
             $yo->conductor()->delete();
         });
+        Storage::disk('local')->delete(array_values($fotos));
         $yo->unsetRelation('conductor');
         if (! UbicacionDomiciliario::debeCompartir($yo)) {
             UbicacionDomiciliario::borrar($yo);
@@ -102,6 +148,11 @@ class ConductorController extends Controller
         $datos = $request->validate(['en_linea' => ['required', 'boolean']]);
         $conductor = $this->perfil($yo);
         abort_if($datos['en_linea'] && $yo->suspendido_at, 403, 'Tu cuenta está suspendida.');
+        abort_if($datos['en_linea'] && ! $conductor->aprobado(), 409, match ($conductor->estadoRevision()) {
+            'incompleto' => 'Sube tu foto y la de tu vehículo para poder trabajar.',
+            'rechazado' => 'Corrige lo que te pedimos para poder trabajar.',
+            default => 'Estamos revisando tus datos. Te avisamos cuando puedas empezar.',
+        });
         $conductor->update(['en_linea' => $datos['en_linea']]);
         if (! $datos['en_linea']) {
             // Fuera de línea, mis ofertas sin responder ya no valen.
@@ -124,9 +175,10 @@ class ConductorController extends Controller
     {
         $yo = $request->user();
         $conductor = $this->perfil($yo);
-        $posicion = UbicacionDomiciliario::de($yo);
-        if (! $conductor->en_linea || $yo->suspendido_at || Viajes::conduciendo($yo)) {
-            return response()->json(['solicitudes' => []] + $this->estado($yo));
+        $posicion = Viajes::posicion($yo);
+        // Sin saber dónde está no se le puede decir qué le queda cerca.
+        if (! $posicion || ! $conductor->en_linea || ! $conductor->aprobado() || $yo->suspendido_at || Viajes::conduciendo($yo)) {
+            return response()->json(['solicitudes' => [], 'sin_ubicacion' => ! $posicion] + $this->estado($yo));
         }
 
         $radio = (float) config('viajes.radio_km');
@@ -139,13 +191,13 @@ class ConductorController extends Controller
 
         $ofertas = ViajeOferta::where('conductor_id', $yo->id)->whereIn('viaje_id', $viajes->pluck('id'))->get()->keyBy('viaje_id');
         $lista = $viajes
-            ->map(fn (Viaje $v) => [$v, $posicion ? TiempoEntrega::km($posicion['lat'], $posicion['lng'], $v->origen_lat, $v->origen_lng) : null])
-            ->filter(fn ($par) => $par[1] === null || $par[1] <= $radio)
-            ->sortBy(fn ($par) => $par[1] ?? 0)
+            ->map(fn (Viaje $v) => [$v, TiempoEntrega::km($posicion['lat'], $posicion['lng'], $v->origen_lat, $v->origen_lng)])
+            ->filter(fn ($par) => $par[1] <= $radio)
+            ->sortBy(fn ($par) => $par[1])
             ->map(fn ($par) => Viajes::payload($par[0], $yo, $ofertas->get($par[0]->id), $par[1]))
             ->values();
 
-        return response()->json(['solicitudes' => $lista] + $this->estado($yo));
+        return response()->json(['solicitudes' => $lista, 'sin_ubicacion' => false] + $this->estado($yo));
     }
 
     /**
@@ -163,7 +215,7 @@ class ConductorController extends Controller
         ], ['minutos.required' => 'Elige en cuántos minutos llegas.']);
 
         [$viaje, $nueva] = DB::transaction(function () use ($yo, $conductor, $id, $datos) {
-            abort_unless($conductor->en_linea, 409, 'Ponte en línea para responder solicitudes.');
+            abort_unless($conductor->en_linea && $conductor->aprobado(), 409, 'Ponte en línea para responder solicitudes.');
             abort_if($yo->suspendido_at, 403, 'Tu cuenta está suspendida.');
             abort_if(Viajes::conduciendo($yo) !== null, 409, 'Ya llevas un viaje: termínalo para tomar otro.');
             $viaje = Viaje::lockForUpdate()->findOrFail($id);
@@ -299,6 +351,10 @@ class ConductorController extends Controller
                 'marca' => $c->marca,
                 'color' => $c->color,
                 'placa' => $c->placa,
+                'foto_persona' => $c->urlFoto('persona'),
+                'foto_vehiculo' => $c->urlFoto('vehiculo'),
+                'revision' => $c->estadoRevision(),
+                'motivo' => $c->rechazo_motivo,
                 'en_linea' => $c->en_linea,
                 'estrellas' => $stats['estrellas'] ?? null,
                 'viajes' => $stats['viajes'] ?? 0,

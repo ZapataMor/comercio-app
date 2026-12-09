@@ -678,7 +678,7 @@ export const GUIAS: Guia[] = [
   {
     id: 'transporte',
     titulo: 'Pedir un viaje',
-    detalle: 'Moto, carro o carga, al precio que propongas',
+    detalle: 'Moto, motocarro, taxi o camión, al precio que propongas',
     icono: 'carro',
     para: esCliente,
     ir: () => navigationRef.navigate('Explorar', { seccion: 'transporte' }),

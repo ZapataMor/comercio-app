@@ -45,6 +45,18 @@ class OperacionController extends Controller
             ->when($d['negocio'] ?? null, fn ($q, $v) => $q->where('negocio_id', $v));
     }
 
+    /** Conductores de Transporte: los que esperan revisión, los aprobados y los demás. */
+    public function conductores(Request $request)
+    {
+        $conductores = Api\AdminConductorController::listar($request);
+        $estado = $request->input('estado', 'pendientes');
+        $n = $conductores->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'conductor' : 'conductores');
+
+        // Las pestañas y la paginación cambian solo la zona «conductores» (panel-parcial.js).
+        return Parcial::o($request, 'admin.conductores', compact('conductores', 'estado', 'cuentaTexto'), ['conductores' => 'admin._conductores-lista']);
+    }
+
     public function pedidos(Request $request)
     {
         $query = $this->pedidosQuery($request);
@@ -269,6 +281,8 @@ class OperacionController extends Controller
             'rechazar-barrio' => app(Api\BarrioController::class)->rechazar($id),
             'aprobar-negocio' => app(Api\AdminController::class)->aprobarNegocio($request, Negocio::findOrFail($id)),
             'rechazar-negocio' => app(Api\AdminController::class)->rechazarNegocio($request, Negocio::findOrFail($id)),
+            'aprobar-conductor' => app(Api\AdminConductorController::class)->aprobar($request, $id),
+            'rechazar-conductor' => app(Api\AdminConductorController::class)->rechazar($request, $id),
             'crear-categoria' => app(Api\AdminCategoriaController::class)->store($request),
             'editar-categoria' => app(Api\AdminCategoriaController::class)->update($request, $id),
             'eliminar-categoria' => app(Api\AdminCategoriaController::class)->destroy($id),

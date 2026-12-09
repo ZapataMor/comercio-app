@@ -75,3 +75,22 @@ body.admin-shell{--bg:#f3f5f8;--surface:#fff;--text:#243347;--strong:#20372f;--m
 .admin-pestanas a span{margin-left:4px;color:#94a3b8;font-weight:500}
 .admin-shell .admin-pestanas a.selected{background:#176e59;color:#fff;border-color:#176e59}
 .admin-shell .admin-pestanas a.selected span{color:#d1ece4}
+/* Conductores de Transporte: las dos fotos y la placa para compararlas. */
+.admin-shell .conductores-cards{grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.conductores-cards .negocio-card{max-width:440px}
+.conductor-fotos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+.conductor-fotos figure{margin:0;min-width:0}
+.conductor-fotos figcaption{margin-top:6px;text-align:center;font-size:12px;color:#64748b}
+.admin-shell .foto-ampliar,.conductor-fotos .foto-vacia{display:grid;place-items:center;width:100%;aspect-ratio:1;padding:0;border:1px solid #e0e6ed;border-radius:12px;background:#eef1f5;color:#64748b;font-size:13px;overflow:hidden}
+.admin-shell .foto-ampliar{cursor:zoom-in}
+.foto-ampliar img{width:100%;height:100%;object-fit:cover;object-position:50% 35%;transition:transform .2s}
+.foto-ampliar:hover img{transform:scale(1.04)}
+/* Zoom de una foto sobre la misma página (admin.js, data-ampliar). */
+.visor-foto{margin:auto;padding:0;border:0;background:none;max-width:94vw;max-height:94vh;overflow:visible;cursor:zoom-out}
+.visor-foto::backdrop{background:rgba(15,23,42,.82)}
+.visor-foto img{display:block;min-width:min(70vw,520px);max-width:94vw;max-height:84vh;object-fit:contain;border-radius:14px}
+.admin-shell .visor-foto p{margin:12px 0 0;text-align:center;color:#fff;font-size:18px;font-weight:700}
+.visor-foto[open]{animation:visor-foto .18s ease-out}
+@keyframes visor-foto{from{transform:scale(.85);opacity:0}}
+@media(prefers-reduced-motion:reduce){.visor-foto[open]{animation:none}.foto-ampliar img{transition:none}}
+.conductor-placa{width:fit-content;margin:6px 0;padding:4px 12px;border:2px solid #1e293b;border-radius:8px;background:#fde68a;color:#1e293b;font-weight:800;letter-spacing:2px}

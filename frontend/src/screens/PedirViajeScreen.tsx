@@ -6,7 +6,7 @@
  *      hasta el punto exacto bajo el pin (o toca «Estoy aquí»).
  *   2. «¿Para dónde vas?»: mueve el mapa hasta el destino y escribe el nombre
  *      del sitio (el conductor lo lee antes de aceptar).
- *   3. «¿Cuánto ofreces?»: elige moto, carro o carga; Vitrina sugiere un
+ *   3. «¿Cuánto ofreces?»: elige el vehículo; Vitrina sugiere un
  *      precio justo y la persona lo sube o lo baja de a $500. «Buscar
  *      conductor» la lleva al viaje, donde le llegan las ofertas.
  *
@@ -491,9 +491,10 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   resumenPuntoTxt: { flex: 1, color: c.text, fontFamily: font.semibold, fontSize: 14 },
   cambiar: { color: c.goldText, fontFamily: font.semibold, fontSize: 13 },
-  vehiculos: { flexDirection: 'row', gap: 10 },
+  vehiculos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   vehiculo: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
     alignItems: 'center',
     gap: 4,
     paddingVertical: 12,

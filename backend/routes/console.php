@@ -4,6 +4,7 @@ use App\Gestion\Llegadas;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Notifications\PreguntaCierreNegocio;
+use App\Support\AprobacionConductores;
 use App\Support\CancelarPedido;
 use App\Support\EnVivo;
 use App\Support\AgendaCitas;
@@ -99,6 +100,11 @@ Artisan::command('citas:recordar', function () {
     $this->info('Recordatorios de cita enviados: '.AgendaCitas::enviarRecordatorios());
 })->purpose('Recuerda al cliente su cita 1 día, 5 horas, 1 hora y 15 minutos antes');
 Schedule::command('citas:recordar')->everyMinute()->withoutOverlapping();
+
+Artisan::command('conductores:desconectar-olvidados', function () {
+    $this->info('Conductores sacados de línea: '.AprobacionConductores::desconectarOlvidados());
+})->purpose('Saca de línea a los conductores que llevan rato sin enviar su ubicación');
+Schedule::command('conductores:desconectar-olvidados')->everyFiveMinutes()->withoutOverlapping();
 
 Artisan::command('busqueda:reindexar', function () {
     $this->info('Filas reindexadas para la búsqueda: '.\App\Support\Busqueda::reindexar());

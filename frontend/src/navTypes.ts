@@ -115,6 +115,7 @@ export type RootStackParamList = {
   AdminReportes: undefined;
   // Barrios sugeridos por clientes, pendientes de aprobación.
   AdminBarrios: undefined;
+  AdminConductores: undefined;
   // Confiabilidad de domiciliarios y negocios (vetados, en riesgo, eventos).
   AdminReputacion: undefined;
   AdminResenas: undefined;

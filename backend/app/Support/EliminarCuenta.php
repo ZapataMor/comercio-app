@@ -108,7 +108,9 @@ class EliminarCuenta
             $user->empleos()->delete();
             DB::table('empleo_postulaciones')->where('user_id', $user->id)->delete();
             // Transporte: deja de ser conductor y sus solicitudes abiertas se cancelan.
+            $fotosConductor = array_values(array_filter($user->conductor()->first()?->only(['foto_persona', 'foto_vehiculo']) ?? []));
             $user->conductor()->delete();
+            DB::afterCommit(fn () => Storage::disk('local')->delete($fotosConductor));
             \App\Models\ViajeOferta::where('conductor_id', $user->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);
             \App\Models\Viaje::where('pasajero_id', $user->id)->whereIn('estado', \App\Models\Viaje::ACTIVOS)
                 ->update(['estado' => 'cancelado', 'cancelado_at' => now(), 'cancelado_por' => 'pasajero', 'motivo_cancelacion' => 'Cuenta eliminada.']);

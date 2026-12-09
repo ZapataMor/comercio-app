@@ -43,6 +43,11 @@ Este documento distingue decisiones de producto de funciones implementadas. No e
 - El encargado administra la aprobación de esos usuarios. Pendiente modelar empresa, pertenencia y permisos; el alta libre actual no equivale a esta aprobación.
 - Modalidad futura: registro individual con verificación de identidad. No implementar todavía ni recoger cédula/rostro para un proceso que no está disponible. Los costos mencionados en la conversación no se han verificado.
 
+### Conductores de Transporte (2026-12-08)
+
+- Se registran solos con nombre, celular, vehículo, placa, foto del vehículo y foto de la cara, y el administrador los aprueba antes de que puedan trabajar.
+- La foto de la cara es solo para que el administrador y el pasajero los reconozcan: no hay reconocimiento facial. No se pide cédula.
+
 ## Requisitos mínimos propuestos para negocios
 
 Criterios para estar listo para atender productos. Esta lista no añade por sí sola bloqueos al servidor ni exige documentos comerciales nuevos.

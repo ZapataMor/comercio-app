@@ -12,6 +12,7 @@ use App\Http\Controllers\ServicioController;
 use App\Http\Controllers\Web;
 use App\Models\Actividad;
 use App\Models\Cita;
+use App\Models\Conductor;
 use App\Models\Empleo;
 use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
@@ -720,6 +721,8 @@ class EnVivo
                         break;
                     case 'aprobar-negocio': case 'rechazar-negocio': self::datosNegocio($id);
                         break;
+                    case 'aprobar-conductor': case 'rechazar-conductor': self::perfil(Conductor::whereKey($id)->value('user_id'));
+                        break;
                     case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
                         break;
                     case 'ocultar': case 'restaurar': self::resenas(Resena::whereKey($id)->value('negocio_id'));
@@ -751,6 +754,9 @@ class EnVivo
             // Aprobación de negocios: el catálogo, el equipo del negocio y el panel.
             Api\AdminController::class.'@aprobarNegocio' => ['despues' => fn (Request $r) => self::datosNegocio($negocioRuta($r))],
             Api\AdminController::class.'@rechazarNegocio' => ['despues' => fn (Request $r) => self::datosNegocio($negocioRuta($r))],
+            // Revisión de conductores de Transporte: él y los administradores.
+            Api\AdminConductorController::class.'@aprobar' => ['despues' => fn (Request $r) => self::perfil(Conductor::whereKey($id($r))->value('user_id'))],
+            Api\AdminConductorController::class.'@rechazar' => ['despues' => fn (Request $r) => self::perfil(Conductor::whereKey($id($r))->value('user_id'))],
             Web\AdminController::class.'@storeUsuario' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
             Web\AdminController::class.'@updateRol' => ['despues' => fn (Request $r) => self::perfil(self::idUsuarioRuta($r))],
             Api\AdminPedidoController::class.'@cerrar' => $pedido,

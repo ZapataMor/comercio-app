@@ -187,6 +187,15 @@ export default function AdminTableroScreen({ navigation }: Props) {
         </FadeInView>
       ) : null}
       <FadeInView delay={20}>
+        <PressableScale style={styles.item} onPress={() => navigation.navigate('AdminConductores')}>
+          <Icon name="taxi" size={24} color={stats?.conductores_por_aprobar ? c.goldText : c.accent} style={styles.itemEmoji} />
+          <Text style={styles.itemTitulo}>
+            Conductores{stats?.conductores_por_aprobar ? ` (${stats.conductores_por_aprobar} por revisar)` : ''}
+          </Text>
+          <Icon name="chevron" size={20} color={c.chevron} />
+        </PressableScale>
+      </FadeInView>
+      <FadeInView delay={20}>
         <PressableScale style={styles.item} onPress={() => navigation.navigate('AdminReportes')}>
           <Icon name="alerta" size={24} color={c.accent} style={styles.itemEmoji} />
           <Text style={styles.itemTitulo}>Reportes de incumplimiento ({stats?.reportes_pendientes ?? 0})</Text>

@@ -12,6 +12,7 @@ use App\Support\TiempoEntrega;
 use App\Support\Viajes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +28,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ViajeController extends Controller
 {
-    /** Distancia, tiempo y precio sugerido en moto, carro y carga, antes de pedir. */
+    /** Distancia, tiempo y precio sugerido en cada vehículo, antes de pedir. */
     public function cotizar(Request $request): JsonResponse
     {
         [$desde, $hasta] = $this->puntos($request->validate($this->reglasPuntos()));
@@ -168,6 +169,12 @@ class ViajeController extends Controller
             return $viaje;
         });
 
+        // Un aviso por minuto: si la sube varias veces seguidas no les suena cada vez.
+        if (Cache::add("viaje-subio:{$viaje->id}", true, 60)) {
+            Viajes::avisar(Viajes::conductoresCerca($viaje), $viaje, 'El pasajero subió su oferta 💰',
+                'Hacia '.$viaje->destino_texto.' · ahora ofrece '.Viajes::pesos($viaje->precio_ofrecido).'.', 'solicitudes');
+        }
+
         return response()->json(['viaje' => Viajes::payload($viaje, $yo)]);
     }
 
@@ -184,9 +191,9 @@ class ViajeController extends Controller
 
             // El conductor no puede quedar con dos pasajeros.
             $conductor = User::whereKey($o->conductor_id)->lockForUpdate()->first();
-            if (! $conductor || $conductor->suspendido_at || Viajes::conduciendo($conductor)) {
+            if (! $conductor || $conductor->suspendido_at || ! $conductor->conductor?->aprobado() || Viajes::conduciendo($conductor)) {
                 $o->update(['estado' => 'retirada']);
-                abort(409, 'Ese conductor acaba de tomar otro viaje. Elige otra oferta.');
+                abort(409, 'Ese conductor ya no está disponible. Elige otra oferta.');
             }
 
             $viaje->update([

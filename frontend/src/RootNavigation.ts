@@ -67,7 +67,7 @@ function navigateFromData(data: PushData, user: Usuario) {
     if (Number.isInteger(viajeId) && viajeId > 0) navigationRef.navigate('Viaje', { id: viajeId });
     return;
   }
-  if (data.tipo === 'viaje_solicitud') {
+  if (data.tipo === 'viaje_solicitud' || data.tipo === 'conductor_aprobacion') {
     navigationRef.navigate('Conductor');
     return;
   }
@@ -114,6 +114,12 @@ function navigateFromData(data: PushData, user: Usuario) {
 
   if (data.tipo === 'invitacion_trabajo' || data.tipo === 'negocio_aprobacion') {
     navigationRef.navigate('MisNegocios');
+    return;
+  }
+
+  // Un conductor de Transporte espera la revisión del administrador.
+  if (data.tipo === 'conductor_por_aprobar' && roles.includes('administrador')) {
+    navigationRef.navigate('AdminConductores');
     return;
   }
 

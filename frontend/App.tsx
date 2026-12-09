@@ -74,6 +74,7 @@ import AdminNegociosScreen from './src/screens/AdminNegociosScreen';
 import AdminPedidosScreen from './src/screens/AdminPedidosScreen';
 import AdminReportesScreen from './src/screens/AdminReportesScreen';
 import AdminBarriosScreen from './src/screens/AdminBarriosScreen';
+import AdminConductoresScreen from './src/screens/AdminConductoresScreen';
 import AdminReputacionScreen from './src/screens/AdminReputacionScreen';
 import AdminResenasScreen from './src/screens/AdminResenasScreen';
 import EntregasScreen from './src/screens/EntregasScreen';
@@ -377,6 +378,7 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen name="AdminUsuarios" component={AdminUsuariosScreen} options={{ title: 'Usuarios' }} />
                 <Stack.Screen name="AdminNegocios" component={AdminNegociosScreen} options={{ title: 'Negocios' }} />
                 <Stack.Screen name="AdminPedidos" component={AdminPedidosScreen} options={{ title: 'Pedidos en curso' }} />
+            <Stack.Screen name="AdminConductores" component={AdminConductoresScreen} options={{ title: 'Conductores' }} />
             <Stack.Screen name="AdminReportes" component={AdminReportesScreen} options={{ title: 'Reportes' }} />
                 <Stack.Screen name="AdminBarrios"component={AdminBarriosScreen} options={{ title: 'Barrios sugeridos' }} />
                 <Stack.Screen

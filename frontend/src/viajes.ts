@@ -8,8 +8,10 @@ import { pesos } from './propiedades';
 
 export const VEHICULOS: { valor: Vehiculo; texto: string; detalle: string; icono: IconName }[] = [
   { valor: 'moto', texto: 'Moto', detalle: 'Económico · 1 persona', icono: 'moto' },
-  { valor: 'carro', texto: 'Carro', detalle: 'Cómodo · hasta 4 personas', icono: 'carro' },
-  { valor: 'carga', texto: 'Carga', detalle: 'Acarreos y mudanzas', icono: 'caja' },
+  { valor: 'motocarro', texto: 'Motocarro', detalle: 'Hasta 3 personas o compras', icono: 'motocarro' },
+  { valor: 'taxi', texto: 'Taxi', detalle: 'Hasta 4 personas', icono: 'taxi' },
+  { valor: 'carro', texto: 'Carro', detalle: 'Particular · hasta 4 personas', icono: 'carro' },
+  { valor: 'carga', texto: 'Camión', detalle: 'Acarreos y mudanzas', icono: 'camion' },
 ];
 
 export function vehiculo(v: Vehiculo | null | undefined) {
@@ -22,6 +24,18 @@ export const PASO_PRECIO = 500;
 export const redondearPrecio = (n: number) => Math.round(n / PASO_PRECIO) * PASO_PRECIO;
 
 export { pesos };
+
+/**
+ * De a cuánto se mueve un precio con un toque: $1.000 en una carrera corta y
+ * cerca del 10 % en un acarreo (donde $1.000 no cambian nada).
+ */
+const salto = (precio: number) => Math.max(PASO_PRECIO * 2, Math.round(precio / 10000) * 1000);
+
+/** Los tres precios que el conductor puede proponer con un toque. */
+export const contraofertas = (precio: number) => [1, 2, 3].map(n => precio + salto(precio) * n);
+
+/** Cuánto más puede ofrecer el pasajero con un toque. */
+export const aumentos = (precio: number) => [salto(precio) / 2, salto(precio), salto(precio) * 2];
 
 /** 850 → '850 m'; 2350 → '2,4 km'; 23000 → '23 km'. */
 export function distanciaTexto(m: number): string {

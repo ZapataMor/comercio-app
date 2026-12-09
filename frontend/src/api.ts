@@ -1655,6 +1655,8 @@ export type AdminStats = {
   resenas_reportadas?: number;
   /** Negocios nuevos esperando la revisión del administrador. */
   negocios_por_aprobar?: number;
+  /** Conductores de Transporte esperando revisión. */
+  conductores_por_aprobar?: number;
   /** Pesos cobrados en pedidos entregados (incluye domicilio). */
   ventas_hoy?: number;
   ventas_mes?: number;
@@ -3163,8 +3165,8 @@ export async function retirarPostulacion(token: string, id: number): Promise<Emp
 
 // ---------- Transporte: viajes al estilo «propón tu precio» ----------
 
-/** moto: mototaxi; carro: taxi o particular; carga: acarreos y mudanzas. */
-export type Vehiculo = 'moto' | 'carro' | 'carga';
+/** carga: camión o camioneta para acarreos y mudanzas. */
+export type Vehiculo = 'moto' | 'motocarro' | 'taxi' | 'carro' | 'carga';
 
 /**
  * buscando: los conductores cercanos lo ven y ofrecen. aceptado: el pasajero
@@ -3184,6 +3186,9 @@ export type ConductorViaje = {
   marca: string | null;
   color: string | null;
   placa: string | null;
+  /** Enlaces firmados (ver imagenUrl); null si aún no las sube. */
+  foto_persona?: string | null;
+  foto_vehiculo?: string | null;
   /** Promedio de 1 a 5; null si aún nadie lo califica. */
   estrellas: number | null;
   viajes: number;
@@ -3239,11 +3244,19 @@ export type CotizacionViaje = {
   minimos: Record<Vehiculo, number>;
 };
 
+/** incompleto: faltan sus fotos. pendiente: el administrador lo está revisando. */
+export type RevisionConductor = 'incompleto' | 'pendiente' | 'rechazado' | 'aprobado';
+
 export type MiConductor = {
   vehiculo: Vehiculo;
   marca: string;
   color: string;
   placa: string;
+  foto_persona: string | null;
+  foto_vehiculo: string | null;
+  revision: RevisionConductor;
+  /** Qué debe corregir, si lo rechazaron. */
+  motivo: string | null;
   en_linea: boolean;
   estrellas: number | null;
   viajes: number;
@@ -3331,8 +3344,46 @@ export function getConductor(token: string): Promise<EstadoConductor> {
 
 export type DatosConductor = { vehiculo: Vehiculo; marca: string; color: string; placa: string };
 
-export function guardarConductor(token: string, d: DatosConductor): Promise<EstadoConductor & { message?: string }> {
-  return authSend('PUT', '/api/conductor', token, d);
+/** Las fotos son obligatorias la primera vez; después, solo la que cambie. */
+export type FotosConductor = { foto_persona?: string; foto_vehiculo?: string };
+
+export function guardarConductor(token: string, d: DatosConductor, fotos: FotosConductor = {}): Promise<EstadoConductor & { message?: string }> {
+  return authUpload('PUT', '/api/conductor', token, d, undefined, undefined, fotos as Record<string, string>);
+}
+
+export type AdminConductor = {
+  id: number;
+  nombre: string;
+  telefono: string | null;
+  vehiculo: Vehiculo;
+  marca: string;
+  color: string;
+  placa: string;
+  foto_persona: string | null;
+  foto_vehiculo: string | null;
+  en_linea: boolean;
+  revision: RevisionConductor;
+  motivo: string | null;
+};
+
+export type EstadoAdminConductores = 'pendientes' | 'aprobados' | 'rechazados';
+
+export async function getAdminConductores(
+  token: string,
+  estado: EstadoAdminConductores,
+  pagina = 1,
+): Promise<Pagina<AdminConductor> & { por_aprobar: number }> {
+  const d = await authGet(`/api/admin/conductores?estado=${estado}&page=${pagina}`, token);
+  return { items: d.conductores ?? [], pagina: d.pagina ?? 1, ultima_pagina: d.ultima_pagina ?? 1, por_aprobar: d.por_aprobar ?? 0 };
+}
+
+export async function aprobarConductor(token: string, id: number): Promise<string> {
+  return (await authSend('PUT', `/api/admin/conductores/${id}/aprobar`, token)).message as string;
+}
+
+/** Pedirle que corrija (o quitarle la aprobación): recibe el motivo. */
+export async function rechazarConductor(token: string, id: number, motivo: string): Promise<string> {
+  return (await authSend('PUT', `/api/admin/conductores/${id}/rechazar`, token, { motivo })).message as string;
 }
 
 export function dejarDeSerConductor(token: string): Promise<EstadoConductor & { message?: string }> {
@@ -3343,7 +3394,7 @@ export function conductorEnLinea(token: string, enLinea: boolean): Promise<Estad
   return authSend('PUT', '/api/conductor/en-linea', token, { en_linea: enLinea });
 }
 
-export function getSolicitudesViaje(token: string): Promise<EstadoConductor & { solicitudes: Viaje[] }> {
+export function getSolicitudesViaje(token: string): Promise<EstadoConductor & { solicitudes: Viaje[]; sin_ubicacion?: boolean }> {
   return authGet('/api/conductor/solicitudes', token);
 }
 

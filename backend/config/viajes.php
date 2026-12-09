@@ -13,6 +13,8 @@ return [
     'tarifas' => [
         // Pesos colombianos: arranque + por kilómetro + por minuto; nunca menos que la mínima.
         'moto' => ['base' => 2000, 'km' => 900, 'minuto' => 50, 'minima' => 3000],
+        'motocarro' => ['base' => 2500, 'km' => 1100, 'minuto' => 60, 'minima' => 4000],
+        'taxi' => ['base' => 4000, 'km' => 1500, 'minuto' => 100, 'minima' => 7000],
         'carro' => ['base' => 4000, 'km' => 1500, 'minuto' => 100, 'minima' => 7000],
         'carga' => ['base' => 20000, 'km' => 3000, 'minuto' => 200, 'minima' => 30000],
     ],
@@ -24,6 +26,10 @@ return [
 
     // Los conductores ven las solicitudes que salen a menos de esto de donde están.
     'radio_km' => 6,
+
+    // Un conductor en línea que lleva tanto sin enviar su ubicación (se le olvidó
+    // desconectarse, celular apagado…) sale de línea solo.
+    'minutos_sin_senal' => 30,
 
     // Si nadie la toma en este tiempo, la solicitud se cierra sola (subir la tarifa la renueva).
     'minutos_busqueda' => 10,

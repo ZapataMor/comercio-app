@@ -1,6 +1,6 @@
 /**
  * Transporte del cliente (Explorar → Más → «Transporte»): pedir un viaje en
- * moto, carro o con carga, al estilo «propón tu precio».
+ * moto, motocarro, taxi, carro o camión, al estilo «propón tu precio».
  *
  * Arriba, la caja «¿A dónde vas?» que abre el pedido (PedirViaje). Si hay un
  * viaje andando, una franja lo muestra primero. Luego los vehículos, cómo
@@ -150,7 +150,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
       <View style={styles.sellos}>
         <Sello icono="efectivo" texto="Le pagas directo al conductor: efectivo o transferencia" />
-        <Sello icono="escudo" texto="Ves su nombre, estrellas y placa, y puedes compartir tu viaje" />
+        <Sello icono="escudo" texto="Ves su foto, su vehículo y la placa, y puedes compartir tu viaje" />
       </View>
 
       <Objetivo id="transporte.conductor">
@@ -159,7 +159,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
             <Icon name="moto" size={22} color={c.accent} strokeWidth={2} />
           </View>
           <View style={styles.lleno}>
-            <Text style={styles.conductorTitulo}>{esConductor ? 'Modo conductor' : '¿Tienes moto, carro o camión?'}</Text>
+            <Text style={styles.conductorTitulo}>{esConductor ? 'Modo conductor' : '¿Tienes moto, motocarro, taxi o camión?'}</Text>
             <Text style={styles.conductorTexto}>
               {esConductor ? 'Conéctate y mira las solicitudes cerca de ti.' : 'Gana llevando pasajeros. Tú pones el precio y no cobramos comisión.'}
             </Text>
@@ -236,9 +236,10 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   actualTitulo: { color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
   actualTexto: { color: c.onAccent, fontFamily: font.medium, fontSize: 13, marginTop: 1, opacity: 0.85 },
-  vehiculos: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginTop: 18 },
+  vehiculos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, marginTop: 18 },
   vehiculo: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: '30%',
     alignItems: 'center',
     paddingVertical: 14,
     paddingHorizontal: 6,
