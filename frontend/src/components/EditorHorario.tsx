@@ -8,9 +8,12 @@
  *
  * Al final va "Festivo": el horario de los días festivos de Colombia, que
  * esos días reemplaza al del día de la semana (el servidor sabe cuáles son).
+ *
+ * Arriba se elige cómo atiende: a mano (null), con horario (los días) o
+ * abierto 24/7 ({ siempre: true }), que no se cierra solo.
  */
-import React from 'react';
-import { Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useRef } from 'react';
+import { Pressable, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { ClaveHorario, FranjaHorario, HorarioSemana } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
@@ -35,6 +38,29 @@ export function horarioInicial(): HorarioSemana {
   };
 }
 
+/** Abierto las 24 horas, los 7 días y festivos (como lo guarda el servidor). */
+export function horario247(): HorarioSemana {
+  return { siempre: true, lun: null, mar: null, mie: null, jue: null, vie: null, sab: null, dom: null, fes: null };
+}
+
+type Modo = 'mano' | 'horario' | 'siempre';
+
+const MODOS: { modo: Modo; texto: string; etiqueta: string; ayuda: string }[] = [
+  { modo: 'mano', texto: 'A mano', etiqueta: 'Abrir y cerrar a mano', ayuda: 'Solo abres y cierras a mano.' },
+  {
+    modo: 'horario', texto: 'Con horario', etiqueta: 'Con horario automático',
+    ayuda: 'Horario automático: el negocio se abre y se cierra solo a estas horas.',
+  },
+  {
+    modo: 'siempre', texto: '24/7', etiqueta: 'Abierto las 24 horas, todos los días',
+    ayuda: 'Abierto las 24 horas, todos los días y festivos. Si lo cierras a mano un rato, sigue cerrado hasta que lo vuelvas a abrir.',
+  },
+];
+
+function modoDe(h: HorarioSemana | null): Modo {
+  return !h ? 'mano' : h.siempre ? 'siempre' : 'horario';
+}
+
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /** "07:00" → "7:00 a. m."; "20:30" → "8:30 p. m." (como lo escribe el servidor). */
@@ -45,7 +71,7 @@ export function hora12(hhmm: string): string {
 
 /** Mensaje de error si alguna hora está mal escrita, o null si todo bien. */
 export function errorHorario(h: HorarioSemana | null): string | null {
-  if (!h) return null;
+  if (!h || h.siempre) return null;
   for (const { clave, nombre } of DIAS) {
     const f = h[clave] ?? null;
     if (!f) continue;
@@ -94,7 +120,16 @@ type Props = {
 export default function EditorHorario({ valor, onCambiar, disabled }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
-  const activo = valor !== null;
+  const modo = modoDe(valor);
+  const activo = modo === 'horario';
+  // Los días que tenía al pasar a "A mano" o "24/7": si vuelve a "Con horario", se recuperan.
+  const semanaGuardada = useRef<HorarioSemana | null>(null);
+
+  function elegirModo(nuevo: Modo) {
+    if (nuevo === modo) return;
+    if (modo === 'horario') semanaGuardada.current = valor;
+    onCambiar(nuevo === 'mano' ? null : nuevo === 'siempre' ? horario247() : semanaGuardada.current ?? horarioInicial());
+  }
 
   function cambiarDia(dia: ClaveHorario, franja: FranjaHorario | null) {
     if (!valor) return;
@@ -113,21 +148,27 @@ export default function EditorHorario({ valor, onCambiar, disabled }: Props) {
 
   return (
     <View style={styles.contenedor}>
-      <View style={styles.fila}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.titulo}>Horario automático</Text>
-          <Text style={styles.sub}>
-            {activo ? 'El negocio se abre y se cierra solo a estas horas.' : 'Solo abres y cierras a mano.'}
-          </Text>
-        </View>
-        <Switch
-          value={activo}
-          onValueChange={v => onCambiar(v ? horarioInicial() : null)}
-          disabled={disabled}
-          trackColor={{ true: c.accent, false: c.switchOff }}
-          thumbColor={c.switchThumb}
-        />
+      <Text style={[styles.titulo, styles.tituloModos]}>Horario de atención</Text>
+      <View style={styles.modos} accessibilityRole="radiogroup">
+        {MODOS.map(m => {
+          const elegido = m.modo === modo;
+          return (
+            <Pressable
+              key={m.modo}
+              style={styles.modo}
+              onPress={() => elegirModo(m.modo)}
+              disabled={disabled}
+              accessibilityRole="radio"
+              accessibilityLabel={m.etiqueta}
+              accessibilityState={{ selected: elegido, disabled }}>
+              {/* Fondo siempre montado: en Android un fondo que aparece en una vista ya dibujada sale sin esquinas. */}
+              <View style={[styles.modoFondo, !elegido && styles.oculto]} />
+              <Text style={[styles.modoTxt, elegido && styles.modoTxtOn]}>{m.texto}</Text>
+            </Pressable>
+          );
+        })}
       </View>
+      <Text style={[styles.sub, styles.ayudaModo]}>{MODOS.find(m => m.modo === modo)!.ayuda}</Text>
 
       {activo &&
         DIAS.map(({ clave, nombre }) => {
@@ -209,6 +250,17 @@ const useStyles = makeStyles(c => ({
   almuerzo: { paddingLeft: 12, marginBottom: 8, gap: 6 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
   titulo: { fontSize: 13, fontFamily: font.semibold, color: c.text },
+  tituloModos: { marginTop: 8, marginBottom: 8 },
+  // Selector de tres partes: el radio es la mitad del alto (con radius.pill Android a veces lo dibuja sin esquinas).
+  modos: {
+    flexDirection: 'row', padding: 3, borderRadius: 21, borderWidth: 1, borderColor: c.borderStrong,
+  },
+  modo: { flex: 1, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  modoFondo: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 17, backgroundColor: c.brand },
+  oculto: { opacity: 0 },
+  ayudaModo: { marginTop: 6 },
+  modoTxt: { fontFamily: font.medium, fontSize: 14, color: c.text },
+  modoTxtOn: { fontFamily: font.semibold, color: c.onBrand },
   sub: { fontSize: 12, fontFamily: font.regular, color: c.muted, marginTop: 2 },
   dia: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   diaNombre: { width: 82, fontFamily: font.medium, fontSize: 14, color: c.textStrong },

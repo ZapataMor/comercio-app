@@ -17,6 +17,11 @@ use Illuminate\Support\Carbon;
  * que esos días reemplaza al del día de la semana. Un horario guardado antes
  * de existir 'fes' toma en festivos el del domingo.
  *
+ * Abierto 24/7: ['siempre' => true] (los días quedan en null). No tiene horas
+ * de abrir ni de cerrar: no se cierra solo ni se le pregunta al dueño, y las
+ * citas caben a cualquier hora. Si el dueño lo cierra a mano, sigue cerrado
+ * hasta que lo vuelva a abrir.
+ *
  * El switch Abierto/Cerrado sigue mandando: si el dueño lo toca a mano, se
  * respeta hasta la siguiente hora de apertura o cierre del horario.
  *
@@ -43,16 +48,23 @@ class HorarioNegocio
     /** Todas las claves del horario: los 7 días y el festivo. */
     public const CLAVES = [...self::DIAS, self::FESTIVO];
 
+    /** Clave que marca un negocio abierto 24/7. */
+    public const SIEMPRE = 'siempre';
+
+    /** Lo que ve el cliente de un negocio abierto 24/7 (también si lo cerró a mano un rato). */
+    public const TEXTO_SIEMPRE = 'Atiende las 24 horas, todos los días';
+
     /** Reglas de validación para `horario` en el formulario del negocio. */
     public static function reglas(): array
     {
         // Un día mal nombrado ("lunes" por "lun") se rechaza: antes se ignoraba y
         // el horario quedaba vacío sin avisar.
         $reglas = ['horario' => ['sometimes', 'nullable', 'array', function ($atributo, $valor, $fallar) {
-            if (is_array($valor) && array_diff(array_keys($valor), self::CLAVES) !== []) {
-                $fallar('El horario solo admite los días '.implode(', ', self::CLAVES).'.');
+            if (is_array($valor) && array_diff(array_keys($valor), [...self::CLAVES, self::SIEMPRE]) !== []) {
+                $fallar('El horario solo admite los días '.implode(', ', self::CLAVES).' y «'.self::SIEMPRE.'» (abierto 24/7).');
             }
         }]];
+        $reglas['horario.'.self::SIEMPRE] = ['sometimes', 'boolean'];
         foreach (self::CLAVES as $dia) {
             $reglas["horario.{$dia}"] = ['nullable', 'array'];
             $reglas["horario.{$dia}.abre"] = ["required_with:horario.{$dia}", 'date_format:H:i'];
@@ -89,15 +101,25 @@ class HorarioNegocio
             && $offset($h['almuerzo']['fin']) < $offset($h['cierra']);
     }
 
+    /** ¿Abre las 24 horas, los 7 días? */
+    public static function esSiempre(?array $horario): bool
+    {
+        return ! empty($horario[self::SIEMPRE]);
+    }
+
     /**
      * Deja solo los 7 días y el festivo con {abre, cierra} o null; null si no
      * abre nunca. Sin 'fes' (horario de antes de los festivos), en festivos
-     * abre como el domingo.
+     * abre como el domingo. Abierto 24/7: 'siempre' => true y los días en null.
      */
     public static function normalizar(?array $horario): ?array
     {
         if (! $horario) {
             return null;
+        }
+
+        if (self::esSiempre($horario)) {
+            return [self::SIEMPRE => true] + array_fill_keys(self::CLAVES, null);
         }
 
         if (! array_key_exists(self::FESTIVO, $horario)) {
@@ -194,6 +216,10 @@ class HorarioNegocio
         }
         $desde = $fecha->copy()->startOfDay();
         $hasta = $desde->copy()->addDay();
+        if (self::esSiempre($horario)) {
+            // Todo el día, y una cita que empieza tarde puede terminar al día siguiente.
+            return [[$desde, $desde->copy()->addDays(2)]];
+        }
 
         return array_values(array_filter(self::franjas($horario, $desde), fn ($f) => $f[1]->gt($desde) && $f[0]->lt($hasta)));
     }
@@ -230,6 +256,9 @@ class HorarioNegocio
     /** ¿Según el horario debería estar abierto en este momento? */
     public static function deberiaEstarAbierto(array $horario, CarbonInterface $ahora, ?array $ajuste = null): bool
     {
+        if (self::esSiempre($horario)) {
+            return true;
+        }
         foreach (self::franjas($horario, $ahora, $ajuste) as [$abre, $cierra]) {
             if ($ahora->gte($abre) && $ahora->lt($cierra)) {
                 return true;
@@ -321,12 +350,14 @@ class HorarioNegocio
     public static function aplicar(Negocio $negocio, CarbonInterface $ahora): bool
     {
         $horario = self::normalizar($negocio->horario);
-        if (! $horario) {
+        // 24/7 no tiene horas de abrir ni de cerrar: si el dueño lo cerró a
+        // mano, sigue cerrado hasta que lo vuelva a abrir.
+        if (! $horario || self::esSiempre($horario)) {
             return false;
         }
 
         $ajuste = self::ajusteDe($negocio);
-        $debe = self::deberiaEstarAbierto($horario, $ahora, $ajuste);
+        $debe =self::deberiaEstarAbierto($horario, $ahora, $ajuste);
         if ($negocio->activo === $debe) {
             return false;
         }
@@ -344,12 +375,16 @@ class HorarioNegocio
     /**
      * Texto para el cliente: "Hoy de 7:00 a. m. a 8:00 p. m." / "Hoy no abre",
      * y en festivo "Hoy es festivo: de 8:00 a. m. a 1:00 p. m." / "Hoy es festivo y no abre".
+     * Abierto 24/7: TEXTO_SIEMPRE.
      */
     public static function textoHoy(?array $horario, CarbonInterface $ahora): ?string
     {
         $horario = self::normalizar($horario);
         if (! $horario) {
             return null;
+        }
+        if (self::esSiempre($horario)) {
+            return self::TEXTO_SIEMPRE;
         }
 
         $festivo = Festivos::esFestivo($ahora);
@@ -365,7 +400,8 @@ class HorarioNegocio
     /** Como textoHoy, pero si hoy el dueño cambió el cierre dice la hora nueva. */
     public static function textoHoyDe(Negocio $negocio, CarbonInterface $ahora): ?string
     {
-        $ajuste = self::ajusteDe($negocio);
+        // Un cierre cambiado antes de pasar a 24/7 ya no vale.
+        $ajuste = self::esSiempre($negocio->horario) ? null : self::ajusteDe($negocio);
         if ($ajuste && $ahora->lt($ajuste['a']) && $ajuste['de']->diffInHours($ahora, true) <= self::MAX_HORAS_AJUSTE) {
             return 'Hoy cierra a las '.self::hora($ajuste['a']->copy()->setTimezone($ahora->getTimezone())->format('H:i'));
         }

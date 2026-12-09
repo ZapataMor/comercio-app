@@ -29,12 +29,21 @@ it('crea 30 negocios con ubicación, barrio, horario válido y al menos 10 produ
             ->and($negocio->direccion)->not->toBeEmpty()
             ->and($negocio->telefono)->toMatch('/^3\d{9}$/')
             ->and($negocio->productos_count)->toBeGreaterThanOrEqual(10, $negocio->nombre)
-            ->and(array_keys($negocio->horario))->toEqualCanonicalizing(HorarioNegocio::CLAVES);
+            ->and(array_keys($negocio->horario))->toEqualCanonicalizing(
+                HorarioNegocio::esSiempre($negocio->horario) ? [...HorarioNegocio::CLAVES, HorarioNegocio::SIEMPRE] : HorarioNegocio::CLAVES,
+            );
 
-        foreach ($negocio->horario as $dia) {
+        foreach (array_intersect_key($negocio->horario, array_flip(HorarioNegocio::CLAVES)) as $dia) {
             expect(HorarioNegocio::almuerzoValido($dia))->toBeTrue($negocio->nombre);
         }
     }
+});
+
+it('deja una droguería abierta 24/7 para ver la opción en la demo', function () {
+    $negocio = Negocio::where('nombre', 'Farma Express')->firstOrFail();
+
+    expect(HorarioNegocio::esSiempre($negocio->horario))->toBeTrue()
+        ->and(HorarioNegocio::textoHoy($negocio->horario, now()))->toBe(HorarioNegocio::TEXTO_SIEMPRE);
 });
 
 it('le pone ingredientes a todo lo que venden los negocios de comida', function () {

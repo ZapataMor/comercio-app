@@ -360,11 +360,19 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
             valor={
               !negocio.horario
                 ? 'A mano'
-                : franjaHoy
-                  ? `${hora12(franjaHoy.abre)} – ${hora12(franjaHoy.cierra)}`
-                  : 'No abre'
+                : negocio.horario.siempre
+                  ? '24/7'
+                  : franjaHoy
+                    ? `${hora12(franjaHoy.abre)} – ${hora12(franjaHoy.cierra)}`
+                    : 'No abre'
             }
-            etiqueta={!negocio.horario ? 'Sin horario automático' : negocio.festivo_hoy ? 'Hoy (festivo)' : 'Hoy'}
+            etiqueta={
+              !negocio.horario
+                ? 'Sin horario automático'
+                : negocio.horario.siempre
+                  ? 'Abierto siempre'
+                  : negocio.festivo_hoy ? 'Hoy (festivo)' : 'Hoy'
+            }
           />
           <Dato
             icono={negocio.hace_domicilios === false ? 'tienda' : 'moto'}
@@ -406,7 +414,12 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
 
         <FadeInView delay={160} style={styles.seccion}>
           <Text style={styles.seccionTitulo}>Horario</Text>
-          {negocio.horario ? (
+          {negocio.horario?.siempre ? (
+            <Text style={styles.sinHorario}>
+              Abierto 24/7: las 24 horas, todos los días y festivos. Si lo cierras a mano con la tienda de la barra
+              superior, sigue cerrado hasta que lo vuelvas a abrir.
+            </Text>
+          ) : negocio.horario ? (
             DIAS.map(({ clave, nombre: dia }) => {
               const franja = negocio.horario![clave] ?? null;
               const esHoy = clave === hoy;
@@ -455,7 +468,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
           <Text style={styles.avisoTxt}>{[
             'Empieza aquí: escribe el nombre y elige qué vende tu negocio. Una foto y una descripción ayudan a reconocerlo.',
             'Señala dónde queda tu negocio y cómo contactarlo. Fija el punto exacto en el mapa para facilitar la recogida.',
-            'Define un tiempo de preparación realista y tu horario, o elige abrir y cerrar a mano. Después de crear el negocio, añade tus productos desde Mis productos.',
+            'Define un tiempo de preparación realista y cómo atiendes: a mano, con horario o abierto 24/7. Después de crear el negocio, añade tus productos desde Mis productos.',
           ][pasoGuia]}</Text>
         </Objetivo>}
         {!negocio && (
@@ -624,6 +637,8 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
           <EditorHorario
             valor={horario}
             onCambiar={h => {
+              // Al pasar a 24/7 queda abierto: no hay hora en que el horario lo abra.
+              if (h?.siempre && !horario?.siempre) setActivo(true);
               setHorario(h);
               limpiarError('horario');
             }}

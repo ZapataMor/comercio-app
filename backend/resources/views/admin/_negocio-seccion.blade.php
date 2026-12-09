@@ -21,11 +21,15 @@
             </dl>
         </section>
         <section class="card"><h2>Horario</h2>
-            @forelse(array_replace(array_fill_keys(['lun','mar','mie','jue','vie','sab','dom','fes'], null), $negocio->horario ?? []) as $dia=>$horas)
+            @if(\App\Support\HorarioNegocio::esSiempre($negocio->horario))
+                <p>Abierto 24/7: las 24 horas, todos los días y festivos.</p>
+            @else
+            @forelse(array_replace(array_fill_keys(\App\Support\HorarioNegocio::CLAVES, null), array_intersect_key($negocio->horario ?? [], array_flip(\App\Support\HorarioNegocio::CLAVES))) as $dia=>$horas)
                 <div class="negocio-horario"><strong>{{ ['lun'=>'Lunes','mar'=>'Martes','mie'=>'Miércoles','jue'=>'Jueves','vie'=>'Viernes','sab'=>'Sábado','dom'=>'Domingo','fes'=>'Festivos'][$dia] ?? $dia }}</strong>
                     <span>@if($horas){{ $horas['abre'] }} – {{ $horas['cierra'] }}@if(!empty($horas['almuerzo']))<small>Descanso: {{ $horas['almuerzo']['inicio'] }} – {{ $horas['almuerzo']['fin'] }}</small>@endif @else Cerrado @endif</span>
                 </div>
             @empty<p>Sin horario configurado.</p>@endforelse
+            @endif
         </section>
     </div>
     <section class="card"><h2>Imagen del negocio</h2><p class="muted">Fotografía registrada en la ficha del negocio.</p>

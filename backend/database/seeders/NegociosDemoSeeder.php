@@ -6,6 +6,7 @@ use App\Models\Negocio;
 use App\Models\TipoNegocio;
 use App\Models\TipoProducto;
 use App\Models\User;
+use App\Support\HorarioNegocio;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -190,6 +191,7 @@ class NegociosDemoSeeder extends Seeder
             'comercio' => $semana($dia('08:00', '18:30', ['12:00', '14:00']), null),
             'almacen' => $semana($dia('08:30', '19:30'), $dia('09:00', '13:00')),
             'drogueria' => $semana($dia('07:00', '22:00'), $dia('08:00', '20:00')),
+            'siempre' => HorarioNegocio::normalizar([HorarioNegocio::SIEMPRE => true]),
             'mercado' => $semana($dia('06:00', '17:00', ['12:30', '14:00']), $dia('06:00', '12:00')),
             'supermercado' => $semana($dia('07:00', '21:00'), $dia('07:00', '20:00')),
             'licoreria' => $semana($dia('10:00', '00:00'), $dia('10:00', '22:00'), $dia('10:00', '00:00')),
@@ -741,7 +743,7 @@ class NegociosDemoSeeder extends Seeder
                 'tipos' => ['Droguería', 'Belleza'],
                 'descripcion' => 'Farmacia de barrio con primeros auxilios, dermocosmética y toma de presión.',
                 'barrio' => 'Villa Inés', 'direccion' => 'Carrera 12 # 24-09', 'telefono' => '3009987612',
-                'lat' => 11.3902, 'lng' => -72.2445, 'horario' => 'drogueria', 'preparacion' => 10,
+                'lat' => 11.3902, 'lng' => -72.2445, 'horario' => 'siempre', 'preparacion' => 10,
                 'catalogo' => [
                     'Medicamentos' => ['medicamento', [
                         ['Naproxeno 250 mg x10', 7000, 'Tabletas.', ['Dolor muscular', 'Cólicos'], ['unidad' => 'caja']],

@@ -144,7 +144,7 @@ export type Negocio = {
   resenas?: ResumenResenas;
   /** Horario semanal: abre y cierra solo a esas horas. */
   horario?: HorarioSemana | null;
-  /** "Hoy de 7:00 a. m. a 8:00 p. m." / "Hoy no abre" (null sin horario). */
+  /** "Hoy de 7:00 a. m. a 8:00 p. m." / "Hoy no abre" / 24/7: "Atiende las 24 horas, todos los días" (null sin horario). */
   horario_hoy?: string | null;
   /** Cerrado: "Abre mañana a las 6:30 a. m." (null si está abierto o no tiene horario). */
   abre_texto?: string | null;
@@ -170,7 +170,8 @@ export type DiaSemana = 'lun' | 'mar' | 'mie' | 'jue' | 'vie' | 'sab' | 'dom';
 export type ClaveHorario = DiaSemana | 'fes';
 /** null = ese día no abre. Horas "HH:MM" (24 h); si cierra <= abre, cierra al día siguiente. */
 export type FranjaHorario = { abre: string; cierra: string; almuerzo?: { inicio: string; fin: string } | null };
-export type HorarioSemana = Record<ClaveHorario, FranjaHorario | null>;
+/** `siempre`: abierto 24/7 (los días van en null y no se cierra solo). */
+export type HorarioSemana = Record<ClaveHorario, FranjaHorario | null> & { siempre?: boolean };
 
 /** "Calle 12 #8-30 · Centro": la dirección con el barrio, si lo tiene. */
 export function direccionConBarrio(n: { direccion?: string | null; barrio?: string | null }): string {
