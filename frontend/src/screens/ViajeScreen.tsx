@@ -6,8 +6,9 @@
  * Abajo una hoja que siempre dice qué está pasando y qué hacer ahora:
  *
  *  Pasajero
- *   - buscando: las ofertas de los conductores llegan aquí (precio, estrellas,
- *     vehículo, en cuánto llega) y elige una. Si nadie responde, sube su oferta.
+ *   - buscando: el primer conductor que acepta su precio va por él. Si alguno
+ *     pide más, su oferta llega aquí (precio, estrellas, vehículo, en cuánto
+ *     llega) y decide. Si nadie responde, sube su oferta.
  *   - aceptado / en_sitio: quién lo recoge, con la placa grande para revisarla,
  *     llamar o escribirle, y compartir el viaje con alguien de confianza.
  *   - en_curso: va en camino; puede compartir el viaje.
@@ -44,6 +45,7 @@ import Icon from '../components/Icon';
 import { MapaRef, MapaVitrina, usePuntoSuave, vistaDe, ZOOM } from '../components/Mapa';
 import { AvisoPago, ElegirEstrellas, Estrellas, FotoVehiculo, LineaViaje, PinConductor, PinViaje, TarjetaConductor } from '../components/PiezasViaje';
 import { comoLlegar } from '../comoLlegar';
+import { SIN_NOMBRE } from '../destinosViaje';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -273,7 +275,13 @@ export default function ViajeScreen({ navigation, route }: Props) {
                 onRechazar={o => hacer(`rechazar-${o.id}`, () => rechazarOfertaViaje(token, v.id, o.id))}
                 onCalificar={n => hacer('calificar', () => calificarViaje(token, v.id, n), ['¡Gracias por calificar!'])}
                 onCompartir={compartir}
-                onOtro={() => navigation.replace('PedirViaje', { vehiculo: v.vehiculo })}
+                onOtro={() =>
+                  // El mismo viaje otra vez: solo falta tocar «Pedir».
+                  navigation.replace('PedirViaje', {
+                    vehiculo: v.vehiculo,
+                    destino: { nombre: v.destino.texto ?? SIN_NOMBRE, detalle: null, icono: 'reloj', lat: v.destino.lat, lng: v.destino.lng },
+                  })
+                }
                 onListo={() => navigation.goBack()}
               />
             ) : (
@@ -508,7 +516,7 @@ function ParaPasajero({
 
   return (
     <PressableScale style={styles.primario} onPress={onOtro}>
-      <Text style={styles.primarioTxt}>Pedir otro viaje</Text>
+      <Text style={styles.primarioTxt}>Pedirlo otra vez</Text>
     </PressableScale>
   );
 }
@@ -632,8 +640,8 @@ const useStyles = makeStyles((c, shadow) => ({
     ...shadow.card,
   },
   cabeza: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 20 },
-  texto: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 19, marginTop: 3 },
+  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 22 },
+  texto: { color: c.text, fontFamily: font.regular, fontSize: 16, lineHeight: 22, marginTop: 3 },
   estadoIcono: { width: 52, height: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center' },
   radar: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   radarOnda: { position: 'absolute', width: 52, height: 52, borderRadius: 26, backgroundColor: c.accent },
@@ -650,7 +658,7 @@ const useStyles = makeStyles((c, shadow) => ({
   recorridoLinea: { alignItems: 'center', paddingVertical: 4 },
   punto: { width: 10, height: 10, borderRadius: 5 },
   rayita: { width: 2, height: 16, backgroundColor: c.borderStrong, marginVertical: 2 },
-  recorridoTxt: { color: c.text, fontFamily: font.medium, fontSize: 14 },
+  recorridoTxt: { color: c.text, fontFamily: font.medium, fontSize: 16 },
   recorridoDestino: { color: c.textStrong, fontFamily: font.semibold, marginTop: 10 },
   recorridoDatos: { alignItems: 'flex-end' },
   recorridoPrecio: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },
@@ -660,18 +668,18 @@ const useStyles = makeStyles((c, shadow) => ({
   ofrecesMonto: { color: c.textStrong, fontFamily: font.bold },
   reloj: { color: c.muted, fontFamily: font.semibold, fontSize: 13 },
   esperando: { marginTop: 12, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed' },
-  esperandoTxt: { color: c.text, fontFamily: font.medium, fontSize: 14, lineHeight: 19 },
+  esperandoTxt: { color: c.text, fontFamily: font.medium, fontSize: 16, lineHeight: 22 },
   subirFila: { flexDirection: 'row', gap: 8, marginTop: 10 },
   subir: { flex: 1, alignItems: 'center', paddingVertical: 11, borderRadius: radius.md, backgroundColor: c.accentSoft },
-  subirTxt: { color: c.goldText, fontFamily: font.bold, fontSize: 14 },
+  subirTxt: { color: c.goldText, fontFamily: font.bold, fontSize: 16 },
   subtitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 18, marginBottom: 4 },
   subtituloCentro: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 18, textAlign: 'center' },
   oferta: { marginTop: 10, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, ...shadow.low },
   ofertaFoto: { marginTop: 10 },
   ofertaPrecio: { alignItems: 'flex-end' },
   ofertaMonto: { color: c.textStrong, fontFamily: font.display, fontSize: 19 },
-  ofertaMin: { color: c.success, fontFamily: font.semibold, fontSize: 12, marginTop: 2 },
-  ofertaMas: { color: c.warning, fontFamily: font.medium, fontSize: 12, marginTop: 8 },
+  ofertaMin: { color: c.success, fontFamily: font.semibold, fontSize: 14, marginTop: 2 },
+  ofertaMas: { color: c.warning, fontFamily: font.medium, fontSize: 15, marginTop: 8 },
   ofertaBotones: { flexDirection: 'row', gap: 10, marginTop: 12 },
   ofertaNo: {
     flex: 1,
@@ -682,13 +690,13 @@ const useStyles = makeStyles((c, shadow) => ({
     borderWidth: 1,
     borderColor: c.borderStrong,
   },
-  ofertaNoTxt: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  ofertaNoTxt: { color: c.text, fontFamily: font.semibold, fontSize: 16 },
   ofertaSi: { flex: 2, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: radius.md, backgroundColor: c.brand },
-  ofertaSiTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 15 },
+  ofertaSiTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 17 },
   bloque: { marginTop: 14, padding: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, gap: 10 },
   distancia: { color: c.success, fontFamily: font.semibold, fontSize: 14 },
   revisa: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: radius.sm, backgroundColor: c.infoSoft },
-  revisaTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 13 },
+  revisaTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 16 },
   secundario: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -711,7 +719,7 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
   cancelar: { marginTop: 8, paddingVertical: 12, alignItems: 'center' },
-  cancelarTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 14 },
+  cancelarTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 16 },
   cobro: { marginTop: 14, alignItems: 'center', padding: 18, borderRadius: radius.lg, backgroundColor: c.successSoft },
   cobroEtiqueta: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
   cobroMonto: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 36, marginVertical: 2 },

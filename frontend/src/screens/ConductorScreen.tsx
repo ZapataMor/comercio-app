@@ -279,7 +279,7 @@ export default function ConductorScreen({ navigation }: Props) {
               </Text>
             </View>
           ) : (
-            solicitudes.map((s, i) => <Solicitud key={s.id} viaje={s} indice={i} onCambio={() => cargar()} />)
+            solicitudes.map((s, i) => <Solicitud key={s.id} viaje={s} indice={i} onCambio={() => cargar()} onAsignado={id => navigation.navigate('Viaje', { id })} />)
           )}
         </>
       )}
@@ -312,7 +312,7 @@ function Cifra({ valor, etiqueta }: { valor: string; etiqueta: string }) {
 }
 
 /** Una solicitud: a dónde va, a cuánto está, cuánto ofrece; aceptar o proponer otro precio. */
-function Solicitud({ viaje: s, indice, onCambio }: { viaje: Viaje; indice: number; onCambio: () => void }) {
+function Solicitud({ viaje: s, indice, onCambio, onAsignado }: { viaje: Viaje; indice: number; onCambio: () => void; onAsignado: (id: number) => void }) {
   const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
@@ -326,7 +326,13 @@ function Solicitud({ viaje: s, indice, onCambio }: { viaje: Viaje; indice: numbe
     if (enviando) return;
     setEnviando(precio);
     try {
-      await ofertarViaje(token, s.id, precio, minutos);
+      const viaje = await ofertarViaje(token, s.id, precio, minutos);
+      if (viaje.estado === 'aceptado') {
+        toast.exito('¡El viaje es tuyo!', `Ve por ${viaje.pasajero ? primerNombre(viaje.pasajero.nombre) : 'el pasajero'}.`);
+        onCambio();
+        onAsignado(s.id);
+        return;
+      }
       toast.exito(
         precio === s.precio_ofrecido ? 'Aceptaste su precio' : `Ofreciste ${pesos(precio)}`,
         'Si el pasajero te elige, te avisamos y pasas al viaje.',

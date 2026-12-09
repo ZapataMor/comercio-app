@@ -36,4 +36,15 @@ return [
 
     // Lo más lejos que se puede pedir un viaje (Maicao → Riohacha son ~80 km).
     'max_km' => 250,
+
+    // Sitios conocidos que se piden con un toque (puntos de OpenStreetMap). Van
+    // aquí y no en la app para corregirlos sin publicar otra versión. `icono`
+    // es uno de los de la app (frontend/src/components/Icon.tsx).
+    'lugares' => [
+        ['nombre' => 'Hospital', 'detalle' => 'Hospital San José', 'icono' => 'hospital', 'lat' => 11.38151, 'lng' => -72.26625],
+        ['nombre' => 'Terminal', 'detalle' => 'Terminal de transportes', 'icono' => 'bus', 'lat' => 11.38187, 'lng' => -72.22974],
+        ['nombre' => 'Centro', 'detalle' => 'Parque San José', 'icono' => 'tienda', 'lat' => 11.37730, 'lng' => -72.23876],
+        ['nombre' => 'Mercado', 'detalle' => 'Mercado Público', 'icono' => 'carrito', 'lat' => 11.37589, 'lng' => -72.24282],
+        ['nombre' => 'Clínica Maicao', 'detalle' => null, 'icono' => 'hospital', 'lat' => 11.38140, 'lng' => -72.23451],
+    ],
 ];

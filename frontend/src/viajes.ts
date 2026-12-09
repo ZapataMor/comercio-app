@@ -10,7 +10,7 @@ export const VEHICULOS: { valor: Vehiculo; texto: string; detalle: string; icono
   { valor: 'moto', texto: 'Moto', detalle: 'Económico · 1 persona', icono: 'moto' },
   { valor: 'motocarro', texto: 'Motocarro', detalle: 'Hasta 3 personas o compras', icono: 'motocarro' },
   { valor: 'taxi', texto: 'Taxi', detalle: 'Hasta 4 personas', icono: 'taxi' },
-  { valor: 'carro', texto: 'Carro', detalle: 'Particular · hasta 4 personas', icono: 'carro' },
+  { valor: 'carro', texto: 'Carro', detalle: 'Particular · 4 personas', icono: 'carro' },
   { valor: 'carga', texto: 'Camión', detalle: 'Acarreos y mudanzas', icono: 'camion' },
 ];
 
@@ -73,13 +73,15 @@ export const PASOS_VIAJE: EstadoViaje[] = ['buscando', 'aceptado', 'en_sitio', '
  * El título grande y la explicación de cada momento del viaje, contados a
  * quien lo mira (pasajero o conductor), en palabras de la calle.
  */
-export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
+export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 'automatico'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
   const conductor = v.conductor ? primerNombre(v.conductor.nombre) : 'El conductor';
   const pasajero = v.pasajero ? primerNombre(v.pasajero.nombre) : 'el pasajero';
   if (v.soy === 'pasajero') {
     switch (v.estado) {
       case 'buscando':
-        return { titulo: 'Buscando conductores…', texto: 'Les avisamos a los conductores cercanos. Sus ofertas aparecen aquí: elige la que más te guste.' };
+        return v.automatico
+          ? { titulo: 'Buscando conductor…', texto: 'Espera aquí. El primero que acepte va por ti y te avisamos.' }
+          : { titulo: 'Buscando conductores…', texto: 'Les avisamos a los conductores cercanos. Sus ofertas aparecen aquí: elige la que más te guste.' };
       case 'aceptado':
         return { titulo: `${conductor} va por ti`, texto: 'Espera en el punto de recogida. Lo ves acercarse en el mapa.' };
       case 'en_sitio':
@@ -91,7 +93,7 @@ export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por'> &
       default:
         return {
           titulo: 'Viaje cancelado',
-          texto: v.cancelado_por === 'sistema' ? 'Ningún conductor fue elegido a tiempo. Puedes pedirlo otra vez, quizá ofreciendo un poco más.' : 'Este viaje se canceló.',
+          texto: v.cancelado_por === 'sistema' ? 'Ningún conductor lo tomó a tiempo. Puedes pedirlo otra vez, quizá ofreciendo un poco más.' : 'Este viaje se canceló.',
         };
     }
   }

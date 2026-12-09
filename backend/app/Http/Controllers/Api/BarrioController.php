@@ -4,8 +4,6 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Barrio;
-use App\Models\Negocio;
-use App\Models\Propiedad;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -25,30 +23,14 @@ class BarrioController extends Controller
     }
 
     /**
-     * Más o menos dónde queda un barrio: el promedio de los negocios y las
-     * propiedades publicadas en él que tienen su punto en el mapa. Con eso el
-     * mapa para marcar la casa abre en el barrio y no en toda la ciudad. Solo
-     * se usan puntos públicos: nunca la casa de otro cliente.
+     * Más o menos dónde queda un barrio: con eso el mapa para marcar la casa
+     * abre en el barrio y no en toda la ciudad.
      */
     public function centro(Request $request): JsonResponse
     {
-        $nombre = mb_strtolower(trim((string) $request->validate([
-            'nombre' => ['required', 'string', 'max:120'],
-        ])['nombre']));
+        $datos = $request->validate(['nombre' => ['required', 'string', 'max:120']]);
 
-        $puntos = Negocio::query()
-            ->publicos()
-            ->whereNotNull('lat')->whereNotNull('lng')
-            ->whereRaw('LOWER(barrio) = ?', [$nombre])
-            ->get(['lat', 'lng'])
-            ->concat(Propiedad::publicadas()->whereRaw('LOWER(barrio) = ?', [$nombre])->get(['lat', 'lng']))
-            ->map(fn ($p) => ['lat' => (float) $p->lat, 'lng' => (float) $p->lng])
-            ->filter(fn ($p) => $p['lat'] && $p['lng']);
-
-        return response()->json(['centro' => $puntos->isEmpty() ? null : [
-            'lat' => round($puntos->avg('lat'), 6),
-            'lng' => round($puntos->avg('lng'), 6),
-        ]]);
+        return response()->json(['centro' => Barrio::centro($datos['nombre'])]);
     }
 
     /**

@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Barrio;
 use App\Models\Conductor;
+use App\Models\Negocio;
 use App\Models\User;
 use App\Models\Viaje;
 use App\Notifications\AvisoViaje;
@@ -363,4 +365,69 @@ it('nadie más ve ni toca un viaje ajeno', function () {
     $this->putJson("/api/viajes/{$viaje['id']}/cancelar")->assertNotFound();
     $this->putJson("/api/viajes/{$viaje['id']}/precio", ['precio' => 50000])->assertNotFound();
     expect(Viaje::find($viaje['id'])->estado)->toBe('buscando');
+});
+
+it('en un viaje automático el primer conductor que acepta el precio se queda con él', function () {
+    Notification::fake();
+    $p = pasajero();
+    $c = conductor();
+    $otro = conductor();
+    $viaje = pedirViaje($p, ['automatico' => true]);
+    expect($viaje['automatico'])->toBeTrue();
+
+    // Proponer más no lo asigna: eso lo decide el pasajero.
+    Sanctum::actingAs($otro);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'] + 1000, 'minutos' => 3])
+        ->assertOk()->assertJsonPath('viaje.estado', 'buscando');
+
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])
+        ->assertOk()->assertJsonPath('viaje.estado', 'aceptado')->assertJsonPath('viaje.pasajero.telefono', '3001112233');
+    expect(Viaje::find($viaje['id']))->conductor_id->toBe($c->id)->precio_final->toBe($viaje['precio_ofrecido']);
+    Notification::assertSentTo($p, AvisoViaje::class);
+
+    // El otro llega tarde, y quien ya va ocupado no puede tomar un segundo viaje.
+    Sanctum::actingAs($otro);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 3])->assertConflict();
+    $segundo = pedirViaje(pasajero(), ['automatico' => true]);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$segundo['id']}/oferta", ['precio' => $segundo['precio_ofrecido'], 'minutos' => 3])->assertConflict();
+});
+
+it('sin automático (versiones viejas de la app) el pasajero sigue eligiendo', function () {
+    $viaje = pedirViaje(pasajero());
+    Sanctum::actingAs(conductor());
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])
+        ->assertOk()->assertJsonPath('viaje.estado', 'buscando')->assertJsonPath('viaje.automatico', false);
+});
+
+it('ofrece destinos de un toque: mi casa, los últimos y los sitios conocidos', function () {
+    $this->getJson('/api/viajes/destinos')->assertOk()
+        ->assertJsonPath('casa', null)->assertJsonPath('recientes', [])->assertJsonPath('lugares.0.nombre', 'Hospital');
+
+    $p = pasajero();
+    $p->clienteDirecciones()->create(['direccion' => 'Calle 1', 'barrio' => 'Centro', 'es_principal' => true, 'lat' => 11.39, 'lng' => -72.25]);
+    $base = ['vehiculo' => 'moto', 'origen_lat' => 11.38, 'origen_lng' => -72.24, 'distancia_m' => 1, 'duracion_s' => 1, 'precio_sugerido' => 1, 'precio_ofrecido' => 1, 'estado' => 'terminado'];
+    $terminal = config('viajes.lugares.1');
+    foreach ([['Donde Rosa', 11.365, -72.235], ['Punto en el mapa', 11.36, -72.22], ['La terminal', $terminal['lat'], $terminal['lng']], ['Donde mi hermana Rosa', 11.3651, -72.2351]] as [$texto, $lat, $lng]) {
+        Viaje::create($base + ['pasajero_id' => $p->id, 'destino_texto' => $texto, 'destino_lat' => $lat, 'destino_lng' => $lng]);
+    }
+    Sanctum::actingAs($p);
+    $this->getJson('/api/viajes/destinos')->assertOk()
+        ->assertJsonPath('casa.detalle', 'Centro')
+        ->assertJsonCount(1, 'recientes')->assertJsonPath('recientes.0.nombre', 'Donde mi hermana Rosa');
+});
+
+it('busca un destino por nombre entre sitios, barrios y negocios públicos', function () {
+    Barrio::create(['nombre' => 'El Carmen', 'aprobado' => true]);
+    Barrio::create(['nombre' => 'Sin Punto Carmen', 'aprobado' => true]);
+    $datos = ['user_id' => pasajero()->id, 'categoria' => 'Panadería', 'direccion' => 'Calle 12', 'barrio' => 'El Carmen', 'activo' => true, 'lat' => 11.377, 'lng' => -72.248];
+    Negocio::forceCreate($datos + ['nombre' => 'Panadería La Espiga'] + ['aprobado_at' => now()]);
+    Negocio::forceCreate($datos + ['nombre' => 'Panadería Escondida'] + ['aprobado_at' => null]);
+
+    $nombres = fn (string $q) => collect($this->getJson('/api/viajes/destinos?buscar='.urlencode($q))->assertOk()->json('resultados'))->pluck('nombre');
+    expect($nombres('el hospital')->all())->toContain('Hospital')
+        ->and($nombres('barrio el carmen')->all())->toContain('El Carmen')->not->toContain('Sin Punto Carmen')
+        ->and($nombres('panaderia')->all())->toBe(['Panadería La Espiga'])
+        ->and($nombres('%')->all())->toBe([]);
 });

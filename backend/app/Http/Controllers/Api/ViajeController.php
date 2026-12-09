@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Conductor;
 use App\Models\User;
 use App\Models\Viaje;
-use App\Models\ViajeOferta;
+use App\Support\DestinosViaje;
 use App\Support\TarifaViaje;
 use App\Support\TiempoEntrega;
 use App\Support\Viajes;
@@ -20,14 +20,32 @@ use Illuminate\Validation\ValidationException;
 /**
  * Transporte, lado del PASAJERO (y lo que comparten los dos en un viaje).
  *
- * Como en las apps de «propón tu precio»: el pasajero marca de dónde sale y a
- * dónde va, elige moto, carro o carga, y ofrece cuánto paga (Vitrina le
- * sugiere un precio justo). Los conductores cercanos aceptan ese precio o le
- * proponen otro, y él escoge con quién se va viendo precio, estrellas,
- * vehículo y en cuánto llega. Se le paga todo al conductor: sin comisiones.
+ * El pasajero elige a dónde va y en qué, y pide con el precio que Vitrina le
+ * sugiere (o el que proponga). El primer conductor cercano que acepta ese
+ * precio va por él (`automatico`); si alguno propone más, el pasajero decide.
+ * Se le paga todo al conductor: sin comisiones.
  */
 class ViajeController extends Controller
 {
+    /**
+     * Los destinos que se eligen con un toque o, con ?buscar=, los que se
+     * llaman así. Se ve sin cuenta: «mi casa» y los últimos, solo con ella.
+     */
+    public function destinos(Request $request): JsonResponse
+    {
+        $buscar = trim((string) ($request->validate(['buscar' => ['nullable', 'string', 'max:80']])['buscar'] ?? ''));
+        if ($buscar !== '') {
+            return response()->json(['resultados' => DestinosViaje::buscar($buscar)]);
+        }
+        $yo = $request->user('sanctum');
+
+        return response()->json([
+            'casa' => $yo ? DestinosViaje::casa($yo) : null,
+            'recientes' => $yo ? DestinosViaje::recientes($yo) : [],
+            'lugares' => DestinosViaje::lugares(),
+        ]);
+    }
+
     /** Distancia, tiempo y precio sugerido en cada vehículo, antes de pedir. */
     public function cotizar(Request $request): JsonResponse
     {
@@ -55,6 +73,7 @@ class ViajeController extends Controller
             'destino_texto' => ['required', 'string', 'min:3', 'max:120'],
             'precio' => ['required', 'integer', 'min:1'],
             'notas' => ['nullable', 'string', 'max:200'],
+            'automatico' => ['sometimes', 'boolean'],
         ], [
             'destino_texto.required' => 'Escribe a dónde vas (el barrio o el sitio).',
             'destino_texto.min' => 'Escribe a dónde vas (el barrio o el sitio).',
@@ -92,6 +111,7 @@ class ViajeController extends Controller
                 'duracion_s' => $cotizacion['duracion_s'],
                 'precio_sugerido' => $sugerido,
                 'precio_ofrecido' => (int) $datos['precio'],
+                'automatico' => $datos['automatico'] ?? false,
                 'notas' => $datos['notas'] ?? null,
                 'expira_at' => Viajes::nuevaExpiracion(),
             ]);
@@ -101,7 +121,7 @@ class ViajeController extends Controller
             Viajes::conductoresCerca($viaje),
             $viaje,
             'Nueva solicitud de '.Viajes::vehiculoTexto($viaje->vehiculo).' cerca 📍',
-            'Hacia '.$viaje->destino_texto.' · ofrece '.Viajes::pesos($viaje->precio_ofrecido).'. Acepta o propón tu precio.',
+            'Hacia '.$viaje->destino_texto.' · ofrece '.Viajes::pesos($viaje->precio_ofrecido).'. '.($viaje->automatico ? 'Acéptalo y es tuyo, o propón tu precio.' : 'Acepta o propón tu precio.'),
             'solicitudes',
         );
 
@@ -196,17 +216,7 @@ class ViajeController extends Controller
                 abort(409, 'Ese conductor ya no está disponible. Elige otra oferta.');
             }
 
-            $viaje->update([
-                'conductor_id' => $o->conductor_id,
-                'precio_final' => $o->precio,
-                'estado' => 'aceptado',
-                'aceptado_at' => now(),
-            ]);
-            $o->update(['estado' => 'aceptada']);
-            $viaje->ofertas()->whereKeyNot($o->id)->where('estado', 'pendiente')->update(['estado' => 'rechazada']);
-            // Sus otras ofertas se retiran: ya va ocupado.
-            ViajeOferta::where('conductor_id', $o->conductor_id)->where('viaje_id', '!=', $viaje->id)
-                ->where('estado', 'pendiente')->update(['estado' => 'retirada']);
+            Viajes::asignar($viaje, $o);
 
             return $viaje->fresh();
         });

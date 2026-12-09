@@ -30,7 +30,7 @@ class Viaje extends Model
     protected $fillable = [
         'pasajero_id', 'conductor_id', 'vehiculo', 'estado', 'origen_texto', 'origen_lat', 'origen_lng',
         'destino_texto', 'destino_lat', 'destino_lng', 'distancia_m', 'duracion_s', 'precio_sugerido',
-        'precio_ofrecido', 'precio_final', 'notas', 'expira_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
+        'precio_ofrecido', 'precio_final', 'automatico', 'notas', 'expira_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
         'terminado_at', 'cancelado_at', 'cancelado_por', 'motivo_cancelacion', 'estrellas_conductor',
         'estrellas_pasajero',
     ];
@@ -49,6 +49,7 @@ class Viaje extends Model
             'precio_sugerido' => 'integer',
             'precio_ofrecido' => 'integer',
             'precio_final' => 'integer',
+            'automatico' => 'boolean',
             'estrellas_conductor' => 'integer',
             'estrellas_pasajero' => 'integer',
             'expira_at' => 'datetime',

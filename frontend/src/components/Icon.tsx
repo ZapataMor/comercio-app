@@ -69,6 +69,7 @@ export type IconName =
   | 'motocarro'
   | 'camion'
   | 'camara'
+  | 'hospital'
   | 'ayuda'
   | 'cuadricula'
   | 'correr'
@@ -461,6 +462,12 @@ const GLYPHS: Record<IconName, React.ReactNode> = {
       <Circle cx="18" cy="17.5" r="2" />
     </>
   ),
+  hospital: (
+    <>
+      <Rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+      <Path d="M12 8v8M8 12h8" />
+    </>
+  ),
   camara: (
     <>
       <Path d="M3 8a2 2 0 0 1 2-2h2.5L9 4h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
@@ -511,6 +518,9 @@ export type IconProps = {
   /** Acepta también estilos de texto (p. ej. heredados de un emoji) por comodidad. */
   style?: StyleProp<ViewStyle | TextStyle>;
 };
+
+/** Un nombre de ícono que llega del servidor: si esta versión no lo tiene, uno de ubicación. */
+export const iconoSeguro = (nombre: string): IconName => (nombre in GLYPHS ? (nombre as IconName) : 'ubicacion');
 
 export default function Icon({ name, size = 22, color = '#0f172a', strokeWidth = 1.8, style }: IconProps) {
   return (

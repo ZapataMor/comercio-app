@@ -142,6 +142,8 @@ class Viajes
             'precio_sugerido' => $v->precio_sugerido,
             'precio_ofrecido' => $v->precio_ofrecido,
             'precio_final' => $v->precio_final,
+            // El primer conductor que acepte ese precio se queda con el viaje.
+            'automatico' => (bool) $v->automatico,
             'precio_maximo' => TarifaViaje::ofertaMaxima($v->precio_sugerido),
             'notas' => $v->notas,
             'expira_at' => $v->expira_at?->toIso8601String(),
@@ -205,6 +207,25 @@ class Viajes
                 return $p !== null && TiempoEntrega::km($p['lat'], $p['lng'], $viaje->origen_lat, $viaje->origen_lng) <= $radio;
             })
             ->values();
+    }
+
+    /**
+     * El viaje queda con el conductor de esa oferta. Va dentro de una
+     * transacción con el viaje y el conductor ya bloqueados.
+     */
+    public static function asignar(Viaje $viaje, ViajeOferta $oferta): void
+    {
+        $viaje->update([
+            'conductor_id' => $oferta->conductor_id,
+            'precio_final' => $oferta->precio,
+            'estado' => 'aceptado',
+            'aceptado_at' => now(),
+        ]);
+        $oferta->update(['estado' => 'aceptada']);
+        $viaje->ofertas()->whereKeyNot($oferta->id)->where('estado', 'pendiente')->update(['estado' => 'rechazada']);
+        // Sus otras ofertas se retiran: ya va ocupado.
+        ViajeOferta::where('conductor_id', $oferta->conductor_id)->where('viaje_id', '!=', $viaje->id)
+            ->where('estado', 'pendiente')->update(['estado' => 'retirada']);
     }
 
     /** ¿Tiene esta persona un viaje en curso como conductor? */

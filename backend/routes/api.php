@@ -101,6 +101,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     // opciones del formulario de producto. Las crea el administrador.
     Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
     Route::get('/negocios', [CatalogoController::class, 'index']);
+    // Transporte: destinos que se eligen con un toque o buscando por nombre.
+    Route::get('/viajes/destinos', [ViajeController::class, 'destinos']);
     // Negocios con su pin, para el mapa (sin paginar).
     Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
     // Búsqueda de productos (por relevancia) con el negocio que los vende.

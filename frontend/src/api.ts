@@ -3213,6 +3213,8 @@ export type Viaje = {
   precio_ofrecido: number;
   precio_final: number | null;
   precio_maximo: number;
+  /** El primer conductor que acepte el precio se queda con el viaje. */
+  automatico?: boolean;
   notas: string | null;
   expira_at: string | null;
   creado_at: string | null;
@@ -3276,7 +3278,23 @@ const puntosViaje = (origen: Coordenadas, destino: Coordenadas) => ({
   destino_lng: destino.lng,
 });
 
-/** Distancia, tiempo y precio sugerido en moto, carro y carga. */
+/** Un sitio al que se va con un toque. `icono` lo decide el servidor (ver iconoSeguro). */
+export type DestinoViaje = { nombre: string; detalle: string | null; icono: string; lat: number; lng: number };
+
+export type DestinosViaje = { casa: DestinoViaje | null; recientes: DestinoViaje[]; lugares: DestinoViaje[] };
+
+/** Mi casa, mis últimos destinos y los sitios conocidos (sin cuenta, solo estos). */
+export async function getDestinosViaje(token: string): Promise<DestinosViaje> {
+  const d = await authGet('/api/viajes/destinos', token);
+  return { casa: d.casa ?? null, recientes: d.recientes ?? [], lugares: d.lugares ?? [] };
+}
+
+/** Sitios conocidos, barrios y negocios que se llaman así. */
+export async function buscarDestinosViaje(token: string, texto: string): Promise<DestinoViaje[]> {
+  return ((await authGet(`/api/viajes/destinos?buscar=${encodeURIComponent(texto)}`, token)).resultados ?? []) as DestinoViaje[];
+}
+
+/** Distancia, tiempo y precio sugerido en cada vehículo. */
 export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas): Promise<CotizacionViaje> {
   return authSend('POST', '/api/viajes/cotizar', token, puntosViaje(origen, destino));
 }
@@ -3300,6 +3318,8 @@ export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
       destino_texto: d.destinoTexto.trim(),
       precio: d.precio,
       notas: d.notas.trim() || null,
+      // El primer conductor que acepte ese precio va por el pasajero.
+      automatico: true,
     })
   ).viaje as Viaje;
 }

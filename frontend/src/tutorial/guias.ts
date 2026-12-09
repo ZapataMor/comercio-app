@@ -191,7 +191,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'transporte.pedir',
         titulo: 'Pide un viaje',
-        texto: 'Toca aquí, marca a dónde vas y propón cuánto pagas. Los conductores cercanos te responden y tú eliges.',
+        texto: 'Toca a dónde vas, elige en qué y toca «Pedir». El precio ya viene puesto y el primer conductor que acepte va por ti.',
       },
       {
         objetivo: 'transporte.conductor',
@@ -678,7 +678,7 @@ export const GUIAS: Guia[] = [
   {
     id: 'transporte',
     titulo: 'Pedir un viaje',
-    detalle: 'Moto, motocarro, taxi o camión, al precio que propongas',
+    detalle: 'Moto, motocarro, taxi o camión en tres toques',
     icono: 'carro',
     para: esCliente,
     ir: () => navigationRef.navigate('Explorar', { seccion: 'transporte' }),

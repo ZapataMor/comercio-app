@@ -203,7 +203,8 @@ class ConductorController extends Controller
     /**
      * Responder una solicitud: aceptar el precio del pasajero (el mismo) o
      * proponer uno mayor, y en cuántos minutos llego. Se puede cambiar
-     * mientras el pasajero no elija.
+     * mientras el pasajero no elija. Si el viaje es «automático», aceptar su
+     * precio me lo asigna de una vez.
      */
     public function ofertar(Request $request, int $id): JsonResponse
     {
@@ -217,8 +218,11 @@ class ConductorController extends Controller
         [$viaje, $nueva] = DB::transaction(function () use ($yo, $conductor, $id, $datos) {
             abort_unless($conductor->en_linea && $conductor->aprobado(), 409, 'Ponte en línea para responder solicitudes.');
             abort_if($yo->suspendido_at, 403, 'Tu cuenta está suspendida.');
-            abort_if(Viajes::conduciendo($yo) !== null, 409, 'Ya llevas un viaje: termínalo para tomar otro.');
+            // Primero los bloqueos (en el mismo orden que al elegir una oferta):
+            // aceptar dos viajes a la vez no le deja los dos.
             $viaje = Viaje::lockForUpdate()->findOrFail($id);
+            User::whereKey($yo->id)->lockForUpdate()->first();
+            abort_if(Viajes::conduciendo($yo) !== null, 409, 'Ya llevas un viaje: termínalo para tomar otro.');
             abort_if($viaje->pasajero_id === $yo->id, 422, 'Es tu propia solicitud.');
             abort_unless($viaje->buscando() && ! $viaje->vencido(), 409, 'El pasajero ya eligió conductor o canceló.');
             abort_unless($viaje->vehiculo === $conductor->vehiculo, 422, 'Esta solicitud es para otro tipo de vehículo.');
@@ -236,9 +240,19 @@ class ConductorController extends Controller
                 'minutos' => $datos['minutos'],
                 'estado' => 'pendiente',
             ]);
+            if ($viaje->automatico && $oferta->precio === $viaje->precio_ofrecido) {
+                Viajes::asignar($viaje, $oferta);
+            }
 
             return [$viaje, $oferta->wasRecentlyCreated || $existente?->estado !== 'pendiente'];
         });
+
+        if ($viaje->estado === 'aceptado') {
+            Viajes::avisar($viaje->pasajero, $viaje, $yo->name.' va por ti 🙌',
+                'Llega en unos '.$datos['minutos'].' min. '.(Conductor::NOMBRES[$conductor->vehiculo] ?? 'Vehículo').' de placa '.$conductor->placa.'.');
+
+            return response()->json(['viaje' => Viajes::payload($viaje->fresh(), $yo)]);
+        }
 
         $iguala = (int) $datos['precio'] === $viaje->precio_ofrecido;
         Viajes::avisar(
