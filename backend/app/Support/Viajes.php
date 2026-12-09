@@ -85,13 +85,22 @@ class Viajes
         ];
     }
 
-    /** Lo que el conductor ve del pasajero: el nombre completo y el celular solo cuando lo lleva. */
-    public static function pasajero(User $u, ?array $stats, bool $conContacto): array
+    /**
+     * Lo que el conductor ve del pasajero: el nombre completo y el celular solo
+     * cuando lo lleva. Si lo pidieron para otra persona, es a ella a quien
+     * recoge y llama; quien lo pidió va en `pidio`.
+     */
+    public static function pasajero(Viaje $v, ?array $stats, bool $conContacto): array
     {
-        return [
+        $u = $v->pasajero;
+        $pidio = ['nombre' => $conContacto ? $u->nombre_completo : $u->name, 'telefono' => $conContacto ? $u->telefono : null];
+
+        return ($v->para_nombre ? [
+            'nombre' => $conContacto ? $v->para_nombre : $v->para(),
+            'telefono' => $conContacto ? $v->para_telefono : null,
+            'pidio' => $pidio,
+        ] : $pidio + ['pidio' => null]) + [
             'id' => $u->id,
-            'nombre' => $conContacto ? $u->nombre_completo : $u->name,
-            'telefono' => $conContacto ? $u->telefono : null,
             'estrellas' => $stats['estrellas'] ?? null,
             'viajes' => $stats['viajes'] ?? 0,
         ];
@@ -144,6 +153,8 @@ class Viajes
             'precio_final' => $v->precio_final,
             // El primer conductor que acepte ese precio se queda con el viaje.
             'automatico' => (bool) $v->automatico,
+            // Para quién lo pedí, si no soy yo.
+            'para' => $soyPasajero && $v->para_nombre ? ['nombre' => $v->para_nombre, 'telefono' => $v->para_telefono] : null,
             'precio_maximo' => TarifaViaje::ofertaMaxima($v->precio_sugerido),
             'notas' => $v->notas,
             'expira_at' => $v->expira_at?->toIso8601String(),
@@ -157,7 +168,7 @@ class Viajes
             'motivo_cancelacion' => $v->motivo_cancelacion,
             'ofertas' => $ofertas,
             'conductor' => $conductor,
-            'pasajero' => $soyPasajero ? null : self::pasajero($v->pasajero, $statsPasajero[$v->pasajero_id] ?? null, $conConductor || $v->estado === 'terminado'),
+            'pasajero' => $soyPasajero ? null : self::pasajero($v, $statsPasajero[$v->pasajero_id] ?? null, $conConductor || $v->estado === 'terminado'),
             // Las estrellas que YO di (al conductor si soy pasajero, y al revés).
             'mis_estrellas' => $soyPasajero ? $v->estrellas_conductor : $v->estrellas_pasajero,
             // Solo para el conductor que mira una solicitud.

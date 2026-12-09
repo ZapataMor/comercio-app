@@ -222,6 +222,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/viajes/{id}/ofertas/{oferta}/rechazar', [ViajeController::class, 'rechazarOferta'])->whereNumber(['id', 'oferta']);
     Route::put('/viajes/{id}/cancelar', [ViajeController::class, 'cancelar'])->whereNumber('id');
     Route::put('/viajes/{id}/calificar', [ViajeController::class, 'calificar'])->whereNumber('id');
+    Route::post('/viajes/{id}/emergencia', [ViajeController::class, 'emergencia'])->whereNumber('id');
     // Conductor: su vehículo, en línea, solicitudes cercanas, ofertas y los pasos del viaje.
     Route::get('/conductor', [ConductorController::class, 'show']);
     Route::put('/conductor', [ConductorController::class, 'guardar']);

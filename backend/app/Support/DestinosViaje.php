@@ -13,7 +13,8 @@ use Illuminate\Support\Collection;
  * mi casa, a dónde fui las últimas veces y los sitios conocidos de Maicao
  * (los pone el administrador). Y la búsqueda por nombre: sitios, barrios y negocios.
  *
- * Cada destino es {nombre, detalle, icono, lat, lng}.
+ * Cada destino es {nombre, detalle, icono, lat, lng}; los de otro municipio
+ * llevan además `municipio`: la app pregunta a qué parte va.
  */
 class DestinosViaje
 {
@@ -26,6 +27,13 @@ class DestinosViaje
     public static function lugares(): Collection
     {
         return collect(AjustesTransporte::lugares())->map(fn (array $l) => self::destino($l['nombre'], $l['detalle'] ?? null, $l['icono'], $l['lat'], $l['lng']));
+    }
+
+    /** Los pueblos cercanos (ninguno si el administrador apagó esos viajes). */
+    public static function municipios(): Collection
+    {
+        return collect(AjustesTransporte::municipios() ? config('viajes.municipios') : [])
+            ->map(fn (array $m) => self::destino($m['nombre'], null, 'bus', $m['lat'], $m['lng']) + ['municipio' => true]);
     }
 
     /**
@@ -77,7 +85,7 @@ class DestinosViaje
         }
         $seLlama = fn (string $nombre) => Busqueda::coincide(Busqueda::normalizar($nombre), $palabras);
 
-        $lugares = self::lugares()->filter(fn ($l) => $seLlama($l['nombre'].' '.$l['detalle']));
+        $lugares = self::lugares()->concat(self::municipios())->filter(fn ($l) => $seLlama($l['nombre'].' '.$l['detalle']));
 
         $barrios = Barrio::aprobados()->orderBy('nombre')->pluck('nombre')
             ->filter($seLlama)->take(6)

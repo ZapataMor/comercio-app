@@ -41,6 +41,25 @@ return [
     // Si nadie la toma en este tiempo, la solicitud se cierra sola (subir la tarifa la renueva).
     'minutos_busqueda' => 10,
 
+    // Más lejos que esto (en línea recta) es un viaje a otro municipio: no se
+    // ofrece moto ni motocarro, y el administrador puede apagarlos en el panel.
+    'ciudad_km' => 25,
+    'solo_ciudad' => ['moto', 'motocarro'],
+
+    // Pueblos y corregimientos que se eligen por su nombre (OpenStreetMap).
+    'municipios' => [
+        ['nombre' => 'Riohacha', 'lat' => 11.544938, 'lng' => -72.915052],
+        ['nombre' => 'Uribia', 'lat' => 11.714860, 'lng' => -72.265783],
+        ['nombre' => 'Manaure', 'lat' => 11.777112, 'lng' => -72.446936],
+        ['nombre' => 'Albania', 'lat' => 11.157771, 'lng' => -72.599238],
+        ['nombre' => 'Hatonuevo', 'lat' => 11.067557, 'lng' => -72.760080],
+        ['nombre' => 'Barrancas', 'lat' => 10.954168, 'lng' => -72.788863],
+        ['nombre' => 'Fonseca', 'lat' => 10.886180, 'lng' => -72.838006],
+        ['nombre' => 'San Juan del Cesar', 'lat' => 10.773531, 'lng' => -73.001916],
+        ['nombre' => 'Paraguachón', 'lat' => 11.362350, 'lng' => -72.137455],
+        ['nombre' => 'Carraipía', 'lat' => 11.254954, 'lng' => -72.370608],
+    ],
+
     // Lo más lejos que se puede pedir un viaje (Maicao → Riohacha son ~80 km).
     'max_km' => 250,
 

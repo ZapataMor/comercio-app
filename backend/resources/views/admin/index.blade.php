@@ -3,7 +3,7 @@
 @section('contenido')
 @include('admin._nav')
 <h1>Resumen de operación</h1>
-<div data-parcial="resumen" data-parcial-vivo="pedidos reportes resenas usuarios perfil negocio">
+<div data-parcial="resumen" data-parcial-vivo="emergencias pedidos reportes resenas usuarios perfil negocio">
     @include('admin._resumen')
 </div>
 @endsection

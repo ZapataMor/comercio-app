@@ -17,9 +17,10 @@ type Props = {
   /** Marcar (o cambiar) dónde queda mi casa. */
   onCasa: () => void;
   onMapa: () => void;
+  onMunicipios: () => void;
 };
 
-export default function BotonesDestino({ datos, onElegir, onCasa, onMapa }: Props) {
+export default function BotonesDestino({ datos, onElegir, onCasa, onMapa, onMunicipios }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const casa = datos?.casa ?? null;
@@ -37,6 +38,9 @@ export default function BotonesDestino({ datos, onElegir, onCasa, onMapa }: Prop
       {datos?.recientes.map(r => (
         <FilaDestino key={`${r.lat},${r.lng}`} icono="reloj" texto={r.nombre} detalle="Ya fuiste ahí" onPress={() => onElegir(r)} />
       ))}
+      {!!datos?.municipios?.length && (
+        <FilaDestino icono="bus" texto="Otro municipio" detalle={`${datos.municipios.slice(0, 3).map(m => m.nombre).join(', ')}…`} onPress={onMunicipios} />
+      )}
       <FilaDestino icono="mapa" texto="Otro lugar" detalle="Márcalo en el mapa" onPress={onMapa} />
 
       {!!casa && (

@@ -85,6 +85,7 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/negocios/{negocio}/pedidos/exportar', 'negocioExportar')->whereNumber('negocio')->name('negocio.exportar');
         Route::get('/negocios/{negocio}/pedidos/{pedido}', 'negocioPedido')->whereNumber('negocio')->whereNumber('pedido')->name('negocio.pedido');
         Route::get('/conductores', 'conductores')->name('conductores');
+        Route::get('/emergencias', 'emergencias')->name('emergencias');
         Route::get('/configuracion', 'configuracion')->name('configuracion');
         Route::get('/categorias', 'categorias')->name('categorias');
         Route::get('/mapa', 'mapa')->name('mapa');

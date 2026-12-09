@@ -25,8 +25,8 @@ class RutaCalles
     /** moto: por calles en vehículo (respeta los sentidos). pie: caminando. */
     public const MODOS = ['moto', 'pie'];
 
-    /** Más lejos que esto no es un recorrido dentro de la ciudad. */
-    public const MAX_KM = 60;
+    /** Lo más lejos que se traza (viajes de Transporte a otros municipios). */
+    public const MAX_KM = 250;
 
     /** Minutos que se guarda una ruta ya calculada (mismo origen y destino). */
     private const CACHE_MINUTOS = 10;

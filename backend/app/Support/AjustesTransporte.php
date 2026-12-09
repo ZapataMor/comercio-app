@@ -17,6 +17,8 @@ class AjustesTransporte
 
     private const NOCHE = 'transporte_noche';
 
+    private const MUNICIPIOS = 'transporte_municipios';
+
     private const LUGARES = 'transporte_lugares';
 
     /** Íconos para un sitio (los de la app, ver Icon.tsx) y cómo se llaman en el panel. */
@@ -59,6 +61,17 @@ class AjustesTransporte
             : $hora >= $n['desde'] || $hora < $n['hasta'];
 
         return $esNoche ? (int) $n['pct'] : 0;
+    }
+
+    /** ¿Se puede pedir un viaje a otro municipio? Sí, mientras no lo apague el administrador. */
+    public static function municipios(): bool
+    {
+        return Ajuste::valor(self::MUNICIPIOS, '1') === '1';
+    }
+
+    public static function guardarMunicipios(bool $activo): void
+    {
+        Ajuste::guardar(self::MUNICIPIOS, $activo ? '1' : '0');
     }
 
     /** @return list<array{nombre: string, detalle: ?string, icono: string, lat: float, lng: float}> */

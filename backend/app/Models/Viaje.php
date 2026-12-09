@@ -30,7 +30,7 @@ class Viaje extends Model
     protected $fillable = [
         'pasajero_id', 'conductor_id', 'vehiculo', 'estado', 'origen_texto', 'origen_lat', 'origen_lng',
         'destino_texto', 'destino_lat', 'destino_lng', 'distancia_m', 'duracion_s', 'precio_sugerido',
-        'precio_ofrecido', 'precio_final', 'automatico', 'notas', 'expira_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
+        'precio_ofrecido', 'precio_final', 'automatico', 'para_nombre', 'para_telefono', 'notas', 'expira_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
         'terminado_at', 'cancelado_at', 'cancelado_por', 'motivo_cancelacion', 'estrellas_conductor',
         'estrellas_pasajero',
     ];
@@ -71,9 +71,27 @@ class Viaje extends Model
         return $this->belongsTo(User::class, 'conductor_id');
     }
 
+    /** El primer nombre de quien viaja, si lo pidieron para otra persona. */
+    public function para(): ?string
+    {
+        return $this->para_nombre ? explode(' ', trim($this->para_nombre))[0] : null;
+    }
+
     public function ofertas(): HasMany
     {
         return $this->hasMany(ViajeOferta::class);
+    }
+
+    /** También un rato después de terminar: el conductor no la quita tocando «Terminar». */
+    public function permiteEmergencia(): bool
+    {
+        return in_array($this->estado, self::CON_CONDUCTOR, true)
+            || ($this->estado === 'terminado' && $this->terminado_at?->gt(now()->subHour()));
+    }
+
+    public function emergencias(): HasMany
+    {
+        return $this->hasMany(ViajeEmergencia::class);
     }
 
     /** Solicitudes que todavía esperan conductor (y no han vencido). */

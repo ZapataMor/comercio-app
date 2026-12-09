@@ -363,6 +363,7 @@ function Solicitud({ viaje: s, indice, onCambio, onAsignado }: { viaje: Viaje; i
       <View style={styles.solicitudCabeza}>
         <View style={styles.lleno}>
           <Text style={styles.solicitudPasajero}>{s.pasajero ? primerNombre(s.pasajero.nombre) : 'Pasajero'}</Text>
+          {!!s.pasajero?.pidio && <Text style={styles.solicitudPidio}>Lo pide {s.pasajero.pidio.nombre}</Text>}
           {!!s.pasajero && <Estrellas estrellas={s.pasajero.estrellas} viajes={s.pasajero.viajes} claro />}
         </View>
         <View style={styles.solicitudPrecio}>
@@ -734,6 +735,7 @@ const useStyles = makeStyles((c, shadow) => ({
   solicitud: { marginTop: 12, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, ...shadow.low },
   solicitudCabeza: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   solicitudPasajero: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
+  solicitudPidio: { color: c.text, fontFamily: font.medium, fontSize: 14 },
   solicitudPrecio: { alignItems: 'flex-end' },
   solicitudMonto: { color: c.textStrong, fontFamily: font.display, fontSize: 22 },
   solicitudOfrece: { color: c.muted, fontFamily: font.regular, fontSize: 12 },

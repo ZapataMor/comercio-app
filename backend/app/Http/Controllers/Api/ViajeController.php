@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Models\Conductor;
 use App\Models\User;
 use App\Models\Viaje;
+use App\Notifications\AvisoConductor;
+use App\Support\AjustesTransporte;
 use App\Support\DestinosViaje;
+use App\Support\Push;
 use App\Support\TarifaViaje;
 use App\Support\TiempoEntrega;
+use App\Support\UbicacionDomiciliario;
 use App\Support\Viajes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +47,7 @@ class ViajeController extends Controller
             'casa' => $yo ? DestinosViaje::casa($yo) : null,
             'recientes' => $yo ? DestinosViaje::recientes($yo) : [],
             'lugares' => DestinosViaje::lugares(),
+            'municipios' => DestinosViaje::municipios(),
         ]);
     }
 
@@ -62,7 +67,7 @@ class ViajeController extends Controller
     public function store(Request $request): JsonResponse
     {
         $yo = $request->user();
-        foreach (['origen_texto', 'destino_texto', 'notas'] as $campo) {
+        foreach (['origen_texto', 'destino_texto', 'notas', 'para_nombre'] as $campo) {
             if (is_string($request->input($campo))) {
                 $request->merge([$campo => trim(preg_replace('/\s+/', ' ', $request->input($campo)))]);
             }
@@ -74,7 +79,12 @@ class ViajeController extends Controller
             'precio' => ['required', 'integer', 'min:1'],
             'notas' => ['nullable', 'string', 'max:200'],
             'automatico' => ['sometimes', 'boolean'],
+            // Para otra persona: a quién recoge el conductor y a qué celular la llama.
+            'para_nombre' => ['nullable', 'required_with:para_telefono', 'string', 'min:2', 'max:60'],
+            'para_telefono' => ['nullable', 'required_with:para_nombre', 'regex:/^3[0-9]{9}$/'],
         ], [
+            'para_nombre.*' => 'Escribe el nombre de quien va a viajar.',
+            'para_telefono.*' => 'Escribe el celular de quien va a viajar (10 números, empieza por 3).',
             'destino_texto.required' => 'Escribe a dónde vas (el barrio o el sitio).',
             'destino_texto.min' => 'Escribe a dónde vas (el barrio o el sitio).',
             'precio.required' => 'Escribe cuánto ofreces pagar.',
@@ -86,6 +96,9 @@ class ViajeController extends Controller
             throw ValidationException::withMessages(['destino_lat' => ['El destino está pegado al punto de recogida: muévelo a donde vas.']]);
         }
         $cotizacion = TarifaViaje::cotizar($desde, $hasta);
+        if (in_array($datos['vehiculo'], $cotizacion['no_disponibles'], true)) {
+            throw ValidationException::withMessages(['vehiculo' => ['Para ir a otro municipio pide un taxi, un carro o un camión.']]);
+        }
         $sugerido = $cotizacion['precios'][$datos['vehiculo']];
         $this->validarPrecio($datos['vehiculo'], $sugerido, (int) $datos['precio']);
 
@@ -112,6 +125,8 @@ class ViajeController extends Controller
                 'precio_sugerido' => $sugerido,
                 'precio_ofrecido' => (int) $datos['precio'],
                 'automatico' => $datos['automatico'] ?? false,
+                'para_nombre' => $datos['para_nombre'] ?? null,
+                'para_telefono' => $datos['para_telefono'] ?? null,
                 'notas' => $datos['notas'] ?? null,
                 'expira_at' => Viajes::nuevaExpiracion(),
             ]);
@@ -224,7 +239,7 @@ class ViajeController extends Controller
         Viajes::avisar(
             $viaje->conductor,
             $viaje,
-            '¡Te eligieron! Ve por '.$yo->name.' 🚀',
+            '¡Te eligieron! Ve por '.($viaje->para() ?? $yo->name).' 🚀',
             'Recógelo en '.($viaje->origen_texto ?: 'el punto del mapa').' · '.Viajes::pesos($viaje->precio_final).' en efectivo o transferencia.',
         );
 
@@ -289,7 +304,7 @@ class ViajeController extends Controller
         if ($quien === 'pasajero') {
             $conductor = $viaje->conductor_id ? User::find($viaje->conductor_id) : null;
             if ($conductor) {
-                Viajes::avisar($conductor, $viaje, 'El pasajero canceló el viaje', 'Ya no tienes que ir por '.$yo->name.'. Puedes tomar otra solicitud.');
+                Viajes::avisar($conductor, $viaje, 'El pasajero canceló el viaje', 'Ya no tienes que ir por '.($viaje->para() ?? $yo->name).'. Puedes tomar otra solicitud.');
             }
         } else {
             Viajes::avisar($viaje->pasajero, $viaje, 'El conductor canceló 😕', 'Tranquilo: seguimos buscando otro conductor con tu misma oferta.');
@@ -312,6 +327,41 @@ class ViajeController extends Controller
         $viaje->update([$viaje->pasajero_id === $yo->id ? 'estrellas_conductor' : 'estrellas_pasajero' => $datos['estrellas']]);
 
         return response()->json(['viaje' => Viajes::payload($viaje, $yo), 'message' => '¡Gracias por calificar!']);
+    }
+
+    /**
+     * Alguno de los dos tocó «Llamar al 123»: se le avisa al administrador con
+     * el conductor y dónde iba. Tocarlo varias veces no repite el aviso.
+     */
+    public function emergencia(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $emergencia = DB::transaction(function () use ($yo, $id) {
+            $viaje = Viaje::lockForUpdate()->findOrFail($this->mio($yo, $id)->id);
+            abort_unless($viaje->permiteEmergencia(), 409, 'Este viaje no tiene conductor en este momento. Si necesitas ayuda, llama al 123.');
+            if ($viaje->emergencias()->sinAtender()->where('user_id', $yo->id)->exists()) {
+                return null;
+            }
+            $donde = UbicacionDomiciliario::de($viaje->conductor, true);
+
+            return $viaje->emergencias()->create([
+                'user_id' => $yo->id,
+                'conductor_id' => $viaje->conductor_id,
+                'lat' => $donde['lat'] ?? $viaje->origen_lat,
+                'lng' => $donde['lng'] ?? $viaje->origen_lng,
+            ]);
+        });
+
+        if ($emergencia) {
+            $conductor = $emergencia->conductor;
+            Push::enviar(User::role('administrador')->whereNull('suspendido_at')->get(), new AvisoConductor(
+                'Emergencia en un viaje 🚨',
+                "{$yo->nombre_completo} pidió ayuda. Conductor: {$conductor->nombre_completo}, placa {$conductor->conductor?->placa}. Mira Emergencias en el panel web.",
+                'emergencia_viaje',
+            ));
+        }
+
+        return response()->json(['message' => 'Le avisamos a Vitrina.']);
     }
 
     private function mio(User $yo, int $id): Viaje
@@ -348,6 +398,9 @@ class ViajeController extends Controller
         $hasta = ['lat' => (float) $d['destino_lat'], 'lng' => (float) $d['destino_lng']];
         if (TiempoEntrega::km($desde['lat'], $desde['lng'], $hasta['lat'], $hasta['lng']) > (float) config('viajes.max_km')) {
             throw ValidationException::withMessages(['destino_lat' => ['Ese destino está demasiado lejos para un viaje.']]);
+        }
+        if (! AjustesTransporte::municipios() && TarifaViaje::otroMunicipio($desde, $hasta)) {
+            throw ValidationException::withMessages(['destino_lat' => ['Por ahora no hacemos viajes a otros municipios.']]);
         }
 
         return [$desde, $hasta];

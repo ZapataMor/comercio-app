@@ -128,6 +128,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
           onElegir={destino => pedir({ destino })}
           onCasa={() => pedir({ abrir: 'casa' })}
           onMapa={() => pedir({ abrir: 'mapa' })}
+          onMunicipios={() => pedir({ abrir: 'municipios' })}
         />
       </View>
 

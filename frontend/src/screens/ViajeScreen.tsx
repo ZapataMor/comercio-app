@@ -22,7 +22,7 @@
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Animated, Easing, Linking, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   aceptarOfertaViaje,
@@ -41,6 +41,7 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BotonesContacto from '../components/BotonesContacto';
 import { useConfirmar } from '../components/Confirmacion';
+import EmergenciaViaje from '../components/EmergenciaViaje';
 import Icon from '../components/Icon';
 import { MapaRef, MapaVitrina, usePuntoSuave, vistaDe, ZOOM } from '../components/Mapa';
 import { AvisoPago, ElegirEstrellas, Estrellas, FotoVehiculo, LineaViaje, PinConductor, PinViaje, TarjetaConductor } from '../components/PiezasViaje';
@@ -56,10 +57,12 @@ import { usePolling } from '../usePolling';
 import { useSoporte } from '../useSoporte';
 import {
   aumentos,
+  conEmergencia,
   distanciaTexto,
   duracionTexto,
   estadoTexto,
   mensajeCompartir,
+  mensajeParaPersona,
   pesos,
   primerNombre,
   restanteTexto,
@@ -90,6 +93,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
   const [ahora, setAhora] = useState(Date.now());
   const [conPermiso, setConPermiso] = useState(false);
   const [altoHoja, setAltoHoja] = useState(300);
+  const [emergencia, setEmergencia] = useState(false);
   const encuadrado = useRef<string | null>(null);
 
   const cargar = useCallback(() => {
@@ -236,8 +240,17 @@ export default function ViajeScreen({ navigation, route }: Props) {
         {!!conductorAqui && <PinConductor punto={conductorAqui} tipo={v.vehiculo} nombre={v.conductor?.nombre} />}
       </MapaVitrina>
 
-      {/* Ayuda siempre a mano (soporte de Vitrina por WhatsApp). */}
-      {soporte.disponible && vivo && (
+      {/* Con alguien al volante, emergencia; mientras busca, el soporte de Vitrina por WhatsApp. */}
+      {conEmergencia(v) && (
+        <>
+          <PressableScale style={styles.emergencia} onPress={() => setEmergencia(true)} accessibilityRole="button" accessibilityLabel="Emergencia">
+            <Icon name="alerta" size={20} color={c.surface} strokeWidth={2.2} />
+            <Text style={styles.emergenciaTxt}>Emergencia</Text>
+          </PressableScale>
+          <EmergenciaViaje viaje={v} token={token} visible={emergencia} onCerrar={() => setEmergencia(false)} onSoporte={soporte.disponible ? pedirAyuda : undefined} />
+        </>
+      )}
+      {soporte.disponible && v.estado === 'buscando' && (
         <PressableScale style={styles.ayudaBoton} onPress={pedirAyuda} accessibilityRole="button" accessibilityLabel="Pedir ayuda a Vitrina">
           <Icon name="ayuda" size={20} color={c.text} />
         </PressableScale>
@@ -280,6 +293,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
                   navigation.replace('PedirViaje', {
                     vehiculo: v.vehiculo,
                     destino: { nombre: v.destino.texto ?? SIN_NOMBRE, detalle: null, icono: 'reloj', lat: v.destino.lat, lng: v.destino.lng },
+                    persona: v.para ? { ...v.para, origen: { lat: v.origen.lat, lng: v.origen.lng }, origenTexto: v.origen.texto ?? '' } : undefined,
                   })
                 }
                 onListo={() => navigation.goBack()}
@@ -474,7 +488,7 @@ function ParaPasajero({
           <TarjetaConductor conductor={c2} />
           {v.estado !== 'en_curso' && <FotoVehiculo conductor={c2} />}
           {v.estado === 'aceptado' && km != null && (
-            <Text style={styles.distancia}>{`Está a ${distanciaTexto(km)} de ti`}</Text>
+            <Text style={styles.distancia}>{`Está a ${distanciaTexto(km)} de ${v.para ? primerNombre(v.para.nombre) : 'ti'}`}</Text>
           )}
           {v.estado !== 'en_curso' && (
             <View style={styles.revisa}>
@@ -483,12 +497,26 @@ function ParaPasajero({
             </View>
           )}
         </View>
-        <BotonesContacto telefono={c2.telefono} mensaje={`Hola ${primerNombre(c2.nombre)}, soy tu pasajero de Vitrina.`} />
+        {!!v.para && v.estado !== 'en_curso' && (
+          <PressableScale
+            style={styles.primario}
+            onPress={() => Linking.openURL(`https://wa.me/57${v.para!.telefono}?text=${encodeURIComponent(mensajeParaPersona(v))}`).catch(() => {})}
+            accessibilityRole="button">
+            <Text style={styles.primarioTxt}>Enviarle los datos a {primerNombre(v.para.nombre)}</Text>
+          </PressableScale>
+        )}
+        <BotonesContacto
+          telefono={c2.telefono}
+          mensaje={v.para ? `Hola ${primerNombre(c2.nombre)}, pedí el viaje de ${primerNombre(v.para.nombre)} en Vitrina.` : `Hola ${primerNombre(c2.nombre)}, soy tu pasajero de Vitrina.`}
+        />
         <PressableScale style={styles.secundario} onPress={onCompartir}>
           <Icon name="escudo" size={16} color={c.text} />
-          <Text style={styles.secundarioTxt}>Compartir mi viaje</Text>
+          <Text style={styles.secundarioTxt}>{v.para ? 'Compartir el viaje' : 'Compartir mi viaje'}</Text>
         </PressableScale>
-        <AvisoPago precio={v.precio_final} />
+        <AvisoPago
+          precio={v.precio_final}
+          texto={v.para ? `${primerNombre(v.para.nombre)} le paga ${pesos(v.precio_final ?? v.precio_ofrecido)} al conductor al llegar, o le pagas tú por transferencia.` : undefined}
+        />
       </>
     );
   }
@@ -557,6 +585,12 @@ function ParaConductor({
                 <Estrellas estrellas={p.estrellas} viajes={p.viajes} />
               </View>
             </View>
+            {!!p.pidio && (
+              <View style={styles.nota}>
+                <Icon name="usuarios" size={15} color={c.goldText} />
+                <Text style={styles.notaTxt}>{`Lo pidió ${p.pidio.nombre}${p.pidio.telefono ? ` · ${p.pidio.telefono}` : ''}`}</Text>
+              </View>
+            )}
             {!!v.notas && (
               <View style={styles.nota}>
                 <Icon name="sobre" size={15} color={c.goldText} />
@@ -615,6 +649,20 @@ const useStyles = makeStyles((c, shadow) => ({
   errorTxt: { color: c.text, fontFamily: font.medium, fontSize: 15, textAlign: 'center' },
   reintentar: { paddingHorizontal: 18, paddingVertical: 10, borderRadius: 20, backgroundColor: c.brand },
   reintentarTxt: { color: c.onBrand, fontFamily: font.semibold, fontSize: 14 },
+  emergencia: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 16,
+    borderRadius: 24,
+    backgroundColor: c.danger,
+    ...shadow.card,
+  },
+  emergenciaTxt: { color: c.surface, fontFamily: font.bold, fontSize: 16 },
   ayudaBoton: {
     position: 'absolute',
     top: 12,

@@ -117,6 +117,12 @@ function navigateFromData(data: PushData, user: Usuario) {
     return;
   }
 
+  // Alguien tocó «Llamar al 123» en un viaje: el tablero lo muestra arriba.
+  if (data.tipo === 'emergencia_viaje' && roles.includes('administrador')) {
+    navigationRef.navigate('AdminTablero');
+    return;
+  }
+
   // Un conductor de Transporte espera la revisión del administrador.
   if (data.tipo === 'conductor_por_aprobar' && roles.includes('administrador')) {
     navigationRef.navigate('AdminConductores');

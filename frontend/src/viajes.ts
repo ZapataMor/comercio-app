@@ -73,9 +73,25 @@ export const PASOS_VIAJE: EstadoViaje[] = ['buscando', 'aceptado', 'en_sitio', '
  * El título grande y la explicación de cada momento del viaje, contados a
  * quien lo mira (pasajero o conductor), en palabras de la calle.
  */
-export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 'automatico'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
+export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 'automatico' | 'para'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
   const conductor = v.conductor ? primerNombre(v.conductor.nombre) : 'El conductor';
   const pasajero = v.pasajero ? primerNombre(v.pasajero.nombre) : 'el pasajero';
+  if (v.soy === 'pasajero' && v.para) {
+    // Lo pedí para otra persona: a ella es a quien recogen.
+    const quien = primerNombre(v.para.nombre);
+    switch (v.estado) {
+      case 'buscando':
+        return { titulo: 'Buscando conductor…', texto: `El primero que acepte va por ${quien} y te avisamos.` };
+      case 'aceptado':
+        return { titulo: `${conductor} va por ${quien}`, texto: `Envíale los datos a ${quien} para que sepa quién llega.` };
+      case 'en_sitio':
+        return { titulo: `${conductor} llegó por ${quien}`, texto: `Avísale a ${quien} que salga y revise la placa.` };
+      case 'en_curso':
+        return { titulo: `${quien} va en camino`, texto: 'Puedes ver por dónde va en el mapa.' };
+      case 'terminado':
+        return { titulo: `${quien} llegó`, texto: 'Si todavía no le han pagado al conductor, págale tú. Y califica cómo les fue.' };
+    }
+  }
   if (v.soy === 'pasajero') {
     switch (v.estado) {
       case 'buscando':
@@ -120,14 +136,36 @@ export function restanteTexto(expiraAt: string | null, ahora = Date.now()): stri
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 
-/** Mensaje para compartir el viaje por WhatsApp (seguridad). */
-export function mensajeCompartir(v: Viaje): string {
+/** «Emergencia» a la vista: con conductor y hasta una hora después (terminar el viaje no la quita). */
+export const conEmergencia = (v: Pick<Viaje, 'estado' | 'terminado_at'>) =>
+  ['aceptado', 'en_sitio', 'en_curso'].includes(v.estado) || (v.estado === 'terminado' && !!v.terminado_at && Date.now() - Date.parse(v.terminado_at) < 3600_000);
+
+const enMapa = (p: { lat: number; lng: number }) => `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=17/${p.lat}/${p.lng}`;
+
+/** Lo que le mando a la persona para quien pedí el viaje. */
+export function mensajeParaPersona(v: Viaje): string {
+  const c = v.conductor!;
+  return [
+    `Hola ${primerNombre(v.para!.nombre)}, te pedí un viaje en Vitrina hacia ${v.destino.texto ?? 'tu destino'}.`,
+    `Te recoge ${c.nombre} en ${vehiculo(c.vehiculo).texto.toLowerCase()} ${vehiculoDescripcion(c)}.`,
+    c.telefono ? `Su celular: ${c.telefono}.` : null,
+    `Cuesta ${pesos(v.precio_final ?? v.precio_ofrecido)}. Revisa la placa antes de subir.`,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Mensaje para compartir el viaje por WhatsApp (seguridad). `aqui`: dónde va en este momento. */
+export function mensajeCompartir(v: Viaje, aqui?: { lat: number; lng: number } | null): string {
   const c = v.conductor;
   const partes = [
-    `Voy en un viaje de Vitrina hacia ${v.destino.texto ?? 'mi destino'}.`,
-    c ? `Me lleva ${c.nombre}, ${vehiculo(c.vehiculo).texto.toLowerCase()} ${vehiculoDescripcion(c)}.` : null,
-    c?.telefono ? `Su celular: ${c.telefono}.` : null,
-    `Ubicación de destino: https://www.openstreetmap.org/?mlat=${v.destino.lat}&mlon=${v.destino.lng}#map=17/${v.destino.lat}/${v.destino.lng}`,
+    v.soy === 'conductor'
+      ? `Estoy llevando a un pasajero de Vitrina hacia ${v.destino.texto ?? 'su destino'}.`
+      : `${v.para ? `${primerNombre(v.para.nombre)} va` : 'Voy'} en un viaje de Vitrina hacia ${v.destino.texto ?? 'mi destino'}.`,
+    c && v.soy === 'pasajero' ? `${v.para ? 'Conduce' : 'Me lleva'} ${c.nombre}, ${vehiculo(c.vehiculo).texto.toLowerCase()} ${vehiculoDescripcion(c)}.` : null,
+    aqui ? `Ubicación en este momento: ${enMapa(aqui)}` : null,
+    c?.telefono && v.soy === 'pasajero' ? `Su celular: ${c.telefono}.` : null,
+    `Ubicación de destino: ${enMapa(v.destino)}`,
   ];
   return partes.filter(Boolean).join(' ');
 }

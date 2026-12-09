@@ -586,6 +586,7 @@ class EnVivo
             Api\ViajeController::class.'@rechazarOferta' => $viaje,
             Api\ViajeController::class.'@cancelar' => $viaje,
             Api\ViajeController::class.'@calificar' => $viaje,
+            Api\ViajeController::class.'@emergencia' => ['despues' => fn () => self::avisar(self::ADMIN, 'emergencias')],
             Api\ConductorController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\ConductorController::class.'@destroy' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\ConductorController::class.'@enLinea' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
@@ -718,6 +719,8 @@ class EnVivo
                     case 'cerrar': self::pedido($id);
                         break;
                     case 'tarifa': self::avisar([self::CATALOGO, self::ADMIN], 'ajustes');
+                        break;
+                    case 'atender-emergencia': self::avisar(self::ADMIN, 'emergencias');
                         break;
                     case 'aprobar-negocio': case 'rechazar-negocio': self::datosNegocio($id);
                         break;

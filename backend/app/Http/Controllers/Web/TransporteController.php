@@ -26,6 +26,7 @@ class TransporteController extends Controller
         return view('admin.transporte', [
             'tarifas' => AjustesTransporte::tarifas(),
             'noche' => AjustesTransporte::noche(),
+            'municipios' => AjustesTransporte::municipios(),
             'lugares' => AjustesTransporte::lugares(),
         ]);
     }
@@ -33,6 +34,7 @@ class TransporteController extends Controller
     public function tarifas(Request $request): RedirectResponse
     {
         $reglas = [
+            'municipios' => ['required', 'boolean'],
             'noche.activo' => ['required', 'boolean'],
             'noche.pct' => ['required', 'integer', 'between:1,100'],
             'noche.desde' => ['required', 'date_format:H:i'],
@@ -71,6 +73,7 @@ class TransporteController extends Controller
             'hasta' => $datos['noche']['hasta'],
         ];
         AjustesTransporte::guardarTarifas($tarifas, $noche);
+        AjustesTransporte::guardarMunicipios((bool) $datos['municipios']);
 
         // Para el registro de acciones: qué quedó, en palabras.
         $detalle = [];
@@ -78,6 +81,7 @@ class TransporteController extends Controller
             $detalle[Conductor::NOMBRES[$v]] = 'arranque '.Viajes::pesos($t['base']).', km '.Viajes::pesos($t['km']).', minuto '.Viajes::pesos($t['minuto']).', mínima '.Viajes::pesos($t['minima']);
         }
         $detalle['Recargo nocturno'] = $noche['activo'] ? "{$noche['pct']} % de {$noche['desde']} a {$noche['hasta']}" : 'apagado';
+        $detalle['Otros municipios'] = $datos['municipios'] ? 'sí' : 'no';
         $request->attributes->set('admin_detalle', $detalle);
 
         return redirect()->route('admin.transporte')->with('ok', 'Tarifas guardadas. Valen para los viajes nuevos.');

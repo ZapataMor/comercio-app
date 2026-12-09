@@ -248,7 +248,7 @@ class ConductorController extends Controller
         });
 
         if ($viaje->estado === 'aceptado') {
-            Viajes::avisar($viaje->pasajero, $viaje, $yo->name.' va por ti 🙌',
+            Viajes::avisar($viaje->pasajero, $viaje, $yo->name.' va por '.($viaje->para() ?? 'ti').' 🙌',
                 'Llega en unos '.$datos['minutos'].' min. '.(Conductor::NOMBRES[$conductor->vehiculo] ?? 'Vehículo').' de placa '.$conductor->placa.'.');
 
             return response()->json(['viaje' => Viajes::payload($viaje->fresh(), $yo)]);
@@ -279,7 +279,7 @@ class ConductorController extends Controller
     public function llegue(Request $request, int $id): JsonResponse
     {
         $viaje = $this->avanzar($request, $id, ['aceptado'], ['estado' => 'en_sitio', 'en_sitio_at' => now()]);
-        Viajes::avisar($viaje->pasajero, $viaje, 'Tu conductor llegó 📍', 'Sal al punto de recogida: '.$viaje->conductor->conductor?->descripcion().'.');
+        Viajes::avisar($viaje->pasajero, $viaje, 'Tu conductor llegó 📍', ($viaje->para() ? 'Avísale a '.$viaje->para().' que salga: ' : 'Sal al punto de recogida: ').$viaje->conductor->conductor?->descripcion().'.');
 
         return response()->json(['viaje' => Viajes::payload($viaje, $request->user())]);
     }
@@ -296,7 +296,7 @@ class ConductorController extends Controller
     public function terminar(Request $request, int $id): JsonResponse
     {
         $viaje = $this->avanzar($request, $id, ['en_curso'], ['estado' => 'terminado', 'terminado_at' => now()]);
-        Viajes::avisar($viaje->pasajero, $viaje, 'Llegaste a tu destino ✅', 'Págale '.Viajes::pesos($viaje->precio_final).' al conductor y califica cómo te fue.');
+        Viajes::avisar($viaje->pasajero, $viaje, $viaje->para() ? $viaje->para().' llegó a su destino ✅' : 'Llegaste a tu destino ✅', ($viaje->para() ? 'El viaje cuesta ' : 'Págale ').Viajes::pesos($viaje->precio_final).($viaje->para() ? '. Si no le han pagado al conductor, págale tú, y califica cómo les fue.' : ' al conductor y califica cómo te fue.'));
 
         return response()->json(['viaje' => Viajes::payload($viaje, $request->user())]);
     }

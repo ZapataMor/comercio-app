@@ -36,6 +36,10 @@
 <label>Desde<input type="time" name="noche[desde]" value="{{ old('noche.desde', $noche['desde']) }}" required></label>
 <label>Hasta<input type="time" name="noche[hasta]" value="{{ old('noche.hasta', $noche['hasta']) }}" required></label>
 </div>
+
+<h2 class="transporte-noche-titulo">Viajes a otros municipios</h2>
+<p>Riohacha, Uribia, Albania y demás, a más de {{ config('viajes.ciudad_km') }} km. Solo en taxi, carro o camión.</p>
+<div class="filters"><label>¿Se pueden pedir?<select name="municipios"><option value="1">Sí</option><option value="0" @selected(! old('municipios', $municipios))>No</option></select></label></div>
 <button>Guardar tarifas</button>
 </form>
 

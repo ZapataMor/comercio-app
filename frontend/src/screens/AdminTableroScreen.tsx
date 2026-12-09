@@ -2,11 +2,12 @@ import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
 import { useEnVivo } from '../usePolling';
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, Text, TextInput, View } from 'react-native';
 import { actualizarTarifaDomicilio, AdminStats, getAdminStats, getTarifaDomicilio } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import Icon from '../components/Icon';
+import { API_URL } from '../config';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -54,7 +55,7 @@ export default function AdminTableroScreen({ navigation }: Props) {
   }, [auth]);
 
   // En vivo: los números del tablero siguen lo que pasa en la app.
-  useEnVivo(['pedidos', 'citas', 'usuarios', 'perfil', 'negocio', 'reportes', 'barrios', 'resenas', 'reputacion'], () => {
+  useEnVivo(['emergencias', 'pedidos', 'citas', 'usuarios', 'perfil', 'negocio', 'reportes', 'barrios', 'resenas', 'reputacion'], () => {
     getAdminStats(auth!.token).then(datos => { setStats(datos); setError(null); }).catch(() => {});
   });
 
@@ -79,6 +80,16 @@ export default function AdminTableroScreen({ navigation }: Props) {
   return (
     <ScrollView style={styles.container} contentContainerStyle={{ padding: 16 }}>
       <Text style={styles.titulo}>Tablero</Text>
+
+      {stats?.emergencias_sin_atender ? (
+        <PressableScale style={styles.item} onPress={() => Linking.openURL(`${API_URL}/admin/emergencias`).catch(() => {})} accessibilityRole="link">
+          <Icon name="alerta" size={24} color={c.danger} style={styles.itemEmoji} />
+          <Text style={[styles.itemTitulo, { color: c.danger }]}>
+            {stats.emergencias_sin_atender === 1 ? '1 emergencia de Transporte sin atender' : `${stats.emergencias_sin_atender} emergencias de Transporte sin atender`}
+          </Text>
+          <Icon name="chevron" size={20} color={c.chevron} />
+        </PressableScale>
+      ) : null}
 
       {cargando ? (
         <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />
