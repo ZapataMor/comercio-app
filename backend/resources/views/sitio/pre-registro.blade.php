@@ -6,9 +6,12 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <link rel="stylesheet" href="{{ asset('pre-registro.css') }}?v={{ filemtime(public_path('pre-registro.css')) }}">
 
+@include('sitio._pre-registro-bienvenida')
+
+<div data-pr-contenido hidden>
 <section class="portada">
     <div class="sitio-ancho portada-sola pr-portada">
-        <span class="etiqueta">Pre-registro · Probadores de la app</span>
+        <div class="pr-marca-formulario"><x-vitrina-logo :height="44" /></div>
         <h1>Sé de los primeros en usar Vitrina</h1>
         <p class="portada-texto">Déjanos tus datos y, si tienes un negocio o una casa para vender o alquilar, cuéntanos de ellos. Cuando la app esté lista te escribimos por WhatsApp para que la pruebes antes que nadie.</p>
     </div>
@@ -66,20 +69,6 @@
             </label>
             <p class="pr-error" data-error-for="acepta_terminos"></p>
 
-            <div class="pr-pregunta" data-pregunta="tiene_negocio">
-                <strong>¿Tienes un negocio?</strong>
-                <div class="pr-opciones-si-no">
-                    <button type="button" class="pr-pildora" data-valor="1">Sí, tengo un negocio</button>
-                    <button type="button" class="pr-pildora" data-valor="0">No</button>
-                </div>
-            </div>
-            <div class="pr-pregunta" data-pregunta="tiene_propiedad">
-                <strong>¿Tienes una casa en venta o en alquiler, o un patio que alquilas para eventos?</strong>
-                <div class="pr-opciones-si-no">
-                    <button type="button" class="pr-pildora" data-valor="1">Sí</button>
-                    <button type="button" class="pr-pildora" data-valor="0">No</button>
-                </div>
-            </div>
         </section>
 
         {{-- ===================== 2. Qué ofrece el negocio ===================== --}}
@@ -87,15 +76,22 @@
             <header class="pr-paso-cabeza">
                 <span class="pr-sobre">Tu negocio</span>
                 <h2 id="pr-t-oferta">¿Qué ofrece tu negocio?</h2>
-                <p>Elige la opción que mejor lo describe.</p>
+                <p class="pr-instruccion-oferta" id="pr-instruccion-oferta"><strong>Selecciona una opción para continuar.</strong> Toca la tarjeta que corresponda a lo que quieres hacer en Vitrina.</p>
             </header>
-            <div class="pr-ofertas">
+            <div class="pr-ofertas" role="group" aria-labelledby="pr-t-oferta" aria-describedby="pr-instruccion-oferta">
+                <button type="button" class="pr-oferta" data-oferta="cliente">
+                    <span class="pr-oferta-texto"><strong>Solo quiero ser cliente</strong><span>Finaliza tu pre-registro con los datos que ya completaste.</span><b class="pr-oferta-elegir" aria-hidden="true">Seleccionar</b></span>
+                </button>
+                <button type="button" class="pr-oferta" data-oferta="propiedades">
+                    <span class="pr-oferta-texto"><strong>Solo tengo propiedades en alquiler/venta</strong><span>Añade tu propiedad y su información para finalizar.</span><b class="pr-oferta-elegir" aria-hidden="true">Seleccionar</b></span>
+                </button>
                 <button type="button" class="pr-oferta" data-oferta="productos">
                     <span class="pr-oferta-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.2 11.1a2 2 0 0 1-2 1.9H8.2a2 2 0 0 1-2-1.9z"/><path d="M9 8V6.5a3 3 0 0 1 6 0V8"/></svg></span>
                     <span class="pr-oferta-texto">
                         <strong>¿Ofreces solo productos?</strong>
                         <span>Cosas que el cliente compra y se lleva, o que le llevas a domicilio.</span>
                         <small>Ej.: comida, víveres, ropa, zapatos, medicamentos, repuestos, celulares, materiales de construcción.</small>
+                        <b class="pr-oferta-elegir" aria-hidden="true">Seleccionar</b>
                     </span>
                 </button>
                 <button type="button" class="pr-oferta" data-oferta="servicios">
@@ -104,6 +100,7 @@
                         <strong>¿Ofreces solo servicios?</strong>
                         <span>Un trabajo que haces o un tiempo que le dedicas al cliente, muchas veces con cita.</span>
                         <small>Ej.: corte de cabello, uñas, lavado de carros, reparación de celulares, latonería, consulta veterinaria, clases.</small>
+                        <b class="pr-oferta-elegir" aria-hidden="true">Seleccionar</b>
                     </span>
                 </button>
                 <button type="button" class="pr-oferta" data-oferta="ambos">
@@ -112,6 +109,7 @@
                         <strong>¿Ofreces servicios y productos?</strong>
                         <span>Vendes cosas y además haces trabajos.</span>
                         <small>Ej.: una barbería que corta y vende ceras, un taller que vende repuestos y los instala, una veterinaria con tienda y consultas.</small>
+                        <b class="pr-oferta-elegir" aria-hidden="true">Seleccionar</b>
                     </span>
                 </button>
             </div>
@@ -337,6 +335,8 @@
     </article>
 </template>
 
+ </div>
+<noscript><p class="sitio-ancho">Activa JavaScript para completar el pre-registro.</p></noscript>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
 <script src="{{ asset('pre-registro.js') }}?v={{ filemtime(public_path('pre-registro.js')) }}" defer></script>
 @endsection

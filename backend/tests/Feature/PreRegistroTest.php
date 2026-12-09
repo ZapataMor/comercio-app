@@ -43,7 +43,11 @@ function adminPreRegistros(): User
 
 it('muestra el formulario público sin sesión', function () {
     $this->get('/pre-registro')->assertOk()
-        ->assertSee('¿Tienes un negocio?')
+        ->assertDontSee('¿Tienes un negocio?')
+        ->assertDontSee('data-pregunta=', false)
+        ->assertDontSee('Repetir animación con sonido')
+        ->assertSee('Solo quiero ser cliente')
+        ->assertSee('Solo tengo propiedades en alquiler/venta')
         ->assertSee('¿Ofreces solo productos?')
         ->assertSee('¿Ofreces solo servicios?')
         ->assertSee('¿Ofreces servicios y productos?');

@@ -1,5 +1,5 @@
 // Pre-registro (temporal) de /pre-registro: formulario por pasos.
-// 1) Datos de la persona y su casa en el mapa; ¿tiene negocio? ¿tiene propiedad?
+// 1) Datos de la persona y su casa en el mapa; 2) elección del recorrido.
 // 2) Qué ofrece el negocio  3) Datos del negocio con su propio mapa
 // 4) Hasta 5 productos y 5 servicios  5) Propiedades, cada una con su mapa.
 // Se envía todo junto al final (fetch + FormData); los errores del servidor
@@ -20,7 +20,7 @@
     const acciones = $('[data-acciones]');
     const progreso = $('[data-progreso]');
     const errorGeneral = $('[data-error-general]');
-    const estado = {tieneNegocio: null, tienePropiedad: false, oferta: '', actual: 'cliente', enviado: false, tocado: false};
+    const estado = {tieneNegocio: false, tienePropiedad: false, oferta: '', actual: 'cliente', enviado: false, enviando: false, tocado: false};
     const fotos = new Map(); // input de archivo → foto reducida (Blob)
 
     // ---------- Recorrido y botones ----------
@@ -30,8 +30,8 @@
     const nombreCatalogo = () => ({productos: 'Tus productos', servicios: 'Tus servicios'}[estado.oferta] || 'Productos y servicios');
 
     function recorrido() {
-        const r = ['cliente'];
-        if (estado.tieneNegocio) r.push('oferta', 'negocio', 'catalogo');
+        const r = ['cliente', 'oferta'];
+        if (estado.tieneNegocio) r.push('negocio', 'catalogo');
         if (estado.tienePropiedad) r.push('propiedades');
         return r;
     }
@@ -45,7 +45,7 @@
         const sig = siguienteDe(estado.actual);
         if (!sig) return 'Finalizar pre-registro';
         return {
-            oferta: 'Continúa con la información de tu negocio',
+            oferta: 'Continuar',
             negocio: 'Continuar',
             catalogo: 'Continúa con ' + nombreCatalogo().toLowerCase(),
             propiedades: 'Continúa con tu propiedad',
@@ -58,7 +58,6 @@
         acciones.hidden = estado.actual === 'listo';
         btnAtras.hidden = i <= 0;
         let visible = true;
-        if (estado.actual === 'cliente') visible = estado.tieneNegocio !== null;
         if (estado.actual === 'oferta') visible = estado.oferta !== '';
         btnSiguiente.hidden = !visible;
         btnSiguiente.textContent = textoSiguiente();
@@ -109,31 +108,24 @@
     });
     form.addEventListener('submit', (e) => e.preventDefault());
 
-    // Preguntas Sí / No del primer paso.
-    for (const pregunta of $$('[data-pregunta]', pasos.cliente)) {
-        const campo = pregunta.dataset.pregunta;
-        for (const b of $$('[data-valor]', pregunta)) {
-            b.setAttribute('aria-pressed', 'false');
-            b.addEventListener('click', () => {
-                $$('[data-valor]', pregunta).forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-                const si = b.dataset.valor === '1';
-                form.elements[campo].value = si ? '1' : '0';
-                if (campo === 'tiene_negocio') estado.tieneNegocio = si;
-                else estado.tienePropiedad = si;
-                pintarProgreso();
-                pintarAcciones();
-            });
-        }
-    }
-
-    // Qué ofrece: tocar una opción la elige y pasa al negocio.
+    // La elección determina los pasos y los datos que se envían.
     for (const b of $$('[data-oferta]')) {
         b.setAttribute('aria-pressed', 'false');
         b.addEventListener('click', () => {
+            if (estado.enviando || estado.enviado) return;
             estado.oferta = b.dataset.oferta;
-            form.elements.oferta.value = estado.oferta;
+            estado.tieneNegocio = ['productos', 'servicios', 'ambos'].includes(estado.oferta);
+            estado.tienePropiedad = estado.oferta === 'propiedades';
+            form.elements.tiene_negocio.value = estado.tieneNegocio ? '1' : '0';
+            form.elements.tiene_propiedad.value = estado.tienePropiedad ? '1' : '0';
+            form.elements.oferta.value = estado.tieneNegocio ? estado.oferta : '';
+            estado.tocado = true;
             $$('[data-oferta]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-            mostrar('negocio');
+            if (estado.oferta === 'cliente') {
+                pintarProgreso();
+                pintarAcciones();
+                enviar();
+            } else mostrar(estado.tienePropiedad ? 'propiedades' : 'negocio');
         });
     }
 
@@ -269,6 +261,51 @@
         quitarError(el);
     });
     form.addEventListener('change', (e) => quitarError(e.target));
+
+    // Selector propio, también disponible en las propiedades añadidas después.
+    form.addEventListener('click', (e) => {
+        const opcion = e.target.closest('[data-barrio-opcion]');
+        if (!opcion) return;
+        const barrio = opcion.closest('.pr-barrio');
+        const entrada = $('[data-barrio-entrada]', barrio);
+        entrada.value = opcion.dataset.barrioOpcion;
+        entrada.dispatchEvent(new Event('input', {bubbles: true}));
+        $('.pr-barrio-selector', barrio).open = false;
+        entrada.focus({preventScroll: true});
+    });
+    form.addEventListener('input', (e) => {
+        if (!e.target.matches('[data-barrio-entrada]')) return;
+        const barrio = e.target.closest('.pr-barrio');
+        let elegido = '';
+        for (const opcion of $$('[data-barrio-opcion]', barrio)) {
+            const coincide = opcion.dataset.barrioOpcion === e.target.value;
+            opcion.setAttribute('aria-pressed', String(coincide));
+            if (coincide) elegido = opcion.textContent;
+        }
+        $('[data-barrio-elegido]', barrio).textContent = elegido || 'Seleccionar barrio de la lista';
+    });
+    document.addEventListener('click', (e) => {
+        for (const selector of $$('.pr-barrio-selector[open]')) {
+            if (!selector.contains(e.target)) selector.open = false;
+        }
+    });
+    form.addEventListener('keydown', (e) => {
+        const selector = e.target.closest('.pr-barrio-selector');
+        if (!selector) return;
+        const opciones = $$('[data-barrio-opcion]', selector);
+        if (e.key === 'Escape') {
+            selector.open = false;
+            $('summary', selector).focus();
+        } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && opciones.length) {
+            e.preventDefault();
+            selector.open = true;
+            const actual = opciones.indexOf(document.activeElement);
+            const indice = e.key === 'Home' ? 0 : e.key === 'End' ? opciones.length - 1
+                : e.key === 'ArrowDown' ? (actual + 1) % opciones.length
+                : (actual <= 0 ? opciones.length : actual) - 1;
+            opciones[indice].focus();
+        }
+    });
 
     // ---------- Mapas ----------
 
@@ -580,8 +617,11 @@
     }
 
     async function enviar(reintento = false) {
+        if (estado.enviando && !reintento) return;
         const {fd, peso} = datosParaEnviar();
         if (peso > MAX_ENVIO) return errorDeEnvio('Las fotos pesan demasiado juntas. Quita alguna e inténtalo de nuevo.');
+        estado.enviando = true;
+        $$('[data-oferta]').forEach((b) => { b.disabled = true; });
         btnSiguiente.disabled = true;
         btnAtras.disabled = true;
         btnSiguiente.textContent = 'Enviando…';
@@ -599,6 +639,8 @@
         } catch {
             errorDeEnvio('No hay conexión. Revisa tu internet e inténtalo de nuevo: tus datos siguen aquí.');
         } finally {
+            estado.enviando = false;
+            $$('[data-oferta]').forEach((b) => { b.disabled = false; });
             btnSiguiente.disabled = false;
             btnAtras.disabled = false;
             if (estado.actual !== 'listo') pintarAcciones();
@@ -644,5 +686,61 @@
         if (estado.tocado && !estado.enviado) e.preventDefault();
     });
 
-    mostrar('cliente', {desplazar: false});
+    const bienvenida = document.querySelector('[data-pr-bienvenida]');
+    const contenido = document.querySelector('[data-pr-contenido]');
+    const entrar = document.querySelector('[data-pr-entrar]');
+    const marca = document.querySelector('[data-pr-marca]');
+    let audio;
+    let finIntro;
+    const movimientoReducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function animarBienvenida() {
+        clearTimeout(finIntro);
+        entrar.hidden = true;
+        marca.classList.remove('pr-animando');
+        void marca.offsetWidth;
+        marca.classList.add('pr-animando');
+        finIntro = setTimeout(() => { entrar.hidden = false; }, movimientoReducido ? 900 : 3000);
+    }
+
+    async function tocarBienvenida(interaccion = false) {
+        try {
+            const Contexto = window.AudioContext || window.webkitAudioContext;
+            if (!Contexto) return false;
+            audio ||= new Contexto();
+            if (interaccion) await audio.resume();
+            if (audio.state !== 'running' || bienvenida.hidden) return false;
+            const inicio = audio.currentTime;
+            // Tres notas suaves acompañan el toldo, la V y el encendido del foco.
+            [523.25, 659.25, 783.99].forEach((frecuencia, i) => {
+                const oscilador = audio.createOscillator();
+                const volumen = audio.createGain();
+                const t = inicio + [.1, .5, 1.2][i];
+                oscilador.frequency.value = frecuencia;
+                volumen.gain.setValueAtTime(0, t);
+                volumen.gain.linearRampToValueAtTime(.07, t + .025);
+                volumen.gain.exponentialRampToValueAtTime(.001, t + .65);
+                oscilador.connect(volumen);
+                volumen.connect(audio.destination);
+                oscilador.start(t);
+                oscilador.stop(t + .7);
+                oscilador.onended = () => { oscilador.disconnect(); volumen.disconnect(); };
+            });
+            return true;
+        } catch { return false; }
+    }
+
+    entrar.addEventListener('click', () => {
+        bienvenida.hidden = true;
+        contenido.hidden = false;
+        audio?.close().catch(() => {});
+        mostrar('cliente', {desplazar: false});
+        const titulo = document.getElementById('pr-t-cliente');
+        titulo.tabIndex = -1;
+        titulo.focus({preventScroll: true});
+        window.scrollTo(0, 0);
+    });
+    animarBienvenida();
+    // Los navegadores pueden suspender el audio hasta un gesto del usuario.
+    tocarBienvenida();
 })();

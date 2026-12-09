@@ -21,6 +21,7 @@
 <body class="sitio">
     <a class="saltar" href="#contenido">Ir al contenido</a>
 
+    @unless (request()->routeIs('pre-registro'))
     <header class="sitio-barra">
         <div class="sitio-ancho sitio-barra-fila">
             <a href="{{ route('sitio.inicio') }}" class="sitio-marca" aria-label="Vitrina, inicio">
@@ -32,9 +33,12 @@
                 <a href="{{ route('sitio.planes') }}" @class(['activo' => request()->routeIs('sitio.planes')])>Planes</a>
                 <a href="{{ route('sitio.preguntas') }}" @class(['activo' => request()->routeIs('sitio.preguntas', 'sitio.contacto')])>Ayuda</a>
             </nav>
-            <a href="{{ route('login') }}" class="boton boton-claro boton-chico">Iniciar sesión</a>
+            @unless (request()->routeIs('pre-registro'))
+                <a href="{{ route('login') }}" class="boton boton-claro boton-chico">Iniciar sesión</a>
+            @endunless
         </div>
     </header>
+    @endunless
 
     <main id="contenido">
         @yield('contenido')
@@ -44,6 +48,7 @@
         $pieTelefono = config('vitrina.telefono');
         $pieDocumento = config('vitrina.documento');
     @endphp
+    @unless (request()->routeIs('pre-registro'))
     <footer class="sitio-pie">
         <div class="sitio-ancho sitio-pie-rejilla">
             <div>
@@ -85,5 +90,6 @@
             · Protección al consumidor y de datos: <a class="sitio-pie-sic" href="https://www.sic.gov.co" target="_blank" rel="noopener">Superintendencia de Industria y Comercio</a>
         </p>
     </footer>
+    @endunless
 </body>
 </html>

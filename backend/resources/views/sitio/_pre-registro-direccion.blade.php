@@ -15,5 +15,16 @@
     </div>
     <p class="pr-ayuda">Escribe la calle, la carrera o ambas, y el número de la casa.</p>
     <p class="pr-error" data-error-for="{{ $k('direccion') }}"></p>
-    <label class="pr-campo"><span>Barrio</span><input name="{{ $n('barrio') }}" list="pr-barrios" maxlength="120" autocomplete="off" required placeholder="Ej: Centro"></label>
+    <div class="pr-barrio">
+        <details class="pr-barrio-selector">
+            <summary><span data-barrio-elegido>Seleccionar barrio de la lista</span><span aria-hidden="true">⌄</span></summary>
+            <div class="pr-barrio-opciones" aria-label="Barrios disponibles">
+                @foreach ($barrios as $barrio)
+                    <button type="button" data-barrio-opcion="{{ $barrio }}">{{ $barrio }}</button>
+                @endforeach
+            </div>
+        </details>
+        <label class="pr-campo"><span>Barrio</span><input name="{{ $n('barrio') }}" data-barrio-entrada maxlength="120" autocomplete="off" required placeholder="Selecciona arriba o escribe tu barrio"></label>
+        <p class="pr-ayuda">Puedes elegir de la lista o escribir el nombre. Si seleccionas uno, también puedes editarlo.</p>
+    </div>
 </div>
