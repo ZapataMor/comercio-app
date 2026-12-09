@@ -120,6 +120,7 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
     // Pre-registros del formulario público (temporal).
     Route::controller(PreRegistroController::class)->prefix('pre-registros')->name('pre-registros')->group(function () {
         Route::get('/', 'lista');
+        Route::get('/exportar', 'exportar')->name('.exportar');
         Route::get('/{preRegistro}', 'ver')->whereNumber('preRegistro')->name('.ver');
         Route::get('/{preRegistro}/foto/{cual}', 'foto')->whereNumber('preRegistro')->name('.foto');
         Route::delete('/{preRegistro}', 'eliminar')->whereNumber('preRegistro')->name('.eliminar');

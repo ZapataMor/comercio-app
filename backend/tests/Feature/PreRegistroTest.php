@@ -131,3 +131,27 @@ it('solo el administrador ve los pre-registros y sus fotos', function () {
     $this->actingAs($admin, 'web')->delete("/admin/pre-registros/{$r->id}")->assertRedirect('/admin/pre-registros');
     expect(PreRegistro::count())->toBe(0);
 });
+
+it('el módulo del administrador filtra, busca y descarga en Excel', function () {
+    $this->postJson('/pre-registro', datosPreRegistro(negocioPreRegistro()))->assertOk();
+    $this->postJson('/pre-registro', datosPreRegistro(['nombre' => 'Carlos', 'telefono' => '3204445566', 'tiene_propiedad' => '1', 'propiedades' => [[
+        'tipo' => 'alquiler', 'titulo' => 'Casa del parque', 'precio' => '900000', 'calle' => '3', 'numero' => '4',
+        'barrio' => 'San José', 'lat' => '11.37', 'lng' => '-72.23',
+    ]]]))->assertOk();
+    $admin = adminPreRegistros();
+
+    $this->actingAs($admin, 'web')->get('/admin/pre-registros')->assertOk()
+        ->assertSee('Panadería La Espiga')->assertSee('Pan de bono ($2.500)')->assertSee('Casa del parque')
+        ->assertSee('PROBADORES');
+    $this->actingAs($admin, 'web')->get('/admin/pre-registros?filtro=negocio')->assertOk()
+        ->assertSee('Panadería La Espiga')->assertDontSee('Casa del parque');
+    $this->actingAs($admin, 'web')->get('/admin/pre-registros?buscar=carlos')->assertOk()
+        ->assertSee('Casa del parque')->assertDontSee('Panadería La Espiga');
+    $this->actingAs($admin, 'web')->get('/admin/pre-registros?buscar=espiga')->assertOk()
+        ->assertSee('Panadería La Espiga')->assertDontSee('Casa del parque');
+    $this->actingAs($admin, 'web')->get('/admin/pre-registros?filtro=otro')->assertSessionHasErrors('filtro');
+
+    $csv = $this->actingAs($admin, 'web')->get('/admin/pre-registros/exportar')->assertOk()->streamedContent();
+    expect($csv)->toContain('Panadería La Espiga')->toContain('Pan de bono ($2.500)')
+        ->toContain('Casa en alquiler: Casa del parque, $900.000 al mes')->toContain('3001234567');
+});

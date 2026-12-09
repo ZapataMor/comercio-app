@@ -21,6 +21,14 @@ class PreRegistro extends Model
         'ambos' => 'Productos y servicios',
     ];
 
+    public const TIPOS_PROPIEDAD = [
+        'venta' => 'Casa en venta',
+        'alquiler' => 'Casa en alquiler',
+        'eventos' => 'Patio para eventos',
+    ];
+
+    public const DIAS = ['lun' => 'Lun', 'mar' => 'Mar', 'mie' => 'Mié', 'jue' => 'Jue', 'vie' => 'Vie', 'sab' => 'Sáb', 'dom' => 'Dom'];
+
     /** Topes del formulario. */
     public const MAX_PRODUCTOS = 5;
 
@@ -56,6 +64,55 @@ class PreRegistro extends Model
     public function tieneCuenta(): bool
     {
         return User::where('telefono', $this->telefono)->exists();
+    }
+
+    public static function pesos(int|float|null $valor): string
+    {
+        return '$'.number_format((int) $valor, 0, ',', '.');
+    }
+
+    public static function enlaceMapa(float|string $lat, float|string $lng): string
+    {
+        return 'https://www.openstreetmap.org/?mlat='.$lat.'&mlon='.$lng.'#map=18/'.$lat.'/'.$lng;
+    }
+
+    public function textoHorario(): string
+    {
+        $h = $this->negocio['horario'] ?? null;
+        if (! $h) {
+            return '';
+        }
+        if (! empty($h['siempre'])) {
+            return '24 horas, todos los días';
+        }
+        $dias = collect($h['dias'] ?? [])->map(fn ($d) => self::DIAS[$d] ?? $d)->implode(', ');
+
+        return trim($dias.' · '.($h['abre'] ?? '').' a '.($h['cierra'] ?? ''), ' ·');
+    }
+
+    public function textoProductos(): string
+    {
+        return collect($this->productos ?? [])->map(fn ($p) => $p['nombre'].' ('.self::pesos($p['precio']).')')->implode('; ');
+    }
+
+    public function textoServicios(): string
+    {
+        return collect($this->servicios ?? [])->map(fn ($s) => $s['nombre'].' ('.self::pesos($s['precio'])
+            .($s['duracion_minutos'] ?? null ? ', '.$s['duracion_minutos'].' min' : '').')')->implode('; ');
+    }
+
+    /** «Casa en alquiler: Casa de 2 habitaciones, $900.000 al mes, Carrera 8 # 22-10 (San José)». */
+    public function textoPropiedades(): string
+    {
+        return collect($this->propiedades ?? [])->map(fn ($p) => self::TIPOS_PROPIEDAD[$p['tipo']].': '.$p['titulo'].', '
+            .self::precioPropiedad($p).', '.$p['direccion'].' ('.$p['barrio'].')')->implode('; ');
+    }
+
+    public static function precioPropiedad(array $p): string
+    {
+        return self::pesos($p['precio']).match ($p['tipo']) {
+            'alquiler' => ' al mes', 'eventos' => ' por evento', default => '',
+        }.(! empty($p['negociable']) ? ' (negociable)' : '');
     }
 
     /** Rutas de todas sus fotos en el disco privado. */

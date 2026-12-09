@@ -150,19 +150,111 @@ class PreRegistroController extends Controller
 
     // --- Panel del administrador ---
 
-    public function lista(): View
+    /** Filtros de la lista: tarjetas de arriba y búsqueda. */
+    public const FILTROS = [
+        'todos' => 'Todos',
+        'negocio' => 'Con negocio',
+        'propiedades' => 'Con propiedades',
+        'clientes' => 'Solo clientes',
+    ];
+
+    public function lista(Request $request): View
     {
-        $registros = PreRegistro::latest()->paginate(50);
+        $filtro = $this->filtro($request);
+        $query = $this->consulta($request);
+        $registros = (clone $query)->latest()->latest('id')->paginate(50)->withQueryString();
         $conCuenta = User::whereIn('telefono', $registros->pluck('telefono'))->pluck('telefono')->flip();
+
+        // El mapa lleva todos los resultados del filtro, no solo esta página.
+        $puntos = (clone $query)->latest()->get()->flatMap(function (PreRegistro $r) {
+            $url = route('admin.pre-registros.ver', $r);
+            $p = [['tipo' => 'casa', 'lat' => $r->lat, 'lng' => $r->lng, 'titulo' => $r->nombreCompleto(), 'texto' => 'Casa · '.$r->barrio, 'url' => $url]];
+            if ($r->negocio) {
+                $p[] = ['tipo' => 'negocio', 'lat' => $r->negocio['lat'], 'lng' => $r->negocio['lng'], 'titulo' => $r->negocio['nombre'], 'texto' => $r->negocio['tipo'].' · de '.$r->nombreCompleto(), 'url' => $url];
+            }
+            foreach ($r->propiedades ?? [] as $prop) {
+                $p[] = ['tipo' => 'propiedad', 'lat' => $prop['lat'], 'lng' => $prop['lng'], 'titulo' => $prop['titulo'], 'texto' => PreRegistro::TIPOS_PROPIEDAD[$prop['tipo']].' · de '.$r->nombreCompleto(), 'url' => $url];
+            }
+
+            return $p;
+        })->values();
 
         return view('admin.pre-registros', [
             'registros' => $registros,
             'conCuenta' => $conCuenta,
-            'total' => PreRegistro::count(),
-            'negocios' => PreRegistro::where('tiene_negocio', true)->count(),
-            'conPropiedades' => PreRegistro::whereNotNull('propiedades')->count(),
-            'soloClientes' => PreRegistro::where('tiene_negocio', false)->whereNull('propiedades')->count(),
+            'puntos' => $puntos,
+            'filtro' => $filtro,
+            'cuentas' => [
+                'todos' => PreRegistro::count(),
+                'negocio' => PreRegistro::where('tiene_negocio', true)->count(),
+                'propiedades' => PreRegistro::whereNotNull('propiedades')->count(),
+                'clientes' => PreRegistro::where('tiene_negocio', false)->whereNull('propiedades')->count(),
+            ],
+            'productos' => PreRegistro::whereNotNull('productos')->get(['productos'])->sum(fn ($r) => count($r->productos)),
+            'servicios' => PreRegistro::whereNotNull('servicios')->get(['servicios'])->sum(fn ($r) => count($r->servicios)),
         ]);
+    }
+
+    /** Excel (CSV con «;») con todo lo que dejó cada persona, con los mismos filtros de la lista. */
+    public function exportar(Request $request)
+    {
+        $query = $this->consulta($request)->latest()->latest('id');
+        $telefonosConCuenta = User::whereIn('telefono', (clone $query)->pluck('telefono'))->pluck('telefono')->flip();
+
+        return response()->streamDownload(function () use ($query, $telefonosConCuenta) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            $fila = function (array $valores) use ($out) {
+                // Evita que Excel tome un texto como fórmula.
+                $valores = array_map(fn ($v) => preg_match('/^\s*[=+@-]/u', (string) $v) ? "'".$v : $v, $valores);
+                fputcsv($out, $valores, ';', '"', '');
+            };
+            $fila(['Fecha', 'Nombre', 'Apellidos', 'Celular', 'Correo', '¿Ya tiene cuenta?', 'Dirección', 'Barrio', 'Indicaciones', 'Ubicación de la casa',
+                '¿Tiene negocio?', 'Negocio', 'Tipo', 'Ofrece', 'Descripción del negocio', 'Celular del negocio', 'Dirección del negocio', 'Barrio del negocio',
+                'Ubicación del negocio', 'Horario', 'Domicilios', 'Productos', 'Servicios', 'Propiedades']);
+            foreach ($query->lazy(200) as $r) {
+                $n = $r->negocio;
+                $fila([
+                    $r->created_at->timezone(config('app.timezone'))->format('Y-m-d H:i'),
+                    $r->nombre, $r->apellidos, $r->telefono, $r->email, isset($telefonosConCuenta[$r->telefono]) ? 'Sí' : 'No',
+                    $r->direccion, $r->barrio, $r->indicaciones, PreRegistro::enlaceMapa($r->lat, $r->lng),
+                    $n ? 'Sí' : 'No', $n['nombre'] ?? '', $n['tipo'] ?? '', PreRegistro::OFERTAS[$r->oferta] ?? '', $n['descripcion'] ?? '',
+                    $n['telefono'] ?? '', $n['direccion'] ?? '', $n['barrio'] ?? '', $n ? PreRegistro::enlaceMapa($n['lat'], $n['lng']) : '',
+                    $r->textoHorario(), $n ? ($n['domicilios'] ? 'Sí' : 'No') : '',
+                    $r->textoProductos(), $r->textoServicios(), $r->textoPropiedades(),
+                ]);
+            }
+            fclose($out);
+        }, 'pre-registros-'.now()->format('Y-m-d').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private function filtro(Request $request): string
+    {
+        $request->validate([
+            'filtro' => ['nullable', Rule::in(array_keys(self::FILTROS))],
+            'buscar' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        return $request->input('filtro', 'todos');
+    }
+
+    private function consulta(Request $request)
+    {
+        $filtro = $this->filtro($request);
+        $buscar = trim((string) $request->input('buscar'));
+
+        return PreRegistro::query()
+            ->when($filtro === 'negocio', fn ($q) => $q->where('tiene_negocio', true))
+            ->when($filtro === 'propiedades', fn ($q) => $q->whereNotNull('propiedades'))
+            ->when($filtro === 'clientes', fn ($q) => $q->where('tiene_negocio', false)->whereNull('propiedades'))
+            ->when($buscar !== '', function ($q) use ($buscar) {
+                $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $buscar).'%';
+                $digitos = preg_replace('/\D/', '', $buscar);
+                $q->where(fn ($w) => $w->where('nombre', 'like', $like)->orWhere('apellidos', 'like', $like)
+                    ->orWhere('email', 'like', $like)->orWhere('barrio', 'like', $like)
+                    ->orWhere('negocio->nombre', 'like', $like)->orWhere('negocio->tipo', 'like', $like)
+                    ->when(strlen($digitos) >= 3, fn ($t) => $t->orWhere('telefono', 'like', '%'.$digitos.'%')));
+            });
     }
 
     public function ver(PreRegistro $preRegistro): View
