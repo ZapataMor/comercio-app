@@ -63,6 +63,11 @@ export default function EmergenciaViaje({ viaje: v, token, visible, onCerrar, on
             <Icon name="telefono" size={24} color={c.surface} strokeWidth={2.2} />
             <Text style={styles.llamarTxt}>Llamar al 123</Text>
           </PressableScale>
+          {!!v.policia && (
+            <PressableScale style={styles.otro} onPress={() => Linking.openURL(`tel:${v.policia!.telefono}`).catch(() => {})} accessibilityRole="button">
+              <Text style={styles.otroTxt}>Llamar a la {v.policia.nombre}</Text>
+            </PressableScale>
+          )}
           <PressableScale style={styles.otro} onPress={familiar} disabled={enviando} accessibilityRole="button">
             {enviando ? <ActivityIndicator color={c.text} /> : <Text style={styles.otroTxt}>Avisar a un familiar</Text>}
           </PressableScale>

@@ -363,12 +363,14 @@ test('a otro municipio no se ofrecen moto ni motocarro', async () => {
 test('el botón de emergencia llama al 123 y avisa a Vitrina, aunque el aviso falle', async () => {
   const abrir = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   (avisarEmergenciaViaje as jest.Mock).mockRejectedValue(new Error('sin internet'));
-  const { raiz } = await abrirViaje(viaje({ estado: 'en_curso', conductor, precio_final: 5000 }));
+  const { raiz } = await abrirViaje(viaje({ estado: 'en_curso', conductor, precio_final: 5000, policia: { nombre: 'Policía de Maicao', telefono: '3203039689' } }));
   await act(async () => boton(raiz, 'Emergencia').props.onPress());
   expect(textos(raiz)).toContain('ABC12D');
   await act(async () => boton(raiz, 'Llamar al 123').props.onPress());
   expect(abrir).toHaveBeenCalledWith('tel:123');
   expect(avisarEmergenciaViaje).toHaveBeenCalledWith('t', 1);
+  await act(async () => boton(raiz, 'Llamar a la Policía de Maicao').props.onPress());
+  expect(abrir).toHaveBeenLastCalledWith('tel:3203039689');
   act(() => raiz.unmount());
   abrir.mockRestore();
 

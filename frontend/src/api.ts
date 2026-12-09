@@ -3326,6 +3326,8 @@ export type Viaje = {
   pasajero: PasajeroViaje | null;
   /** Para quién lo pedí, si no soy yo. */
   para?: PersonaViaje | null;
+  /** La estación de policía del municipio, para el botón «Emergencia». */
+  policia?: { nombre: string; telefono: string } | null;
   /** Las estrellas que yo di. */
   mis_estrellas: number | null;
   /** Para el conductor que mira una solicitud: lo que ya le ofrecí. */

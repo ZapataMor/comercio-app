@@ -41,6 +41,13 @@ return [
     // Si nadie la toma en este tiempo, la solicitud se cierra sola (subir la tarifa la renueva).
     'minutos_busqueda' => 10,
 
+    // Segundo número del botón «Emergencia», después del 123: la estación de
+    // policía del municipio (directorio de policia.gov.co). Vacío: no se muestra.
+    'policia' => [
+        'nombre' => env('VIAJES_POLICIA_NOMBRE', 'Policía de Maicao'),
+        'telefono' => env('VIAJES_POLICIA_TELEFONO', '3203039689'),
+    ],
+
     // Más lejos que esto (en línea recta) es un viaje a otro municipio: no se
     // ofrece moto ni motocarro, y el administrador puede apagarlos en el panel.
     'ciudad_km' => 25,

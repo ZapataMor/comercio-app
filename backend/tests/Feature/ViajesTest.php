@@ -537,6 +537,7 @@ it('emergencia: avisa una sola vez al administrador, que la atiende en el panel'
     Sanctum::actingAs(pasajero());
     $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertNotFound();
     Sanctum::actingAs($p);
+    $this->getJson("/api/viajes/{$viaje['id']}")->assertJsonPath('viaje.policia.telefono', '3203039689');
     $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertOk();
     $this->postJson("/api/viajes/{$viaje['id']}/emergencia")->assertOk();
     Notification::assertSentToTimes($admin, AvisoConductor::class, 1);

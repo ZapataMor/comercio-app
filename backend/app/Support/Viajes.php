@@ -155,6 +155,8 @@ class Viajes
             'automatico' => (bool) $v->automatico,
             // Para quién lo pedí, si no soy yo.
             'para' => $soyPasajero && $v->para_nombre ? ['nombre' => $v->para_nombre, 'telefono' => $v->para_telefono] : null,
+            // Para el botón «Emergencia», después del 123.
+            'policia' => filled(config('viajes.policia.telefono')) ? config('viajes.policia') : null,
             'precio_maximo' => TarifaViaje::ofertaMaxima($v->precio_sugerido),
             'notas' => $v->notas,
             'expira_at' => $v->expira_at?->toIso8601String(),
