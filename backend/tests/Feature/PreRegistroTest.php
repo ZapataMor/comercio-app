@@ -146,7 +146,7 @@ it('el módulo del administrador filtra, busca y descarga en Excel', function ()
 
     $this->actingAs($admin, 'web')->get('/admin/pre-registros')->assertOk()
         ->assertSee('Panadería La Espiga')->assertSee('Pan de bono ($2.500)')->assertSee('Casa del parque')
-        ->assertSee('PROBADORES');
+        ->assertSee('Pre-registros');
     $this->actingAs($admin, 'web')->get('/admin/pre-registros?filtro=negocio')->assertOk()
         ->assertSee('Panadería La Espiga')->assertDontSee('Casa del parque');
     $this->actingAs($admin, 'web')->get('/admin/pre-registros?buscar=carlos')->assertOk()

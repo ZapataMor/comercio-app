@@ -1,10 +1,14 @@
+{{-- Menú del panel: siete entradas; las páginas de la abierta van en pestañas arriba (ver App\Support\MenuAdmin). --}}
+@php $menu = \App\Support\MenuAdmin::grupos(); $abierto = collect($menu)->firstWhere('activo', true); @endphp
 <nav class="admin-nav" aria-label="Administración">
-<div class="nav-label">PROBADORES</div>
-@php $activa = request()->routeIs('admin.pre-registros*'); @endphp
-<a href="{{ route('admin.pre-registros') }}" @class(['selected'=>$activa]) @if($activa) aria-current="page" @endif>Pre-registros <span class="nav-cuenta">{{ \App\Models\PreRegistro::count() }}</span></a>
-<div class="nav-label">OPERACIÓN</div>
-@foreach(['panel'=>'Resumen','usuarios'=>'Usuarios','negocios'=>'Negocios','mapa'=>'Domiciliarios','conductores'=>'Conductores','transporte'=>'Tarifas de transporte','lugares'=>'Lugares cercanos','emergencias'=>'Emergencias','reportes'=>'Reportes','categorias'=>'Categorías','configuracion'=>'Configuración','gestion'=>'Vitrina Gestión','auditoria'=>'Registro de acciones'] as $ruta=>$label)
-@php $activa = request()->routeIs('admin.'.$ruta) || ($ruta==='negocios' && request()->routeIs('admin.negocio*')) || ($ruta==='gestion' && request()->routeIs('admin.gestion*')); @endphp
-<a href="{{ route('admin.'.$ruta) }}" @class(['selected'=>$activa]) @if($activa) aria-current="page" @endif>{{ $label }}</a>
+@foreach($menu as $g)
+<a href="{{ $g['url'] }}" @class(['selected' => $g['activo']]) @if($g['activo']) aria-current="page" @endif>{{ $g['titulo'] }}@if($g['pendientes'] > 0) <span @class(['nav-cuenta', 'nav-urgente' => $g['urgente']]) title="Por atender">{{ $g['pendientes'] }}</span>@endif</a>
 @endforeach
 </nav>
+@if($abierto && count($abierto['pestanas']) > 1)
+<nav class="admin-pestanas" aria-label="Secciones de {{ $abierto['titulo'] }}">
+@foreach($abierto['pestanas'] as $p)
+<a href="{{ $p['url'] }}" @class(['selected' => $p['activa']]) @if($p['activa']) aria-current="page" @endif>{{ $p['texto'] }}@if($p['cuenta']) <span @class(['nav-cuenta', 'nav-urgente' => $p['urgente']])>{{ $p['cuenta'] }}</span>@endif</a>
+@endforeach
+</nav>
+@endif
