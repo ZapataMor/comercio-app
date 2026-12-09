@@ -1,8 +1,9 @@
 /**
  * Publicar o editar una vacante: a nombre de quién (uno de mis negocios o a
  * mi nombre), el área, el cargo y qué hará la persona, la jornada y cuántas
- * personas se necesitan, cuánto se paga (o «a convenir»), dónde se trabaja y
- * a quién escribirle.
+ * personas se necesitan, cuánto se paga (o «a convenir»), dónde se trabaja (con
+ * un toque, en uno de mis negocios: llena su barrio y su dirección) y a quién
+ * escribirle.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
@@ -20,6 +21,7 @@ import {
 } from 'react-native';
 import { AreaEmpleo, DatosEmpleo, getEmpleo, guardarEmpleo, JornadaEmpleo, PeriodoPago } from '../api';
 import { useAuth } from '../AuthContext';
+import { useNegocio } from '../NegocioContext';
 import { PressableScale } from '../components/anim';
 import BarrioSelect from '../components/BarrioSelect';
 import { useConfirmar } from '../components/Confirmacion';
@@ -48,6 +50,9 @@ export default function EditarEmpleoScreen({ navigation, route }: Props) {
   const user = auth!.user;
   // Negocios a cuyo nombre puede publicar (los suyos).
   const misNegocios = (user.negocios ?? []).filter(n => n.rol === 'propietario');
+  // Mis negocios con su dirección o barrio, para «¿Dónde se trabaja?» → «En <negocio>».
+  const { negocios: negociosCompletos } = useNegocio();
+  const lugaresNegocio = negociosCompletos.filter(n => n.rol === 'propietario' && (n.direccion?.trim() || n.barrio?.trim()));
 
   const [cargando, setCargando] = useState(!!id);
   const [negocioId, setNegocioId] = useState<number | null>(misNegocios.length ? misNegocios[0].id : null);
@@ -134,6 +139,16 @@ export default function EditarEmpleoScreen({ navigation, route }: Props) {
       }),
     [navigation, hayCambios, confirmar, id],
   );
+
+  /** Se trabaja en uno de mis negocios: su barrio y su dirección quedan en la vacante. */
+  function enMiNegocio(n: { barrio?: string | null; direccion: string | null }) {
+    setBarrio(n.barrio?.trim() ?? '');
+    setLugar(n.direccion?.trim() ?? '');
+    limpiar('barrio');
+    limpiar('lugar');
+  }
+  const esLugarDe = (n: { barrio?: string | null; direccion: string | null }) =>
+    (n.barrio?.trim() ?? '') === barrio && (n.direccion?.trim() ?? '') === lugar;
 
   function limpiar(campo: string) {
     if (errores[campo]) setErrores(({ [campo]: _, ...resto }) => resto);
@@ -377,6 +392,27 @@ export default function EditarEmpleoScreen({ navigation, route }: Props) {
 
         <View style={styles.seccion}>
           <Text style={styles.seccionTitulo}>¿Dónde se trabaja?</Text>
+          {lugaresNegocio.length > 0 && (
+            <View style={[styles.chips, styles.chipsLugar]}>
+              {lugaresNegocio.map(n => (
+                <Chip
+                  key={n.id}
+                  texto={`En ${n.nombre}`}
+                  icono="tienda"
+                  activo={esLugarDe(n)}
+                  disabled={guardando}
+                  onPress={() => enMiNegocio(n)}
+                />
+              ))}
+              <Chip
+                texto="Otro lugar"
+                icono="ubicacion"
+                activo={!lugaresNegocio.some(esLugarDe)}
+                disabled={guardando}
+                onPress={() => { if (lugaresNegocio.some(esLugarDe)) enMiNegocio({ barrio: '', direccion: '' }); }}
+              />
+            </View>
+          )}
           <Text style={styles.label}>Barrio (opcional)</Text>
           <BarrioSelect valor={barrio} onSeleccionar={v => { setBarrio(v); limpiar('barrio'); }} placeholder="Elige el barrio" titulo="Barrio donde se trabaja" disabled={guardando} />
           <FieldError mensaje={errores.barrio} />
@@ -431,7 +467,7 @@ function Chip({
   onPress,
 }: {
   texto: string;
-  icono?: 'tienda' | 'usuario';
+  icono?: 'tienda' | 'usuario' | 'ubicacion';
   activo: boolean;
   disabled?: boolean;
   onPress: () => void;
@@ -467,6 +503,7 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   campoLargo: { minHeight: 96, textAlignVertical: 'top' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
+  chipsLugar: { marginBottom: 14 },
   chip: {
     flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%', height: 38, paddingHorizontal: 14,
     borderRadius: 19, borderWidth: 1, borderColor: c.borderStrong,

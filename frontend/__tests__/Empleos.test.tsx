@@ -1,6 +1,7 @@
 /**
  * Empleos: el pago en palabras, la lista de Explorar → «Empleos», «Me
- * postulo» en el detalle y lo que ve quien publicó la vacante.
+ * postulo» en el detalle, lo que ve quien publicó la vacante y, al publicarla,
+ * «¿Dónde se trabaja?» → «En mi negocio».
  * @format
  */
 import React from 'react';
@@ -8,10 +9,13 @@ import { Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Empleo, EmpleoResumen, getEmpleo, getEmpleos, getNegocios, postularmeEmpleo, retirarPostulacion } from '../src/api';
 import { publicadaTexto, salarioTexto, vacantesTexto, venceTexto } from '../src/empleos';
+import BarrioSelect from '../src/components/BarrioSelect';
+import EditarEmpleoScreen from '../src/screens/EditarEmpleoScreen';
 import EmpleoScreen from '../src/screens/EmpleoScreen';
 import ExplorarScreen from '../src/screens/ExplorarScreen';
 
 const mockSesion: { auth: any } = { auth: { token: 't', user: { id: 7, name: 'Ana', roles: ['usuario'], telefono: '3001112233' } } };
+const mockNegocios: { negocios: any[] } = { negocios: [] };
 const mockConfirmar = jest.fn();
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
@@ -22,6 +26,7 @@ jest.mock('../src/components/BarraCatalogo', () => ({
   default: () => null,
 }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
+jest.mock('../src/NegocioContext', () => ({ useNegocio: () => mockNegocios }));
 jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
 jest.mock('../src/api', () => ({
@@ -31,6 +36,7 @@ jest.mock('../src/api', () => ({
   getEmpleo: jest.fn(),
   postularmeEmpleo: jest.fn(),
   retirarPostulacion: jest.fn(),
+  getBarrios: jest.fn().mockResolvedValue([]),
 }));
 jest.mock('../src/usePolling', () => ({
   ...jest.requireActual('../src/usePolling'),
@@ -181,4 +187,65 @@ test('sin cuenta, «Me postulo» pide entrar', async () => {
   expect(postularmeEmpleo).not.toHaveBeenCalled();
   act(() => raiz.unmount());
   mockSesion.auth = sesion;
+});
+
+async function abrirFormulario() {
+  const navigation = { navigate: jest.fn(), setOptions: jest.fn(), goBack: jest.fn(), replace: jest.fn(), addListener: jest.fn(() => () => {}) };
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<EditarEmpleoScreen navigation={navigation as any} route={{ key: 'p', name: 'EditarEmpleo', params: {} } as any} />);
+  });
+  const barrio = () => raiz.root.findByType(BarrioSelect).props.valor;
+  const lugar = () => raiz.root.findAllByType(TextInput).find(t => t.props.placeholder === 'Ej: Calle 12 con carrera 10')!;
+  const chip = (texto: string) => raiz.root.findAll(n => n.props.accessibilityRole === 'radio' && n.props.onPress && n.findAllByType(Text).some(t => t.props.children === texto))[0];
+  return { raiz, barrio, lugar, chip };
+}
+
+function negocio(id: number, nombre: string, cambios: Record<string, unknown> = {}) {
+  return { id, nombre, rol: 'propietario', direccion: `Calle ${id} # 10-20`, barrio: 'Centro', lat: 11.38, lng: -72.24, ...cambios };
+}
+
+test('«¿Dónde se trabaja?»: sin negocio queda como siempre', async () => {
+  mockNegocios.negocios = [];
+  const { raiz, chip } = await abrirFormulario();
+  expect(textos(raiz)).toContain('¿Dónde se trabaja?');
+  expect(textos(raiz)).not.toContain('Otro lugar');
+  expect(chip('Otro lugar')).toBeUndefined();
+  act(() => raiz.unmount());
+});
+
+test('«¿Dónde se trabaja?»: en mi negocio llena el barrio y la dirección, y con varios elijo cuál', async () => {
+  const sesion = mockSesion.auth;
+  mockSesion.auth = { ...sesion, user: { ...sesion.user, negocios: [{ id: 1, nombre: 'Luna Bar', rol: 'propietario' }, { id: 2, nombre: 'Panadería Sol', rol: 'propietario' }] } };
+  mockNegocios.negocios = [
+    negocio(1, 'Luna Bar'),
+    negocio(2, 'Panadería Sol', { barrio: 'San José', direccion: 'Carrera 7 # 3-15' }),
+    // Donde solo trabajo no cuenta como «mi negocio».
+    negocio(3, 'Ferretería Ajena', { rol: 'trabajador' }),
+  ];
+  const { raiz, barrio, lugar, chip } = await abrirFormulario();
+  expect(chip('En Ferretería Ajena')).toBeUndefined();
+  expect(chip('Otro lugar').props.accessibilityState).toEqual({ selected: true });
+  expect(barrio()).toBe('');
+
+  await act(async () => chip('En Luna Bar').props.onPress());
+  expect(barrio()).toBe('Centro');
+  expect(lugar().props.value).toBe('Calle 1 # 10-20');
+  expect(chip('En Luna Bar').props.accessibilityState).toEqual({ selected: true });
+
+  await act(async () => chip('En Panadería Sol').props.onPress());
+  expect(barrio()).toBe('San José');
+  expect(lugar().props.value).toBe('Carrera 7 # 3-15');
+  expect(chip('En Luna Bar').props.accessibilityState).toEqual({ selected: false });
+
+  // Escribir otra dirección a mano lo deja en «Otro lugar».
+  await act(async () => lugar().props.onChangeText('Local 4 del centro comercial'));
+  expect(chip('Otro lugar').props.accessibilityState).toEqual({ selected: true });
+  await act(async () => chip('En Panadería Sol').props.onPress());
+  await act(async () => chip('Otro lugar').props.onPress());
+  expect(barrio()).toBe('');
+  expect(lugar().props.value).toBe('');
+  act(() => raiz.unmount());
+  mockSesion.auth = sesion;
+  mockNegocios.negocios = [];
 });
