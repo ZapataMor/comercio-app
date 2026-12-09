@@ -3328,6 +3328,11 @@ export type Viaje = {
   para?: PersonaViaje | null;
   /** La estación de policía del municipio, para el botón «Emergencia». */
   policia?: { nombre: string; telefono: string } | null;
+  /**
+   * Enlace para que la familia siga el viaje en vivo desde el navegador, sin la
+   * app. Existe con el conductor en camino y hasta una hora después de terminar.
+   */
+  seguimiento?: string | null;
   /** Las estrellas que yo di. */
   mis_estrellas: number | null;
   /** Para el conductor que mira una solicitud: lo que ya le ofrecí. */

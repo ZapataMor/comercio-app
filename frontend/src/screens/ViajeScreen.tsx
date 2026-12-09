@@ -511,7 +511,10 @@ function ParaPasajero({
         />
         <PressableScale style={styles.secundario} onPress={onCompartir}>
           <Icon name="escudo" size={16} color={c.text} />
-          <Text style={styles.secundarioTxt}>{v.para ? 'Compartir el viaje' : 'Compartir mi viaje'}</Text>
+          <Text style={styles.secundarioTxt}>
+            {v.para ? 'Compartir el viaje' : 'Compartir mi viaje'}
+            {v.seguimiento ? ' en vivo' : ''}
+          </Text>
         </PressableScale>
         <AvisoPago
           precio={v.precio_final}

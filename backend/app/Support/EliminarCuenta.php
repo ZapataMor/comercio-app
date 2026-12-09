@@ -120,6 +120,8 @@ class EliminarCuenta
                 ->update(['estado' => 'cancelado', 'cancelado_at' => now(), 'cancelado_por' => 'pasajero', 'motivo_cancelacion' => 'Cuenta eliminada.']);
             // Los datos de la persona para quien pidió un viaje.
             \App\Models\Viaje::where('pasajero_id', $user->id)->update(['para_nombre' => null, 'para_telefono' => null]);
+            // Los enlaces de seguimiento de sus viajes dejan de funcionar.
+            \App\Models\Viaje::where('pasajero_id', $user->id)->orWhere('conductor_id', $user->id)->update(['seguimiento' => null]);
             DB::afterCommit(fn () => Storage::disk('public')->delete(array_map(fn ($f) => substr((string) $f, strlen('/storage/')), $fotos)));
             $user->deviceTokens()->delete();
             $user->tokens()->delete();

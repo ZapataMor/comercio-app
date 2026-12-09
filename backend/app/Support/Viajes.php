@@ -155,6 +155,8 @@ class Viajes
             'automatico' => (bool) $v->automatico,
             // Para quién lo pedí, si no soy yo.
             'para' => $soyPasajero && $v->para_nombre ? ['nombre' => $v->para_nombre, 'telefono' => $v->para_telefono] : null,
+            // Para que la familia lo siga en vivo desde el navegador (sin la app).
+            'seguimiento' => $v->enlaceSeguimiento(),
             // Para el botón «Emergencia», después del 123.
             'policia' => filled(config('viajes.policia.telefono')) ? config('viajes.policia') : null,
             'precio_maximo' => TarifaViaje::ofertaMaxima($v->precio_sugerido),
@@ -234,6 +236,7 @@ class Viajes
             'estado' => 'aceptado',
             'aceptado_at' => now(),
         ]);
+        $viaje->enlaceSeguimiento();
         $oferta->update(['estado' => 'aceptada']);
         $viaje->ofertas()->whereKeyNot($oferta->id)->where('estado', 'pendiente')->update(['estado' => 'rechazada']);
         // Sus otras ofertas se retiran: ya va ocupado.

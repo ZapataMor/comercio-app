@@ -150,12 +150,17 @@ export function mensajeParaPersona(v: Viaje): string {
     `Te recoge ${c.nombre} en ${vehiculo(c.vehiculo).texto.toLowerCase()} ${vehiculoDescripcion(c)}.`,
     c.telefono ? `Su celular: ${c.telefono}.` : null,
     `Cuesta ${pesos(v.precio_final ?? v.precio_ofrecido)}. Revisa la placa antes de subir.`,
+    v.seguimiento ? `Míralo llegar en vivo: ${v.seguimiento}` : null,
   ]
     .filter(Boolean)
     .join(' ');
 }
 
-/** Mensaje para compartir el viaje por WhatsApp (seguridad). `aqui`: dónde va en este momento. */
+/**
+ * Mensaje para compartir el viaje por WhatsApp (seguridad). Con el enlace de
+ * seguimiento, quien lo recibe ve en vivo por dónde va; `aqui`: dónde va en
+ * este momento, por si el enlace no abre (emergencia).
+ */
 export function mensajeCompartir(v: Viaje, aqui?: { lat: number; lng: number } | null): string {
   const c = v.conductor;
   const partes = [
@@ -163,9 +168,10 @@ export function mensajeCompartir(v: Viaje, aqui?: { lat: number; lng: number } |
       ? `Estoy llevando a un pasajero de Vitrina hacia ${v.destino.texto ?? 'su destino'}.`
       : `${v.para ? `${primerNombre(v.para.nombre)} va` : 'Voy'} en un viaje de Vitrina hacia ${v.destino.texto ?? 'mi destino'}.`,
     c && v.soy === 'pasajero' ? `${v.para ? 'Conduce' : 'Me lleva'} ${c.nombre}, ${vehiculo(c.vehiculo).texto.toLowerCase()} ${vehiculoDescripcion(c)}.` : null,
+    v.seguimiento ? `Síguelo en vivo: ${v.seguimiento}` : null,
     aqui ? `Ubicación en este momento: ${enMapa(aqui)}` : null,
     c?.telefono && v.soy === 'pasajero' ? `Su celular: ${c.telefono}.` : null,
-    `Ubicación de destino: ${enMapa(v.destino)}`,
+    v.seguimiento ? null : `Ubicación de destino: ${enMapa(v.destino)}`,
   ];
   return partes.filter(Boolean).join(' ');
 }

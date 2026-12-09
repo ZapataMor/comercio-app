@@ -14,6 +14,7 @@ use App\Http\Controllers\Web\PanelNegocioController;
 use App\Http\Controllers\Web\PreRegistroController;
 use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
+use App\Http\Controllers\Web\SeguimientoViajeController;
 use App\Http\Controllers\Web\SitioController;
 use App\Http\Controllers\Web\TrabajadoresController;
 use App\Http\Controllers\Web\TransporteController;
@@ -43,6 +44,11 @@ Route::get('/eliminar-cuenta', [PublicoController::class, 'eliminarCuentaForm'])
 Route::post('/eliminar-cuenta', [PublicoController::class, 'eliminarCuenta'])->middleware('throttle:eliminar-cuenta');
 
 // --- Pre-registro de probadores (temporal, antes de publicar en Play Store) ---
+// Transporte: la familia sigue el viaje en vivo con el enlace que le compartieron.
+Route::controller(SeguimientoViajeController::class)->prefix('/viaje/{token}')->where(['token' => '[A-Za-z0-9]{32}'])->group(function () {
+    Route::get('/', 'ver')->middleware('throttle:30,1')->name('viaje.seguimiento');
+    Route::get('/estado', 'estado')->middleware('throttle:30,1')->name('viaje.seguimiento.estado');
+});
 Route::get('/pre-registro', [PreRegistroController::class, 'formulario'])->name('pre-registro');
 Route::post('/pre-registro', [PreRegistroController::class, 'guardar'])->middleware('throttle:pre-registro');
 

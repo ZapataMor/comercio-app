@@ -53,6 +53,7 @@ class SitioController extends Controller
             'Disallow: /admin',
             'Disallow: /login',
             'Disallow: /cuenta/',
+            'Disallow: /viaje/',
             '',
             'Sitemap: '.url('/sitemap.xml'),
         ])."\n";

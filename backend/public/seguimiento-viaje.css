@@ -1,0 +1,35 @@
+/* Seguir un viaje en vivo (resources/views/publico/seguimiento-viaje.blade.php). */
+.seguimiento{background:var(--bg);min-height:100vh}
+.seguimiento-barra{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+.seguimiento-barra span{color:var(--muted);font-weight:600;font-size:14px}
+.seguimiento-cuerpo{max-width:640px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.seguimiento-estado h1{margin:4px 0 2px;font-size:26px;line-height:1.2;color:var(--strong)}
+.seguimiento-estado p{margin:0;color:var(--text);font-size:16px}
+.seguimiento-punto{display:inline-flex;align-items:center;gap:8px;font-size:13px!important;font-weight:700;color:var(--muted)!important;text-transform:uppercase;letter-spacing:.5px}
+.seguimiento-punto::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.seguimiento-punto.vivo{color:#1f7a4d!important}
+.seguimiento-punto.vivo::before{background:#22a35a;box-shadow:0 0 0 0 rgba(34,163,90,.6);animation:seguimiento-latido 1.6s infinite}
+@keyframes seguimiento-latido{70%{box-shadow:0 0 0 10px rgba(34,163,90,0)}100%{box-shadow:0 0 0 0 rgba(34,163,90,0)}}
+@media (prefers-reduced-motion:reduce){.seguimiento-punto.vivo::before{animation:none}}
+.seguimiento-senal{margin-top:8px!important;padding:8px 12px;border-radius:10px;background:var(--accent-soft);color:var(--strong)!important;font-size:14px!important}
+.seguimiento-mapa{height:min(55vh,420px);border-radius:16px;border:1px solid var(--line);overflow:hidden;background:var(--surface2)}
+.seguimiento-tarjeta{padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.seguimiento-tarjeta p{margin:0}
+.seguimiento-etiqueta{color:var(--muted);font-size:13px;font-weight:600}
+.seguimiento-destino{font-size:17px;font-weight:700;color:var(--strong);margin-top:2px!important}
+.seguimiento-conductor{display:flex;align-items:center;gap:14px}
+.seguimiento-conductor>div{flex:1;min-width:0}
+.seguimiento-conductor img{border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--surface2)}
+.seguimiento-conductor img.seguimiento-vehiculo{border-radius:12px;width:96px;height:72px}
+.seguimiento-nombre{font-size:17px;font-weight:700;color:var(--strong)}
+.seguimiento .conductor-placa{width:fit-content;margin-top:6px!important;padding:3px 10px;border:2px solid #1e293b;border-radius:8px;background:#fde68a;color:#1e293b;font-weight:800;letter-spacing:2px}
+.seguimiento-ayuda h2{margin:0 0 4px;font-size:18px;color:var(--strong)}
+.seguimiento-botones{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.seguimiento-pie{color:var(--muted);font-size:13px;text-align:center}
+.seguimiento-vencido{text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;margin-top:24px}
+.seguimiento-vencido h1{margin:0;color:var(--strong)}
+.seguimiento-pin{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:18px}
+.seguimiento-pin.conductor{background:#E8A019}
+.seguimiento-pin.origen{width:18px;height:18px;background:#262019}
+.seguimiento-pin.destino{background:#176e59;color:#fff}
+@media (max-width:420px){.seguimiento-conductor img.seguimiento-vehiculo{display:none}}

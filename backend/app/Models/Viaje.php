@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * Un viaje de Transporte, desde que el pasajero lo pide hasta que llega.
@@ -34,6 +35,8 @@ class Viaje extends Model
         'terminado_at', 'cancelado_at', 'cancelado_por', 'motivo_cancelacion', 'estrellas_conductor',
         'estrellas_pasajero',
     ];
+
+    protected $hidden = ['seguimiento'];
 
     protected $attributes = ['estado' => self::BUSCANDO];
 
@@ -87,6 +90,28 @@ class Viaje extends Model
     {
         return in_array($this->estado, self::CON_CONDUCTOR, true)
             || ($this->estado === 'terminado' && $this->terminado_at?->gt(now()->subHour()));
+    }
+
+    /**
+     * El enlace para seguir el viaje en vivo (/viaje/{seguimiento}): sirve con
+     * el conductor en camino y hasta una hora después de terminar.
+     */
+    public function seguimientoActivo(): bool
+    {
+        return $this->seguimiento !== null && $this->permiteEmergencia();
+    }
+
+    /** La dirección para compartir; se crea la primera vez que se pide. Null si ya no sirve. */
+    public function enlaceSeguimiento(): ?string
+    {
+        if (! $this->permiteEmergencia()) {
+            return null;
+        }
+        if ($this->seguimiento === null) {
+            $this->forceFill(['seguimiento' => Str::random(32)])->saveQuietly();
+        }
+
+        return route('viaje.seguimiento', $this->seguimiento);
     }
 
     public function emergencias(): HasMany

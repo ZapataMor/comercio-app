@@ -680,3 +680,36 @@ it('las fotos de los documentos las ven el conductor y el administrador, nunca e
     $json = $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk()->getContent();
     expect($json)->not->toContain('/foto/soat')->not->toContain('/foto/licencia');
 });
+
+it('la familia sigue el viaje en vivo con el enlace, sin teléfonos, y el enlace se vence', function () {
+    $p = pasajero();
+    $c = conductor();
+    $viaje = pedirViaje($p, ['automatico' => true]);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk();
+    Sanctum::actingAs($p);
+    $enlace = $this->getJson("/api/viajes/{$viaje['id']}")->assertOk()->json('viaje.seguimiento');
+    expect($enlace)->toMatch('#/viaje/[A-Za-z0-9]{32}$#');
+    $ruta = parse_url($enlace, PHP_URL_PATH);
+
+    // Sin cuenta: ve al conductor y su placa, nunca los celulares.
+
+    $this->app['auth']->forgetGuards();
+    $pagina = $this->get($ruta)->assertOk()->assertSee('El conductor va a recogerlo')->assertSee('Carlos Pérez')->assertSee('ABC12D')
+        ->assertHeader('X-Robots-Tag', 'noindex');
+    expect($pagina->getContent())->not->toContain('3004445566')->not->toContain((string) $p->telefono);
+    $this->getJson($ruta.'/estado')->assertOk()->assertJsonPath('en_camino', true)->assertJsonPath('conductor.lat', 11.382)
+        ->assertJsonMissingPath('conductor.telefono');
+
+    Viaje::find($viaje['id'])->update(['estado' => 'terminado', 'terminado_at' => now()]);
+    $this->getJson($ruta.'/estado')->assertJsonPath('titulo', 'Llegó a su destino')->assertJsonPath('conductor', null);
+    $this->travel(61)->minutes();
+    $this->get($ruta)->assertStatus(410)->assertSee('Este enlace ya no está activo');
+    $this->getJson($ruta.'/estado')->assertStatus(410);
+    $this->get('/viaje/'.str_repeat('a', 32))->assertStatus(410);
+});
+
+it('mientras busca conductor no hay enlace de seguimiento', function () {
+    $viaje = pedirViaje(pasajero());
+    expect($viaje['seguimiento'])->toBeNull();
+});

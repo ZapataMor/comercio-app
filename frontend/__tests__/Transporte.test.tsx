@@ -609,3 +609,11 @@ test('el administrador ve los documentos y da por revisados los renovados', asyn
   expect(documentosConductorRevisados).toHaveBeenCalledWith('t', 4);
   act(() => raiz.unmount());
 });
+
+test('compartir el viaje manda el enlace para seguirlo en vivo', () => {
+  const v = viaje({ estado: 'en_curso', seguimiento: 'https://vitrina.co/viaje/abc' });
+  expect(mensajeCompartir(v)).toContain('Síguelo en vivo: https://vitrina.co/viaje/abc');
+  expect(mensajeCompartir(v)).not.toContain('Ubicación de destino');
+  expect(mensajeCompartir({ ...v, seguimiento: null })).toContain('Ubicación de destino');
+  expect(mensajeCompartir(v, { lat: 11.38, lng: -72.24 })).toContain('Ubicación en este momento');
+});
