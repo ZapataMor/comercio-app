@@ -4,18 +4,40 @@ import { useLectura } from '../useLectura';
  * eventos (nada de negocios), cada una con su precio en el pin. Arriba, sus
  * propios filtros: tipo, precio (los topes cambian con el tipo) y
  * habitaciones (solo para casas). Tocar un pin muestra su tarjeta.
+ *
+ * Con una propiedad elegida, «¿Qué hay cerca?» resalta lo que tiene a menos
+ * de 1 a 5 cuadras: supermercados, gasolineras, bancos… que pone el
+ * administrador, y los negocios de Vitrina (se pueden ocultar). Mientras se
+ * mira, las demás propiedades se esconden; tocar el mapa vacío lo cierra.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getPropiedadesMapa, imagenUrl, PropiedadResumen, TipoPropiedad } from '../api';
+import {
+  CategoriaCercano,
+  CercanosPropiedad,
+  getCercanosPropiedad,
+  getPropiedadesMapa,
+  imagenUrl,
+  PropiedadResumen,
+  TipoPropiedad,
+} from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import Icon from '../components/Icon';
-import { MapaRef, MapaVitrina, PinPropiedad, ZOOM } from '../components/Mapa';
+import { CirculoCercania, MapaRef, MapaVitrina, PinCercano, PinPropiedad, ZOOM } from '../components/Mapa';
 import { comoLlegar } from '../comoLlegar';
 import MenuDesplegable, { OpcionMenu } from '../components/MenuDesplegable';
+import {
+  categoriasCercanas,
+  CUADRAS,
+  cuantosLugares,
+  extremosCirculo,
+  filtrarCercanos,
+  iconoCercano,
+  textoCuadras,
+} from '../lugaresCercanos';
 import { RootStackParamList } from '../navTypes';
 import {
   datosClave,
@@ -37,6 +59,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MapaPropiedades'>;
 
 /** Alto de la tarjeta de abajo: los botones flotantes suben por encima. */
 const ALTO_TARJETA = 190;
+/** La fila de «¿Qué hay cerca?», encima de la tarjeta. */
+const ALTO_CERCA = 50;
 
 export default function MapaPropiedadesScreen({ navigation }: Props) {
   const { c } = useTheme();
@@ -55,6 +79,15 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
   const [seleccion, setSeleccion] = useState<PropiedadResumen | null>(null);
   const [conPermiso, setConPermiso] = useState(false);
   const [ubicando, setUbicando] = useState(false);
+  // «¿Qué hay cerca?»: 0 = apagado; de 1 a 5 cuadras alrededor de la elegida.
+  const [cuadras, setCuadras] = useState(0);
+  const [categoria, setCategoria] = useState<CategoriaCercano | null>(null);
+  const [conNegocios, setConNegocios] = useState(true);
+  const [lugarSel, setLugarSel] = useState<string | null>(null);
+  const [cercanos, setCercanos] = useState<{ id: number; datos: CercanosPropiedad } | null>(null);
+  const [buscandoCerca, setBuscandoCerca] = useState(false);
+  // Lo ya traído de cada propiedad: volver a mirarla no pregunta otra vez.
+  const cache = useRef(new Map<number, CercanosPropiedad>());
 
   // Al llegar, encuadra todas: a la distancia de la ciudad los pines de precio se tapan.
   const encuadrado = useRef(false);
@@ -91,6 +124,87 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
     [propiedades, tipo, precioMax, habitaciones],
   );
 
+  const mirandoCerca = !!seleccion && cuadras > 0;
+  const datosCerca = mirandoCerca && cercanos?.id === seleccion.id ? cercanos.datos : null;
+  const metrosCuadra = datosCerca?.metrosCuadra ?? 100;
+  const lugares = useMemo(
+    () => (datosCerca ? filtrarCercanos(datosCerca.lugares, { cuadras, categoria, conNegocios }, metrosCuadra) : []),
+    [datosCerca, cuadras, categoria, conNegocios, metrosCuadra],
+  );
+  const categorias = useMemo(
+    () => (datosCerca ? categoriasCercanas(datosCerca.lugares, { cuadras, conNegocios }, metrosCuadra) : []),
+    [datosCerca, cuadras, conNegocios, metrosCuadra],
+  );
+
+  // Trae lo que hay cerca de la elegida (una vez por propiedad) y encuadra el círculo.
+  const idSel = seleccion?.id;
+  useEffect(() => {
+    if (!idSel || cuadras === 0) return;
+    const guardado = cache.current.get(idSel);
+    if (guardado) {
+      setCercanos({ id: idSel, datos: guardado });
+      return;
+    }
+    let vigente = true;
+    setBuscandoCerca(true);
+    getCercanosPropiedad(token, idSel)
+      .then(datos => {
+        cache.current.set(idSel, datos);
+        if (vigente) setCercanos({ id: idSel, datos });
+      })
+      .catch(e => {
+        if (!vigente) return;
+        toast.error('No se pudo ver qué hay cerca', e instanceof Error ? e.message : 'Error');
+        setCuadras(0);
+      })
+      .finally(() => vigente && setBuscandoCerca(false));
+    return () => {
+      vigente = false;
+    };
+  }, [idSel, cuadras, token, toast]);
+
+  const abajoBase = insets.bottom + 20;
+  const encuadrarCerca = useCallback(
+    (p: PropiedadResumen, n: number) => {
+      const radio = n * metrosCuadra;
+      mapa.current?.encuadrar(extremosCirculo(p, radio), {
+        top: 90,
+        right: 40,
+        bottom: ALTO_TARJETA + ALTO_CERCA + abajoBase + 10,
+        left: 40,
+      });
+    },
+    [metrosCuadra, abajoBase],
+  );
+
+  function elegirCuadras(n: number) {
+    setCuadras(n);
+    setLugarSel(null);
+    if (n === 0) setCategoria(null);
+    else if (seleccion) encuadrarCerca(seleccion, n);
+  }
+
+  function elegirPropiedad(p: PropiedadResumen) {
+    setSeleccion(p);
+    setLugarSel(null);
+  }
+
+  function tocarMapa() {
+    // Primero se cierra la nube del lugar; luego la propiedad (y lo de cerca).
+    if (lugarSel) {
+      setLugarSel(null);
+      return;
+    }
+    setSeleccion(null);
+    setCuadras(0);
+    setCategoria(null);
+  }
+
+  // Si la categoría elegida ya no tiene nada en el radio, se vuelve a «Todo».
+  useEffect(() => {
+    if (categoria && datosCerca && !categorias.some(c2 => c2.categoria === categoria)) setCategoria(null);
+  }, [categoria, categorias, datosCerca]);
+
   // Si la de la tarjeta queda fuera del filtro, se cierra la tarjeta.
   useEffect(() => {
     setSeleccion(s => (s && !visibles.some(p => p.id === s.id) ? null : s));
@@ -119,7 +233,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
     }
   }
 
-  const abajo = insets.bottom + 20;
+  const abajo = abajoBase;
+  const sobreTarjeta = seleccion ? ALTO_TARJETA + ALTO_CERCA : 0;
   const tipoActual = FILTRO_TIPOS.find(t => t.valor === tipo)!;
   const rangos = tipo ? rangosPrecio(tipo) : [];
   const filtrando = tipo != null || precioMax != null || habitaciones > 0;
@@ -130,9 +245,26 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
         ref={mapa}
         style={styles.lleno}
         miUbicacion={conPermiso}
-        creditos={{ bottom: abajo + (seleccion ? ALTO_TARJETA : 0), left: 12 }}
-        onPress={() => setSeleccion(null)}>
-        {visibles.map(p => (
+        creditos={{ bottom: abajo + sobreTarjeta, left: 12 }}
+        onPress={tocarMapa}>
+        {mirandoCerca && <CirculoCercania centro={seleccion} radioM={cuadras * metrosCuadra} />}
+        {lugares.map(l => (
+          <PinCercano
+            key={l.clave}
+            lugar={l}
+            metrosCuadra={metrosCuadra}
+            seleccionado={lugarSel === l.clave}
+            onPress={() => {
+              if (lugarSel === l.clave && l.origen === 'negocio') {
+                navigation.navigate('Negocio', { id: l.id, nombre: l.nombre });
+              } else {
+                setLugarSel(l.clave);
+              }
+            }}
+          />
+        ))}
+        {/* Mirando lo de cerca, solo queda la elegida: las demás taparían los lugares. */}
+        {(mirandoCerca ? visibles.filter(p => p.id === seleccion.id) : visibles).map(p => (
           <PinPropiedad
             key={p.id}
             punto={p}
@@ -140,7 +272,7 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
             precio={p.precio}
             nombre={p.titulo}
             seleccionado={seleccion?.id === p.id}
-            onPress={() => setSeleccion(p)}
+            onPress={() => elegirPropiedad(p)}
           />
         ))}
       </MapaVitrina>
@@ -228,12 +360,85 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
       </View>
 
       <TouchableOpacity
-        style={[styles.miUbicacion, { bottom: abajo + (seleccion ? ALTO_TARJETA : 0) }]}
+        style={[styles.miUbicacion, { bottom: abajo + sobreTarjeta }]}
         onPress={centrarEnMi}
         disabled={ubicando}
         accessibilityLabel="Ir a mi ubicación">
         {ubicando ? <ActivityIndicator color={c.accent} /> : <Icon name="ubicacion" size={20} color={c.accent} />}
       </TouchableOpacity>
+
+      {!!seleccion && (
+        <View style={[styles.filaCerca, { bottom: abajo + ALTO_TARJETA + 8 }]} pointerEvents="box-none">
+          <MenuDesplegable
+            key={`cuadras-${cuadras}`}
+            icono="ubicacion"
+            texto={cuadras ? textoCuadras(cuadras) : '¿Qué hay cerca?'}
+            etiqueta="Ver los lugares cerca de esta propiedad"
+            alinear="izquierda"
+            haciaArriba
+            ancho={230}
+            renglones={elegir => [
+              ...CUADRAS.map(n => (
+                <OpcionMenu
+                  key={n}
+                  icono="ubicacion"
+                  titulo={textoCuadras(n)}
+                  detalle={`Unos ${n * metrosCuadra} m a la redonda`}
+                  activa={cuadras === n}
+                  onPress={() => elegir(() => elegirCuadras(n))}
+                />
+              )),
+              ...(cuadras
+                ? [<OpcionMenu key="quitar" icono="cerrar" titulo="Quitar lugares" onPress={() => elegir(() => elegirCuadras(0))} />]
+                : []),
+            ]}
+          />
+          {mirandoCerca && !!datosCerca && (
+            <MenuDesplegable
+              key={`categoria-${categoria}-${conNegocios}-${cuadras}`}
+              icono={categoria ? iconoCercano(categoria) : 'lista'}
+              texto={categoria ? categorias.find(c2 => c2.categoria === categoria)?.texto ?? 'Todo' : cuantosLugares(lugares.length)}
+              etiqueta="Filtrar los lugares cercanos por tipo"
+              alinear="izquierda"
+              haciaArriba
+              ancho={240}
+              renglones={elegir => [
+                <OpcionMenu
+                  key="todo"
+                  icono="lista"
+                  titulo="Todo"
+                  detalle={cuantosLugares(categorias.reduce((n, c2) => n + c2.cuantos, 0))}
+                  activa={categoria == null}
+                  onPress={() => elegir(() => setCategoria(null))}
+                />,
+                ...categorias.map(c2 => (
+                  <OpcionMenu
+                    key={c2.categoria}
+                    icono={iconoCercano(c2.categoria)}
+                    titulo={c2.texto}
+                    detalle={cuantosLugares(c2.cuantos)}
+                    activa={categoria === c2.categoria}
+                    onPress={() => elegir(() => setCategoria(c2.categoria))}
+                  />
+                )),
+                <OpcionMenu
+                  key="negocios"
+                  icono="tienda"
+                  titulo={conNegocios ? 'Ocultar negocios de Vitrina' : 'Mostrar negocios de Vitrina'}
+                  detalle={conNegocios ? 'Deja solo supermercados, bancos y demás sitios' : undefined}
+                  onPress={() => elegir(() => setConNegocios(v => !v))}
+                />,
+              ]}
+            />
+          )}
+          {buscandoCerca && <ActivityIndicator size="small" color={c.accent} />}
+          {mirandoCerca && !!datosCerca && lugares.length === 0 && (
+            <View style={styles.nadaCerca}>
+              <Text style={styles.nadaCercaTxt}>Nada registrado a {cuadras === 1 ? '1 cuadra' : `${cuadras} cuadras`}</Text>
+            </View>
+          )}
+        </View>
+      )}
 
       {!!seleccion && (
         <FadeInView key={seleccion.id} style={[styles.tarjeta, { bottom: abajo }]}>
@@ -308,6 +513,11 @@ const useStyles = makeStyles((c, shadow) => ({
     position: 'absolute', right: 16, width: 48, height: 48, borderRadius: 24, backgroundColor: c.surface,
     alignItems: 'center', justifyContent: 'center', ...shadow.card,
   },
+  filaCerca: {
+    position: 'absolute', left: 12, right: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8,
+  },
+  nadaCerca: { backgroundColor: c.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, ...shadow.soft },
+  nadaCercaTxt: { color: c.muted, fontFamily: font.medium, fontSize: 12.5 },
   tarjeta: {
     position: 'absolute', left: 12, right: 12, backgroundColor: c.surface, borderRadius: radius.lg,
     padding: 14, ...shadow.card,

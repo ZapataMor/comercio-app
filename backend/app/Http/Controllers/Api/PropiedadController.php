@@ -8,6 +8,7 @@ use App\Rules\Direccion;
 use App\Rules\Telefono;
 use App\Support\Busqueda;
 use App\Support\FotoOptimizada;
+use App\Support\LugaresCercanos;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -70,6 +71,21 @@ class PropiedadController extends Controller
             ->map(fn (Propiedad $p) => $this->resumen($p));
 
         return response()->json(['propiedades' => $propiedades]);
+    }
+
+    /**
+     * «¿Qué hay cerca?»: lugares de referencia y negocios de Vitrina a menos
+     * de 5 cuadras de una propiedad publicada (la app filtra de 1 a 5).
+     */
+    public function cercanos(int $id): JsonResponse
+    {
+        $propiedad = Propiedad::query()->publicadas()->findOrFail($id);
+
+        return response()->json([
+            'metros_cuadra' => LugaresCercanos::METROS_CUADRA,
+            'max_cuadras' => LugaresCercanos::MAX_CUADRAS,
+            'lugares' => LugaresCercanos::de($propiedad->lat, $propiedad->lng),
+        ]);
     }
 
     /** Lo que el formulario ofrece marcar, según el tipo. */

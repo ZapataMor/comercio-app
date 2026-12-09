@@ -2846,6 +2846,40 @@ export async function getPropiedadesMapa(token: string): Promise<PropiedadResume
   return ((await authGet('/api/propiedades/mapa', token)).propiedades ?? []) as PropiedadResumen[];
 }
 
+/** Categoría de un lugar cercano (la comparten los del administrador y los negocios). */
+export type CategoriaCercano =
+  | 'supermercado' | 'tienda' | 'salud' | 'gasolinera' | 'llanteria' | 'peluqueria' | 'comida'
+  | 'ferreteria' | 'banco' | 'colegio' | 'transporte' | 'parque' | 'iglesia' | 'otro';
+
+/**
+ * Lugar a menos de 5 cuadras de una propiedad. `referencia`: lo puso el
+ * administrador (un D1, una gasolinera) y solo se ve; `negocio`: tiene
+ * cuenta en Vitrina y se puede abrir.
+ */
+export type LugarCercano = Coordenadas & {
+  clave: string;
+  origen: 'referencia' | 'negocio';
+  id: number;
+  nombre: string;
+  categoria: CategoriaCercano;
+  categoria_texto: string;
+  detalle: string | null;
+  imagen?: string | null;
+  distancia_m: number;
+};
+
+export type CercanosPropiedad = { metrosCuadra: number; maxCuadras: number; lugares: LugarCercano[] };
+
+/** «¿Qué hay cerca?»: todo lo que está a menos de 5 cuadras, del más cercano al más lejano. */
+export async function getCercanosPropiedad(token: string, id: number): Promise<CercanosPropiedad> {
+  const d = await authGet(`/api/propiedades/${id}/cercanos`, token);
+  return {
+    metrosCuadra: Number(d.metros_cuadra) || 100,
+    maxCuadras: Number(d.max_cuadras) || 5,
+    lugares: (d.lugares ?? []) as LugarCercano[],
+  };
+}
+
 export type OpcionesPropiedad = { caracteristicas: Record<TipoPropiedad, string[]>; max_fotos: number };
 export async function getOpcionesPropiedad(token: string): Promise<OpcionesPropiedad> {
   return (await authGet('/api/propiedades/opciones', token)) as OpcionesPropiedad;

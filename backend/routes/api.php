@@ -119,6 +119,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/propiedades/opciones', [PropiedadController::class, 'opciones']);
     // whereNumber: «/propiedades/mias» (con sesión) no se toma como un id.
     Route::get('/propiedades/{id}', [PropiedadController::class, 'show'])->whereNumber('id');
+    // Lo que hay a menos de 5 cuadras: supermercados, tiendas, gasolineras…
+    Route::get('/propiedades/{id}/cercanos', [PropiedadController::class, 'cercanos'])->whereNumber('id');
     // Actividades para reunirse: trote, bicicleta, baile, carreras…
     Route::get('/actividades', [ActividadController::class, 'index']);
     Route::get('/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id');

@@ -18,6 +18,10 @@ Acceso local: http://localhost:8000/admin (cuenta con rol administrador).
   El mapa necesita acceso a Leaflet/Unpkg y las teselas de OpenStreetMap; la tabla
   continúa disponible si el mapa no carga.
 - Configuración: tarifa para pedidos nuevos y aprobación/rechazo de barrios.
+- Lugares cercanos: supermercados (D1, ARA, Olímpica), gasolineras, bancos y demás
+  sitios sin cuenta en Vitrina, marcados en un mapa Leaflet. Solo se ven en el mapa
+  de propiedades de la app («¿Qué hay cerca?», de 1 a 5 cuadras de 100 m), junto con
+  los negocios de Vitrina, que salen solos. Se pueden ocultar sin borrarlos.
 - Reportes, reseñas y reputación: resolución, moderación, historial, vetos y anulación
   de eventos, conservando las reglas existentes de la API.
 - Registro de acciones: administrador, ruta/recurso, fecha y campos permitidos de

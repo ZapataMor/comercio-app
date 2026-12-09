@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\EnVivoWebController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
 use App\Http\Controllers\Web\InventarioController;
+use App\Http\Controllers\Web\LugaresController;
 use App\Http\Controllers\Web\ModelosController;
 use App\Http\Controllers\Web\OperacionController;
 use App\Http\Controllers\Web\PanelNegocioController;
@@ -101,6 +102,14 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/', 'index');
         Route::put('/tarifas', 'tarifas')->name('.tarifas');
         Route::put('/lugares', 'lugares')->name('.lugares');
+    });
+
+    // Lugares sin cuenta en Vitrina (D1, ARA, gasolineras…) para el mapa de propiedades.
+    Route::controller(LugaresController::class)->prefix('lugares')->name('lugares')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store')->name('.crear');
+        Route::put('/{lugar}', 'update')->whereNumber('lugar')->name('.guardar');
+        Route::delete('/{lugar}', 'destroy')->whereNumber('lugar')->name('.eliminar');
     });
 
     // --- Vitrina Gestión: configuración del super administrador (ADR-005) ---

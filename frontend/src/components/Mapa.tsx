@@ -6,6 +6,7 @@
  *    Maicao por defecto. Se mueve con su ref: irA() y encuadrar().
  *  - <PinNegocio> / <PinDomiciliario>: marcadores con el look de la app.
  *  - <PinPropiedad>: el precio de una casa o un patio en una píldora.
+ *  - <PinCercano> / <CirculoCercania>: «¿Qué hay cerca?» de una propiedad.
  *  - abrirEnGoogleMaps(): la ruta en Google Maps (solo un enlace). La de
  *    dentro de la app la abre comoLlegar() (src/comoLlegar.ts).
  *  - haceCuanto(): "ahora mismo" / "hace 40 s" / "hace 2 min".
@@ -13,15 +14,18 @@
 import {
   Camera,
   CameraRef,
+  GeoJSONSource,
+  Layer,
   LogManager,
   Map as MapaNativo,
   MapProps,
   Marker,
   NativeUserLocation,
 } from '@maplibre/maplibre-react-native';
-import React, { ReactNode, Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import React, { ReactNode, Ref, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Linking, StyleProp, Text, View, ViewStyle } from 'react-native';
-import { Coordenadas, imagenUrl, ModoRuta, TipoPropiedad, UbicacionEnVivo } from '../api';
+import { Coordenadas, imagenUrl, LugarCercano, ModoRuta, TipoPropiedad, UbicacionEnVivo } from '../api';
+import { aCuantasCuadras, circulo, iconoCercano } from '../lugaresCercanos';
 import { precioCorto, tipoPropiedad } from '../propiedades';
 import { Colores, font, makeStyles, radius, useTheme } from '../theme';
 import { distanciaMetros } from '../ubicacion';
@@ -327,6 +331,76 @@ export function PinPropiedad({
         <View style={[styles.punta, { borderTopColor: color }]} />
       </View>
     </Marker>
+  );
+}
+
+/**
+ * Lugar cerca de una propiedad: su dibujo en un círculo (borde azul si lo
+ * puso el administrador, del color de la marca si es un negocio de Vitrina).
+ * Seleccionado, encima sale una nube con el nombre y a cuántas cuadras está.
+ */
+export function PinCercano({
+  lugar,
+  metrosCuadra,
+  seleccionado,
+  onPress,
+}: {
+  lugar: LugarCercano;
+  metrosCuadra?: number;
+  seleccionado?: boolean;
+  onPress?: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const color = lugar.origen === 'negocio' ? c.brand : c.info;
+  const distancia = aCuantasCuadras(lugar.distancia_m, metrosCuadra);
+
+  return (
+    <Marker
+      lngLat={lngLat(lugar)}
+      anchor="bottom"
+      style={seleccionado ? styles.arribaDeTodo : styles.debajo}
+      onPress={onPress && alTocarPin(onPress)}
+      accessibilityLabel={`${lugar.nombre}, ${lugar.categoria_texto}, ${distancia}`}>
+      <View style={styles.pin}>
+        {seleccionado && (
+          <View style={[styles.nube, { borderColor: color }]}>
+            <Text style={styles.nubeNombre} numberOfLines={1}>{lugar.nombre}</Text>
+            <Text style={styles.nubeDetalle} numberOfLines={1}>{lugar.detalle ?? lugar.categoria_texto}</Text>
+            <Text style={styles.nubeDistancia}>{distancia}</Text>
+            {lugar.origen === 'negocio' && <Text style={[styles.nubeAccion, { color }]}>Toca para ver el negocio</Text>}
+          </View>
+        )}
+        <View style={[styles.cercano, { borderColor: color }]}>
+          <Icon name={iconoCercano(lugar.categoria)} size={15} color={color} strokeWidth={2.2} />
+        </View>
+        <View style={[styles.punta, { borderTopColor: color }]} />
+      </View>
+    </Marker>
+  );
+}
+
+/** Círculo tenue de `radioM` metros alrededor de una propiedad (las cuadras que se miran). */
+export function CirculoCercania({ centro, radioM }: { centro: Coordenadas; radioM: number }) {
+  const { c } = useTheme();
+  const datos = useMemo(
+    () => ({
+      type: 'Feature' as const,
+      properties: {},
+      geometry: { type: 'Polygon' as const, coordinates: [circulo(centro, radioM)] },
+    }),
+    [centro, radioM],
+  );
+  // El color y el trazo no cambian: solo la forma (MapLibre conserva lo que se le quita a una capa viva).
+  return (
+    <GeoJSONSource id="cercania-fuente" data={datos}>
+      <Layer id="cercania-relleno" type="fill" paint={{ 'fill-color': c.accent, 'fill-opacity': 0.1 }} />
+      <Layer
+        id="cercania-borde"
+        type="line"
+        paint={{ 'line-color': c.accent, 'line-width': 2, 'line-dasharray': [2, 1.5] }}
+      />
+    </GeoJSONSource>
   );
 }
 
@@ -653,6 +727,31 @@ const useStyles = makeStyles((c, shadow) => ({
   precioGrande: { paddingHorizontal: 12, paddingVertical: 7 },
   precioTxt: { fontFamily: font.bold, fontSize: 12 },
   precioTxtGrande: { fontSize: 14 },
+  cercano: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    borderWidth: 2,
+    backgroundColor: c.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadow.soft,
+  },
+  nube: {
+    maxWidth: 220,
+    marginBottom: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    backgroundColor: c.surface,
+    alignItems: 'center',
+    ...shadow.card,
+  },
+  nubeNombre: { color: c.textStrong, fontFamily: font.bold, fontSize: 13 },
+  nubeDetalle: { color: c.muted, fontFamily: font.medium, fontSize: 11.5, marginTop: 1 },
+  nubeDistancia: { color: c.text, fontFamily: font.semibold, fontSize: 11.5, marginTop: 1 },
+  nubeAccion: { fontFamily: font.semibold, fontSize: 11.5, marginTop: 3 },
   gotaEntrega: { backgroundColor: c.accent, borderColor: c.surface },
   foto: { width: '100%', height: '100%' },
   fotoCerrado: { opacity: 0.5 },
