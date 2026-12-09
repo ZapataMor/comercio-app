@@ -6,7 +6,7 @@
  *    Maicao por defecto. Se mueve con su ref: irA() y encuadrar().
  *  - <PinNegocio> / <PinDomiciliario>: marcadores con el look de la app.
  *  - <PinPropiedad>: el precio de una casa o un patio en una píldora.
- *  - <PinCercano> / <CirculoCercania>: «¿Qué hay cerca?» de una propiedad.
+ *  - <PinCercano> / <NubeCercano> / <CirculoCercania>: «¿Qué hay cerca?» de una propiedad.
  *  - abrirEnGoogleMaps(): la ruta en Google Maps (solo un enlace). La de
  *    dentro de la app la abre comoLlegar() (src/comoLlegar.ts).
  *  - haceCuanto(): "ahora mismo" / "hace 40 s" / "hace 2 min".
@@ -337,7 +337,9 @@ export function PinPropiedad({
 /**
  * Lugar cerca de una propiedad: su dibujo en un círculo (borde azul si lo
  * puso el administrador, del color de la marca si es un negocio de Vitrina).
- * Seleccionado, encima sale una nube con el nombre y a cuántas cuadras está.
+ * Seleccionado solo cambia de color: ni su tamaño ni su capa cambian, porque
+ * MapLibre recoloca TODOS los marcadores cuando uno crece o cambia de zIndex
+ * (los demás se desordenaban). El nombre y la distancia van en <NubeCercano>.
  */
 export function PinCercano({
   lugar,
@@ -359,22 +361,58 @@ export function PinCercano({
     <Marker
       lngLat={lngLat(lugar)}
       anchor="bottom"
-      style={seleccionado ? styles.arribaDeTodo : styles.debajo}
+      style={styles.debajo}
       onPress={onPress && alTocarPin(onPress)}
       accessibilityLabel={`${lugar.nombre}, ${lugar.categoria_texto}, ${distancia}`}>
       <View style={styles.pin}>
-        {seleccionado && (
-          <View style={[styles.nube, { borderColor: color }]}>
-            <Text style={styles.nubeNombre} numberOfLines={1}>{lugar.nombre}</Text>
-            <Text style={styles.nubeDetalle} numberOfLines={1}>{lugar.detalle ?? lugar.categoria_texto}</Text>
-            <Text style={styles.nubeDistancia}>{distancia}</Text>
-            {lugar.origen === 'negocio' && <Text style={[styles.nubeAccion, { color }]}>Toca para ver el negocio</Text>}
-          </View>
-        )}
-        <View style={[styles.cercano, { borderColor: color }]}>
-          <Icon name={iconoCercano(lugar.categoria)} size={15} color={color} strokeWidth={2.2} />
+        <View style={[styles.cercano, { borderColor: color, backgroundColor: seleccionado ? color : c.surface }]}>
+          <Icon
+            name={iconoCercano(lugar.categoria)}
+            size={15}
+            color={seleccionado ? (lugar.origen === 'negocio' ? c.onBrand : c.surface) : color}
+            strokeWidth={2.2}
+          />
         </View>
         <View style={[styles.punta, { borderTopColor: color }]} />
+      </View>
+    </Marker>
+  );
+}
+
+/** Alto del pin de un lugar (círculo + punta): la nube sale justo encima. */
+const ALTO_PIN_CERCANO = 30 + 8;
+
+/**
+ * Nube con el nombre y a cuántas cuadras está el lugar elegido. Es un
+ * marcador aparte (se pinta de último, encima de todo) para no cambiar el
+ * tamaño del pin: tocarla abre el negocio si es de Vitrina.
+ */
+export function NubeCercano({
+  lugar,
+  metrosCuadra,
+  onPress,
+}: {
+  lugar: LugarCercano;
+  metrosCuadra?: number;
+  onPress?: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const color = lugar.origen === 'negocio' ? c.brand : c.info;
+
+  return (
+    <Marker
+      lngLat={lngLat(lugar)}
+      anchor="bottom"
+      offset={[0, -(ALTO_PIN_CERCANO + 6)]}
+      style={styles.arribaDeTodo}
+      onPress={onPress && alTocarPin(onPress)}
+      accessibilityLabel={lugar.nombre}>
+      <View style={[styles.nube, { borderColor: color }]}>
+        <Text style={styles.nubeNombre} numberOfLines={1}>{lugar.nombre}</Text>
+        <Text style={styles.nubeDetalle} numberOfLines={1}>{lugar.detalle ?? lugar.categoria_texto}</Text>
+        <Text style={styles.nubeDistancia}>{aCuantasCuadras(lugar.distancia_m, metrosCuadra)}</Text>
+        {lugar.origen === 'negocio' && <Text style={[styles.nubeAccion, { color }]}>Toca para ver el negocio</Text>}
       </View>
     </Marker>
   );
@@ -739,7 +777,6 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   nube: {
     maxWidth: 220,
-    marginBottom: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: radius.md,

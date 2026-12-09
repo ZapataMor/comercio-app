@@ -19,6 +19,7 @@ import {
   CercanosPropiedad,
   getCercanosPropiedad,
   getPropiedadesMapa,
+  LugarCercano,
   imagenUrl,
   PropiedadResumen,
   TipoPropiedad,
@@ -26,7 +27,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import Icon from '../components/Icon';
-import { CirculoCercania, MapaRef, MapaVitrina, PinCercano, PinPropiedad, ZOOM } from '../components/Mapa';
+import { CirculoCercania, MapaRef, MapaVitrina, NubeCercano, PinCercano, PinPropiedad, ZOOM } from '../components/Mapa';
 import { comoLlegar } from '../comoLlegar';
 import MenuDesplegable, { OpcionMenu } from '../components/MenuDesplegable';
 import {
@@ -184,6 +185,12 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
     else if (seleccion) encuadrarCerca(seleccion, n);
   }
 
+  const nube = lugarSel ? lugares.find(l => l.clave === lugarSel) ?? null : null;
+
+  function abrirNegocio(l: LugarCercano) {
+    navigation.navigate('Negocio', { id: l.id, nombre: l.nombre });
+  }
+
   function elegirPropiedad(p: PropiedadResumen) {
     setSeleccion(p);
     setLugarSel(null);
@@ -255,11 +262,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
             metrosCuadra={metrosCuadra}
             seleccionado={lugarSel === l.clave}
             onPress={() => {
-              if (lugarSel === l.clave && l.origen === 'negocio') {
-                navigation.navigate('Negocio', { id: l.id, nombre: l.nombre });
-              } else {
-                setLugarSel(l.clave);
-              }
+              if (lugarSel === l.clave && l.origen === 'negocio') abrirNegocio(l);
+              else setLugarSel(l.clave);
             }}
           />
         ))}
@@ -275,6 +279,15 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
             onPress={() => elegirPropiedad(p)}
           />
         ))}
+        {/* La nube va de último: agregarla al final no recoloca los demás pines. */}
+        {!!nube && (
+          <NubeCercano
+            key={`nube-${nube.clave}`}
+            lugar={nube}
+            metrosCuadra={metrosCuadra}
+            onPress={() => (nube.origen === 'negocio' ? abrirNegocio(nube) : setLugarSel(null))}
+          />
+        )}
       </MapaVitrina>
 
       <View style={styles.arriba} pointerEvents="box-none">
