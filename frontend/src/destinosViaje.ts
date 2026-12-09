@@ -11,6 +11,7 @@ import { Coordenadas, DestinosViaje, DestinoViaje, getDestinosViaje } from './ap
 import { useAuth } from './AuthContext';
 import { distanciaMetros } from './ubicacion';
 import { useLectura } from './useLectura';
+import { useEnVivo } from './usePolling';
 
 /** Lo que lee el conductor si el destino se marcó en el mapa sin ponerle nombre. */
 export const SIN_NOMBRE = 'Punto en el mapa';
@@ -67,6 +68,8 @@ export function useDestinosViaje(): DestinosViaje | null {
       .catch(() => setDatos(d => d ?? { casa: null, recientes: [], lugares: [] }));
   }, [token]);
   useLectura(cargar, [cargar]);
+  // El administrador cambió los sitios en el panel.
+  useEnVivo(['ajustes'], cargar);
 
   useEffect(() => {
     let vigente = true;

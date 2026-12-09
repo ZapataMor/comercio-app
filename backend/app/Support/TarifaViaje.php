@@ -21,7 +21,7 @@ class TarifaViaje
     private const FACTOR_CALLES = 1.35;
 
     /** Velocidad media para estimar el tiempo sin servidor de rutas (km/h). */
-    private const KMH = 28;
+    public const KMH = 28;
 
     /** Los precios se redondean a esto (no hay monedas de menos en la calle). */
     public const REDONDEO = 500;
@@ -29,7 +29,7 @@ class TarifaViaje
     /**
      * @param  array{lat: float, lng: float}  $desde
      * @param  array{lat: float, lng: float}  $hasta
-     * @return array{distancia_m: int, duracion_s: int, linea: list<array{0: float, 1: float}>|null, precios: array<string, int>}
+     * @return array{distancia_m: int, duracion_s: int, linea: list<array{0: float, 1: float}>|null, precios: array<string, int>, recargo_noche_pct: int}
      */
     public static function cotizar(array $desde, array $hasta): array
     {
@@ -53,16 +53,18 @@ class TarifaViaje
             'linea' => $ruta['linea'] ?? null,
             'precios' => collect(Conductor::VEHICULOS)
                 ->mapWithKeys(fn (string $v) => [$v => self::sugerido($v, $metros, $segundos)])->all(),
+            // Para decirle al pasajero por qué de noche cuesta más.
+            'recargo_noche_pct' => AjustesTransporte::recargo(),
         ];
     }
 
-    /** Precio sugerido para un vehículo: arranque + kilómetros + minutos, nunca menos que la mínima. */
+    /** Precio sugerido para un vehículo: arranque + kilómetros + minutos, nunca menos que la mínima, y el recargo si es de noche. */
     public static function sugerido(string $vehiculo, int $metros, int $segundos): int
     {
-        $t = config("viajes.tarifas.{$vehiculo}");
+        $t = AjustesTransporte::tarifas()[$vehiculo];
         $precio = $t['base'] + $t['km'] * $metros / 1000 + $t['minuto'] * $segundos / 60;
 
-        return max($t['minima'], self::redondear($precio));
+        return self::redondear(max($t['minima'], self::redondear($precio)) * (100 + AjustesTransporte::recargo()) / 100);
     }
 
     /** Lo menos que puede ofrecer el pasajero por un viaje con este sugerido. */
@@ -70,7 +72,7 @@ class TarifaViaje
     {
         $pct = (int) config('viajes.oferta_minima_pct');
 
-        return max((int) config("viajes.tarifas.{$vehiculo}.minima"), self::redondear($sugerido * $pct / 100));
+        return max(AjustesTransporte::tarifas()[$vehiculo]['minima'], self::redondear($sugerido * $pct / 100));
     }
 
     public static function ofertaMaxima(int $sugerido): int

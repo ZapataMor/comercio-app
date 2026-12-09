@@ -211,7 +211,7 @@ test('sin cuenta, pedir un viaje pide entrar', async () => {
 async function abrirPedir(params?: object) {
   (getViajeActual as jest.Mock).mockResolvedValue(null);
   (cotizarViaje as jest.Mock).mockResolvedValue({
-    distancia_m: 2400, duracion_s: 420, linea: null,
+    distancia_m: 2400, duracion_s: 420, linea: null, recargo_noche_pct: 20,
     precios: { moto: 3000, motocarro: 5000, taxi: 8000, carro: 9000, carga: 30000 },
     minimos: { moto: 2000, motocarro: 3000, taxi: 5000, carro: 6000, carga: 20000 },
   });
@@ -235,6 +235,7 @@ test('pedir en tres toques: a dónde, en qué y pedir, con el precio ya puesto',
   await espera();
   expect(cotizarViaje).toHaveBeenCalledWith('t', AQUI, hospital);
   expect(textos(raiz)).toContain('Te recogemos donde estás');
+  expect(textos(raiz)).toContain('De noche cuesta |20| % más. Ya está incluido.');
   expect(boton(raiz, 'Elige en qué te vas').props.disabled).toBe(true);
 
   await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel?.startsWith?.('Moto.') && n.props.onPress)[0].props.onPress());

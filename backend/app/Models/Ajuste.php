@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
- * Valores de la plataforma que el admin cambia desde la app sin tocar código
- * (por ahora, la tarifa de domicilio). Se leen con caché.
+ * Valores de la plataforma que el admin cambia sin tocar código: la tarifa de
+ * domicilio y lo de Transporte (App\Support\AjustesTransporte). Se leen con caché.
  */
 class Ajuste extends Model
 {
@@ -33,6 +34,9 @@ class Ajuste extends Model
     {
         self::updateOrCreate(['clave' => $clave], ['valor' => (string) $valor]);
         Cache::forget("ajuste:{$clave}");
+        // El panel web guarda dentro de una transacción: quien lea antes de que
+        // termine volvería a dejar el valor viejo en la caché.
+        DB::afterCommit(fn () => Cache::forget("ajuste:{$clave}"));
     }
 
     public static function tarifaDomicilio(): int

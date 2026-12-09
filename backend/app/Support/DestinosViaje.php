@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 /**
  * Los destinos de Transporte que se eligen con un toque, sin mover el mapa:
  * mi casa, a dónde fui las últimas veces y los sitios conocidos de Maicao
- * (config/viajes.php). Y la búsqueda por nombre: sitios, barrios y negocios.
+ * (los pone el administrador). Y la búsqueda por nombre: sitios, barrios y negocios.
  *
  * Cada destino es {nombre, detalle, icono, lat, lng}.
  */
@@ -25,7 +25,7 @@ class DestinosViaje
 
     public static function lugares(): Collection
     {
-        return collect(config('viajes.lugares'))->map(fn (array $l) => self::destino($l['nombre'], $l['detalle'] ?? null, $l['icono'], $l['lat'], $l['lng']));
+        return collect(AjustesTransporte::lugares())->map(fn (array $l) => self::destino($l['nombre'], $l['detalle'] ?? null, $l['icono'], $l['lat'], $l['lng']));
     }
 
     /**

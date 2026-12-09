@@ -3244,6 +3244,8 @@ export type CotizacionViaje = {
   linea: [number, number][] | null;
   precios: Record<Vehiculo, number>;
   minimos: Record<Vehiculo, number>;
+  /** Lo que ya va sumado por ser de noche (0: nada). */
+  recargo_noche_pct?: number;
 };
 
 /** incompleto: faltan sus fotos. pendiente: el administrador lo está revisando. */

@@ -740,6 +740,9 @@ class EnVivo
                 }
             }],
 
+            Web\TransporteController::class.'@tarifas' => ['despues' => fn () => self::avisar([self::CATALOGO, self::ADMIN], 'ajustes')],
+            Web\TransporteController::class.'@lugares' => ['despues' => fn () => self::avisar([self::CATALOGO, self::ADMIN], 'ajustes')],
+
             Api\AdminController::class.'@storeUsuario' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
             Api\AdminController::class.'@updateRol' => ['despues' => fn (Request $r) => self::perfil(self::idUsuarioRuta($r))],
             Api\AdminController::class.'@suspender' => ['despues' => function (Request $r) {

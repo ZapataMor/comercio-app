@@ -6,6 +6,8 @@ use App\Models\Negocio;
 use App\Models\User;
 use App\Models\Viaje;
 use App\Notifications\AvisoViaje;
+use App\Support\AjustesTransporte;
+use App\Support\TarifaViaje;
 use App\Support\UbicacionDomiciliario;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -430,4 +432,69 @@ it('busca un destino por nombre entre sitios, barrios y negocios públicos', fun
         ->and($nombres('barrio el carmen')->all())->toContain('El Carmen')->not->toContain('Sin Punto Carmen')
         ->and($nombres('panaderia')->all())->toBe(['Panadería La Espiga'])
         ->and($nombres('%')->all())->toBe([]);
+});
+
+// ---------- Panel del administrador: Tarifas de transporte ----------
+
+function adminTransporte(): User
+{
+    Role::findOrCreate('administrador', 'web');
+
+    return User::factory()->create()->assignRole('administrador');
+}
+
+function formTarifas(array $moto = [], array $noche = []): array
+{
+    $tarifas = AjustesTransporte::tarifas();
+    $tarifas['moto'] = $moto + $tarifas['moto'];
+
+    return ['tarifas' => $tarifas, 'noche' => $noche + ['activo' => 0, 'pct' => 20, 'desde' => '21:00', 'hasta' => '05:00']];
+}
+
+it('el administrador cambia las tarifas y valen para los viajes nuevos, no para los ya pedidos', function () {
+    $p = pasajero();
+    $viejo = pedirViaje($p);
+    $this->actingAs($p, 'web')->get('/admin/transporte')->assertForbidden();
+
+    $this->actingAs(adminTransporte(), 'web')->get('/admin/transporte')->assertOk()->assertSee('Motocarro')->assertSee('Hospital San José');
+    $this->put('/admin/transporte/tarifas', formTarifas(['minima' => 3200]))->assertSessionHasErrors('tarifas.moto.minima');
+    $this->put('/admin/transporte/tarifas', formTarifas(['base' => -1]))->assertSessionHasErrors('tarifas.moto.base');
+    $this->flushSession();
+    $this->actingAs(adminTransporte(), 'web')->put('/admin/transporte/tarifas', formTarifas(['base' => 50000, 'minima' => 60000]))->assertSessionHas('ok');
+
+    expect(TarifaViaje::sugerido('moto', 1000, 60))->toBe(60000)
+        ->and(TarifaViaje::ofertaMinima('moto', 60000))->toBe(60000)
+        ->and(TarifaViaje::sugerido('taxi', 1000, 60))->toBe(7000)
+        ->and(Viaje::find($viejo['id'])->precio_sugerido)->toBe($viejo['precio_sugerido']);
+    // Queda en el registro de acciones, en palabras, y la página lo muestra.
+    $this->get('/admin/auditoria')->assertOk()->assertSee('mínima $60.000');
+});
+
+it('el recargo nocturno solo suma entre sus horas, también pasando la medianoche', function () {
+    AjustesTransporte::guardarTarifas(AjustesTransporte::tarifas(), ['activo' => true, 'pct' => 20, 'desde' => '21:00', 'hasta' => '05:00']);
+    $alas = fn (string $hora) => AjustesTransporte::recargo(now()->setTimeFromTimeString($hora));
+    expect([$alas('20:59'), $alas('21:00'), $alas('00:30'), $alas('04:59'), $alas('05:00')])->toBe([0, 20, 20, 20, 0]);
+
+    $this->travelTo(now()->setTime(23, 0));
+    expect(TarifaViaje::sugerido('taxi', 1000, 60))->toBe(8500); // 7.000 + 20 % = 8.400, de 500 en 500
+    Sanctum::actingAs(pasajero());
+    $this->postJson('/api/viajes/cotizar', puntos())->assertOk()->assertJsonPath('recargo_noche_pct', 20);
+    $this->travelTo(now()->setTime(12, 0));
+    expect(TarifaViaje::sugerido('taxi', 1000, 60))->toBe(7000);
+
+    AjustesTransporte::guardarTarifas(AjustesTransporte::tarifas(), ['activo' => true, 'pct' => 20, 'desde' => '01:00', 'hasta' => '05:00']);
+    expect([$alas('23:00'), $alas('02:00')])->toBe([0, 20]);
+});
+
+it('el administrador cambia los sitios de un toque y la app los recibe', function () {
+    $sitio = ['nombre' => 'Estadio', 'detalle' => 'Estadio San José', 'icono' => 'bandera', 'lat' => '11.38748', 'lng' => '-72.23795'];
+    $this->actingAs(adminTransporte(), 'web');
+    $this->put('/admin/transporte/lugares', ['lugares' => []])->assertSessionHasErrors('lugares');
+    $this->put('/admin/transporte/lugares', ['lugares' => [['lat' => '4.6'] + $sitio]])->assertSessionHasErrors('lugares.0.lat');
+    $this->put('/admin/transporte/lugares', ['lugares' => [$sitio, ['nombre' => 'estadio'] + $sitio]])->assertSessionHasErrors('lugares.0.nombre');
+    $this->flushSession();
+    $this->actingAs(adminTransporte(), 'web')->put('/admin/transporte/lugares', ['lugares' => [$sitio]])->assertSessionHas('ok');
+
+    $this->getJson('/api/viajes/destinos')->assertOk()->assertJsonCount(1, 'lugares')
+        ->assertJsonPath('lugares.0.nombre', 'Estadio')->assertJsonPath('lugares.0.lat', 11.38748);
 });

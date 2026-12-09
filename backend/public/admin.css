@@ -94,3 +94,9 @@ body.admin-shell{--bg:#f3f5f8;--surface:#fff;--text:#243347;--strong:#20372f;--m
 @keyframes visor-foto{from{transform:scale(.85);opacity:0}}
 @media(prefers-reduced-motion:reduce){.visor-foto[open]{animation:none}.foto-ampliar img{transition:none}}
 .conductor-placa{width:fit-content;margin:6px 0;padding:4px 12px;border:2px solid #1e293b;border-radius:8px;background:#fde68a;color:#1e293b;font-weight:800;letter-spacing:2px}
+
+/* Tarifas de transporte: tabla con el precio de ejemplo y sitios con su pin. */
+.transporte-tabla{overflow:auto;margin:0 -22px}.admin-shell .transporte-tabla td,.admin-shell .transporte-tabla th{padding:10px 12px;vertical-align:middle;white-space:nowrap}.admin-shell .transporte-tabla tbody th{background:none;color:#243347;font-weight:700}.admin-shell .transporte-tabla input{width:112px}.admin-shell .transporte-tabla .ejemplo{background:#f2f9f7;color:#12624f;font-weight:700}.admin-shell .transporte-tabla .ejemplo small{font-weight:500}.admin-shell .transporte-noche-titulo{margin-top:24px}
+#mapa-lugares{height:380px;z-index:0;border-radius:12px;background:#e9eef0;margin-bottom:10px}.transporte-pin span{display:grid;place-items:center;width:30px;height:30px;border:3px solid #fff;border-radius:50%;background:#176e59;color:#fff;font-weight:700;font-size:13px;box-shadow:0 2px 7px #0005;cursor:grab}
+.transporte-lugar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;padding:16px 0;border-top:1px solid #edf0f4}.transporte-numero{float:left;width:30px;height:42px;display:grid;place-items:center;font-weight:700;color:#176e59}.transporte-detalle{flex:1 1 240px}.admin-shell .transporte-lugar input[type=number]{width:118px}.transporte-acciones{display:flex;flex-wrap:wrap;gap:8px}.admin-shell .transporte-secundario{background:#e8f4f1;color:#12624f}.admin-shell .transporte-secundario:disabled{opacity:.45;cursor:default}
+@media(max-width:760px){.transporte-tabla{margin:0 -16px}#mapa-lugares{height:300px}}

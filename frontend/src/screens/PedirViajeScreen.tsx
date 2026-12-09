@@ -14,7 +14,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { buscarDestinosViaje, CotizacionViaje, Coordenadas, cotizarViaje, DestinoViaje, getViajeActual, pedirViaje, Vehiculo } from '../api';
+import { ApiError, buscarDestinosViaje, CotizacionViaje, Coordenadas, cotizarViaje, DestinoViaje, getViajeActual, pedirViaje, Vehiculo } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
@@ -228,6 +228,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
     } catch (e) {
       toast.error('No se pudo pedir el viaje', messageFromError(e, 'Intenta de nuevo.'));
       setEnviando(false);
+      // Si el administrador cambió las tarifas mientras tanto, salen los precios nuevos.
+      if (e instanceof ApiError && e.status === 422) setIntento(n => n + 1);
     }
   }
 
@@ -314,6 +316,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
               </View>
             ) : (
               <>
+                {!!cotizacion?.recargo_noche_pct && <Text style={styles.noche}>De noche cuesta {cotizacion.recargo_noche_pct} % más. Ya está incluido.</Text>}
                 <View accessibilityRole="radiogroup">
                   {VEHICULOS.map(v => {
                     const activo = v.valor === elegido;
@@ -597,6 +600,7 @@ const useStyles = makeStyles((c, shadow) => ({
   cambiar: { color: c.goldText, fontFamily: font.semibold, fontSize: 15 },
   problema: { alignItems: 'center', gap: 10, paddingVertical: 24 },
   problemaTxt: { color: c.text, fontFamily: font.medium, fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  noche: { color: c.text, fontFamily: font.medium, fontSize: 16, lineHeight: 22, marginTop: 4, marginBottom: 2 },
   vehiculo: {
     flexDirection: 'row',
     alignItems: 'center',

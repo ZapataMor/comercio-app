@@ -6,6 +6,10 @@
  * ese precio o le ofrecen otro. Vitrina no cobra comisión: el pasajero le paga
  * todo al conductor, en efectivo o por transferencia.
  *
+ * Las tarifas, el recargo nocturno y los lugares de aquí son los de partida: el
+ * administrador los cambia en el panel (Tarifas de transporte) y desde entonces
+ * valen los suyos (App\Support\AjustesTransporte).
+ *
  * Las tarifas solo sirven para SUGERIR un precio justo; el que vale es el que
  * acuerdan pasajero y conductor.
  */
@@ -18,6 +22,9 @@ return [
         'carro' => ['base' => 4000, 'km' => 1500, 'minuto' => 100, 'minima' => 7000],
         'carga' => ['base' => 20000, 'km' => 3000, 'minuto' => 200, 'minima' => 30000],
     ],
+
+    // Recargo nocturno: se suma al precio sugerido entre esas horas.
+    'noche' => ['activo' => false, 'pct' => 20, 'desde' => '21:00', 'hasta' => '05:00'],
 
     // La oferta del pasajero no puede bajar de este porcentaje del precio sugerido…
     'oferta_minima_pct' => 60,
@@ -37,9 +44,8 @@ return [
     // Lo más lejos que se puede pedir un viaje (Maicao → Riohacha son ~80 km).
     'max_km' => 250,
 
-    // Sitios conocidos que se piden con un toque (puntos de OpenStreetMap). Van
-    // aquí y no en la app para corregirlos sin publicar otra versión. `icono`
-    // es uno de los de la app (frontend/src/components/Icon.tsx).
+    // Sitios conocidos que se piden con un toque (puntos de OpenStreetMap).
+    // `icono` es uno de AjustesTransporte::ICONOS.
     'lugares' => [
         ['nombre' => 'Hospital', 'detalle' => 'Hospital San José', 'icono' => 'hospital', 'lat' => 11.38151, 'lng' => -72.26625],
         ['nombre' => 'Terminal', 'detalle' => 'Terminal de transportes', 'icono' => 'bus', 'lat' => 11.38187, 'lng' => -72.22974],
