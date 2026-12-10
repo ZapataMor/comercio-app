@@ -91,7 +91,7 @@
 
                 <div class="ancho tienda-form-portada">
                     <div class="tienda-form-vista" data-vista-foto>
-                        @if($portada)<img src="{{ $portada }}" alt="">@else<span>Sin foto del negocio</span>@endif
+                        @if($portada)<img src="{{ $portada }}" alt="" loading="lazy" decoding="async">@else<span>Sin foto del negocio</span>@endif
                     </div>
                     <label class="campo-panel">Foto principal del negocio <span class="ayuda">Es la misma que ven los clientes en la app; aquí sale grande detrás del nombre. JPG o PNG hasta 4 MB.</span>
                         <input type="file" name="imagen" accept="image/*" data-elegir-foto>

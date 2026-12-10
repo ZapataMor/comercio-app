@@ -27,7 +27,7 @@
 @if($n)
 <section class="card">
 <h2>Negocio: {{ $n['nombre'] }}</h2>
-@if(! empty($n['foto']))<p><img src="{{ route('admin.pre-registros.foto', [$r, 'negocio']) }}" alt="Fachada de {{ $n['nombre'] }}" style="max-width:100%;max-height:360px;border-radius:12px"></p>@endif
+@if(! empty($n['foto']))<p><img src="{{ route('admin.pre-registros.foto', [$r, 'negocio']) }}" alt="Fachada de {{ $n['nombre'] }}" loading="lazy" decoding="async" style="max-width:100%;max-height:360px;border-radius:12px"></p>@endif
 <dl>
 <dt>Qué ofrece</dt><dd>{{ \App\Models\PreRegistro::OFERTAS[$r->oferta] ?? $r->oferta }}</dd>
 <dt>Tipo</dt><dd>{{ $n['tipo'] }}</dd>
@@ -57,7 +57,7 @@
 @foreach($r->propiedades ?? [] as $i => $p)
 <section class="card">
 <h2>{{ $tipos[$p['tipo']] ?? $p['tipo'] }}: {{ $p['titulo'] }}</h2>
-@if(! empty($p['foto']))<p><img src="{{ route('admin.pre-registros.foto', [$r, 'propiedad-'.$i]) }}" alt="Fachada de la propiedad" style="max-width:100%;max-height:360px;border-radius:12px"></p>@endif
+@if(! empty($p['foto']))<p><img src="{{ route('admin.pre-registros.foto', [$r, 'propiedad-'.$i]) }}" alt="Fachada de la propiedad" loading="lazy" decoding="async" style="max-width:100%;max-height:360px;border-radius:12px"></p>@endif
 <dl>
 <dt>Precio</dt><dd>{{ $pesos($p['precio']) }}{{ $p['tipo'] === 'alquiler' ? ' al mes' : ($p['tipo'] === 'eventos' ? ' por evento' : '') }}@if($p['negociable']) · negociable @endif</dd>
 @if($p['tipo'] === 'eventos')<dt>Capacidad</dt><dd>{{ $p['capacidad'] ? $p['capacidad'].' personas' : 'No la dio' }}</dd>

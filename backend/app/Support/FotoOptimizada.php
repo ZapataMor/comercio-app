@@ -8,39 +8,59 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Guarda una foto subida desde el celular en un tamaño razonable para verla
- * en la app: lado mayor de hasta 1600 px, en JPEG. Una foto de cámara pesa
- * 4-8 MB y el listado la descargaría completa con datos móviles; achicada
- * queda en unos cientos de KB.
+ * Guarda cada foto que se sube (web o app) en un tamaño y formato livianos
+ * para que las páginas y la app carguen rápido: lado mayor de hasta 1600 px
+ * y en WebP (pesa un 25-35 % menos que JPEG con la misma calidad, y lo leen
+ * todos los navegadores y la app). Si el servidor no tiene WebP en GD, se
+ * guarda en JPEG. Una foto de cámara pesa 4-8 MB; así queda en ~100-250 KB.
  *
- * Respeta la orientación EXIF (el celular guarda la foto acostada y anota
- * cómo girarla). Docker no trae la extensión exif, así que se lee del archivo.
- * Si algo no se puede procesar (WebP sin soporte, foto gigante), se guarda
- * tal cual: nunca se pierde la foto.
+ * Lee JPEG, PNG, WebP, GIF, BMP y AVIF. Respeta la orientación EXIF (el
+ * celular guarda la foto acostada y anota cómo girarla; Docker no trae la
+ * extensión exif, así que se lee del archivo) y conserva la transparencia
+ * en WebP. Nunca deja una foto más pesada de lo que llegó, y si algo no se
+ * puede procesar (HEIC, foto gigante para la memoria), se guarda tal cual:
+ * nunca se pierde la foto.
  */
 class FotoOptimizada
 {
     public const LADO_MAXIMO = 1600;
 
-    private const CALIDAD = 82;
+    private const CALIDAD_JPEG = 82;
 
+    private const CALIDAD_WEBP = 80;
 
-    /** Devuelve la ruta pública ("/storage/..."). */
-    public static function guardar(UploadedFile $foto, string $carpeta): string
+    /** Una foto ya en buen formato, derecha y de este peso o menos, no se toca. */
+    private const PESO_LIVIANO = 200 * 1024;
+
+    /** Extensión con la que se guardan las fotos nuevas: «webp», o «jpg» si GD no tiene WebP. */
+    public static function extension(): string
     {
-        return '/storage/'.self::guardarEn($foto, $carpeta);
+        return function_exists('imagewebp') ? 'webp' : 'jpg';
+    }
+
+    /**
+     * Devuelve la ruta pública ("/storage/..."). Con $nitida (códigos QR,
+     * capturas con letra pequeña) se guarda sin pérdida: no se emborrona.
+     */
+    public static function guardar(UploadedFile $foto, string $carpeta, bool $nitida = false): string
+    {
+        return '/storage/'.self::guardarEn($foto, $carpeta, 'public', $nitida);
     }
 
     /**
      * Igual que guardar(), pero en el disco indicado y devolviendo la ruta
-     * relativa al disco ("negocios/abc.jpg"), como la da UploadedFile::store().
+     * relativa al disco ("negocios/abc.webp"), como la da UploadedFile::store().
      */
-    public static function guardarEn(UploadedFile $foto, string $carpeta, string $disco = 'public'): string
+    public static function guardarEn(UploadedFile $foto, string $carpeta, string $disco = 'public', bool $nitida = false): string
     {
         try {
-            $ruta = self::optimizar($foto, $carpeta, $disco);
-            if ($ruta) {
-                return $ruta;
+            $archivo = $foto->getRealPath();
+            $resultado = $archivo ? self::comprimir($archivo, (int) $foto->getSize(), self::extension(), $nitida) : null;
+            if ($resultado) {
+                $ruta = trim($carpeta, '/').'/'.Str::random(40).'.'.self::extension();
+                if (Storage::disk($disco)->put($ruta, $resultado)) {
+                    return $ruta;
+                }
             }
         } catch (Throwable) {
             // Se guarda la original.
@@ -49,24 +69,75 @@ class FotoOptimizada
         return (string) $foto->store($carpeta, $disco);
     }
 
-    private static function optimizar(UploadedFile $foto, string $carpeta, string $disco): ?string
+    /**
+     * Comprime una imagen ya guardada sin cambiarle el nombre ni el formato
+     * (para aligerar las fotos que se subieron antes). Devuelve los bytes
+     * ahorrados, o 0 si no valía la pena o no se pudo. Con $soloMedir no
+     * escribe nada: solo dice cuánto se ahorraría.
+     */
+    public static function aligerarGuardada(string $ruta, string $disco = 'public', bool $soloMedir = false): int
     {
-        $archivo = $foto->getRealPath();
-        $info = $archivo ? @getimagesize($archivo) : false;
+        $formato = match (strtolower(pathinfo($ruta, PATHINFO_EXTENSION))) {
+            'jpg', 'jpeg' => 'jpg',
+            'png' => 'png',
+            'webp' => 'webp',
+            default => null,
+        };
+        $almacen = Storage::disk($disco);
+        if (! $formato || ($formato === 'webp' && ! function_exists('imagewebp')) || ! $almacen->exists($ruta)) {
+            return 0;
+        }
+        try {
+            $antes = $almacen->size($ruta);
+            $bytes = self::comprimir($almacen->path($ruta), $antes, $formato, $formato === 'png');
+            if (! $bytes || strlen($bytes) >= $antes || (! $soloMedir && ! $almacen->put($ruta, $bytes))) {
+                return 0;
+            }
+
+            return $antes - strlen($bytes);
+        } catch (Throwable) {
+            return 0;
+        }
+    }
+
+    /**
+     * Achica, endereza y codifica la imagen en $formato (webp, jpg o png).
+     * Devuelve null si ya estaba bien (liviana, derecha y del tamaño justo),
+     * si no se puede leer o si el resultado pesaría más que el original.
+     */
+    private static function comprimir(string $archivo, int $peso, string $formato, bool $nitida = false): ?string
+    {
+        $info = @getimagesize($archivo);
         if (! $info || ! function_exists('imagecreatetruecolor')) {
             return null;
         }
         [$ancho, $alto, $tipo] = $info;
-        if (! in_array($tipo, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) || ! self::cabeEnMemoria($ancho * $alto)) {
+        $abrir = match ($tipo) {
+            IMAGETYPE_JPEG => 'imagecreatefromjpeg',
+            IMAGETYPE_PNG => 'imagecreatefrompng',
+            IMAGETYPE_WEBP => 'imagecreatefromwebp',
+            IMAGETYPE_GIF => 'imagecreatefromgif',
+            IMAGETYPE_BMP => 'imagecreatefrombmp',
+            IMAGETYPE_AVIF => 'imagecreatefromavif',
+            default => null,
+        };
+        if (! $abrir || ! function_exists($abrir) || ! self::cabeEnMemoria($ancho * $alto)) {
             return null;
         }
         $orientacion = $tipo === IMAGETYPE_JPEG ? self::orientacion($archivo) : 1;
-        // Ya liviana, derecha y del tamaño justo: no hace falta tocarla.
-        if ($tipo === IMAGETYPE_JPEG && $orientacion === 1 && max($ancho, $alto) <= self::LADO_MAXIMO && $foto->getSize() <= 600 * 1024) {
+        $grande = max($ancho, $alto) > self::LADO_MAXIMO;
+        // Ya en el formato de destino, liviana, derecha y del tamaño justo: no se toca.
+        $mismoFormato = match ($formato) {
+            'webp' => $tipo === IMAGETYPE_WEBP,
+            'jpg' => $tipo === IMAGETYPE_JPEG,
+            'png' => $tipo === IMAGETYPE_PNG,
+            default => false,
+        };
+        if ($mismoFormato && ! $grande && $orientacion === 1 && $peso <= self::PESO_LIVIANO) {
             return null;
         }
 
-        $original = $tipo === IMAGETYPE_JPEG ? @imagecreatefromjpeg($archivo) : @imagecreatefrompng($archivo);
+        $original = @$abrir($archivo);
         if (! $original) {
             return null;
         }
@@ -74,23 +145,38 @@ class FotoOptimizada
         $nuevoAncho = max(1, (int) round($ancho * $escala));
         $nuevoAlto = max(1, (int) round($alto * $escala));
         $imagen = imagecreatetruecolor($nuevoAncho, $nuevoAlto);
-        // Un PNG transparente queda sobre blanco (JPEG no tiene transparencia).
-        imagefill($imagen, 0, 0, imagecolorallocate($imagen, 255, 255, 255));
+        if ($formato === 'jpg') {
+            // JPEG no tiene transparencia: lo transparente queda sobre blanco.
+            imagefill($imagen, 0, 0, imagecolorallocate($imagen, 255, 255, 255));
+        } else {
+            imagealphablending($imagen, false);
+            imagesavealpha($imagen, true);
+            imagefill($imagen, 0, 0, imagecolorallocatealpha($imagen, 255, 255, 255, 127));
+        }
         imagecopyresampled($imagen, $original, 0, 0, 0, 0, $nuevoAncho, $nuevoAlto, $ancho, $alto);
         imagedestroy($original);
         $imagen = self::enderezar($imagen, $orientacion);
 
         ob_start();
-        imagejpeg($imagen, null, self::CALIDAD);
+        match ($formato) {
+            'webp' => imagewebp($imagen, null, $nitida && defined('IMG_WEBP_LOSSLESS') ? IMG_WEBP_LOSSLESS : self::CALIDAD_WEBP),
+            'png' => imagepng($imagen, null, 9),
+            default => imagejpeg($imagen, null, self::CALIDAD_JPEG),
+        };
         $bytes = (string) ob_get_clean();
         imagedestroy($imagen);
 
-        $ruta = trim($carpeta, '/').'/'.Str::random(40).'.jpg';
-        if (! Storage::disk($disco)->put($ruta, $bytes)) {
+        if ($bytes === '') {
+            return null;
+        }
+        // Si no hubo que achicarla ni enderezarla y no quedó más liviana, mejor la original
+        // (siempre que el navegador la pueda mostrar tal cual).
+        $seVeTalCual = in_array($tipo, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_GIF], true);
+        if (! $grande && $orientacion === 1 && $seVeTalCual && strlen($bytes) >= $peso) {
             return null;
         }
 
-        return $ruta;
+        return $bytes;
     }
 
     /**
@@ -104,7 +190,7 @@ class FotoOptimizada
         if ($limite <= 0) {
             return true; // Sin límite.
         }
-        $necesaria = $pixeles * 5 + self::LADO_MAXIMO ** 2 * 5 + 16 * 1024 * 1024;
+        $necesaria = $pixeles * 5 + self::LADO_MAXIMO ** 2 * 5 * 2 + 16 * 1024 * 1024;
 
         return memory_get_usage(true) + $necesaria < $limite;
     }

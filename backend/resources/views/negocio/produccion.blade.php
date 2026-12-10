@@ -251,7 +251,7 @@
                     @csrf @method('PUT')
                     <input type="hidden" name="_nombrar" value="{{ $p->id }}">
                     <div class="ancho producto-form-foto">
-                        <div class="producto-form-vista" data-vista-foto>@if($foto)<img src="{{ $foto }}" alt="">@else<span>Sin foto</span>@endif</div>
+                        <div class="producto-form-vista" data-vista-foto>@if($foto)<img src="{{ $foto }}" alt="" loading="lazy" decoding="async">@else<span>Sin foto</span>@endif</div>
                         <div class="campo-panel"><span>Foto <span class="ayuda">La de lo que se hizo.</span></span>
                             <input type="file" name="imagen" accept="image/*" data-elegir-foto aria-label="Foto">
                             @if($p->imagen)<label class="casilla"><input type="checkbox" name="quitar_imagen" value="1"> Quitar la foto</label>@endif

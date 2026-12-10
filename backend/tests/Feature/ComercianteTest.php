@@ -216,7 +216,7 @@ test('la foto del producto se guarda achicada aunque llegue sin comprimir', func
 
     $ruta = \App\Models\Producto::findOrFail($id)->imagen;
     $bytes = \Illuminate\Support\Facades\Storage::disk('public')->get($ruta);
-    expect($ruta)->toStartWith('productos/')->toEndWith('.jpg')
+    expect($ruta)->toStartWith('productos/')->toEndWith('.'.\App\Support\FotoOptimizada::extension())
         ->and(array_slice(getimagesizefromstring($bytes), 0, 2))->toBe([1600, 1067]);
 });
 

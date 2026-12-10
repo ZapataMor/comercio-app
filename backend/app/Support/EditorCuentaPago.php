@@ -70,7 +70,7 @@ class EditorCuentaPago
             $cuenta = $negocio->cuentasPago()->make($datos);
             $cuenta->orden = (int) $negocio->cuentasPago()->max('orden') + 1;
             if ($qr) {
-                $cuenta->qr = FotoOptimizada::guardarEn($qr, 'cuentas-pago');
+                $cuenta->qr = FotoOptimizada::guardarEn($qr, 'cuentas-pago', nitida: true);
             }
             $cuenta->save();
 
@@ -84,7 +84,7 @@ class EditorCuentaPago
         $anterior = null;
         if ($qr) {
             $anterior = $cuenta->qr;
-            $cuenta->qr = FotoOptimizada::guardarEn($qr, 'cuentas-pago');
+            $cuenta->qr = FotoOptimizada::guardarEn($qr, 'cuentas-pago', nitida: true);
         } elseif ($quitarQr) {
             $anterior = $cuenta->qr;
             $cuenta->qr = null;

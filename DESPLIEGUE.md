@@ -35,7 +35,7 @@ Play Store". Complementa a `ENTORNO.md`, que cubre el entorno de desarrollo.
 Cualquier VPS con Linux sirve (DigitalOcean, Hetzner, Contabo, AWS Lightsail…), o un
 servicio administrado para Laravel (Laravel Forge + VPS, Ploi, Laravel Cloud). Requisitos:
 
-- PHP **8.4** con extensiones `pdo_mysql`, `mbstring`, `openssl`, `sodium`, `gd`, `curl`, `zip`.
+- PHP **8.4** con extensiones `pdo_mysql`, `mbstring`, `openssl`, `sodium`, `gd` (con soporte WebP: el paquete `php8.4-gd` de Ubuntu/Debian ya lo trae), `curl`, `zip`.
 - MySQL 8 (base `comercio_api` o la que quieras).
 - Nginx o Apache apuntando a `backend/public`.
 - **HTTPS obligatorio**: Android bloquea `http://` en la versión final. Certificado gratis con Let's Encrypt.
@@ -54,6 +54,31 @@ php artisan db:seed --class=RoleSeeder --force
 php artisan db:seed --class=BarriosSeeder --force
 php artisan storage:link
 php artisan config:cache && php artisan route:cache && php artisan view:cache
+```
+
+### Fotos livianas
+
+Toda foto que se sube (app o panel web) se guarda achicada a 1600 px y en WebP
+(`App\Support\FotoOptimizada`). Para que el servidor la sirva rápido:
+
+- Comprueba que GD tenga WebP: `php -r 'var_dump(function_exists("imagewebp"));'` debe decir `true`
+  (si no, las fotos se guardan en JPEG, que pesa más).
+- En el `server { }` de nginx, que el navegador y la app guarden las fotos en caché
+  (tienen nombre al azar y no se reescriben):
+
+```nginx
+location ^~ /storage/ {
+    try_files $uri =404;
+    expires 30d;
+    add_header Cache-Control "public, max-age=2592000";
+}
+```
+
+- Una sola vez, para aligerar las fotos que se subieron antes (no cambia nombres ni la base de datos):
+
+```bash
+php artisan vitrina:aligerar-fotos --probar   # dice cuánto se ahorraría
+php artisan vitrina:aligerar-fotos --force
 ```
 
 > ⚠️ En producción **NO** corras `DemoUsersSeeder` ni `NegociosDemoSeeder` (crean cuentas con

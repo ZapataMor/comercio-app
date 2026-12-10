@@ -10,6 +10,7 @@ use App\Models\TipoNegocio;
 use App\Models\User;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
+use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
 use App\Support\Telefono\CodigosTelefono;
 use Illuminate\Contracts\View\View;
@@ -479,6 +480,6 @@ class PreRegistroController extends Controller
 
     private function guardarFoto(?UploadedFile $foto): ?string
     {
-        return $foto ? $foto->store(PreRegistro::CARPETA_FOTOS, 'local') : null;
+        return $foto ? FotoOptimizada::guardarEn($foto, PreRegistro::CARPETA_FOTOS, 'local') : null;
     }
 }
