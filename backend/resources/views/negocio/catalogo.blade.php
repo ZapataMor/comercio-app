@@ -58,33 +58,12 @@
         <div class="modal-edicion">@include('negocio._producto_form', ['p' => null])</div>
     </dialog>
 
-    @php $sOld = old('_servicio') === 'nuevo'; @endphp
     <dialog class="modal modal-solo-edicion modal-mediano" id="servicio-nuevo" aria-labelledby="servicio-nuevo-titulo">
         <div class="modal-cabeza">
             <h2 id="servicio-nuevo-titulo">Nuevo servicio</h2>
             <button type="button" class="modal-cerrar" data-cerrar aria-label="Cerrar">✕</button>
         </div>
-        <div class="modal-edicion">
-            <form method="POST" enctype="multipart/form-data" class="formulario producto-form" action="{{ route('negocio.servicios.crear') }}">
-                @csrf
-                <input type="hidden" name="_servicio" value="nuevo">
-                <label class="campo-panel ancho">Nombre<input name="nombre" required maxlength="150" value="{{ $sOld ? old('nombre') : '' }}" placeholder="Pintura de puerta"></label>
-                <label class="campo-panel ancho">Descripción<textarea name="descripcion" rows="3" required maxlength="5000" placeholder="Qué incluye el servicio">{{ $sOld ? old('descripcion') : '' }}</textarea></label>
-                <label class="campo-panel">Precio (pesos)<input name="precio" inputmode="numeric" value="{{ $sOld ? old('precio') : '' }}" placeholder="Vacío = a convenir"></label>
-                <label class="campo-panel">Duración (minutos)<input name="duracion_minutos" type="number" min="5" max="480" step="5" required value="{{ $sOld ? old('duracion_minutos', 30) : 30 }}"></label>
-                <label class="campo-panel ancho">Fotos <span class="ayuda">Hasta {{ \App\Support\EditorServicio::MAX_FOTOS }}, JPG o PNG de hasta 4 MB cada una.</span>
-                    <input type="file" name="imagenes[]" accept="image/*" multiple>
-                </label>
-                <div class="ancho casillas-dos">
-                    <label class="casilla"><input type="checkbox" name="permite_citas" value="1" @checked(! $sOld || old('permite_citas'))> Los clientes pueden agendar cita</label>
-                    <label class="casilla"><input type="checkbox" name="disponible" value="1" @checked(! $sOld || old('disponible'))> Disponible</label>
-                </div>
-                <div class="ancho botonera producto-form-acciones">
-                    <button class="boton boton-oscuro boton-chico">Añadir servicio</button>
-                    <button type="button" class="enlace-boton" data-cerrar>Cancelar</button>
-                </div>
-            </form>
-        </div>
+        <div class="modal-edicion">@include('negocio._servicio_form', ['s' => null])</div>
     </dialog>
 @endif
 
@@ -120,7 +99,8 @@
     {{-- Volvió con errores: reabrir el formulario de ese producto. --}}
     <script>window.panelCatalogo && window.panelCatalogo.abrir('producto-{{ preg_replace('/[^0-9a-z]/', '', old('_producto')) }}', true);</script>
 @endif
-@if(($errors->any() || session('error')) && old('_servicio') === 'nuevo')
-    <script>window.panelCatalogo && window.panelCatalogo.abrir('servicio-nuevo', true);</script>
+@if(($errors->any() || session('error')) && old('_servicio'))
+    {{-- Volvió con errores: reabrir el formulario de ese servicio (o el nuevo). --}}
+    <script>window.panelCatalogo && window.panelCatalogo.abrir('servicio-{{ preg_replace('/[^0-9a-z]/', '', old('_servicio')) }}', true);</script>
 @endif
 @endpush

@@ -8,10 +8,12 @@
 @else
     <ul class="servicios">
         @foreach($servicios as $s)
-            <li @class(['servicio', 'agotado' => ! $s->disponible])>
+            @php $portada = collect($s->galeria ?? [])->first(fn ($f) => is_string($f)); @endphp
+            <li @class(['servicio', 'agotado' => ! $s->disponible]) data-servicio="{{ $s->id }}">
+                @if($portada)<img class="servicio-portada" src="{{ $portada }}" alt="{{ $s->nombre }}" loading="lazy">@endif
                 <div class="servicio-cabeza">
                     <p class="servicio-nombre">{{ $s->nombre }}</p>
-                    <span @class(['chip', 'chip-exito' => $s->disponible])>{{ $s->disponible ? 'Disponible' : 'No disponible' }}</span>
+                    <span @class(['chip', 'chip-exito' => $s->disponible])>{{ $s->disponible ? 'Disponible' : 'Pausado' }}</span>
                 </div>
                 @if($s->descripcion)<p class="servicio-descripcion">{{ $s->descripcion }}</p>@endif
                 <div class="servicio-pie">
@@ -19,7 +21,32 @@
                     <span class="chip">{{ $s->duracion_minutos }} min</span>
                     @if($s->permite_citas)<span class="chip chip-acento">Con citas</span>@endif
                 </div>
+                @if($puedeEditar)
+                    <div class="servicio-acciones">
+                        <button type="button" class="boton boton-oscuro boton-chico" data-abrir="servicio-{{ $s->id }}" aria-haspopup="dialog">Editar</button>
+                        <form method="POST" action="{{ route('negocio.servicios.disponible', $s->id) }}">@csrf @method('PATCH')
+                            <input type="hidden" name="disponible" value="{{ $s->disponible ? 0 : 1 }}">
+                            <button class="boton boton-claro boton-chico">{{ $s->disponible ? 'Pausar' : 'Activar' }}</button>
+                        </form>
+                        <form method="POST" action="{{ route('negocio.servicios.eliminar', $s->id) }}" data-confirmar="¿Eliminar el servicio «{{ $s->nombre }}»? Las citas que ya tiene se conservan.">@csrf @method('DELETE')
+                            <button class="boton boton-chico boton-peligro">Eliminar</button>
+                        </form>
+                    </div>
+                @endif
             </li>
         @endforeach
     </ul>
+
+    @if($puedeEditar)
+        {{-- Un modal de edición por servicio. --}}
+        @foreach($servicios as $s)
+            <dialog class="modal modal-solo-edicion modal-mediano" id="servicio-{{ $s->id }}" aria-labelledby="servicio-{{ $s->id }}-titulo">
+                <div class="modal-cabeza">
+                    <h2 id="servicio-{{ $s->id }}-titulo">Editar «{{ $s->nombre }}»</h2>
+                    <button type="button" class="modal-cerrar" data-cerrar aria-label="Cerrar">✕</button>
+                </div>
+                <div class="modal-edicion">@include('negocio._servicio_form', ['s' => $s])</div>
+            </dialog>
+        @endforeach
+    @endif
 @endif

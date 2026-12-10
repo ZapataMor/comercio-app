@@ -169,7 +169,10 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/catalogo/productos/{producto}', 'guardarProducto')->whereNumber('producto')->name('productos.guardar');
         Route::patch('/catalogo/productos/{producto}/disponible', 'disponibilidadProducto')->whereNumber('producto')->name('productos.disponible');
         Route::delete('/catalogo/productos/{producto}', 'eliminarProducto')->whereNumber('producto')->name('productos.eliminar');
-        Route::post('/catalogo/servicios', 'crearServicio')->name('servicios.crear');
+        Route::post('/catalogo/servicios', 'guardarServicio')->name('servicios.crear');
+        Route::put('/catalogo/servicios/{servicio}', 'guardarServicio')->whereNumber('servicio')->name('servicios.guardar');
+        Route::patch('/catalogo/servicios/{servicio}/disponible', 'disponibilidadServicio')->whereNumber('servicio')->name('servicios.disponible');
+        Route::delete('/catalogo/servicios/{servicio}', 'eliminarServicio')->whereNumber('servicio')->name('servicios.eliminar');
         // Lo fabricado que espera sus datos para entrar al catálogo.
         Route::get('/pedidos', 'pedidos')->name('pedidos');
         Route::get('/agenda', 'agenda')->name('agenda');

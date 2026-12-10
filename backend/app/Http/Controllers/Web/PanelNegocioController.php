@@ -264,11 +264,16 @@ class PanelNegocioController extends Controller
         return redirect()->to(url()->previous())->with('ok', 'Se guardó «'.$modelo->nombre.'».');
     }
 
-    /** Añadir un servicio desde la pestaña Servicios del catálogo (mismas reglas que la app). */
-    public function crearServicio(Request $request): RedirectResponse
+    /**
+     * Añadir (sin servicio) o editar un servicio desde la pestaña Servicios del
+     * catálogo, con las mismas reglas que la app. Al editar, las fotos que se
+     * desmarcan se borran y las nuevas se suman.
+     */
+    public function guardarServicio(Request $request, ?int $servicio = null): RedirectResponse
     {
         $negocio = $this->negocio($request);
         abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $servicio ? $negocio->servicios()->findOrFail($servicio) : null;
 
         $precio = preg_replace('/\D/', '', (string) $request->input('precio', ''));
         $request->merge([
@@ -276,9 +281,45 @@ class PanelNegocioController extends Controller
             'disponible' => $request->boolean('disponible'),
             'permite_citas' => $request->boolean('permite_citas'),
         ]);
-        $servicio = EditorServicio::guardar($request, $negocio);
+        if ($modelo) {
+            // Las casillas desmarcadas no llegan: sin ninguna, no se conserva ninguna foto.
+            $request->merge(['conservar_imagenes' => array_values(array_filter((array) $request->input('conservar_imagenes', []), 'is_string'))]);
+            $cuantas = count($request->input('conservar_imagenes')) + count($request->file('imagenes', []));
+            if ($cuantas > EditorServicio::MAX_FOTOS) {
+                throw ValidationException::withMessages(['imagenes' => 'Puedes mostrar hasta '.EditorServicio::MAX_FOTOS.' fotos por servicio: quita alguna antes de subir más.']);
+            }
+        }
+        $guardado = EditorServicio::guardar($request, $negocio, $modelo);
 
-        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])->with('ok', 'Se añadió el servicio «'.$servicio->nombre.'».');
+        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])
+            ->with('ok', $modelo ? 'Se guardó el servicio «'.$guardado->nombre.'».' : 'Se añadió el servicio «'.$guardado->nombre.'».');
+    }
+
+    /** Disponible o pausado (los clientes no lo ven ni lo agendan). Sin valor, se cambia al contrario. */
+    public function disponibilidadServicio(Request $request, int $servicio): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $negocio->servicios()->findOrFail($servicio);
+        $modelo->update(['disponible' => $request->has('disponible') ? $request->boolean('disponible') : ! $modelo->disponible]);
+
+        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])
+            ->with('ok', '«'.$modelo->nombre.'» quedó '.($modelo->disponible ? 'disponible.' : 'pausado.'));
+    }
+
+    /** Como en la app: se borra con sus fotos; las citas que tenía lo conservan por nombre (servicio_id queda vacío). */
+    public function eliminarServicio(Request $request, int $servicio): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $negocio->servicios()->findOrFail($servicio);
+        $fotos = $modelo->galeria ?? [];
+        $modelo->delete();
+        foreach ($fotos as $foto) {
+            Storage::disk('public')->delete(substr($foto, strlen('/storage/')));
+        }
+
+        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])->with('ok', 'Se eliminó el servicio «'.$modelo->nombre.'».');
     }
 
     /**

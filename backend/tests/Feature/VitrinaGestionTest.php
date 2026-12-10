@@ -715,6 +715,65 @@ test('en la pestaña Servicios el botón añade un servicio, con las mismas regl
     Event::assertDispatched(CambioEnVivo::class, fn ($e) => $e->tema === 'catalogo' && in_array('negocio.'.$this->negocio->id, $e->canales, true));
 });
 
+test('un servicio se edita, se pausa y se elimina desde la web', function () {
+    Storage::fake('public');
+    Gestion::activar($this->negocio);
+    entrarAlPanel($this, $this->dueno);
+    $this->post('/negocio/catalogo/servicios', [
+        '_servicio' => 'nuevo', 'nombre' => 'Pintura', 'descripcion' => 'Puerta completa', 'duracion_minutos' => 60,
+        'disponible' => '1', 'imagenes' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
+    ])->assertSessionHas('ok');
+    $s = $this->negocio->servicios()->firstOrFail();
+    [$foto1, $foto2] = $s->galeria;
+
+    // La tarjeta trae su modal de edición con los datos actuales.
+    $this->get('/negocio/catalogo?pestana=servicios')->assertSee('id="servicio-'.$s->id.'"', false)
+        ->assertSee('Editar «Pintura»', false)->assertSee($foto1, false);
+
+    // Editar: cambia los datos, quita una foto y suma otra.
+    $this->put('/negocio/catalogo/servicios/'.$s->id, [
+        '_servicio' => (string) $s->id, 'nombre' => 'Pintura electrostática', 'descripcion' => 'Puerta y marco',
+        'precio' => '120.000', 'duracion_minutos' => 90, 'disponible' => '1',
+        'conservar_imagenes' => [$foto2], 'imagenes' => [UploadedFile::fake()->image('c.jpg')],
+    ])->assertRedirect('/negocio/catalogo?pestana=servicios')->assertSessionHas('ok');
+    $s->refresh();
+    expect($s->only(['nombre', 'precio', 'duracion_minutos', 'permite_citas']))
+        ->toBe(['nombre' => 'Pintura electrostática', 'precio' => 120000, 'duracion_minutos' => 90, 'permite_citas' => false])
+        ->and($s->galeria)->toHaveCount(2)->and($s->galeria[0])->toBe($foto2);
+    Storage::disk('public')->assertMissing(substr($foto1, strlen('/storage/')));
+
+    // Con errores vuelve al formulario de ese servicio, sin cambiar nada.
+    $this->from('/negocio/catalogo?pestana=servicios')->put('/negocio/catalogo/servicios/'.$s->id, ['_servicio' => (string) $s->id, 'nombre' => '', 'descripcion' => 'x'])
+        ->assertSessionHasErrors('nombre')->assertSessionHasInput('_servicio', (string) $s->id);
+    expect($s->fresh()->nombre)->toBe('Pintura electrostática');
+
+    // Pausar y activar.
+    $this->patch('/negocio/catalogo/servicios/'.$s->id.'/disponible', ['disponible' => '0'])->assertSessionHas('ok');
+    expect($s->fresh()->disponible)->toBeFalse();
+    $this->patch('/negocio/catalogo/servicios/'.$s->id.'/disponible')->assertSessionHas('ok');
+    expect($s->fresh()->disponible)->toBeTrue();
+
+    // Eliminar: se va con sus fotos.
+    $fotos = $s->fresh()->galeria;
+    $this->delete('/negocio/catalogo/servicios/'.$s->id)->assertRedirect('/negocio/catalogo?pestana=servicios')->assertSessionHas('ok');
+    expect($this->negocio->servicios()->count())->toBe(0);
+    foreach ($fotos as $f) {
+        Storage::disk('public')->assertMissing(substr($f, strlen('/storage/')));
+    }
+});
+
+test('editar servicios de otro negocio o sin permiso no se puede', function () {
+    Gestion::activar($this->negocio);
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
+    $ajeno = $otro->servicios()->create(['nombre' => 'Ajeno', 'descripcion' => 'x', 'duracion_minutos' => 30]);
+    entrarAlPanel($this, $this->dueno);
+
+    $this->put('/negocio/catalogo/servicios/'.$ajeno->id, ['nombre' => 'Mío', 'descripcion' => 'x', 'duracion_minutos' => 30])->assertNotFound();
+    $this->patch('/negocio/catalogo/servicios/'.$ajeno->id.'/disponible')->assertNotFound();
+    $this->delete('/negocio/catalogo/servicios/'.$ajeno->id)->assertNotFound();
+    expect($ajeno->fresh()->nombre)->toBe('Ajeno');
+});
+
 /** Un pedido del negocio en el estado y el momento dados (para el panel web). */
 function panelPedido(Negocio $negocio, User $cliente, string $estado, CarbonInterface $creado, array $extra = []): Pedido
 {
