@@ -119,6 +119,9 @@
             form.elements.tiene_negocio.value = estado.tieneNegocio ? '1' : '0';
             form.elements.tiene_propiedad.value = estado.tienePropiedad ? '1' : '0';
             form.elements.oferta.value = estado.tieneNegocio ? estado.oferta : '';
+            // Productos: cómo los entrega. Servicios: dónde hace el trabajo.
+            $('[data-solo-productos]', pasos.negocio).hidden = !ofreceProductos();
+            $('[data-solo-servicios]', pasos.negocio).hidden = !ofreceServicios();
             estado.tocado = true;
             $$('[data-oferta]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
             if (estado.oferta === 'cliente') {
@@ -753,8 +756,8 @@
         const fuera = [];
         if (!estado.tieneNegocio) fuera.push('negocio[', 'productos[', 'servicios[', 'oferta');
         else {
-            if (!ofreceProductos()) fuera.push('productos[');
-            if (!ofreceServicios()) fuera.push('servicios[');
+            if (!ofreceProductos()) fuera.push('productos[', 'negocio[entrega]');
+            if (!ofreceServicios()) fuera.push('servicios[', 'negocio[atencion]');
         }
         if (!estado.tienePropiedad) fuera.push('propiedades[');
         fd.delete('negocio[tipo_lista]');

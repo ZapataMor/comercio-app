@@ -67,7 +67,7 @@
         <strong>{{ $n['nombre'] }}</strong>
         <small>{{ $n['tipo'] }} · {{ PreRegistro::OFERTAS[$r->oferta] ?? '' }}</small>
         <small>{{ $n['direccion'] }} ({{ $n['barrio'] }}) · <a href="{{ PreRegistro::enlaceMapa($n['lat'], $n['lng']) }}" target="_blank" rel="noopener">mapa</a></small>
-        <small>{{ $r->textoHorario() }} · {{ $n['domicilios'] ? 'Hace domicilios' : 'Sin domicilios' }}@if(! empty($n['foto'])) · con foto @endif</small>
+        <small>{{ $r->textoHorario() }} · {{ $r->textoEntrega() }}@if(! empty($n['foto'])) · con foto @endif</small>
     @else
         <span class="muted">No tiene</span>
     @endif

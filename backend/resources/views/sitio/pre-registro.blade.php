@@ -157,7 +157,7 @@
                 'prefijo' => 'negocio', 'clave' => 'negocio',
             ])
 
-            <h3 class="pr-subtitulo">Horario y domicilios</h3>
+            <h3 class="pr-subtitulo">Horario y cómo atiendes</h3>
             <label class="pr-check"><input type="checkbox" name="negocio[siempre]" value="1" data-siempre><span>Atiendo las 24 horas, todos los días</span></label>
             <div data-horario>
                 <span class="pr-etiqueta">Días que abre</span>
@@ -172,13 +172,32 @@
                     <label class="pr-campo"><span>Cierra a las</span><input type="time" name="negocio[cierra]" value="18:00" required></label>
                 </div>
             </div>
-            <div class="pr-pregunta pr-pregunta-chica">
-                <strong>¿Haces domicilios?</strong>
+            {{-- Se muestra según lo que ofrece: productos, servicios o ambos (pre-registro.js). --}}
+            <div class="pr-pregunta pr-pregunta-chica" data-solo-productos>
+                <strong>¿Cómo le llegan tus productos al cliente?</strong>
                 <div class="pr-opciones-si-no">
-                    <label class="pr-pildora"><input type="radio" name="negocio[domicilios]" value="1" required>Sí, llevo a domicilio</label>
-                    <label class="pr-pildora"><input type="radio" name="negocio[domicilios]" value="0">No, solo para recoger</label>
+                    @foreach ([
+                        'domicilio' => 'Solo a domicilio',
+                        'local' => 'Solo para recoger en el local',
+                        'ambos' => 'A domicilio y para recoger en el local',
+                    ] as $valor => $texto)
+                        <label class="pr-pildora"><input type="radio" name="negocio[entrega]" value="{{ $valor }}" required>{{ $texto }}</label>
+                    @endforeach
                 </div>
-                <p class="pr-error" data-error-for="negocio.domicilios"></p>
+                <p class="pr-error" data-error-for="negocio.entrega"></p>
+            </div>
+            <div class="pr-pregunta pr-pregunta-chica" data-solo-servicios>
+                <strong>¿Dónde haces el trabajo?</strong>
+                <div class="pr-opciones-si-no">
+                    @foreach ([
+                        'local' => 'Solo en mi local',
+                        'cliente' => 'Solo donde el cliente (a domicilio)',
+                        'ambos' => 'En mi local o donde el cliente',
+                    ] as $valor => $texto)
+                        <label class="pr-pildora"><input type="radio" name="negocio[atencion]" value="{{ $valor }}" required>{{ $texto }}</label>
+                    @endforeach
+                </div>
+                <p class="pr-error" data-error-for="negocio.atencion"></p>
             </div>
 
             @include('sitio._pre-registro-foto', ['nombre' => 'negocio[foto]', 'clave' => 'negocio.foto', 'que' => 'tu negocio'])

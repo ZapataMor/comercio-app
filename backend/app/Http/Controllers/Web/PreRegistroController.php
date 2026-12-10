@@ -67,6 +67,8 @@ class PreRegistroController extends Controller
         if ($request->boolean('tiene_negocio')) {
             $n = $datos['negocio'];
             $siempre = (bool) ($n['siempre'] ?? false);
+            $entrega = in_array($datos['oferta'], ['productos', 'ambos'], true) ? $n['entrega'] : null;
+            $atencion = in_array($datos['oferta'], ['servicios', 'ambos'], true) ? $n['atencion'] : null;
             $negocio = [
                 'nombre' => $n['nombre'],
                 'tipo' => $n['tipo'],
@@ -76,7 +78,10 @@ class PreRegistroController extends Controller
                 'barrio' => $n['barrio'],
                 'lat' => (float) $n['lat'],
                 'lng' => (float) $n['lng'],
-                'domicilios' => (bool) $n['domicilios'],
+                'entrega' => $entrega,
+                'atencion' => $atencion,
+                // Resumen: ¿llega a la casa del cliente, con el producto o con el trabajo?
+                'domicilios' => in_array($entrega, ['domicilio', 'ambos'], true) || in_array($atencion, ['cliente', 'ambos'], true),
                 'horario' => $siempre
                     ? ['siempre' => true]
                     : ['dias' => array_values(array_intersect(HorarioNegocio::DIAS, $n['dias'])), 'abre' => $n['abre'], 'cierra' => $n['cierra']],
@@ -216,7 +221,7 @@ class PreRegistroController extends Controller
             };
             $fila(['Fecha', 'Nombre', 'Apellidos', 'Celular', 'Correo', '¿Ya tiene cuenta?', 'Dirección', 'Barrio', 'Indicaciones', 'Ubicación de la casa',
                 '¿Tiene negocio?', 'Negocio', 'Tipo', 'Ofrece', 'Descripción del negocio', 'Celular del negocio', 'Dirección del negocio', 'Barrio del negocio',
-                'Ubicación del negocio', 'Horario', 'Domicilios', 'Productos', 'Servicios', 'Propiedades']);
+                'Ubicación del negocio', 'Horario', 'Entrega y dónde trabaja', 'Productos', 'Servicios', 'Propiedades']);
             foreach ($query->lazy(200) as $r) {
                 $n = $r->negocio;
                 $fila([
@@ -225,7 +230,7 @@ class PreRegistroController extends Controller
                     $r->direccion, $r->barrio, $r->indicaciones, PreRegistro::enlaceMapa($r->lat, $r->lng),
                     $n ? 'Sí' : 'No', $n['nombre'] ?? '', $n['tipo'] ?? '', PreRegistro::OFERTAS[$r->oferta] ?? '', $n['descripcion'] ?? '',
                     $n['telefono'] ?? '', $n['direccion'] ?? '', $n['barrio'] ?? '', $n ? PreRegistro::enlaceMapa($n['lat'], $n['lng']) : '',
-                    $r->textoHorario(), $n ? ($n['domicilios'] ? 'Sí' : 'No') : '',
+                    $r->textoHorario(), $r->textoEntrega(),
                     $r->textoProductos(), $r->textoServicios(), $r->textoPropiedades(),
                 ]);
             }
@@ -380,7 +385,6 @@ class PreRegistroController extends Controller
                 'negocio.barrio' => $barrio,
                 'negocio.lat' => $lat,
                 'negocio.lng' => $lng,
-                'negocio.domicilios' => ['required', 'boolean'],
                 'negocio.siempre' => ['nullable', 'boolean'],
                 'negocio.dias' => $siempre ? ['nullable'] : ['required', 'array', 'min:1'],
                 'negocio.dias.*' => [Rule::in(HorarioNegocio::DIAS)],
@@ -391,6 +395,7 @@ class PreRegistroController extends Controller
             $oferta = $request->input('oferta');
             if (in_array($oferta, ['productos', 'ambos'], true)) {
                 $reglas += [
+                    'negocio.entrega' => ['required', Rule::in(array_keys(PreRegistro::ENTREGAS))],
                     'productos' => ['required', 'array', 'min:1', 'max:'.PreRegistro::MAX_PRODUCTOS],
                     'productos.*.nombre' => ['required', 'string', 'max:80'],
                     'productos.*.precio' => ['required', 'integer', 'min:0', 'max:100000000'],
@@ -399,6 +404,7 @@ class PreRegistroController extends Controller
             }
             if (in_array($oferta, ['servicios', 'ambos'], true)) {
                 $reglas += [
+                    'negocio.atencion' => ['required', Rule::in(array_keys(PreRegistro::ATENCIONES))],
                     'servicios' => ['required', 'array', 'min:1', 'max:'.PreRegistro::MAX_SERVICIOS],
                     'servicios.*.nombre' => ['required', 'string', 'max:80'],
                     'servicios.*.precio' => ['required', 'integer', 'min:0', 'max:100000000'],
@@ -443,6 +449,8 @@ class PreRegistroController extends Controller
             'negocio.lat.required' => 'Marca tu negocio en el mapa.',
             'propiedades.*.lat.required' => 'Marca la propiedad en el mapa.',
             'negocio.dias.required' => 'Elige los días que abre el negocio.',
+            'negocio.entrega.required' => 'Elige cómo le llegan tus productos al cliente.',
+            'negocio.atencion.required' => 'Elige dónde haces el trabajo.',
             'productos.required' => 'Añade al menos un producto.',
             'servicios.required' => 'Añade al menos un servicio.',
             'productos.max' => 'Puedes añadir máximo :max productos.',
@@ -462,8 +470,8 @@ class PreRegistroController extends Controller
             'negocio.nombre' => 'nombre del negocio', 'negocio.tipo' => 'tipo de negocio',
             'negocio.descripcion' => 'descripción del negocio', 'negocio.telefono' => 'celular del negocio',
             'negocio.direccion' => 'dirección del negocio', 'negocio.barrio' => 'barrio del negocio',
-            'negocio.domicilios' => 'si haces domicilios', 'negocio.abre' => 'hora en que abre',
-            'negocio.cierra' => 'hora en que cierra', 'negocio.foto' => 'foto del negocio',
+            'negocio.entrega' => 'cómo entregas los productos', 'negocio.atencion' => 'dónde haces el trabajo',
+            'negocio.abre' => 'hora en que abre', 'negocio.cierra' => 'hora en que cierra', 'negocio.foto' => 'foto del negocio',
             'productos.*.nombre' => 'nombre del producto', 'productos.*.precio' => 'precio del producto',
             'productos.*.descripcion' => 'descripción del producto',
             'servicios.*.nombre' => 'nombre del servicio', 'servicios.*.precio' => 'precio del servicio',

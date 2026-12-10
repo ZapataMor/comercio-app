@@ -98,6 +98,7 @@
 .pr-pregunta-chica{margin-top:20px}
 .pr-pregunta-chica strong{font-size:15px}
 .pr-opciones-si-no,.pr-tipos-propiedad{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.pr-pregunta[hidden]{display:none}
 .pr-pildora{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:10px 18px;border-radius:99px;border:1.5px solid var(--input-line);background:var(--surface);color:var(--strong);font:600 15px SitioInter,system-ui,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
 .pr-pildora:hover{border-color:var(--accent)}
 .pr-pildora input{position:absolute;opacity:0;pointer-events:none}

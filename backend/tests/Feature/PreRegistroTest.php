@@ -26,7 +26,7 @@ function negocioPreRegistro(string $oferta = 'ambos'): array
         'negocio' => [
             'nombre' => 'Panadería La Espiga', 'tipo' => 'Panadería', 'descripcion' => 'Pan artesanal',
             'telefono' => '', 'calle' => '12', 'carrera' => '9', 'numero' => '8-30', 'barrio' => 'Centro',
-            'lat' => '11.38', 'lng' => '-72.24', 'domicilios' => '1',
+            'lat' => '11.38', 'lng' => '-72.24', 'entrega' => 'ambos', 'atencion' => 'cliente',
             'dias' => ['lun', 'mar', 'mie'], 'abre' => '07:00', 'cierra' => '19:00',
         ],
         'productos' => [['nombre' => 'Pan de bono', 'precio' => '2.500', 'descripcion' => '']],
@@ -103,6 +103,41 @@ it('guarda el negocio con sus productos, servicios y la foto de la fachada', fun
 
     $r->delete();
     Storage::disk('local')->assertMissing($r->negocio['foto']);
+});
+
+it('pregunta cómo entrega los productos y dónde hace el trabajo según lo que ofrece', function () {
+    // Productos: pide la entrega y no guarda dónde trabaja.
+    $productos = negocioPreRegistro('productos');
+    unset($productos['negocio']['entrega']);
+    $this->postJson('/pre-registro', datosPreRegistro($productos))
+        ->assertUnprocessable()->assertJsonValidationErrors(['negocio.entrega'])->assertJsonMissingValidationErrors(['negocio.atencion']);
+    $productos['negocio']['entrega'] = 'local';
+    $this->postJson('/pre-registro', datosPreRegistro($productos))->assertOk();
+    $r = PreRegistro::sole();
+    expect($r->negocio['entrega'])->toBe('local')->and($r->negocio['atencion'])->toBeNull()
+        ->and($r->negocio['domicilios'])->toBeFalse()
+        ->and($r->textoEntrega())->toBe('Productos: solo para recoger en el local');
+
+    // Servicios: pide dónde trabaja, no la entrega; ir donde el cliente cuenta como domicilio.
+    $servicios = negocioPreRegistro('servicios');
+    unset($servicios['negocio']['atencion']);
+    $this->postJson('/pre-registro', datosPreRegistro($servicios + ['telefono' => '3011112222']))
+        ->assertUnprocessable()->assertJsonValidationErrors(['negocio.atencion'])->assertJsonMissingValidationErrors(['negocio.entrega']);
+    $servicios['negocio']['atencion'] = 'ambos';
+    $this->postJson('/pre-registro', datosPreRegistro($servicios + ['telefono' => '3011112222']))->assertOk();
+    $r = PreRegistro::where('telefono', '3011112222')->sole();
+    expect($r->negocio['entrega'])->toBeNull()->and($r->negocio['domicilios'])->toBeTrue()
+        ->and($r->textoEntrega())->toBe('Servicios: en su local o donde el cliente');
+
+    // Valores que no son de la lista, no.
+    $mal = negocioPreRegistro('ambos');
+    $mal['negocio']['entrega'] = 'volando';
+    $this->postJson('/pre-registro', datosPreRegistro($mal + ['telefono' => '3022223333']))
+        ->assertUnprocessable()->assertJsonValidationErrors(['negocio.entrega']);
+
+    // Los primeros pre-registros solo guardaban Sí/No.
+    $viejo = new PreRegistro(['negocio' => ['domicilios' => true]]);
+    expect($viejo->textoEntrega())->toBe('Hace domicilios');
 });
 
 it('si solo ofrece productos no guarda servicios', function () {

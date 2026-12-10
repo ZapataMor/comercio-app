@@ -36,7 +36,7 @@
 <dt>Dirección</dt><dd>{{ $n['direccion'] }}, {{ $n['barrio'] }}</dd>
 <dt>Ubicación del negocio</dt><dd><a href="{{ $mapa($n['lat'], $n['lng']) }}" target="_blank" rel="noopener">Ver en el mapa</a> · {{ $n['lat'] }}, {{ $n['lng'] }}</dd>
 <dt>Horario</dt><dd>@if(! empty($n['horario']['siempre']))24 horas, todos los días @else{{ collect($n['horario']['dias'] ?? [])->map(fn ($d) => $dias[$d] ?? $d)->implode(', ') }} · {{ $n['horario']['abre'] ?? '' }} a {{ $n['horario']['cierra'] ?? '' }}@endif</dd>
-<dt>Domicilios</dt><dd>{{ $n['domicilios'] ? 'Sí' : 'No, solo para recoger' }}</dd>
+<dt>Entrega y dónde trabaja</dt><dd>{{ $r->textoEntrega() }}</dd>
 </dl>
 
 @if($r->productos)

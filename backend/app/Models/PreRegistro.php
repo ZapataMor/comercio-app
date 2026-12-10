@@ -27,6 +27,20 @@ class PreRegistro extends Model
         'eventos' => 'Patio para eventos',
     ];
 
+    /** Cómo le llegan los productos al cliente (si vende productos). */
+    public const ENTREGAS = [
+        'domicilio' => 'Solo a domicilio',
+        'local' => 'Solo para recoger en el local',
+        'ambos' => 'A domicilio y para recoger en el local',
+    ];
+
+    /** Dónde hace el trabajo (si ofrece servicios). */
+    public const ATENCIONES = [
+        'local' => 'Solo en su local',
+        'cliente' => 'Solo donde el cliente (a domicilio)',
+        'ambos' => 'En su local o donde el cliente',
+    ];
+
     public const DIAS = ['lun' => 'Lun', 'mar' => 'Mar', 'mie' => 'Mié', 'jue' => 'Jue', 'vie' => 'Vie', 'sab' => 'Sáb', 'dom' => 'Dom'];
 
     /** Topes del formulario. */
@@ -113,6 +127,23 @@ class PreRegistro extends Model
         $dias = collect($h['dias'] ?? [])->map(fn ($d) => self::DIAS[$d] ?? $d)->implode(', ');
 
         return trim($dias.' · '.($h['abre'] ?? '').' a '.($h['cierra'] ?? ''), ' ·');
+    }
+
+    /** «Productos: solo a domicilio · Servicios: en su local o donde el cliente». Los primeros registros solo guardaban Sí/No. */
+    public function textoEntrega(): string
+    {
+        $n = $this->negocio;
+        if (! $n) {
+            return '';
+        }
+        if (! array_key_exists('entrega', $n) && ! array_key_exists('atencion', $n)) {
+            return ($n['domicilios'] ?? false) ? 'Hace domicilios' : 'Solo para recoger en el local';
+        }
+
+        return collect([
+            isset($n['entrega']) ? 'Productos: '.mb_strtolower(self::ENTREGAS[$n['entrega']] ?? $n['entrega']) : null,
+            isset($n['atencion']) ? 'Servicios: '.mb_strtolower(self::ATENCIONES[$n['atencion']] ?? $n['atencion']) : null,
+        ])->filter()->implode(' · ');
     }
 
     public function textoProductos(): string
