@@ -50,7 +50,11 @@ it('muestra el formulario público sin sesión', function () {
         ->assertSee('Solo tengo propiedades en alquiler/venta')
         ->assertSee('¿Ofreces solo productos?')
         ->assertSee('¿Ofreces solo servicios?')
-        ->assertSee('¿Ofreces servicios y productos?');
+        ->assertSee('¿Ofreces servicios y productos?')
+        // Barrio: un solo campo que se escribe o se elige (la lista va en data-barrios).
+        ->assertSee('role="combobox"', false)
+        ->assertSee('data-barrios=', false)
+        ->assertDontSee('pr-barrio-selector', false);
 });
 
 it('guarda a una persona sin negocio con su casa en el mapa', function () {

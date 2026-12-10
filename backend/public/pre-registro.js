@@ -262,48 +262,220 @@
     });
     form.addEventListener('change', (e) => quitarError(e.target));
 
-    // Selector propio, también disponible en las propiedades añadidas después.
+    // ---------- Barrio: un solo campo que se escribe o se elige ----------
+    // Sirve también en las propiedades añadidas después (eventos delegados).
+    // La búsqueda compara «por sonido» y perdona letras de más o de menos:
+    // la gente escribe «san jose», «Sanjosé», «caño» o «vila ines».
+    // «Primero de Mayo» y «1 de Mayo», «once de noviembre» y «11 de Noviembre».
+    const NUMEROS = {
+        uno: 1, primero: 1, primer: 1, dos: 2, segundo: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7,
+        ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, veinte: 20,
+        veintiuno: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26,
+        veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, treintaiuno: 31,
+    };
+    const BARRIOS = (() => {
+        try { return JSON.parse(form.dataset.barrios || '[]'); } catch { return []; }
+    })().map((nombre) => ({nombre, sonido: sonido(nombre)}));
+    const MAX_SUGERENCIAS = 8;
+    let idBarrio = 0;
+
+    /** Clave por sonido: sin tildes ni mayúsculas; s/c/z, b/v, y/ll/i, j/g, k/c/qu iguales; sin h ni letras repetidas. */
+    function sonido(texto) {
+        return ` ${String(texto).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')} `
+            .replace(/[^a-z0-9]+/g, ' ')
+            .replace(/[a-z]+/g, (w) => NUMEROS[w] ?? w)
+            .replace(/ (\d+)(?:ro|ero|o) /g, ' $1 ')
+            .replace(/ urbanizacion | urb /g, ' urb ')
+            .replace(/ch/g, 'C')
+            .replace(/qu(?=[ei])/g, 'k').replace(/q/g, 'k')
+            .replace(/gu(?=[ei])/g, 'G').replace(/g(?=[ei])/g, 'j')
+            .replace(/c(?=[ei])/g, 's').replace(/c/g, 'k')
+            .replace(/[zx]/g, 's')
+            .replace(/h/g, '')
+            .replace(/ll/g, 'y').replace(/y/g, 'i')
+            .replace(/v/g, 'b').replace(/w/g, 'u')
+            .replace(/n(?=[bp])/g, 'm')
+            .replace(/([a-zCG])\1+/g, '$1')
+            .replace(/\s+/g, ' ').trim();
+    }
+
+    /** Distancia de edición (cambiar, quitar, añadir o voltear dos letras). */
+    function distancia(a, b) {
+        const d = Array.from({length: a.length + 1}, (_, i) => [i]);
+        for (let j = 1; j <= b.length; j++) d[0][j] = j;
+        for (let i = 1; i <= a.length; i++) {
+            for (let j = 1; j <= b.length; j++) {
+                const costo = a[i - 1] === b[j - 1] ? 0 : 1;
+                d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + costo);
+                if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+            }
+        }
+        return d[a.length][b.length];
+    }
+
+    const erroresPermitidos = (n) => (n <= 3 ? 0 : n <= 5 ? 1 : n <= 8 ? 2 : 3);
+    const RELLENO = new Set(['de', 'del', 'la', 'las', 'los', 'el']);
+
+    /** Qué tan bien coincide lo escrito con un barrio (menor es mejor; Infinity: no coincide). */
+    function puntaje(q, barrio) {
+        const n = barrio.sonido;
+        const qs = q.replace(/ /g, ''), ns = n.replace(/ /g, '');
+        if (ns.startsWith(qs)) return 0;
+        if (` ${n}`.includes(` ${q}`)) return 1;
+        if (qs.length >= 4 && ns.includes(qs)) return 2;
+
+        // Todo junto, comparado con el comienzo del nombre: «bilainez» → «villa inés».
+        let mejor = Infinity;
+        const inicio = distancia(qs, ns.slice(0, qs.length));
+        if (inicio <= erroresPermitidos(qs.length)) mejor = 3 + inicio;
+
+        // Palabra por palabra: cada palabra escrita debe parecerse a alguna del nombre.
+        const palabras = q.split(' ').filter((p) => !RELLENO.has(p));
+        const delNombre = n.split(' ');
+        if (palabras.length) {
+            let total = 0;
+            for (const [i, p] of palabras.entries()) {
+                const ultima = i === palabras.length - 1;
+                const d = Math.min(...delNombre.map((w) => Math.min(
+                    distancia(p, w),
+                    ultima && w.length > p.length ? distancia(p, w.slice(0, p.length)) : Infinity,
+                )));
+                if (d > erroresPermitidos(p.length)) return mejor;
+                total += d;
+            }
+            mejor = Math.min(mejor, 4 + total);
+        }
+        return mejor;
+    }
+
+    function sugerencias(texto) {
+        const q = sonido(texto);
+        if (!q) return BARRIOS.map((b) => b.nombre);
+        const hallados = BARRIOS.map((b) => ({b, p: puntaje(q, b)})).filter((x) => x.p !== Infinity);
+        // Sin ruido: nada mucho peor que la mejor coincidencia.
+        const mejor = Math.min(...hallados.map((x) => x.p));
+        return hallados.filter((x) => x.p <= mejor + 2)
+            .sort((x, y) => x.p - y.p || x.b.nombre.localeCompare(y.b.nombre, 'es'))
+            .slice(0, MAX_SUGERENCIAS)
+            .map((x) => x.b.nombre);
+    }
+
+    const partesBarrio = (el) => {
+        const caja = el.closest('[data-barrio]');
+        return caja && {caja, entrada: $('[data-barrio-entrada]', caja), lista: $('[data-barrio-lista]', caja)};
+    };
+
+    function abrirBarrios({caja, entrada, lista}, todos = false) {
+        if (!lista.id) {
+            lista.id = `pr-barrios-${++idBarrio}`;
+            entrada.setAttribute('aria-controls', lista.id);
+        }
+        const nombres = todos ? BARRIOS.map((b) => b.nombre) : sugerencias(entrada.value);
+        lista.replaceChildren(...nombres.map((nombre, i) => {
+            const op = document.createElement('div');
+            op.setAttribute('role', 'option');
+            op.id = `${lista.id}-${i}`;
+            op.dataset.barrioOpcion = nombre;
+            op.textContent = nombre;
+            op.setAttribute('aria-selected', String(nombre === entrada.value));
+            return op;
+        }));
+        if (!nombres.length) {
+            const vacio = document.createElement('p');
+            vacio.className = 'pr-barrio-vacio';
+            vacio.textContent = 'No lo encontramos en la lista. Puedes dejarlo como lo escribiste.';
+            lista.append(vacio);
+        }
+        lista.hidden = false;
+        caja.classList.add('abierto');
+        entrada.setAttribute('aria-expanded', 'true');
+        marcarBarrio(lista, entrada, -1);
+    }
+
+    function cerrarBarrios({caja, entrada, lista}) {
+        lista.hidden = true;
+        caja.classList.remove('abierto');
+        entrada.setAttribute('aria-expanded', 'false');
+        entrada.removeAttribute('aria-activedescendant');
+    }
+
+    function marcarBarrio(lista, entrada, indice) {
+        const ops = $$('[role="option"]', lista);
+        ops.forEach((op, i) => op.classList.toggle('activa', i === indice));
+        if (ops[indice]) {
+            entrada.setAttribute('aria-activedescendant', ops[indice].id);
+            ops[indice].scrollIntoView({block: 'nearest'});
+        } else {
+            entrada.removeAttribute('aria-activedescendant');
+        }
+    }
+
+    function elegirBarrio(partes, nombre) {
+        partes.entrada.value = nombre;
+        partes.entrada.dispatchEvent(new Event('input', {bubbles: true}));
+        cerrarBarrios(partes);
+    }
+
+    /** Si lo escrito suena exactamente como un barrio de la lista, queda con su nombre correcto. */
+    function corregirBarrio(entrada) {
+        const q = sonido(entrada.value).replace(/ /g, '');
+        if (!q) return;
+        const igual = BARRIOS.find((b) => b.sonido.replace(/ /g, '') === q);
+        if (igual && igual.nombre !== entrada.value) entrada.value = igual.nombre;
+    }
+
+    form.addEventListener('input', (e) => {
+        if (!e.isTrusted || !e.target.matches('[data-barrio-entrada]')) return;
+        const partes = partesBarrio(e.target);
+        if (e.target.value.trim()) abrirBarrios(partes); else abrirBarrios(partes, true);
+    });
+    form.addEventListener('focusin', (e) => {
+        if (!e.target.matches('[data-barrio-entrada]')) return;
+        const partes = partesBarrio(e.target);
+        if (!e.target.value.trim()) abrirBarrios(partes, true);
+    });
+    form.addEventListener('focusout', (e) => {
+        if (!e.target.matches('[data-barrio-entrada]')) return;
+        const partes = partesBarrio(e.target);
+        if (partes.caja.contains(e.relatedTarget)) return;
+        cerrarBarrios(partes);
+        corregirBarrio(e.target);
+    });
+    // mousedown: que la lista no le quite el foco al campo antes del clic.
+    form.addEventListener('mousedown', (e) => {
+        if (e.target.closest('[data-barrio-lista], [data-barrio-abrir]')) e.preventDefault();
+    });
     form.addEventListener('click', (e) => {
         const opcion = e.target.closest('[data-barrio-opcion]');
-        if (!opcion) return;
-        const barrio = opcion.closest('.pr-barrio');
-        const entrada = $('[data-barrio-entrada]', barrio);
-        entrada.value = opcion.dataset.barrioOpcion;
-        entrada.dispatchEvent(new Event('input', {bubbles: true}));
-        $('.pr-barrio-selector', barrio).open = false;
-        entrada.focus({preventScroll: true});
-    });
-    form.addEventListener('input', (e) => {
-        if (!e.target.matches('[data-barrio-entrada]')) return;
-        const barrio = e.target.closest('.pr-barrio');
-        let elegido = '';
-        for (const opcion of $$('[data-barrio-opcion]', barrio)) {
-            const coincide = opcion.dataset.barrioOpcion === e.target.value;
-            opcion.setAttribute('aria-pressed', String(coincide));
-            if (coincide) elegido = opcion.textContent;
-        }
-        $('[data-barrio-elegido]', barrio).textContent = elegido || 'Seleccionar barrio de la lista';
-    });
-    document.addEventListener('click', (e) => {
-        for (const selector of $$('.pr-barrio-selector[open]')) {
-            if (!selector.contains(e.target)) selector.open = false;
-        }
+        const flecha = e.target.closest('[data-barrio-abrir]');
+        if (!opcion && !flecha) return;
+        const partes = partesBarrio(e.target);
+        if (opcion) return elegirBarrio(partes, opcion.dataset.barrioOpcion);
+        e.preventDefault();
+        if (partes.lista.hidden) abrirBarrios(partes, true); else cerrarBarrios(partes);
+        partes.entrada.focus({preventScroll: true});
     });
     form.addEventListener('keydown', (e) => {
-        const selector = e.target.closest('.pr-barrio-selector');
-        if (!selector) return;
-        const opciones = $$('[data-barrio-opcion]', selector);
-        if (e.key === 'Escape') {
-            selector.open = false;
-            $('summary', selector).focus();
-        } else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key) && opciones.length) {
+        if (!e.target.matches('[data-barrio-entrada]')) return;
+        const partes = partesBarrio(e.target);
+        const ops = $$('[role="option"]', partes.lista);
+        const actual = ops.findIndex((op) => op.classList.contains('activa'));
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
             e.preventDefault();
-            selector.open = true;
-            const actual = opciones.indexOf(document.activeElement);
-            const indice = e.key === 'Home' ? 0 : e.key === 'End' ? opciones.length - 1
-                : e.key === 'ArrowDown' ? (actual + 1) % opciones.length
-                : (actual <= 0 ? opciones.length : actual) - 1;
-            opciones[indice].focus();
+            if (partes.lista.hidden) return abrirBarrios(partes, !e.target.value.trim());
+            if (!ops.length) return;
+            const siguiente = e.key === 'ArrowDown' ? (actual + 1) % ops.length : (actual <= 0 ? ops.length : actual) - 1;
+            marcarBarrio(partes.lista, e.target, siguiente);
+        } else if (e.key === 'Enter' && !partes.lista.hidden) {
+            // Enter elige la marcada (o la única que hay) y no envía el formulario.
+            e.preventDefault();
+            const op = ops[actual] || (ops.length === 1 ? ops[0] : null);
+            if (op) elegirBarrio(partes, op.dataset.barrioOpcion); else cerrarBarrios(partes);
+        } else if (e.key === 'Escape' && !partes.lista.hidden) {
+            e.preventDefault();
+            cerrarBarrios(partes);
+        } else if (e.key === 'Tab' && !partes.lista.hidden && actual >= 0) {
+            elegirBarrio(partes, ops[actual].dataset.barrioOpcion);
         }
     });
 

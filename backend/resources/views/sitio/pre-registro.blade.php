@@ -21,7 +21,8 @@
     <form id="pre-registro" class="pr-form" action="{{ url('/pre-registro') }}" method="POST" enctype="multipart/form-data" novalidate
           data-max-productos="{{ \App\Models\PreRegistro::MAX_PRODUCTOS }}"
           data-max-servicios="{{ \App\Models\PreRegistro::MAX_SERVICIOS }}"
-          data-max-propiedades="{{ \App\Models\PreRegistro::MAX_PROPIEDADES }}">
+          data-max-propiedades="{{ \App\Models\PreRegistro::MAX_PROPIEDADES }}"
+          data-barrios='@json($barrios)'>
         @csrf
         <input type="hidden" name="tiene_negocio" value="0">
         <input type="hidden" name="tiene_propiedad" value="0">
@@ -248,12 +249,6 @@
         </div>
     </form>
 </div>
-
-<datalist id="pr-barrios">
-    @foreach ($barrios as $barrio)
-        <option value="{{ $barrio }}"></option>
-    @endforeach
-</datalist>
 
 {{-- ===================== Plantillas ===================== --}}
 <template id="pr-tpl-productos">

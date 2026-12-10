@@ -15,16 +15,23 @@
     </div>
     <p class="pr-ayuda">Escribe la calle, la carrera o ambas, y el número de la casa.</p>
     <p class="pr-error" data-error-for="{{ $k('direccion') }}"></p>
-    <div class="pr-barrio">
-        <details class="pr-barrio-selector">
-            <summary><span data-barrio-elegido>Seleccionar barrio de la lista</span><span aria-hidden="true">⌄</span></summary>
-            <div class="pr-barrio-opciones" aria-label="Barrios disponibles">
-                @foreach ($barrios as $barrio)
-                    <button type="button" data-barrio-opcion="{{ $barrio }}">{{ $barrio }}</button>
-                @endforeach
-            </div>
-        </details>
-        <label class="pr-campo"><span>Barrio</span><input name="{{ $n('barrio') }}" data-barrio-entrada maxlength="120" autocomplete="off" required placeholder="Selecciona arriba o escribe tu barrio"></label>
-        <p class="pr-ayuda">Puedes elegir de la lista o escribir el nombre. Si seleccionas uno, también puedes editarlo.</p>
+    {{-- Un solo campo: se escribe o se elige de la lista. La búsqueda perdona
+         tildes, mayúsculas, s/c/z, h, v/b, y/ll y letras de más o de menos
+         (pre-registro.js). Si el barrio no está, queda como se escribió. --}}
+    <div class="pr-barrio" data-barrio>
+        <div class="pr-barrio-ancla">
+            <label class="pr-campo">
+                <span>Barrio</span>
+                <span class="pr-combo">
+                    <input name="{{ $n('barrio') }}" data-barrio-entrada maxlength="120" autocomplete="off" autocapitalize="words" spellcheck="false" required
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" placeholder="Escribe o elige tu barrio">
+                    <button type="button" class="pr-combo-flecha" data-barrio-abrir tabindex="-1" aria-label="Ver todos los barrios">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                    </button>
+                </span>
+            </label>
+            <div class="pr-barrio-opciones" role="listbox" aria-label="Barrios" data-barrio-lista hidden></div>
+        </div>
+        <p class="pr-ayuda">Escribe tu barrio o elígelo de la lista. Si no aparece, déjalo como lo escribiste.</p>
     </div>
 </div>

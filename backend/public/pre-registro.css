@@ -72,14 +72,19 @@
 .pr-misma{margin-top:14px;text-align:left}
 
 /* Casillas */
-.pr-barrio-selector{position:relative;margin-top:22px}
-.pr-barrio-selector summary{display:flex;justify-content:space-between;align-items:center;gap:16px;list-style:none;cursor:pointer;padding:14px 16px;border:1.5px solid var(--gold);border-radius:14px;background:var(--surface2);color:var(--strong);font:600 15px/1.5 SitioInter,system-ui,sans-serif}
-.pr-barrio-selector summary::-webkit-details-marker{display:none}
-.pr-barrio-selector[open] summary{border-color:var(--accent);background:var(--accent-soft)}
-.pr-barrio-opciones{position:absolute;top:calc(100% + 8px);left:0;right:0;z-index:20;display:grid;gap:4px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;padding:8px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--sombra);scrollbar-color:var(--gold) var(--surface2)}
-.pr-barrio-opciones button{width:100%;padding:12px 14px;text-align:left;border:0;border-radius:10px;background:transparent;color:var(--strong);font:15px/1.5 SitioInter,system-ui,sans-serif;cursor:pointer}
-.pr-barrio-opciones button:hover,.pr-barrio-opciones button[aria-pressed="true"]{background:var(--accent-soft);color:var(--gold)}
-.pr-barrio-opciones button:focus-visible,.pr-barrio-selector summary:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;background:var(--accent-soft)}
+.pr-barrio-ancla{position:relative}
+.pr-combo{position:relative;display:block}
+.pr-campo .pr-combo input{padding-right:52px}
+.pr-combo-flecha{position:absolute;top:0;right:0;bottom:0;width:48px;display:grid;place-items:center;border:0;border-radius:0 14px 14px 0;background:transparent;color:var(--muted);cursor:pointer}
+.pr-combo-flecha svg{width:18px;height:18px;transition:transform .15s}
+.pr-barrio.abierto .pr-combo-flecha svg{transform:rotate(180deg)}
+.pr-combo-flecha:hover{color:var(--gold)}
+.pr-barrio-opciones{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;display:grid;gap:2px;max-height:280px;overflow-y:auto;overscroll-behavior:contain;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--sombra);scrollbar-color:var(--gold) var(--surface2)}
+.pr-barrio-opciones[hidden]{display:none}
+.pr-barrio-opciones [role="option"]{padding:11px 14px;border-radius:10px;color:var(--strong);font:15px/1.4 SitioInter,system-ui,sans-serif;cursor:pointer}
+.pr-barrio-opciones [role="option"]:hover,.pr-barrio-opciones [role="option"].activa{background:var(--accent-soft);color:var(--gold)}
+.pr-barrio-opciones [role="option"][aria-selected="true"]{font-weight:600}
+.pr-barrio-vacio{margin:0;padding:11px 14px;color:var(--muted);font-size:14px}
 
 .pr-check{display:flex;gap:12px;align-items:flex-start;margin-top:18px;font-size:15px;color:var(--text);cursor:pointer}
 .pr-check input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:var(--accent)}
