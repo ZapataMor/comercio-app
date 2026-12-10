@@ -43,6 +43,7 @@
                 </div>
                 <div class="cotizacion-acciones">
                     <span @class(['chip', $c->estadoChip()])>{{ $c->estadoTexto() }}</span>
+                    @if($c->trabajo_estado)<a @class(['chip', 'chip-enlace', $c->trabajoChip()]) href="{{ route('negocio.medida.trabajos', ['vista' => 'todos', 'buscar' => $c->codigo()]) }}">Trabajo: {{ mb_strtolower($c->trabajoTexto()) }}</a>@endif
                     <a class="boton boton-claro boton-chico" href="{{ route('negocio.medida.imprimir', $c->id) }}" target="_blank" rel="noopener">Ver hoja</a>
                     @if($puedeCotizar)
                         @if($c->editable())

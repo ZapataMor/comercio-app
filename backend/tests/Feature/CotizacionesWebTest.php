@@ -222,6 +222,7 @@ test('el menú lleva a las cotizaciones y el seeder deja una en cada estado', fu
     $this->seed(\Database\Seeders\GrumarCotizacionesDemoSeeder::class); // otra vez: no duplica
 
     $estados = $this->negocio->cotizaciones()->get()->map->estadoActual()->countBy()->all();
-    expect($estados)->toMatchArray(['borrador' => 1, 'enviada' => 2, 'vencida' => 1, 'aprobada' => 1, 'rechazada' => 1])
-        ->and($this->negocio->cotizaciones()->count())->toBe(6);
+    // Las aprobadas son los trabajos en curso (TrabajosWebTest).
+    expect($estados)->toMatchArray(['borrador' => 1, 'enviada' => 2, 'vencida' => 1, 'aprobada' => 5, 'rechazada' => 1])
+        ->and($this->negocio->cotizaciones()->count())->toBe(10);
 });

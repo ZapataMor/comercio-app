@@ -12,6 +12,8 @@
     @endif
 </header>
 
+@include('negocio._medida_pestanas', ['seccion' => 'cotizaciones'])
+
 <form method="GET" action="{{ route('negocio.medida') }}" class="pedidos-filtros" role="search" data-parcial-filtros="resultados">
     <input type="search" name="buscar" value="{{ $buscar }}" autocomplete="off" placeholder="Número, cliente, celular o trabajo" aria-label="Buscar cotización">
     <select name="estado" aria-label="Filtrar por estado">

@@ -110,7 +110,7 @@ final class Modulos
                 'grupo' => 'ventas', 'nombre' => 'Pedidos a la medida',
                 'descripcion' => 'Cotizaciones, bocetos, visitas para medir, fechas de entrega y garantías.',
                 'depende_de' => [],
-                'permisos' => ['medida.cotizar' => 'Hacer y enviar cotizaciones', 'medida.garantias' => 'Atender garantías'],
+                'permisos' => ['medida.cotizar' => 'Hacer y enviar cotizaciones', 'medida.trabajos' => 'Llevar los trabajos: fechas, prioridad y entrega', 'medida.garantias' => 'Atender garantías'],
                 'secciones' => ['Cotizaciones', 'Trabajos en curso', 'Fechas de entrega', 'Garantías', 'Visitas para medir'],
                 'en_app' => ['Tomar medidas y fotos en la visita', 'Aprobar una cotización', 'Aviso de reclamo de garantía'],
                 // Ya funcionan las cotizaciones (CotizacionesController); lo demás va por partes.

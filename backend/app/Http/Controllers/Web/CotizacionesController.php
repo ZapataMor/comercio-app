@@ -56,6 +56,7 @@ class CotizacionesController extends Controller
             'cuentaTexto' => $filtrado ? $cotizaciones->total().' de '.$de($total) : $de($total),
             // Cuántas hay en cada estado, para las pestañas de filtro.
             'cuentas' => collect(array_keys(Cotizacion::ESTADOS))->mapWithKeys(fn ($e) => [$e => $negocio->cotizaciones()->enEstado($e)->count()]),
+            'pestanas' => self::pestanas($negocio),
             'puedeCotizar' => $this->puedeCotizar($request),
             'abrir' => $request->integer('abrir') ?: null,
         ], ['resultados' => 'negocio._cotizaciones_resultados']);
@@ -117,6 +118,20 @@ class CotizacionesController extends Controller
             'c' => $negocio->cotizaciones()->findOrFail($cotizacion),
             'negocio' => $negocio,
         ]);
+    }
+
+    /**
+     * Pestañas de Pedidos a la medida: Cotizaciones y Trabajos en curso, con
+     * cuántas hay (y si hay trabajos atrasados, para resaltarlos).
+     *
+     * @return array<string, array{texto: string, url: string, cuenta: int, aviso: bool}>
+     */
+    public static function pestanas(Negocio $negocio): array
+    {
+        return [
+            'cotizaciones' => ['texto' => 'Cotizaciones', 'url' => route('negocio.medida'), 'cuenta' => $negocio->cotizaciones()->editables()->count(), 'aviso' => false],
+            'trabajos' => ['texto' => 'Trabajos en curso', 'url' => route('negocio.medida.trabajos'), 'cuenta' => $negocio->cotizaciones()->trabajosAbiertos()->count(), 'aviso' => $negocio->cotizaciones()->atrasados()->exists()],
+        ];
     }
 
     private function verModulo(Request $request): void

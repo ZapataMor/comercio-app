@@ -8,8 +8,9 @@ use Illuminate\Database\Seeder;
 
 /**
  * Cotizaciones de prueba para Grumar (Pedidos a la medida): una en cada estado
- * (borrador, enviada, vencida, aprobada, rechazada), para ver la lista, los
- * filtros y la hoja impresa en el panel web. Se puede correr varias veces:
+ * (borrador, enviada, vencida, aprobada, rechazada) y trabajos en curso en
+ * cada paso (uno atrasado, uno urgente en producción, uno listo, uno
+ * entregado), para ver las listas, los filtros y la hoja impresa en la web. Se puede correr varias veces:
  * borra las de Grumar y las vuelve a crear.
  *
  *   php artisan db:seed --class=GrumarCotizacionesDemoSeeder
@@ -24,6 +25,7 @@ class GrumarCotizacionesDemoSeeder extends Seeder
 
             return;
         }
+        // Lo que se mandó a producción por estas cotizaciones queda suelto (cotizacion_id se vacía).
         $negocio->cotizaciones()->delete();
         $autor = $negocio->user_id;
         $hoy = today();
@@ -91,6 +93,47 @@ class GrumarCotizacionesDemoSeeder extends Seeder
                 'notas' => null,
                 'motivo' => 'Le pareció caro; lo va a hacer más adelante.',
             ],
+            // Trabajos en curso (aprobadas), cada uno en un paso distinto.
+            [
+                'estado' => 'aprobada', 'trabajo' => 'en_produccion', 'prioridad' => 'urgente', 'creada' => $hoy->copy()->subDays(12),
+                'cliente_nombre' => 'Constructora Riohacha', 'cliente_telefono' => '3176543210',
+                'titulo' => '12 rejas para apartamentos',
+                'descripcion' => 'Rejas iguales para las ventanas del edificio, en varilla de ½" y anticorrosivo gris.',
+                'medidas' => '1,20 m × 1,10 m cada una',
+                'lineas' => [['Reja 1,20 × 1,10 m', 12, 360000], ['Instalación', 12, 35000]],
+                'entrega' => 16, 'valida' => 10,
+                'notas' => 'Cliente grande: entrega por pisos.',
+            ],
+            [
+                'estado' => 'aprobada', 'trabajo' => 'por_empezar', 'prioridad' => 'alta', 'creada' => $hoy->copy()->subDays(4),
+                'cliente_nombre' => 'Carlos Pérez', 'cliente_telefono' => '3004567812',
+                'titulo' => 'Puerta de patio en lámina',
+                'descripcion' => 'Puerta de una hoja con chapa de seguridad.',
+                'medidas' => '0,90 m × 2,10 m',
+                'lineas' => [['Puerta en lámina cal. 18', 1, 980000], ['Chapa de seguridad', 1, 120000]],
+                'entrega' => 25, 'valida' => 10,
+                'notas' => null,
+            ],
+            [
+                'estado' => 'aprobada', 'trabajo' => 'listo', 'prioridad' => 'normal', 'creada' => $hoy->copy()->subDays(20),
+                'cliente_nombre' => 'Luz Marina Ortiz', 'cliente_telefono' => '3015550198',
+                'titulo' => 'Pasamanos para escalera interior',
+                'descripcion' => 'Pasamanos en tubo de 1½" con soportes a la pared.',
+                'medidas' => '4,20 m',
+                'lineas' => [['Pasamanos por metro', 4.2, 150000], ['Instalación', 1, 120000]],
+                'entrega' => 21, 'valida' => 10,
+                'notas' => null,
+            ],
+            [
+                'estado' => 'aprobada', 'trabajo' => 'entregado', 'prioridad' => 'normal', 'creada' => $hoy->copy()->subDays(35),
+                'cliente_nombre' => 'Jorge Mendoza', 'cliente_telefono' => '3109876543',
+                'titulo' => 'Portón batiente de dos hojas',
+                'descripcion' => 'Portón en tubo y lámina con pintura electrostática negra.',
+                'medidas' => '3,00 m × 2,00 m',
+                'lineas' => [['Portón batiente dos hojas', 1, 2600000], ['Instalación', 1, 250000]],
+                'entrega' => 25, 'valida' => 10,
+                'notas' => null,
+            ],
         ];
 
         foreach ($cotizaciones as $i => $d) {
@@ -119,6 +162,12 @@ class GrumarCotizacionesDemoSeeder extends Seeder
                 'aprobada_at' => $d['estado'] === 'aprobada' ? $creada->copy()->addDays(2) : null,
                 'rechazada_at' => $d['estado'] === 'rechazada' ? $creada->copy()->addDays(4) : null,
                 'motivo_rechazo' => $d['motivo'] ?? null,
+                // La aprobada sin paso dicho (la baranda) quedó por empezar y ya se pasó de su fecha.
+                'trabajo_estado' => $d['estado'] === 'aprobada' ? ($d['trabajo'] ?? 'por_empezar') : null,
+                'prioridad' => $d['prioridad'] ?? 'normal',
+                'empezado_at' => in_array($d['trabajo'] ?? null, ['en_produccion', 'listo', 'entregado'], true) ? $creada->copy()->addDays(3) : null,
+                'listo_at' => in_array($d['trabajo'] ?? null, ['listo', 'entregado'], true) ? $creada->copy()->addDays(15) : null,
+                'entregado_at' => ($d['trabajo'] ?? null) === 'entregado' ? $creada->copy()->addDays(24) : null,
                 'created_at' => $creada,
                 'updated_at' => $creada,
             ])->save();

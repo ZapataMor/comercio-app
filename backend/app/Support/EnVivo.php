@@ -333,6 +333,12 @@ class EnVivo
         // Web: el negocio que se mira; app: el de la ruta.
         $medida = ['despues' => fn (Request $r) => self::medida($r->attributes->get('negocio_web')?->id)];
         $inventario = ['despues' => fn (Request $r) => self::inventario($r->attributes->get('negocio_web')?->id ?? $negocioRuta($r))];
+        // Terminar una producción de un trabajo a la medida lo deja listo: avisa también a esa página.
+        $produccionYMedida = ['despues' => function (Request $r) use ($negocioRuta) {
+            $negocioId = $r->attributes->get('negocio_web')?->id ?? $negocioRuta($r);
+            self::inventario($negocioId);
+            self::medida($negocioId);
+        }];
 
         return [
             // --- Sesión, dispositivos y lectura: no cambian lo que ven otros ---
@@ -410,7 +416,7 @@ class EnVivo
             // pero sí lo que el panel web muestra en Inventario y producción.
             Api\ProduccionController::class.'@index' => null,
             Api\ProduccionController::class.'@crear' => $inventario,
-            Api\ProduccionController::class.'@guardar' => $inventario,
+            Api\ProduccionController::class.'@guardar' => $produccionYMedida,
             Api\ProduccionController::class.'@cancelar' => $inventario,
             Api\TareaController::class.'@estado' => ['despues' => fn (Request $r) => self::tareas($negocioRuta($r), [$yo($r)])],
             // Mi llegada: solo la ve quien marca; el tablero de la web se lee al abrir la pestaña.
@@ -435,7 +441,7 @@ class EnVivo
             Web\HerramientasController::class.'@nota' => $inventario,
             Web\HerramientasController::class.'@borrarEvento' => $inventario,
             Web\ProduccionController::class.'@crear' => $inventario,
-            Web\ProduccionController::class.'@guardar' => $inventario,
+            Web\ProduccionController::class.'@guardar' => $produccionYMedida,
             Web\ProduccionController::class.'@cancelar' => $inventario,
             // Publicar (o anular algo publicado) cambia también las unidades del catálogo.
             Web\ProduccionController::class.'@nombrar' => ['despues' => function (Request $r) {
@@ -452,6 +458,9 @@ class EnVivo
             Web\CotizacionesController::class.'@guardar' => $medida,
             Web\CotizacionesController::class.'@estado' => $medida,
             Web\CotizacionesController::class.'@eliminar' => $medida,
+            Web\TrabajosController::class.'@mover' => $medida,
+            Web\TrabajosController::class.'@planear' => $medida,
+            Web\TrabajosController::class.'@produccion' => $produccionYMedida,
             // La autorización del canal en vivo del panel web no cambia nada.
             Web\EnVivoWebController::class.'@autorizar' => null,
             Web\EnVivoWebController::class.'@autorizarAdmin' => null,

@@ -129,6 +129,11 @@ class ProduccionController extends Controller
 
         if ($datos['accion'] === 'terminar') {
             Etapas::terminar($modelo, $request->user(), $request->boolean('aunque_falte'));
+            if ($modelo->cotizacion_id) {
+                // Era para un trabajo a la medida: no necesita nombre ni catálogo.
+                return redirect()->route('negocio.inventario.produccion')->with('ok', '«'.Etapas::texto($modelo->cantidad, $modelo->nombre).'» quedó terminada y sus materiales se descontaron. Es un encargo de Pedidos a la medida: el trabajo quedó listo para entregar.'
+                    .($modelo->faltantes ? ' Faltó: '.Etapas::textoFaltantes($modelo->faltantes).'.' : ''));
+            }
             $aviso = '«'.Etapas::texto($modelo->cantidad, $modelo->nombre).'» quedó terminada y sus materiales se descontaron.'
                 .($modelo->faltantes ? ' Faltó: '.Etapas::textoFaltantes($modelo->faltantes).'.' : '')
                 .' Ahora ponle nombre para llevarla al catálogo.';

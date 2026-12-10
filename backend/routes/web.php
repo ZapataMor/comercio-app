@@ -18,6 +18,7 @@ use App\Http\Controllers\Web\PublicoController;
 use App\Http\Controllers\Web\SeguimientoViajeController;
 use App\Http\Controllers\Web\SitioController;
 use App\Http\Controllers\Web\TrabajadoresController;
+use App\Http\Controllers\Web\TrabajosController;
 use App\Http\Controllers\Web\TransporteController;
 use App\Http\Middleware\AdminWeb;
 use App\Http\Middleware\NegocioWeb;
@@ -253,6 +254,13 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::post('/cotizaciones/{cotizacion}/estado', 'estado')->whereNumber('cotizacion')->name('medida.estado');
         Route::delete('/cotizaciones/{cotizacion}', 'eliminar')->whereNumber('cotizacion')->name('medida.eliminar');
         Route::get('/cotizaciones/{cotizacion}/imprimir', 'imprimir')->whereNumber('cotizacion')->name('medida.imprimir');
+    });
+    // Trabajos en curso: las cotizaciones aprobadas.
+    Route::middleware(NegocioWeb::class)->controller(TrabajosController::class)->group(function () {
+        Route::get('/trabajos', 'index')->name('medida.trabajos');
+        Route::post('/trabajos/{trabajo}/estado', 'mover')->whereNumber('trabajo')->name('medida.trabajos.mover');
+        Route::post('/trabajos/{trabajo}/plan', 'planear')->whereNumber('trabajo')->name('medida.trabajos.planear');
+        Route::post('/trabajos/{trabajo}/produccion', 'produccion')->whereNumber('trabajo')->name('medida.trabajos.produccion');
     });
     // Modelos: la base de lo que se hace, con sus materiales predeterminados.
     Route::middleware(NegocioWeb::class)->controller(ModelosController::class)->group(function () {

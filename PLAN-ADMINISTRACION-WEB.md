@@ -40,8 +40,11 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
   1. ✅ Cotizaciones (2026-12-10): crear con líneas y fotos, borrador → enviada → aprobada o
      rechazada (marcada a mano), vencida si pasa la fecha, hoja para imprimir o PDF. Permiso
      `medida.cotizar`.
-  2. Visita para medir: agendarla y anotar medidas y fotos (en la app, desde la visita).
-  3. Al aprobar, pasa a producción, con fecha de entrega y prioridad.
+  2. ✅ Trabajos en curso (2026-12-10): al aprobar nace el trabajo (por empezar → en producción →
+     listo → entregado), con fecha de entrega, prioridad (urgente, alta, normal) y atrasados
+     marcados (también en Inicio). «Mandar a producción» lo anota en Inventario y producción; al
+     terminarse queda como encargo y el trabajo, listo. Permiso `medida.trabajos`.
+  3. Visita para medir: agendarla y anotar medidas y fotos (en la app, desde la visita).
   4. Garantías y reclamos.
   5. Que el cliente apruebe desde la app.
   - Anticipo y cobro de la visita: pendiente de preguntarle a Grumar (toca plata).

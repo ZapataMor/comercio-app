@@ -42,7 +42,7 @@ class Produccion extends Model
     ];
 
     protected $fillable = [
-        'modelo_id', 'producto_id', 'nombre', 'cantidad', 'origen', 'pedido_id', 'user_id', 'nota',
+        'modelo_id', 'producto_id', 'nombre', 'cantidad', 'origen', 'pedido_id', 'cotizacion_id', 'user_id', 'nota',
         'faltantes', 'costo', 'estado', 'sede_id', 'categoria_id', 'descripcion', 'precio', 'especificaciones',
     ];
 
@@ -91,6 +91,12 @@ class Produccion extends Model
     public function pedido(): BelongsTo
     {
         return $this->belongsTo(Pedido::class);
+    }
+
+    /** El trabajo a la medida para el que se hace (Pedidos a la medida). */
+    public function cotizacion(): BelongsTo
+    {
+        return $this->belongsTo(Cotizacion::class);
     }
 
     public function sede(): BelongsTo

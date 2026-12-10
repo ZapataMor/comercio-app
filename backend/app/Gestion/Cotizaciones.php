@@ -157,7 +157,8 @@ final class Cotizaciones
 
         $cotizacion->forceFill(match ($accion) {
             'enviar' => ['estado' => 'enviada', 'enviada_at' => now()],
-            'aprobar' => ['estado' => 'aprobada', 'aprobada_at' => now(), 'enviada_at' => $cotizacion->enviada_at ?? now()],
+            // Al aprobarla se vuelve un trabajo en curso (App\Gestion\Trabajos).
+            'aprobar' => ['estado' => 'aprobada', 'aprobada_at' => now(), 'enviada_at' => $cotizacion->enviada_at ?? now(), 'trabajo_estado' => 'por_empezar'],
             'rechazar' => ['estado' => 'rechazada', 'rechazada_at' => now(), 'motivo_rechazo' => trim((string) $motivo)],
             'borrador' => ['estado' => 'borrador', 'enviada_at' => null],
         })->save();
