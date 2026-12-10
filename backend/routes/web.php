@@ -175,6 +175,7 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::delete('/catalogo/servicios/{servicio}', 'eliminarServicio')->whereNumber('servicio')->name('servicios.eliminar');
         // Lo fabricado que espera sus datos para entrar al catálogo.
         Route::get('/pedidos', 'pedidos')->name('pedidos');
+        Route::get('/pedidos/exportar', 'exportarPedidos')->name('pedidos.exportar');
         Route::get('/agenda', 'agenda')->name('agenda');
         Route::get('/resenas', 'resenas')->name('resenas');
         Route::post('/resenas/{resena}/respuesta', 'responderResena')->whereNumber('resena')->name('resenas.responder');

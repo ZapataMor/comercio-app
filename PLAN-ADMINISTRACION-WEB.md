@@ -24,8 +24,8 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
 1. ✅ **Servicios** (2026-12-09): ya se crean, se editan (incluidas las fotos), se pausan y se borran.
 2. ✅ **Reseñas** (2026-12-09): el dueño o administrador responde una vez (como en la app); se ve
    el autor y de qué producto es; las ocultas por Vitrina ya no salen.
-3. **Pedidos**: hoy es solo la lista. Faltan el detalle de cada pedido, los filtros por estado y
-   fecha, y **exportar a Excel** (se puede reutilizar el exportador CSV del admin).
+3. ✅ **Pedidos** (2026-12-09): el detalle y los filtros ya existían; se agregó **Descargar Excel**
+   con los filtros que se ven (hoja de pedidos y hoja de productos vendidos).
 4. **Agenda**: hoy solo se ve. Faltan confirmar, cancelar y registrar una cita presencial.
 5. **Inicio**: un tablero por sede con ventas del día, pedidos pendientes y alertas.
 6. **Catálogo en cantidad**: importar productos desde Excel.

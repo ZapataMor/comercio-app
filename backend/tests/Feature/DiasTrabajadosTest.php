@@ -98,21 +98,6 @@ test('en la app: festivo o vacaciones es día de descanso y dice cuándo vuelve'
     expect(Llegadas::tablero($this->negocio, today())['cuentas'])->toMatchArray(['sin_llegar' => 0, 'descansan' => 1]);
 });
 
-/** Las celdas de texto de una hoja del .xlsx, fila por fila. @return list<list<string>> */
-function hojaExcel(string $ruta, int $hoja): array
-{
-    $zip = new ZipArchive;
-    $zip->open($ruta);
-    $xml = simplexml_load_string($zip->getFromName("xl/worksheets/sheet{$hoja}.xml"));
-    $zip->close();
-    $filas = [];
-    foreach ($xml->sheetData->row as $row) {
-        $filas[] = array_map(fn ($c) => isset($c->is) ? (string) $c->is->t : (string) $c->v, iterator_to_array($row->c, false));
-    }
-
-    return $filas;
-}
-
 test('el mes se descarga en Excel con resumen, detalle y novedades', function () {
     marcarDia($this->negocio, $this->trabajador, '2026-12-01', '07:25', '17:30');
     DiasTrabajados::registrarNovedad($this->negocio, $this->dueno, $this->trabajador->id, 'vacaciones', '2026-12-14', '2026-12-18', '=HACK()');

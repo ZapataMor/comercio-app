@@ -21,6 +21,7 @@ use App\Support\ClavePin;
 use App\Support\EditorCuentaPago;
 use App\Support\EditorProducto;
 use App\Support\EditorServicio;
+use App\Support\ExcelSimple;
 use App\Support\FotoOptimizada;
 use App\Support\Parcial;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -32,6 +33,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -390,41 +392,13 @@ class PanelNegocioController extends Controller
     public function pedidos(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
-        $user = $request->user();
-        abort_unless($negocio->puede($user, 'gestionar_pedidos') || $negocio->puede($user, 'cambiar_estado'), 403, 'No tienes permiso para ver los pedidos.');
-
-        $estado = $request->query('estado');
-        $buscar = trim((string) $request->query('buscar', ''));
-        $dia = null;
-        if (is_string($request->query('dia')) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $request->query('dia'))) {
-            try {
-                $dia = Carbon::createFromFormat('!Y-m-d', $request->query('dia'));
-            } catch (\Throwable) {
-                $dia = null;
-            }
-        }
-
-        $query = $negocio->pedidos()->with(['cliente', 'domiciliario', 'items', 'calificacion'])->latest()->latest('id');
-        match ($estado) {
-            'en_curso' => $query->whereIn('estado', Pedido::EN_CURSO),
-            'entregados' => $query->where('estado', 'entregado'),
-            'cancelados' => $query->where('estado', 'cancelado'),
-            default => null,
-        };
-        if ($dia) {
-            $query->whereBetween('created_at', [$dia->copy()->startOfDay(), $dia->copy()->endOfDay()]);
-        }
-        if ($buscar !== '') {
-            $digitos = preg_replace('/\D/', '', $buscar);
-            $query->where(fn ($q) => $q->where('codigo', 'like', '%'.strtoupper($buscar).'%')
-                ->when(strlen($digitos) >= 4, fn ($q) => $q->orWhere('telefono_contacto', 'like', '%'.$digitos.'%'))
-                ->orWhereHas('cliente', fn ($c) => $c->where('name', 'like', '%'.$buscar.'%')));
-        }
+        $this->autorizarPedidos($request, $negocio);
+        ['query' => $query, 'estado' => $estado, 'dia' => $dia, 'buscar' => $buscar] = $this->pedidosFiltrados($request, $negocio);
+        $query->with(['cliente', 'domiciliario', 'items', 'calificacion'])->latest()->latest('id');
 
         // Filtros, páginas y cambios en vivo sin recargar (panel-parcial.js): con
         // ?parcial=resultados llegan solo las tarjetas, con los mismos datos.
         $pedidos = $query->paginate(30)->withQueryString();
-        $estado = in_array($estado, ['en_curso', 'entregados', 'cancelados'], true) ? $estado : null;
         $filtrado = $estado || $dia || $buscar !== '';
         $de = fn (int $n) => $n.' '.($n === 1 ? 'pedido' : 'pedidos');
         $total = $filtrado ? $negocio->pedidos()->count() : $pedidos->total();
@@ -443,6 +417,102 @@ class PanelNegocioController extends Controller
                 ->selectRaw('DATE(created_at) as dia, COUNT(*) as total')->groupBy('dia')->pluck('total', 'dia')
                 ->mapWithKeys(fn ($total, $d) => [substr((string) $d, 0, 10) => (int) $total]),
         ], ['resultados' => 'negocio._pedidos_resultados']);
+    }
+
+    /**
+     * Los pedidos en Excel, con los mismos filtros de la lista: una hoja con
+     * cada pedido y otra con lo que se vendió en cada uno. El total incluye
+     * el domicilio; no es la utilidad del negocio.
+     */
+    public function exportarPedidos(Request $request): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $negocio = $this->negocio($request);
+        $this->autorizarPedidos($request, $negocio);
+        ['query' => $query, 'estado' => $estado, 'dia' => $dia] = $this->pedidosFiltrados($request, $negocio);
+        // lazyById recorre por id (del más viejo al más nuevo) sin cargar todo a la vez.
+        $query->with(['cliente', 'domiciliario', 'items']);
+
+        $pedidos = [];
+        $lineas = [];
+        foreach ($query->lazyById(500) as $p) {
+            $cliente = trim(($p->cliente?->name ?? '').' '.($p->cliente?->apellidos ?? '')) ?: 'Cliente';
+            $pedidos[] = [
+                $p->codigo ?? '#'.$p->id, $p->created_at->format('d/m/Y'), $p->created_at->format('H:i'),
+                Pedido::ESTADO_LABEL[$p->estado] ?? $p->estado, $cliente, $p->telefono_contacto ?: ($p->cliente?->telefono ?? ''),
+                $p->direccion_entrega ?? '', (int) $p->items->sum('cantidad'), (float) $p->subtotal, (float) $p->costo_domicilio,
+                (float) $p->total, $p->metodo_pago === 'transferencia' ? 'Transferencia' : 'Efectivo',
+                $p->domiciliario ? trim($p->domiciliario->name.' '.$p->domiciliario->apellidos) : '',
+                $p->estado === 'cancelado' ? (string) $p->motivo_cancelacion : '',
+            ];
+            foreach ($p->items as $i) {
+                $lineas[] = [$p->codigo ?? '#'.$p->id, $p->created_at->format('d/m/Y'), $i->nombre, (string) ($i->detalle() ?? ''),
+                    (float) $i->cantidad, (float) $i->precio, (float) $i->subtotal(), Pedido::ESTADO_LABEL[$p->estado] ?? $p->estado];
+            }
+        }
+
+        $nombre = 'pedidos-'.Str::slug($negocio->nombre)
+            .($dia ? '-'.$dia->format('Y-m-d') : '')
+            .($estado ? '-'.str_replace('_', '-', $estado) : '')
+            .'-'.now()->format('Y-m-d').'.xlsx';
+
+        return ExcelSimple::descargar($nombre, [
+            'Pedidos' => [
+                'columnas' => ['Código', 'Fecha', 'Hora', 'Estado', 'Cliente', 'Teléfono', 'Dirección', 'Unidades', 'Subtotal', 'Domicilio', 'Total', 'Pago', 'Domiciliario', 'Motivo de cancelación'],
+                'filas' => $pedidos,
+                'anchos' => [12, 11, 7, 16, 24, 14, 30, 9, 12, 11, 12, 14, 22, 30],
+            ],
+            'Productos vendidos' => [
+                'columnas' => ['Pedido', 'Fecha', 'Producto', 'Detalle', 'Cantidad', 'Precio', 'Subtotal', 'Estado del pedido'],
+                'filas' => $lineas,
+                'anchos' => [12, 11, 30, 30, 9, 12, 12, 16],
+            ],
+        ]);
+    }
+
+    private function autorizarPedidos(Request $request, Negocio $negocio): void
+    {
+        $user = $request->user();
+        abort_unless($negocio->puede($user, 'gestionar_pedidos') || $negocio->puede($user, 'cambiar_estado'), 403, 'No tienes permiso para ver los pedidos.');
+    }
+
+    /**
+     * Los pedidos del negocio con los filtros de la lista (estado, día y
+     * búsqueda por código, cliente o teléfono). La lista y el Excel usan la misma.
+     *
+     * @return array{query: \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Relations\HasMany, estado: ?string, dia: ?Carbon, buscar: string}
+     */
+    private function pedidosFiltrados(Request $request, Negocio $negocio): array
+    {
+        $estado = $request->query('estado');
+        $estado = in_array($estado, ['en_curso', 'entregados', 'cancelados'], true) ? $estado : null;
+        $buscar = trim((string) $request->query('buscar', ''));
+        $dia = null;
+        if (is_string($request->query('dia')) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $request->query('dia'))) {
+            try {
+                $dia = Carbon::createFromFormat('!Y-m-d', $request->query('dia'));
+            } catch (\Throwable) {
+                $dia = null;
+            }
+        }
+
+        $query = $negocio->pedidos();
+        match ($estado) {
+            'en_curso' => $query->whereIn('estado', Pedido::EN_CURSO),
+            'entregados' => $query->where('estado', 'entregado'),
+            'cancelados' => $query->where('estado', 'cancelado'),
+            default => null,
+        };
+        if ($dia) {
+            $query->whereBetween('created_at', [$dia->copy()->startOfDay(), $dia->copy()->endOfDay()]);
+        }
+        if ($buscar !== '') {
+            $digitos = preg_replace('/\D/', '', $buscar);
+            $query->where(fn ($q) => $q->where('codigo', 'like', '%'.strtoupper($buscar).'%')
+                ->when(strlen($digitos) >= 4, fn ($q) => $q->orWhere('telefono_contacto', 'like', '%'.$digitos.'%'))
+                ->orWhereHas('cliente', fn ($c) => $c->where('name', 'like', '%'.$buscar.'%')));
+        }
+
+        return ['query' => $query, 'estado' => $estado, 'dia' => $dia, 'buscar' => $buscar];
     }
 
     public function agenda(Request $request): View|Response

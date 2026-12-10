@@ -122,3 +122,17 @@
         document.addEventListener('parcial:cargado', () => { if (!panel.hidden) pintar(); });
     });
 })();
+
+// «Descargar Excel»: lleva los filtros que se ven en este momento (estado, día
+// y búsqueda), aunque se hayan cambiado sin recargar la página.
+document.addEventListener('click', (e) => {
+    const enlace = e.target.closest && e.target.closest('a[data-exportar-pedidos]');
+    const form = document.getElementById('filtros-pedidos');
+    if (!enlace || !form) return;
+    const url = new URL(enlace.href, location.href);
+    url.search = '';
+    new FormData(form).forEach((valor, campo) => {
+        if (['estado', 'dia', 'buscar'].includes(campo) && String(valor).trim() !== '') url.searchParams.set(campo, valor);
+    });
+    enlace.href = url.toString();
+});

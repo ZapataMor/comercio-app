@@ -830,6 +830,43 @@ test('un trabajador ve las reseñas pero no las responde, y nadie responde las d
     expect($ajena->fresh()->respuesta)->toBeNull();
 });
 
+test('los pedidos se descargan en Excel con los mismos filtros de la lista', function () {
+    $this->travelTo(Carbon\Carbon::parse('2026-12-09 15:00'));
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create(['name' => 'Marta', 'apellidos' => 'Pérez']);
+    $entregado = panelPedido($this->negocio, $cliente, 'entregado', now()->subDay());
+    $cancelado = panelPedido($this->negocio, $cliente, 'cancelado', now()->subHour(), ['motivo_cancelacion' => '=HACK()']);
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
+    panelPedido($otro, $cliente, 'entregado', now());
+    entrarAlPanel($this, $this->dueno);
+
+    $this->get('/negocio/pedidos')->assertSee('Descargar Excel');
+
+    // Sin filtros: los dos pedidos del negocio (no el del otro), del más viejo al más nuevo.
+    $ruta = $this->get('/negocio/pedidos/exportar')->assertOk()
+        ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->assertDownload('pedidos-latoneria-2026-12-09.xlsx')->baseResponse->getFile()->getPathname();
+    $pedidos = hojaExcel($ruta, 1);
+    expect($pedidos)->toHaveCount(3)
+        ->and($pedidos[0][0])->toBe('Código')
+        ->and($pedidos[1])->toContain($entregado->codigo, '08/12/2026', 'Entregado', 'Marta Pérez', '3007654321', '32000', '4000', '36000', 'Efectivo')
+        ->and($pedidos[2])->toContain($cancelado->codigo, 'Cancelado', '=HACK()');
+    $productos = hojaExcel($ruta, 2);
+    expect($productos)->toHaveCount(3)->and($productos[1])->toContain($entregado->codigo, 'Almuerzo ejecutivo', '2', '16000', '32000');
+
+    // Con filtro de estado y de día: solo lo que se ve en la lista.
+    $ruta = $this->get('/negocio/pedidos/exportar?estado=entregados&dia=2026-12-08')->assertOk()
+        ->assertDownload('pedidos-latoneria-2026-12-08-entregados-2026-12-09.xlsx')->baseResponse->getFile()->getPathname();
+    expect(hojaExcel($ruta, 1))->toHaveCount(2)->and(hojaExcel($ruta, 1)[1][0])->toBe($entregado->codigo);
+});
+
+test('sin permiso de pedidos no se descarga el Excel', function () {
+    Gestion::activar($this->negocio);
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['modificar_inventario' => true]);
+    entrarAlPanel($this, $this->trabajador);
+    $this->get('/negocio/pedidos/exportar')->assertForbidden();
+});
+
 /** Un pedido del negocio en el estado y el momento dados (para el panel web). */
 function panelPedido(Negocio $negocio, User $cliente, string $estado, CarbonInterface $creado, array $extra = []): Pedido
 {
