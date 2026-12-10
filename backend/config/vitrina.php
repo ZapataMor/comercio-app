@@ -50,4 +50,7 @@ return [
     // nuevo al panel del negocio ni al del administrador; las sesiones ya
     // abiertas siguen. Ver App\Http\Middleware\LoginWebAbierto.
     'login_web' => (bool) env('VITRINA_LOGIN_WEB', true),
+    // Con el login cerrado, estos celulares (separados por comas) sí entran,
+    // solo por WhatsApp, desde /login?administrador.
+    'login_web_permitidos' => env('VITRINA_LOGIN_WEB_PERMITIDOS', ''),
 ];

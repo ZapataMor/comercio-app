@@ -65,14 +65,17 @@ class AccesoWebController extends Controller implements HasMiddleware
             $errores?->hasAny(['telefono', 'pin', 'codigo']) || $celular !== null => 'whatsapp',
             default => 'qr',
         };
+        // Login cerrado: solo los celulares permitidos, y solo por WhatsApp.
+        $solo = LoginWebAbierto::soloPermitidos();
 
         return view('negocio.entrar', [
+            'soloCelular' => $solo,
             'acceso' => $acceso,
             'segundos' => AccesosWeb::MINUTOS_CODIGO * 60,
-            'pestana' => $pestana,
+            'pestana' => $solo ? 'whatsapp' : $pestana,
             'celular' => $celular,
             'google' => $google,
-            'googleClientId' => config('services.google.web_client_id'),
+            'googleClientId' => $solo ? null : config('services.google.web_client_id'),
         ]);
     }
 
@@ -145,6 +148,9 @@ class AccesoWebController extends Controller implements HasMiddleware
             'pin' => ['required', 'string'],
         ], ['telefono.required' => 'Escribe tu número de celular.', 'pin.required' => 'Escribe tu clave de 4 números.']);
 
+        if (! LoginWebAbierto::permitido($datos['telefono'])) {
+            return $this->error('whatsapp', 'telefono', 'Por ahora solo el administrador puede entrar.');
+        }
         $user = CodigosTelefono::cuentaConTelefono($datos['telefono']);
         if (! $user) {
             return $this->error('whatsapp', 'telefono', 'Este celular no tiene una cuenta verificada en Vitrina.');
@@ -166,7 +172,7 @@ class AccesoWebController extends Controller implements HasMiddleware
     public function codigoCelular(Request $request, CodigosTelefono $codigos): RedirectResponse
     {
         $paso = $this->paso($request, 'login_celular');
-        if (! $paso) {
+        if (! $paso || ! LoginWebAbierto::permitido($paso['telefono'])) {
             return $this->error('whatsapp', 'telefono', 'Vuelve a escribir tu celular y tu clave.');
         }
         $datos = $this->validarEn($request, 'whatsapp', ['codigo' => ['required', 'digits:6']], [

@@ -5,7 +5,8 @@
 
 @section('contenido')
 @php
-    $pestanas = ['qr' => 'Código QR', 'whatsapp' => 'WhatsApp', 'google' => 'Google'];
+    $soloCelular ??= false;
+    $pestanas = $soloCelular ? ['whatsapp' => 'WhatsApp'] : ['qr' => 'Código QR', 'whatsapp' => 'WhatsApp', 'google' => 'Google'];
 @endphp
 <section class="acceso">
     <div class="acceso-lado">
@@ -22,7 +23,7 @@
     <div class="acceso-form">
         <div class="caja">
             <h2>Iniciar sesión</h2>
-            <p>Elige cómo quieres entrar.</p>
+            <p>{{ $soloCelular ? 'Por ahora solo entra el administrador, con su celular.' : 'Elige cómo quieres entrar.' }}</p>
 
             @if (session('ok'))<p class="acceso-mensaje acceso-ok" role="status">{{ session('ok') }}</p>@endif
             @if (session('error'))<p class="acceso-mensaje acceso-error" role="alert">{{ session('error') }}</p>@endif
@@ -35,6 +36,7 @@
             </div>
 
             {{-- ---------------------------------------------------------- QR --}}
+            @unless ($soloCelular)
             <div data-panel="qr" @class(['acceso-panel', 'oculto' => $pestana !== 'qr'])>
                 <p class="acceso-ayuda">Abre la app Vitrina, ve a <strong>Mis negocios → Entrar a la web</strong> y escanea este código o escribe las letras.</p>
                 <div id="qr" class="acceso-qr" aria-hidden="true"></div>
@@ -42,6 +44,7 @@
                 <p class="acceso-ayuda centro" id="estado" role="status">El código cambia solo en <span id="restante">{{ $segundos }}</span> segundos.</p>
                 <p class="centro"><a href="{{ route('login') }}" id="otro" hidden>Mostrar un código nuevo</a></p>
             </div>
+            @endunless
 
             {{-- ---------------------------------------------------- WhatsApp --}}
             <div data-panel="whatsapp" @class(['acceso-panel', 'oculto' => $pestana !== 'whatsapp'])>
@@ -103,6 +106,7 @@
                 @endif
             </div>
 
+            @unless ($soloCelular)
             <details class="acceso-admin" @if($errors->has('username')) open @endif>
                 <summary>Administrador de Vitrina con usuario y contraseña</summary>
                 <form method="POST" action="{{ route('login') }}">
@@ -112,6 +116,7 @@
                     <button class="boton boton-claro boton-ancho">Entrar al panel del administrador</button>
                 </form>
             </details>
+            @endunless
 
             <p class="caja-legal">
                 Al entrar aceptas los <a href="{{ route('terminos') }}">términos</a>, las
@@ -146,6 +151,7 @@
     // detiene, para no pedir códigos sin fin en una pestaña olvidada.
     var cajaQr = document.getElementById('qr'), codigo = document.getElementById('codigo'),
         estado = document.getElementById('estado'), otro = document.getElementById('otro');
+    if (!cajaQr) return; // Login cerrado: no hay QR.
     var qr = null, restante = {{ $segundos }}, renovando = false, fin = false, renovaciones = 0, MAX_RENOVACIONES = 20;
     var textoEstado = estado.innerHTML;
     function pintarQr(texto) {
