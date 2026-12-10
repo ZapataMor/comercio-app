@@ -113,7 +113,8 @@ final class Modulos
                 'permisos' => ['medida.cotizar' => 'Hacer y enviar cotizaciones', 'medida.garantias' => 'Atender garantías'],
                 'secciones' => ['Cotizaciones', 'Trabajos en curso', 'Fechas de entrega', 'Garantías', 'Visitas para medir'],
                 'en_app' => ['Tomar medidas y fotos en la visita', 'Aprobar una cotización', 'Aviso de reclamo de garantía'],
-                'estado' => 'en_construccion',
+                // Ya funcionan las cotizaciones (CotizacionesController); lo demás va por partes.
+                'estado' => 'disponible',
             ],
             'clientes' => [
                 'grupo' => 'ventas', 'nombre' => 'Clientes preferenciales',

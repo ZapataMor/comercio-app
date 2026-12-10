@@ -36,7 +36,15 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
    errores por fila antes de guardar y las mismas reglas de `EditorProducto`.
 
 ### Después (según lo que pida el cliente)
-- Pedidos a la medida: cotización, visita para medir, fecha de entrega y garantías (fase 4).
+- Pedidos a la medida (fase 4), por partes:
+  1. ✅ Cotizaciones (2026-12-10): crear con líneas y fotos, borrador → enviada → aprobada o
+     rechazada (marcada a mano), vencida si pasa la fecha, hoja para imprimir o PDF. Permiso
+     `medida.cotizar`.
+  2. Visita para medir: agendarla y anotar medidas y fotos (en la app, desde la visita).
+  3. Al aprobar, pasa a producción, con fecha de entrega y prioridad.
+  4. Garantías y reclamos.
+  5. Que el cliente apruebe desde la app.
+  - Anticipo y cobro de la visita: pendiente de preguntarle a Grumar (toca plata).
 - Proveedores y pedidos de material (fase 5; materiales y producción ya existen).
 - Clientes preferenciales: niveles y descuentos (fase 6).
 - Pantalla de la sede: QR que cambia para marcar la llegada en el taller.

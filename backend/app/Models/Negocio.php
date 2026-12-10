@@ -188,6 +188,12 @@ class Negocio extends Model
         return $this->puede($user, 'administrador');
     }
 
+    /** Cotizaciones de «Pedidos a la medida». */
+    public function cotizaciones(): HasMany
+    {
+        return $this->hasMany(Cotizacion::class);
+    }
+
     /** Materiales y herramientas del panel web. */
     public function articulosInventario(): HasMany
     {

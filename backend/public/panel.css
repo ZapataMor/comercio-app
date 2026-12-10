@@ -1093,3 +1093,58 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .sede-datos{display:flex;flex-wrap:wrap;gap:6px}
 .visualmente-oculto{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:1100px){.indicadores:has(> :nth-child(5)){grid-template-columns:repeat(2,minmax(0,1fr))}.indicadores:has(> :nth-child(5)) .indicador-ventas{grid-column:1/-1}}
+
+/* ------------------------------------------------ Pedidos a la medida: cotizaciones */
+.modal-grande{width:min(880px,calc(100vw - 32px))}
+.cotizaciones .cotizacion{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:start}
+.cotizacion-datos p{margin:0 0 2px}
+.cotizacion-titulo{font-size:15px}
+.cotizacion-codigo{font:600 12px SitioInter,system-ui,sans-serif;letter-spacing:.04em;color:var(--muted);margin-right:4px}
+.cotizacion-cifras{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right;font-size:13px}
+.cotizacion-total{font:700 18px SitioSora,system-ui,sans-serif;color:var(--strong)}
+.cotizacion-acciones{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.cotizacion-acciones form{margin:0}
+.cotizacion-acciones .chip{margin-right:4px}
+.enlace-boton.peligro{color:#B23A17}
+:root[data-mode="noche"] .enlace-boton.peligro{color:#FF9C7E}
+.cot-lineas{border:0;padding:0;margin:0}
+.cot-lineas legend{padding:0;margin-bottom:8px;font-weight:600}
+.cot-tabla{margin-bottom:10px}
+.cot-tabla th{padding:0 6px 8px}
+.cot-tabla td{padding:4px 6px;vertical-align:middle}
+.cot-tabla td:first-child{width:52%}
+.cot-tabla td:nth-child(2){width:11%}
+.cot-tabla td:nth-child(3){width:19%}
+.cot-tabla input{width:100%;min-width:0;min-height:42px;padding:8px 10px;border-radius:10px;border:1px solid var(--input-line);background:var(--surface);color:var(--strong);font:14px SitioInter,system-ui,sans-serif}
+.cot-tabla input:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.cot-linea-subtotal,.cot-total{white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
+.cot-tabla tfoot th{padding-top:10px;font-size:13px;text-transform:none;letter-spacing:0;color:var(--strong)}
+.cot-total{font:700 16px SitioSora,system-ui,sans-serif}
+@media (max-width:640px){
+    .cotizaciones .cotizacion{grid-template-columns:1fr}
+    .cotizacion-cifras{align-items:flex-start;text-align:left}
+    .cot-tabla thead{display:none}
+    .cot-tabla tr[data-linea]{display:grid;grid-template-columns:1fr 1fr auto;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}
+    .cot-tabla tr[data-linea] td{width:auto!important;padding:0}
+    .cot-tabla tr[data-linea] td:first-child{grid-column:1/-1}
+    .cot-tabla tr[data-linea] .cot-linea-subtotal{grid-column:1/3;text-align:left}
+}
+/* La hoja para el cliente */
+.hoja-cotizacion .hoja-botones{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+.cot-hoja-cabeza{display:flex;justify-content:space-between;gap:24px;align-items:flex-start;padding-bottom:16px;border-bottom:2px solid var(--strong);margin-bottom:20px}
+.cot-hoja-cabeza h1{margin:0 0 4px;font-size:26px}
+.cot-hoja-cabeza p{margin:0;font-size:13px}
+.cot-hoja-numero{text-align:right}
+.cot-hoja-numero p{margin:0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.cot-hoja-numero strong{display:block;font:700 20px SitioSora,system-ui,sans-serif;color:var(--strong)}
+.cot-hoja-bloque{margin-bottom:18px}
+.cot-hoja-bloque p{margin:0 0 6px}
+.cot-hoja-bloque h2{margin:8px 0 6px;font-size:20px}
+.cot-hoja-texto{white-space:pre-line}
+.cot-hoja-tabla{margin-bottom:20px}
+.cot-hoja-tabla td,.cot-hoja-tabla tfoot th{padding:8px 12px;border-top:1px solid var(--line)}
+.cot-hoja-tabla .num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cot-hoja-tabla tfoot th{font-size:16px;text-transform:none;letter-spacing:0;color:var(--strong);border-top:2px solid var(--strong)}
+.cot-hoja-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:20px}
+.cot-hoja-fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;break-inside:avoid}
+@media print{.no-imprimir{display:none!important}}

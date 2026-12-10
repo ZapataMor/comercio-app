@@ -268,6 +268,12 @@ class EnVivo
         self::avisar(self::negocio($negocioId), 'inventario', ['negocio_id' => $negocioId]);
     }
 
+    /** Cotizaciones de Pedidos a la medida: solo las ve el equipo del negocio. */
+    public static function medida(?int $negocioId): void
+    {
+        self::avisar(self::negocio($negocioId), 'medida', ['negocio_id' => $negocioId]);
+    }
+
     public static function resenas(?int $negocioId): void
     {
         self::avisar([self::CATALOGO, self::negocio($negocioId), self::ADMIN], 'resenas', ['negocio_id' => $negocioId]);
@@ -325,6 +331,7 @@ class EnVivo
         $pedido = ['despues' => fn (Request $r) => self::pedido($id($r))];
         $viaje = ['despues' => fn (Request $r) => self::viaje($id($r))];
         // Web: el negocio que se mira; app: el de la ruta.
+        $medida = ['despues' => fn (Request $r) => self::medida($r->attributes->get('negocio_web')?->id)];
         $inventario = ['despues' => fn (Request $r) => self::inventario($r->attributes->get('negocio_web')?->id ?? $negocioRuta($r))];
 
         return [
@@ -441,6 +448,10 @@ class EnVivo
             }],
             Web\ModelosController::class.'@guardar' => $inventario,
             Web\ModelosController::class.'@eliminar' => $inventario,
+            // Pedidos a la medida: las cotizaciones.
+            Web\CotizacionesController::class.'@guardar' => $medida,
+            Web\CotizacionesController::class.'@estado' => $medida,
+            Web\CotizacionesController::class.'@eliminar' => $medida,
             // La autorización del canal en vivo del panel web no cambia nada.
             Web\EnVivoWebController::class.'@autorizar' => null,
             Web\EnVivoWebController::class.'@autorizarAdmin' => null,

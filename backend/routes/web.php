@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthWebController;
+use App\Http\Controllers\Web\CotizacionesController;
 use App\Http\Controllers\Web\EnVivoWebController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
@@ -242,6 +243,16 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::delete('/inventario/produccion/{produccion}', 'cancelar')->whereNumber('produccion')->name('inventario.produccion.cancelar');
         Route::put('/inventario/produccion/{produccion}/nombre', 'nombrar')->whereNumber('produccion')->name('inventario.produccion.nombrar');
         Route::post('/inventario/produccion/{produccion}/anular', 'anular')->whereNumber('produccion')->name('inventario.produccion.anular');
+    });
+    // Pedidos a la medida (módulo opcional «medida»): por ahora, las cotizaciones.
+    // La ruta se llama negocio.medida para que el menú la encuentre.
+    Route::middleware(NegocioWeb::class)->controller(CotizacionesController::class)->group(function () {
+        Route::get('/cotizaciones', 'index')->name('medida');
+        Route::post('/cotizaciones', 'guardar')->name('medida.crear');
+        Route::put('/cotizaciones/{cotizacion}', 'guardar')->whereNumber('cotizacion')->name('medida.guardar');
+        Route::post('/cotizaciones/{cotizacion}/estado', 'estado')->whereNumber('cotizacion')->name('medida.estado');
+        Route::delete('/cotizaciones/{cotizacion}', 'eliminar')->whereNumber('cotizacion')->name('medida.eliminar');
+        Route::get('/cotizaciones/{cotizacion}/imprimir', 'imprimir')->whereNumber('cotizacion')->name('medida.imprimir');
     });
     // Modelos: la base de lo que se hace, con sus materiales predeterminados.
     Route::middleware(NegocioWeb::class)->controller(ModelosController::class)->group(function () {
