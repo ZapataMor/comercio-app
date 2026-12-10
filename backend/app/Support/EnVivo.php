@@ -268,7 +268,7 @@ class EnVivo
         self::avisar(self::negocio($negocioId), 'inventario', ['negocio_id' => $negocioId]);
     }
 
-    /** Cotizaciones de Pedidos a la medida: solo las ve el equipo del negocio. */
+    /** Pedidos a la medida (visitas, cotizaciones y trabajos): solo los ve el equipo del negocio. */
     public static function medida(?int $negocioId): void
     {
         self::avisar(self::negocio($negocioId), 'medida', ['negocio_id' => $negocioId]);
@@ -458,6 +458,10 @@ class EnVivo
             Web\CotizacionesController::class.'@guardar' => $medida,
             Web\CotizacionesController::class.'@estado' => $medida,
             Web\CotizacionesController::class.'@eliminar' => $medida,
+            Web\VisitasController::class.'@guardar' => $medida,
+            Web\VisitasController::class.'@anotar' => $medida,
+            Web\VisitasController::class.'@estado' => $medida,
+            Web\VisitasController::class.'@cotizar' => $medida,
             Web\TrabajosController::class.'@mover' => $medida,
             Web\TrabajosController::class.'@planear' => $medida,
             Web\TrabajosController::class.'@produccion' => $produccionYMedida,

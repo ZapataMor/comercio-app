@@ -143,14 +143,16 @@ class CotizacionesController extends Controller
     }
 
     /**
-     * Pestañas de Pedidos a la medida: Cotizaciones y Trabajos en curso, con
-     * cuántas hay (y si hay trabajos atrasados, para resaltarlos).
+     * Pestañas de Pedidos a la medida, en el orden del encargo: Visitas para
+     * medir, Cotizaciones y Trabajos en curso, con cuántas hay (y resaltadas si
+     * hay visitas sin marcar o trabajos atrasados).
      *
      * @return array<string, array{texto: string, url: string, cuenta: int, aviso: bool}>
      */
     public static function pestanas(Negocio $negocio): array
     {
         return [
+            'visitas' => ['texto' => 'Visitas para medir', 'url' => route('negocio.medida.visitas'), 'cuenta' => $negocio->visitasMedida()->pendientes()->count(), 'aviso' => $negocio->visitasMedida()->sinMarcar()->exists()],
             'cotizaciones' => ['texto' => 'Cotizaciones', 'url' => route('negocio.medida'), 'cuenta' => $negocio->cotizaciones()->editables()->count(), 'aviso' => false],
             'trabajos' => ['texto' => 'Trabajos en curso', 'url' => route('negocio.medida.trabajos'), 'cuenta' => $negocio->cotizaciones()->trabajosAbiertos()->count(), 'aviso' => $negocio->cotizaciones()->atrasados()->exists()],
         ];

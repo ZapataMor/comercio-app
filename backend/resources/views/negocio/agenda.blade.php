@@ -11,6 +11,30 @@
         <button type="button" class="boton boton-acento" data-abrir="cita-nueva">+ Agendar cita</button>
     @endif
 </header>
+@if($visitas->isNotEmpty())
+    {{-- Pedidos a la medida: quién sale a medir y cuándo (no se cruzan con las citas). --}}
+    <section class="bloque agenda-visitas">
+        <div class="bloque-barra">
+            <h2>Visitas para medir <span class="bloque-cuenta">{{ $visitas->count() }}</span></h2>
+            <a class="enlace" href="{{ route('negocio.medida.visitas') }}">Ver todas</a>
+        </div>
+        <div class="tabla-scroll">
+            <table class="tabla agenda-tabla">
+                <thead><tr><th>Fecha</th><th>Qué se mide</th><th>Cliente</th><th>Quién va</th></tr></thead>
+                <tbody>
+                @foreach($visitas as $v)
+                    <tr>
+                        <td class="fuerte">{{ $v->inicio->format('d/m/Y') }}<br><span class="apagado">{{ $v->inicio->format('g:i a') }} – {{ $v->fin->format('g:i a') }}</span></td>
+                        <td><a class="enlace" href="{{ route('negocio.medida.visitas', ['buscar' => $v->codigo()]) }}">{{ $v->codigo() }}</a> · {{ $v->titulo }}<br><span class="apagado">{{ $v->direccion }}</span></td>
+                        <td>{{ $v->cliente_nombre }}@if($v->cliente_telefono)<br><a class="enlace" href="tel:{{ $v->cliente_telefono }}">{{ $v->cliente_telefono }}</a>@endif</td>
+                        <td>{{ $v->trabajador ? trim($v->trabajador->name.' '.$v->trabajador->apellidos) : 'Sin asignar' }}</td>
+                    </tr>
+                @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+@endif
 <section class="bloque">
     <p class="resultados-cuenta" data-parcial-cuenta="resultados" aria-live="polite">{{ $cuentaTexto }}</p>
     {{-- Solo esta parte cambia al pasar de página o cuando se reserva, confirma o cancela una cita (panel-parcial.js). --}}

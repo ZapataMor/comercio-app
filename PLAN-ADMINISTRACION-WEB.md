@@ -44,7 +44,12 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
      listo → entregado), con fecha de entrega, prioridad (urgente, alta, normal) y atrasados
      marcados (también en Inicio). «Mandar a producción» lo anota en Inventario y producción; al
      terminarse queda como encargo y el trabajo, listo. Permiso `medida.trabajos`.
-  3. Visita para medir: agendarla y anotar medidas y fotos (en la app, desde la visita).
+  3. ✅ Visitas para medir (2026-12-10, en la web): agendar con quién va (no se le cruza con sus
+     citas ni con otra visita suya), anotar medidas, notas y fotos (queda hecha), cancelar o
+     reagendar; las que pasan sin marcar salen en Inicio y las próximas en la Agenda. «Cotizar»
+     hace la cotización en borrador con el cliente, las medidas y una copia de las fotos; solo
+     falta ponerle precios. Permiso `medida.visitas`. Falta: anotar desde la app en la visita y
+     enlazar las citas del servicio «Visita para tomar medidas» que reservan los clientes.
   4. Garantías y reclamos.
   5. Que el cliente apruebe desde la app.
   - Anticipo y cobro de la visita: pendiente de preguntarle a Grumar (toca plata).

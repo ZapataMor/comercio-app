@@ -104,6 +104,7 @@ class PanelNegocioController extends Controller
             $vePedidos ? ['texto' => 'Pedidos por aceptar', 'cuenta' => $negocio->pedidos()->where('estado', 'pendiente')->count(), 'url' => route('negocio.pedidos', ['estado' => 'en_curso']), 'urgente' => true] : null,
             ['texto' => 'Citas por confirmar', 'cuenta' => (clone $citas)->where('estado', 'pendiente')->where('inicio', '>', now())->count(), 'url' => route('negocio.agenda'), 'urgente' => true],
             $administra ? ['texto' => 'Reseñas sin responder', 'cuenta' => Resena::visibles()->where('negocio_id', $negocio->id)->whereNull('respuesta')->count(), 'url' => route('negocio.resenas'), 'urgente' => false] : null,
+            Gestion::puedeVerModulo($user, $negocio, 'medida') ? ['texto' => 'Visitas para medir sin marcar', 'cuenta' => $negocio->visitasMedida()->sinMarcar()->count(), 'url' => route('negocio.medida.visitas', ['vista' => 'sin_marcar']), 'urgente' => true] : null,
             Gestion::puedeVerModulo($user, $negocio, 'medida') ? ['texto' => 'Trabajos a la medida atrasados', 'cuenta' => $negocio->cotizaciones()->atrasados()->count(), 'url' => route('negocio.medida.trabajos', ['vista' => 'atrasados']), 'urgente' => true] : null,
             $negocio->puede($user, 'modificar_inventario') ? ['texto' => 'Productos agotados', 'cuenta' => $negocio->productos()->where('disponible', false)->count(), 'url' => route('negocio.catalogo', ['estado' => 'agotados']), 'urgente' => false] : null,
         ], fn ($p) => $p !== null && $p['cuenta'] > 0));
@@ -609,6 +610,12 @@ class PanelNegocioController extends Controller
             'puedeAtender' => $esMiembro,
             'servicios' => $esMiembro ? $negocio->servicios()->where('disponible', true)->where('permite_citas', true)->orderBy('nombre')->get(['id', 'nombre', 'duracion_minutos']) : collect(),
             'profesionales' => $administra ? $negocio->miembrosActivos()->whereNull('users.suspendido_at')->orderBy('name')->get(['users.id', 'name', 'apellidos']) : collect([$user]),
+            // Las visitas para medir (Pedidos a la medida) también ocupan al equipo: se ven aquí.
+            'visitas' => Gestion::puedeVerModulo($user, $negocio, 'medida')
+                ? $negocio->visitasMedida()->pendientes()->where('inicio', '>=', today())
+                    ->when(! $administra, fn ($q) => $q->where('trabajador_id', $user->id))
+                    ->with('trabajador:id,name,apellidos')->orderBy('inicio')->limit(10)->get()
+                : collect(),
         ], ['resultados' => 'negocio._agenda_resultados']);
     }
 

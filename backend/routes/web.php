@@ -20,6 +20,7 @@ use App\Http\Controllers\Web\SitioController;
 use App\Http\Controllers\Web\TrabajadoresController;
 use App\Http\Controllers\Web\TrabajosController;
 use App\Http\Controllers\Web\TransporteController;
+use App\Http\Controllers\Web\VisitasController;
 use App\Http\Middleware\AdminWeb;
 use App\Http\Middleware\NegocioWeb;
 use Illuminate\Support\Facades\Route;
@@ -254,6 +255,15 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::post('/cotizaciones/{cotizacion}/estado', 'estado')->whereNumber('cotizacion')->name('medida.estado');
         Route::delete('/cotizaciones/{cotizacion}', 'eliminar')->whereNumber('cotizacion')->name('medida.eliminar');
         Route::get('/cotizaciones/{cotizacion}/imprimir', 'imprimir')->whereNumber('cotizacion')->name('medida.imprimir');
+    });
+    // Visitas para medir: van antes de la cotización.
+    Route::middleware(NegocioWeb::class)->controller(VisitasController::class)->group(function () {
+        Route::get('/visitas', 'index')->name('medida.visitas');
+        Route::post('/visitas', 'guardar')->name('medida.visitas.crear');
+        Route::put('/visitas/{visita}', 'guardar')->whereNumber('visita')->name('medida.visitas.guardar');
+        Route::post('/visitas/{visita}/medidas', 'anotar')->whereNumber('visita')->name('medida.visitas.anotar');
+        Route::post('/visitas/{visita}/estado', 'estado')->whereNumber('visita')->name('medida.visitas.estado');
+        Route::post('/visitas/{visita}/cotizar', 'cotizar')->whereNumber('visita')->name('medida.visitas.cotizar');
     });
     // Trabajos en curso: las cotizaciones aprobadas.
     Route::middleware(NegocioWeb::class)->controller(TrabajosController::class)->group(function () {

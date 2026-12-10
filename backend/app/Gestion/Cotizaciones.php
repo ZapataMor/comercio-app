@@ -151,6 +151,9 @@ final class Cotizaciones
         if (! in_array($cotizacion->estado, $permitido, true)) {
             throw ValidationException::withMessages(['cotizacion' => 'La cotización ya cambió de estado. Actualiza la lista.']);
         }
+        if (in_array($accion, ['enviar', 'aprobar'], true) && ! $cotizacion->lineas) {
+            throw ValidationException::withMessages(['cotizacion' => 'Agrega lo que se cobra (edita la cotización) antes de marcarla.']);
+        }
         if ($accion === 'rechazar' && trim((string) $motivo) === '') {
             throw ValidationException::withMessages(['motivo_rechazo' => 'Escribe por qué no se hizo (el cliente no aceptó el precio, lo hizo con otro…).']);
         }

@@ -1,5 +1,5 @@
 {{--
-    Pestañas de Pedidos a la medida: Cotizaciones y Trabajos en curso.
+    Pestañas de Pedidos a la medida: Visitas para medir, Cotizaciones y Trabajos en curso.
     $pestanas viene de CotizacionesController::pestanas(); $seccion dice cuál se mira.
 --}}
 <nav class="pestanas modulo-pestanas" aria-label="Pedidos a la medida">

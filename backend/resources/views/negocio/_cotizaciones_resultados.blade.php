@@ -75,11 +75,15 @@
 
                 {{-- Una sola fila: la acción que sigue (ocupa lo que sobre), la hoja y «⋯» con lo demás. --}}
                 @php
-                    $principal = $puedeCotizar ? match ($c->estado) { 'borrador' => ['enviar', 'Marcar enviada', 'Enviada'], 'enviada' => ['aprobar', 'El cliente aprobó', 'Aprobó'], default => null } : null;
-                    $verTrabajo = ! $principal && $c->trabajo_estado;
+                    // Hecha desde una visita: todavía sin precios, lo que sigue es ponérselos.
+                    $sinPrecios = $puedeCotizar && $c->estado === 'borrador' && ! $c->lineas;
+                    $principal = $puedeCotizar && ! $sinPrecios ? match ($c->estado) { 'borrador' => ['enviar', 'Marcar enviada', 'Enviada'], 'enviada' => ['aprobar', 'El cliente aprobó', 'Aprobó'], default => null } : null;
+                    $verTrabajo = ! $principal && ! $sinPrecios && $c->trabajo_estado;
                 @endphp
                 <div class="cot-acciones">
-                    @if($principal)
+                    @if($sinPrecios)
+                        <button type="button" class="boton boton-oscuro boton-chico cot-principal" data-abrir="cotizacion-{{ $c->id }}" aria-haspopup="dialog"><span class="cot-boton-texto">Ponerle precios</span></button>
+                    @elseif($principal)
                         <form method="POST" action="{{ route('negocio.medida.estado', $c->id) }}" class="cot-principal">@csrf
                             <input type="hidden" name="accion" value="{{ $principal[0] }}">
                             {{-- En pantallas muy angostas sale la versión corta. --}}
@@ -88,7 +92,7 @@
                     @elseif($verTrabajo)
                         <a class="boton boton-claro boton-chico cot-principal" href="{{ route('negocio.medida.trabajos', ['vista' => 'todos', 'buscar' => $c->codigo()]) }}"><span class="cot-boton-texto">Ver trabajo</span></a>
                     @endif
-                    <a @class(['boton', 'boton-claro', 'boton-chico', 'cot-principal' => ! $principal && ! $verTrabajo]) href="{{ route('negocio.medida.imprimir', $c->id) }}" target="_blank" rel="noopener">Ver hoja</a>
+                    <a @class(['boton', 'boton-claro', 'boton-chico', 'cot-principal' => ! $principal && ! $verTrabajo && ! $sinPrecios]) href="{{ route('negocio.medida.imprimir', $c->id) }}" target="_blank" rel="noopener">Ver hoja</a>
 
                     @if($puedeCotizar && $c->editable())
                         <details class="cot-mas">
@@ -108,10 +112,12 @@
                                         <button class="boton boton-peligro boton-chico">Marcar rechazada</button>
                                     </form>
                                 @else
-                                    <form method="POST" action="{{ route('negocio.medida.estado', $c->id) }}">@csrf
-                                        <input type="hidden" name="accion" value="aprobar">
-                                        <button class="cot-menu-opcion">El cliente ya la aprobó</button>
-                                    </form>
+                                    @if($c->lineas)
+                                        <form method="POST" action="{{ route('negocio.medida.estado', $c->id) }}">@csrf
+                                            <input type="hidden" name="accion" value="aprobar">
+                                            <button class="cot-menu-opcion">El cliente ya la aprobó</button>
+                                        </form>
+                                    @endif
                                     <form method="POST" action="{{ route('negocio.medida.eliminar', $c->id) }}" data-confirmar="¿Borrar el borrador {{ $c->codigo() }}? No se puede deshacer.">@csrf @method('DELETE')
                                         <button class="cot-menu-opcion peligro">Borrar borrador</button>
                                     </form>

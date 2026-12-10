@@ -194,6 +194,12 @@ class Negocio extends Model
         return $this->hasMany(Cotizacion::class);
     }
 
+    /** Visitas para medir de «Pedidos a la medida». */
+    public function visitasMedida(): HasMany
+    {
+        return $this->hasMany(VisitaMedida::class);
+    }
+
     /** Materiales y herramientas del panel web. */
     public function articulosInventario(): HasMany
     {
