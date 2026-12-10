@@ -28,7 +28,9 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
    con los filtros que se ven (hoja de pedidos y hoja de productos vendidos).
 4. ✅ **Agenda** (2026-12-09): confirmar, rechazar, cancelar, registrar llegada, completar,
    reasignar y agendar citas presenciales, con las mismas reglas de la app (Api\CitaController).
-5. **Inicio**: un tablero por sede con ventas del día, pedidos pendientes y alertas.
+5. ✅ **Inicio** (2026-12-09): ventas de hoy y de 7 días (sin domicilio, solo para quien
+   administra), pendientes con enlace y, por sede, materiales por acabarse y llegadas del día.
+   Los pedidos de Vitrina no tienen sede: las ventas van por negocio.
 6. **Catálogo en cantidad**: importar productos desde Excel.
 
 ### Después (según lo que pida el cliente)

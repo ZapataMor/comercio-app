@@ -1132,3 +1132,54 @@ test('un trabajador sin ningún permiso no entra al panel web; con uno, sí', fu
     entrarAlPanel($this, $this->trabajador);
     $this->get('/negocio')->assertOk();
 });
+
+test('el inicio muestra las ventas del día sin domicilio y lo que está pendiente', function () {
+    $this->travelTo(Carbon\Carbon::parse('2026-12-09 15:00'));
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create();
+    // Entregados: hoy uno (subtotal 32.000 + 4.000 de domicilio) y ayer otro; uno de hace 10 días no cuenta.
+    panelPedido($this->negocio, $cliente, 'entregado', now()->subHours(2), ['entregado_at' => now()->subHour()]);
+    panelPedido($this->negocio, $cliente, 'entregado', now()->subDay(), ['entregado_at' => now()->subDay()])->forceFill(['subtotal' => 50000, 'total' => 54000])->save();
+    panelPedido($this->negocio, $cliente, 'entregado', now()->subDays(10), ['entregado_at' => now()->subDays(10)]);
+    $pendiente = panelPedido($this->negocio, $cliente, 'pendiente', now()->subMinutes(5));
+    Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pendiente->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 4, 'comentario' => 'Bien']);
+    $this->negocio->productos()->create(['nombre' => 'Bisagra', 'precio' => 5000, 'disponible' => false]);
+    entrarAlPanel($this, $this->dueno);
+
+    $html = $this->get('/negocio')->assertOk()
+        ->assertSee('Ventas de hoy')->assertSee('$ 32.000')->assertSee('ayer $ 50.000')
+        ->assertSee('Ventas de los últimos 7 días')->assertSee('$ 82.000')
+        ->assertSee('Pedidos por aceptar')->assertSee('Reseñas sin responder')->assertSee('Productos agotados')
+        ->assertSee(route('negocio.catalogo', ['estado' => 'agotados']), false)
+        ->getContent();
+    expect($html)->not->toContain('$ 36.000'); // el total con domicilio no es venta del negocio
+});
+
+test('el trabajador ve en el inicio solo lo que sus permisos le dan', function () {
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create();
+    $pedido = panelPedido($this->negocio, $cliente, 'pendiente', now());
+    Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pedido->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 4, 'comentario' => 'Bien']);
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
+    entrarAlPanel($this, $this->trabajador);
+
+    $this->get('/negocio')->assertOk()->assertSee('Pedidos por aceptar')
+        ->assertDontSee('Ventas de hoy')->assertDontSee('Reseñas sin responder')->assertDontSee('Productos agotados');
+});
+
+test('con inventario y varias sedes, el inicio muestra por sede los materiales por acabarse', function () {
+    Gestion::activar($this->negocio);
+    Gestion::definirModulos($this->negocio, ['inventario', 'personal', 'sedes']);
+    $principal = $this->negocio->sedes()->where('principal', true)->firstOrFail();
+    $taller = $this->negocio->sedes()->create(['nombre' => 'Taller', 'tipo' => array_key_first(App\Models\Sede::TIPOS), 'activa' => true]);
+    // La cantidad la llevan los movimientos; aquí se pone directo.
+    $this->negocio->articulosInventario()->create(['nombre' => 'Soldadura', 'sede_id' => $taller->id, 'minimo' => 5])->forceFill(['cantidad' => 1])->save();
+    $this->negocio->articulosInventario()->create(['nombre' => 'Pintura', 'sede_id' => $principal->id, 'minimo' => 2])->forceFill(['cantidad' => 10])->save();
+    entrarAlPanel($this, $this->dueno);
+
+    $this->get('/negocio')->assertOk()->assertSee('Por sede')
+        ->assertSee('1 material por acabarse')->assertSee('Materiales al día')
+        ->assertSee(route('negocio.inventario', ['estado' => 'bajos', 'sede' => $taller->id]))
+        // Nadie ha marcado llegada nunca: no se muestran (saldrían todos «sin llegar»).
+        ->assertDontSee('sin llegar');
+});

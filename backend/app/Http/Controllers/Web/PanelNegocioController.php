@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Gestion\Gestion;
 use App\Gestion\Inventario;
+use App\Gestion\Llegadas;
 use App\Gestion\Modulos;
 use App\Http\Controllers\Api\CitaController;
 use App\Http\Controllers\Controller;
@@ -67,20 +68,78 @@ class PanelNegocioController extends Controller
         return redirect()->route('negocio.inicio');
     }
 
+    /**
+     * El tablero: ventas del día (para quien administra), lo que espera a
+     * alguien (pedidos por aceptar, citas por confirmar, reseñas sin
+     * responder, agotados) y, por sede, las llegadas del personal y los
+     * materiales por acabarse. Cada quien ve solo lo que sus permisos le dan.
+     */
     public function inicio(Request $request): View
     {
         $negocio = $this->negocio($request);
+        $user = $request->user();
         $hoy = now()->startOfDay();
+        $administra = $negocio->administra($user);
+        $vePedidos = $negocio->puede($user, 'gestionar_pedidos') || $negocio->puede($user, 'cambiar_estado');
+        $citas = Cita::where('negocio_id', $negocio->id)->when(! $administra, fn ($q) => $q->where('profesional_id', $user->id));
+
+        // Ventas: pedidos entregados, por el día en que se entregaron. Sin el
+        // domicilio (es del domiciliario): lo que le entra al negocio.
+        $ventas = null;
+        if ($administra) {
+            $porDia = $negocio->pedidos()->where('estado', 'entregado')->where('entregado_at', '>=', $hoy->copy()->subDays(6))
+                ->selectRaw('DATE(entregado_at) as dia, SUM(subtotal) as total, COUNT(*) as cuantos')->groupBy('dia')->get()
+                ->keyBy(fn ($f) => substr((string) $f->dia, 0, 10));
+            $semana = collect(range(6, 0))->map(function (int $atras) use ($hoy, $porDia) {
+                $dia = $hoy->copy()->subDays($atras);
+                $fila = $porDia->get($dia->format('Y-m-d'));
+
+                return ['dia' => $dia, 'total' => (float) ($fila->total ?? 0), 'cuantos' => (int) ($fila->cuantos ?? 0)];
+            });
+            $ventas = ['hoy' => $semana->last(), 'ayer' => $semana->get(5), 'semana' => $semana, 'totalSemana' => $semana->sum('total'), 'maximo' => max(1, $semana->max('total'))];
+        }
+
+        // Lo que espera a alguien: cada uno con su enlace a donde se atiende.
+        $pendientes = array_values(array_filter([
+            $vePedidos ? ['texto' => 'Pedidos por aceptar', 'cuenta' => $negocio->pedidos()->where('estado', 'pendiente')->count(), 'url' => route('negocio.pedidos', ['estado' => 'en_curso']), 'urgente' => true] : null,
+            ['texto' => 'Citas por confirmar', 'cuenta' => (clone $citas)->where('estado', 'pendiente')->where('inicio', '>', now())->count(), 'url' => route('negocio.agenda'), 'urgente' => true],
+            $administra ? ['texto' => 'Reseñas sin responder', 'cuenta' => Resena::visibles()->where('negocio_id', $negocio->id)->whereNull('respuesta')->count(), 'url' => route('negocio.resenas'), 'urgente' => false] : null,
+            $negocio->puede($user, 'modificar_inventario') ? ['texto' => 'Productos agotados', 'cuenta' => $negocio->productos()->where('disponible', false)->count(), 'url' => route('negocio.catalogo', ['estado' => 'agotados']), 'urgente' => false] : null,
+        ], fn ($p) => $p !== null && $p['cuenta'] > 0));
+
+        // Por sede: llegadas de hoy (módulo Personal) y materiales por acabarse (Inventario).
+        $sedes = $negocio->sedes()->where('activa', true)->orderByDesc('principal')->orderBy('nombre')->get();
+        // Las llegadas solo si el negocio ya las usa (si no, todos saldrían «sin llegar»).
+        $veLlegadas = Gestion::puedeVerModulo($user, $negocio, 'personal') && $negocio->llegadas()->exists();
+        $veInventario = Gestion::puedeVerModulo($user, $negocio, 'inventario');
+        $porSede = $sedes->map(function (Sede $sede) use ($negocio, $veLlegadas, $veInventario, $sedes) {
+            $deEsta = fn ($q) => $sedes->count() > 1 ? $q->where('sede_id', $sede->id) : $q;
+            $materiales = $veInventario ? $deEsta($negocio->articulosInventario()->where('tipo', '!=', 'herramienta'))
+                ->where(fn ($q) => $q->where('cantidad', '<=', 0)->orWhere(fn ($q) => $q->whereNotNull('minimo')->whereColumn('cantidad', '<=', 'minimo')))->count() : null;
+
+            return [
+                'sede' => $sede,
+                'llegadas' => $veLlegadas ? Llegadas::tablero($negocio, today(), $sedes->count() > 1 ? $sede : null)['cuentas'] : null,
+                'materiales' => $materiales,
+            ];
+        });
 
         return view('negocio.inicio', [
-            'sedes' => $negocio->sedes()->where('activa', true)->orderByDesc('principal')->get(),
+            'administra' => $administra,
+            'vePedidos' => $vePedidos,
+            'ventas' => $ventas,
+            'pendientes' => $pendientes,
+            'porSede' => $porSede,
+            'variasSedes' => $sedes->count() > 1,
+            'veLlegadas' => $veLlegadas,
+            'veInventario' => $veInventario,
             'equipo' => $negocio->miembrosActivos()->count(),
             'productos' => $negocio->productos()->count(),
             'pedidosHoy' => $negocio->pedidos()->where('created_at', '>=', $hoy)->count(),
             'enCurso' => $negocio->pedidos()->whereIn('estado', Pedido::EN_CURSO)->count(),
-            'citasHoy' => Cita::where('negocio_id', $negocio->id)->whereBetween('inicio', [$hoy, $hoy->copy()->endOfDay()])->whereIn('estado', ['pendiente', 'confirmada'])->count(),
+            'citasHoy' => (clone $citas)->whereBetween('inicio', [$hoy, $hoy->copy()->endOfDay()])->whereIn('estado', ['pendiente', 'confirmada'])->count(),
             'opcionales' => array_values(array_diff(Gestion::modulosActivos($negocio), Modulos::nucleo())),
-            'permisos' => Gestion::permisosDe($request->user(), $negocio),
+            'permisos' => Gestion::permisosDe($user, $negocio),
         ]);
     }
 
