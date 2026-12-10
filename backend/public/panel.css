@@ -60,6 +60,7 @@ body.panel{min-height:100vh;font-size:15px}
 .indicador:first-child::after{background:color-mix(in srgb,var(--accent) 30%,transparent)}
 .indicador:first-child p{color:var(--onhero-muted)}
 .indicador:first-child strong{color:var(--onhero)}
+.indicador:first-child .indicador-nota{color:var(--onhero-muted)}
 
 /* Listas */
 .filas li{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;padding:11px 0;border-top:1px solid var(--line)}
@@ -1152,3 +1153,53 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .trabajo-fecha{font:600 15px SitioSora,system-ui,sans-serif;color:var(--strong)}
 .trabajo-atrasado{box-shadow:inset 3px 0 0 #B23A17;padding-left:14px!important}
 .trabajos .agenda-motivo form{display:grid;gap:8px;min-width:240px}
+/* Cotizaciones en tarjetas (como Pedidos). Todas con la misma forma: cada
+   parte tiene su fila y su alto (el título hasta 2 líneas, el detalle 2), así
+   el precio y los botones quedan a la misma altura en todas. Los botones van
+   en una sola fila: la acción que sigue ocupa lo que sobre, «Ver hoja» y «⋯». */
+.cot-resumen .indicador strong{font-size:clamp(18px,5.6vw,28px);white-space:nowrap}
+.cot-tarjetas{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));grid-auto-rows:1fr;gap:14px}
+.cot-tarjeta{position:relative;display:grid;grid-template-rows:auto auto auto auto auto 1fr auto auto;gap:8px;min-width:0;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);transition:border-color .15s,box-shadow .15s}
+.cot-tarjeta > *{min-width:0}
+.cot-tarjeta:hover,.cot-tarjeta:focus-within{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));box-shadow:var(--sombra)}
+.cot-tarjeta-vencida{border-color:color-mix(in srgb,#B23A17 35%,var(--line))}
+.cot-tarjeta-rechazada{opacity:.78}
+.cot-tarjeta-rechazada:hover,.cot-tarjeta-rechazada:focus-within{opacity:1}
+.cot-chips{display:flex;flex-wrap:nowrap;gap:6px;min-height:24px;overflow:hidden}
+.cot-chips .chip{flex-shrink:0}
+.cot-chips .chip:last-child{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.panel .cot-titulo{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em;margin:2px 0 0;font:700 17px/1.25 SitioSora,system-ui,sans-serif;color:var(--strong);letter-spacing:-.02em}
+.cot-cliente{display:flex;align-items:baseline;gap:10px;margin:0;font-size:14px;line-height:1.4;color:var(--strong);white-space:nowrap}
+.cot-cliente-nombre{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cot-cliente .enlace{flex-shrink:0;font-size:13px}
+.cot-detalle{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em;margin:0;font-size:13px;line-height:1.45;color:var(--muted)}
+.cot-motivo{font-style:italic}
+.cot-pie{flex-wrap:nowrap;align-items:baseline;margin-top:0}
+.cot-pie .pedido-total{flex-shrink:0}
+.cot-fecha{min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;color:var(--muted);white-space:nowrap}
+.cot-fecha-aviso{font-weight:600;color:#B86A12}
+.cot-fecha-alerta{font-weight:600;color:#B23A17}
+:root[data-mode="noche"] .cot-fecha-aviso{color:#F2A93B}
+:root[data-mode="noche"] .cot-fecha-alerta{color:#FF9C7E}
+.cot-acciones{display:flex;flex-wrap:nowrap;align-items:stretch;gap:6px}
+.cot-acciones form{margin:0}
+.cot-acciones .boton{min-height:38px;padding:7px 12px;font-size:13px}
+.cot-principal{flex:1 1 0;min-width:0}
+.cot-principal .boton,.cot-acciones .boton.cot-principal{width:100%;min-width:0}
+.cot-boton-texto{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.cot-mas{position:relative;flex-shrink:0}
+.cot-mas > summary{list-style:none;width:40px;padding:7px 0!important;font-size:18px!important;letter-spacing:1px;line-height:1}
+.cot-mas > summary::-webkit-details-marker{display:none}
+.cot-mas[open] > summary{border-color:var(--strong)}
+.cot-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;gap:2px;width:min(290px,80vw);padding:8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--sombra)}
+.cot-menu form{margin:0}
+.cot-menu-rechazo{display:grid;gap:8px;margin-top:4px;padding:10px 2px 2px;border-top:1px solid var(--line)}
+.cot-menu-rechazo .campo-panel{font-size:13px}
+.cot-menu-opcion{display:block;width:100%;padding:9px 10px;border:0;border-radius:10px;background:none;color:var(--strong);font:500 14px SitioInter,system-ui,sans-serif;text-align:left;cursor:pointer}
+.cot-menu-opcion:hover,.cot-menu-opcion:focus-visible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.cot-menu-opcion.peligro{color:#B23A17}
+:root[data-mode="noche"] .cot-menu-opcion.peligro{color:#FF9C7E}
+@media (max-width:1100px){.cot-resumen{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.cot-tarjetas{grid-template-columns:minmax(0,1fr)}}
+.cot-texto-corto{display:none}
+@media (max-width:359px){.cot-texto-largo{display:none}.cot-texto-corto{display:inline}.cot-acciones .boton{padding:7px 10px}}

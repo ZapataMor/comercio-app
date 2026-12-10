@@ -57,6 +57,7 @@ class CotizacionesController extends Controller
             // Cuántas hay en cada estado, para las pestañas de filtro.
             'cuentas' => collect(array_keys(Cotizacion::ESTADOS))->mapWithKeys(fn ($e) => [$e => $negocio->cotizaciones()->enEstado($e)->count()]),
             'pestanas' => self::pestanas($negocio),
+            'resumen' => self::resumen($negocio),
             'puedeCotizar' => $this->puedeCotizar($request),
             'abrir' => $request->integer('abrir') ?: null,
         ], ['resultados' => 'negocio._cotizaciones_resultados']);
@@ -118,6 +119,27 @@ class CotizacionesController extends Controller
             'c' => $negocio->cotizaciones()->findOrFail($cotizacion),
             'negocio' => $negocio,
         ]);
+    }
+
+    /**
+     * Los números de arriba: cuánto espera respuesta del cliente, cuánto se
+     * aprobó este mes y cuántas se vencieron sin respuesta.
+     *
+     * @return array<string, int>
+     */
+    private static function resumen(Negocio $negocio): array
+    {
+        $enviadas = $negocio->cotizaciones()->enEstado('enviada');
+        $aprobadasMes = $negocio->cotizaciones()->where('estado', 'aprobada')->where('aprobada_at', '>=', now()->startOfMonth());
+
+        return [
+            'borradores' => $negocio->cotizaciones()->where('estado', 'borrador')->count(),
+            'esperando' => (clone $enviadas)->count(),
+            'esperandoValor' => (int) (clone $enviadas)->sum('total'),
+            'aprobadasMes' => (clone $aprobadasMes)->count(),
+            'aprobadoMesValor' => (int) (clone $aprobadasMes)->sum('total'),
+            'vencidas' => $negocio->cotizaciones()->enEstado('vencida')->count(),
+        ];
     }
 
     /**

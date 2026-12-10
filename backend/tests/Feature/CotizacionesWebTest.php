@@ -125,8 +125,8 @@ test('el ciclo: enviar, volver a borrador, rechazar con motivo y aprobar; lo res
     $this->from('/negocio/cotizaciones')->delete("/negocio/cotizaciones/{$porton->id}")->assertSessionHasErrors('cotizacion');
     expect($escalera->fresh()->titulo)->toBe('Escalera')->and(Cotizacion::count())->toBe(2);
 
-    $this->get('/negocio/cotizaciones?estado=aprobada')->assertOk()->assertSee('Escalera')->assertDontSee('No se hizo: Le pareció caro');
-    $this->get('/negocio/cotizaciones?estado=rechazada')->assertOk()->assertSee('No se hizo: Le pareció caro');
+    $this->get('/negocio/cotizaciones?estado=aprobada')->assertOk()->assertSee('Escalera')->assertDontSee('«Le pareció caro»', false);
+    $this->get('/negocio/cotizaciones?estado=rechazada')->assertOk()->assertSee('«Le pareció caro»', false);
 });
 
 test('editar cambia líneas y fotos; borrar un borrador quita sus fotos', function () {

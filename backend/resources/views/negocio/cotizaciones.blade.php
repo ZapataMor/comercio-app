@@ -14,6 +14,30 @@
 
 @include('negocio._medida_pestanas', ['seccion' => 'cotizaciones'])
 
+@php $plataResumen = fn ($n) => '$ '.number_format((int) $n, 0, ',', '.'); @endphp
+<div class="indicadores cot-resumen">
+    <div class="indicador">
+        <p>Esperando respuesta</p>
+        <strong>{{ $resumen['esperando'] }}</strong>
+        <span class="indicador-nota">{{ $resumen['esperando'] ? $plataResumen($resumen['esperandoValor']).' por cerrar' : 'Nada enviado sin respuesta' }}</span>
+    </div>
+    <div class="indicador">
+        <p>Aprobado este mes</p>
+        <strong class="indicador-dinero">{{ $plataResumen($resumen['aprobadoMesValor']) }}</strong>
+        <span class="indicador-nota">{{ $resumen['aprobadasMes'] }} {{ $resumen['aprobadasMes'] === 1 ? 'cotización aprobada' : 'cotizaciones aprobadas' }}</span>
+    </div>
+    <div class="indicador">
+        <p>Borradores</p>
+        <strong>{{ $resumen['borradores'] }}</strong>
+        <span class="indicador-nota">Sin mandar al cliente</span>
+    </div>
+    <div @class(['indicador', 'indicador-alerta' => $resumen['vencidas'] > 0])>
+        <p>Vencidas</p>
+        <strong>{{ $resumen['vencidas'] }}</strong>
+        <span class="indicador-nota">{{ $resumen['vencidas'] ? 'Llama al cliente o recotiza' : 'Ninguna vencida' }}</span>
+    </div>
+</div>
+
 <form method="GET" action="{{ route('negocio.medida') }}" class="pedidos-filtros" role="search" data-parcial-filtros="resultados">
     <input type="search" name="buscar" value="{{ $buscar }}" autocomplete="off" placeholder="Número, cliente, celular o trabajo" aria-label="Buscar cotización">
     <select name="estado" aria-label="Filtrar por estado">

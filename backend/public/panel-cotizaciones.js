@@ -61,6 +61,19 @@
         sumar(form);
     });
 
+    // El menú «Más» de cada tarjeta: uno abierto a la vez y se cierra al tocar fuera o con Esc.
+    document.addEventListener('click', (e) => {
+        document.querySelectorAll('details.cot-mas[open]').forEach((d) => {
+            // «Editar» abre el modal: el menú se cierra también.
+            if (!d.contains(e.target) || e.target.closest('[data-abrir]')) d.open = false;
+        });
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        const abierto = document.querySelector('details.cot-mas[open]');
+        if (abierto) { abierto.open = false; abierto.querySelector('summary').focus(); }
+    });
+
     const todos = () => document.querySelectorAll('[data-cotizacion-form]').forEach(sumar);
     todos();
     // Al refrescarse la lista (filtros o en vivo) llegan formularios nuevos. Se
