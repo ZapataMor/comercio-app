@@ -74,6 +74,47 @@
         if (abierto) { abierto.open = false; abierto.querySelector('summary').focus(); }
     });
 
+    // El menú «⋯» flota sobre la página: si abre hacia abajo y se pasa del
+    // final, alarga el scroll más allá del marco y el menú lateral (sticky)
+    // queda cortado. Si no cabe abajo dentro de la página, abre hacia arriba.
+    const ubicarMenu = (detalles) => {
+        const menu = detalles.querySelector('.cot-menu');
+        const marco = document.querySelector('.panel-marco') || document.body;
+        if (!menu) return;
+        menu.classList.remove('cot-menu-arriba');
+        const boton = detalles.querySelector('summary').getBoundingClientRect();
+        const alto = menu.getBoundingClientRect().height;
+        const finPagina = marco.getBoundingClientRect().bottom;
+        const inicioPagina = marco.getBoundingClientRect().top;
+        const cabeAbajo = boton.bottom + 6 + alto <= finPagina - 8;
+        const cabeArriba = boton.top - 6 - alto >= inicioPagina + 8;
+        if (!cabeAbajo && cabeArriba) {
+            menu.classList.add('cot-menu-arriba');
+        } else if (!cabeAbajo) {
+            // No cabe en ningún lado (página corta): el marco crece mientras esté abierto.
+            marco.style.minHeight = Math.ceil(boton.bottom + 6 + alto + 16 - inicioPagina) + 'px';
+        }
+    };
+    // El clic abre el menú y lo ubica en el mismo paso, antes de que el
+    // navegador pinte: así nunca se alcanza a ver hacia abajo y luego saltar.
+    // (El evento «toggle» llega después de pintar y dejaba ese parpadeo.)
+    document.addEventListener('click', (e) => {
+        const resumen = e.target.closest && e.target.closest('details.cot-mas > summary');
+        if (!resumen) return;
+        e.preventDefault();
+        const detalles = resumen.parentElement;
+        if (detalles.open) { detalles.open = false; return; }
+        document.querySelectorAll('details.cot-mas[open]').forEach((d) => { d.open = false; });
+        detalles.open = true;
+        ubicarMenu(detalles);
+    }, true);
+    // Al cerrarse el último menú, el marco vuelve a su alto normal.
+    document.addEventListener('toggle', (e) => {
+        if (e.target.matches && e.target.matches('details.cot-mas') && !e.target.open && !document.querySelector('details.cot-mas[open]')) {
+            (document.querySelector('.panel-marco') || document.body).style.minHeight = '';
+        }
+    }, true);
+
     const todos = () => document.querySelectorAll('[data-cotizacion-form]').forEach(sumar);
     todos();
     // Al refrescarse la lista (filtros o en vivo) llegan formularios nuevos. Se
