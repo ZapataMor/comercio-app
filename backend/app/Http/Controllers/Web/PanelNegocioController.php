@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Gestion\Gestion;
 use App\Gestion\Inventario;
 use App\Gestion\Modulos;
+use App\Http\Controllers\Api\CitaController;
 use App\Http\Controllers\Controller;
 use App\Models\Barrio;
 use App\Models\CategoriaCatalogo;
@@ -16,6 +17,7 @@ use App\Models\Sede;
 use App\Models\TipoProducto;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
+use App\Support\AgendaCitas;
 use App\Support\Busqueda;
 use App\Support\ClavePin;
 use App\Support\EditorCuentaPago;
@@ -24,6 +26,7 @@ use App\Support\EditorServicio;
 use App\Support\ExcelSimple;
 use App\Support\FotoOptimizada;
 use App\Support\Parcial;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +40,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Panel web del negocio (ADR-005). Por ahora:
@@ -518,18 +522,115 @@ class PanelNegocioController extends Controller
     public function agenda(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
+        $user = $request->user();
+        $administra = $negocio->administra($user);
+        // Como en la app: antes de mostrar, se vencen las solicitudes sin respuesta y las inasistencias.
+        AgendaCitas::vencer(negocioId: $negocio->id);
+        AgendaCitas::cancelarInasistencias(negocioId: $negocio->id);
+
         $citas = Cita::where('negocio_id', $negocio->id)->where('inicio', '>=', now()->startOfDay())
             // Cada trabajador ve sus citas; el dueño y el administrador, todas (como en la app).
-            ->when(! $negocio->administra($request->user()), fn ($q) => $q->where('profesional_id', $request->user()->id))
-            ->with('profesional')->orderBy('inicio')->paginate(30);
+            ->when(! $administra, fn ($q) => $q->where('profesional_id', $user->id))
+            ->with('profesional')
+            // Primero las solicitudes por responder; luego por hora.
+            ->orderByRaw("CASE WHEN estado = 'pendiente' THEN 0 ELSE 1 END")->orderBy('inicio')->orderBy('id')
+            ->paginate(30);
         $n = $citas->total();
+        $esMiembro = $negocio->esMiembroActivo($user);
 
         // Páginas y cambios en vivo sin recargar (panel-parcial.js): con
         // ?parcial=resultados llega solo la tabla, con la misma consulta.
         return Parcial::o($request, 'negocio.agenda', [
             'citas' => $citas,
             'cuentaTexto' => $n.' '.($n === 1 ? 'cita próxima' : 'citas próximas'),
+            'administra' => $administra,
+            'yo' => $user,
+            // Atender citas es de los miembros del equipo (el dueño también lo es).
+            'puedeAtender' => $esMiembro,
+            'servicios' => $esMiembro ? $negocio->servicios()->where('disponible', true)->where('permite_citas', true)->orderBy('nombre')->get(['id', 'nombre', 'duracion_minutos']) : collect(),
+            'profesionales' => $administra ? $negocio->miembrosActivos()->whereNull('users.suspendido_at')->orderBy('name')->get(['users.id', 'name', 'apellidos']) : collect([$user]),
         ], ['resultados' => 'negocio._agenda_resultados']);
+    }
+
+    /** Agendar una cita presencial (queda confirmada). El trabajador, a su nombre; a otro, el dueño o el administrador. */
+    public function crearCita(Request $request): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        if ($request->input('profesional_id') === 'yo' || (! $negocio->administra($request->user()) && ! $request->filled('profesional_id'))) {
+            $request->merge(['profesional_id' => $request->user()->id]);
+        }
+        $request->merge(['cliente_telefono' => $request->filled('cliente_telefono') ? $request->input('cliente_telefono') : null]);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio) {
+            $respuesta = app(CitaController::class)->presencial($request, $negocio);
+            $cita = $respuesta->getData(true)['cita'] ?? [];
+            // Para el aviso en vivo (EnVivo lee el id de aquí).
+            $request->attributes->set('cita_id', (int) ($cita['id'] ?? 0));
+
+            return 'Se agendó la cita de '.$request->input('cliente_nombre').'.';
+        });
+    }
+
+    /** Confirmar, rechazar, cancelar o completar una cita. */
+    public function estadoCita(Request $request, int $id): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio, $id) {
+            app(CitaController::class)->actualizar($request, $negocio, $id);
+
+            return match ($request->input('estado')) {
+                'confirmada' => 'Cita confirmada. Le avisamos al cliente.',
+                'rechazada' => 'Solicitud rechazada. Le avisamos al cliente.',
+                'cancelada' => 'Cita cancelada. Le avisamos al cliente.',
+                default => 'Cita completada.',
+            };
+        });
+    }
+
+    /** El cliente llegó a la cita. */
+    public function llegadaCita(Request $request, int $id): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio, $id) {
+            app(CitaController::class)->llegada($request, $negocio, $id);
+
+            return 'Se registró la llegada del cliente.';
+        });
+    }
+
+    /** Pasar la cita a otro trabajador (solo el dueño o el administrador). */
+    public function reasignarCita(Request $request, int $id): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio, $id) {
+            app(CitaController::class)->reasignar($request, $negocio, $id);
+
+            return 'Cita reasignada. Le avisamos al cliente.';
+        });
+    }
+
+    /**
+     * Corre una acción de la agenda con las reglas de la app (Api\CitaController)
+     * y vuelve a la agenda: con el aviso de éxito, o con el motivo por el que
+     * no se pudo (cita que ya cambió, horario ocupado, sin permiso…).
+     */
+    private function conReglasDeCitas(Request $request, \Closure $accion): RedirectResponse
+    {
+        $volver = fn () => redirect()->route('negocio.agenda')->withInput($request->except('_token'));
+        try {
+            return redirect()->route('negocio.agenda')->with('ok', $accion());
+        } catch (ValidationException $e) {
+            return $volver()->withErrors($e->errors());
+        } catch (ModelNotFoundException) {
+            return $volver()->with('error', 'Esa cita o ese servicio ya no existe. Actualiza la agenda.');
+        } catch (HttpExceptionInterface $e) {
+            $mensaje = $e->getMessage();
+
+            return $volver()->with('error', $mensaje !== '' ? $mensaje : 'No tienes permiso para hacer esto en la agenda.');
+        }
     }
 
     public function resenas(Request $request): View|Response

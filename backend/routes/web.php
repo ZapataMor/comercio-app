@@ -177,6 +177,11 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::get('/pedidos', 'pedidos')->name('pedidos');
         Route::get('/pedidos/exportar', 'exportarPedidos')->name('pedidos.exportar');
         Route::get('/agenda', 'agenda')->name('agenda');
+        // Las acciones de la agenda pasan por las mismas reglas de la app (Api\CitaController).
+        Route::post('/agenda/citas', 'crearCita')->name('citas.crear');
+        Route::post('/agenda/citas/{id}/estado', 'estadoCita')->whereNumber('id')->name('citas.estado');
+        Route::post('/agenda/citas/{id}/llegada', 'llegadaCita')->whereNumber('id')->name('citas.llegada');
+        Route::post('/agenda/citas/{id}/reasignar', 'reasignarCita')->whereNumber('id')->name('citas.reasignar');
         Route::get('/resenas', 'resenas')->name('resenas');
         Route::post('/resenas/{resena}/respuesta', 'responderResena')->whereNumber('resena')->name('resenas.responder');
         Route::get('/sedes', 'sedes')->name('sedes');

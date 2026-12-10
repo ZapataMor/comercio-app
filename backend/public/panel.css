@@ -151,6 +151,13 @@ body.panel{min-height:100vh;font-size:15px}
 .resena-responder{margin-top:8px}
 .resena-responder summary{cursor:pointer;width:max-content}
 .resena-responder form{margin-top:10px}
+.agenda-tabla td{vertical-align:top}
+.agenda-acciones{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px;min-width:200px}
+.agenda-acciones form{margin:0}
+.agenda-motivo summary{list-style:none;cursor:pointer}
+.agenda-motivo summary::-webkit-details-marker{display:none}
+.agenda-motivo[open]{flex-basis:100%}
+.agenda-motivo form{display:grid;gap:8px;margin-top:8px}
 
 /* Avisos */
 .aviso{margin:0 0 20px;padding:14px 18px;border-radius:14px;font-size:14px;border:1px solid transparent}

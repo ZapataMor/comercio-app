@@ -26,7 +26,8 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
    el autor y de qué producto es; las ocultas por Vitrina ya no salen.
 3. ✅ **Pedidos** (2026-12-09): el detalle y los filtros ya existían; se agregó **Descargar Excel**
    con los filtros que se ven (hoja de pedidos y hoja de productos vendidos).
-4. **Agenda**: hoy solo se ve. Faltan confirmar, cancelar y registrar una cita presencial.
+4. ✅ **Agenda** (2026-12-09): confirmar, rechazar, cancelar, registrar llegada, completar,
+   reasignar y agendar citas presenciales, con las mismas reglas de la app (Api\CitaController).
 5. **Inicio**: un tablero por sede con ventas del día, pedidos pendientes y alertas.
 6. **Catálogo en cantidad**: importar productos desde Excel.
 
