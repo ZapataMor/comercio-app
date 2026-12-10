@@ -12,6 +12,7 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PlantillaGestion;
 use App\Models\Producto;
+use App\Models\Resena;
 use App\Models\TareaTrabajo;
 use App\Models\TipoProducto;
 use App\Models\User;
@@ -715,6 +716,157 @@ test('en la pestaña Servicios el botón añade un servicio, con las mismas regl
     Event::assertDispatched(CambioEnVivo::class, fn ($e) => $e->tema === 'catalogo' && in_array('negocio.'.$this->negocio->id, $e->canales, true));
 });
 
+test('un servicio se edita, se pausa y se elimina desde la web', function () {
+    Storage::fake('public');
+    Gestion::activar($this->negocio);
+    entrarAlPanel($this, $this->dueno);
+    $this->post('/negocio/catalogo/servicios', [
+        '_servicio' => 'nuevo', 'nombre' => 'Pintura', 'descripcion' => 'Puerta completa', 'duracion_minutos' => 60,
+        'disponible' => '1', 'imagenes' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
+    ])->assertSessionHas('ok');
+    $s = $this->negocio->servicios()->firstOrFail();
+    [$foto1, $foto2] = $s->galeria;
+
+    // La tarjeta trae su modal de edición con los datos actuales.
+    $this->get('/negocio/catalogo?pestana=servicios')->assertSee('id="servicio-'.$s->id.'"', false)
+        ->assertSee('Editar «Pintura»', false)->assertSee($foto1, false);
+
+    // Editar: cambia los datos, quita una foto y suma otra.
+    $this->put('/negocio/catalogo/servicios/'.$s->id, [
+        '_servicio' => (string) $s->id, 'nombre' => 'Pintura electrostática', 'descripcion' => 'Puerta y marco',
+        'precio' => '120.000', 'duracion_minutos' => 90, 'disponible' => '1',
+        'conservar_imagenes' => [$foto2], 'imagenes' => [UploadedFile::fake()->image('c.jpg')],
+    ])->assertRedirect('/negocio/catalogo?pestana=servicios')->assertSessionHas('ok');
+    $s->refresh();
+    expect($s->only(['nombre', 'precio', 'duracion_minutos', 'permite_citas']))
+        ->toBe(['nombre' => 'Pintura electrostática', 'precio' => 120000, 'duracion_minutos' => 90, 'permite_citas' => false])
+        ->and($s->galeria)->toHaveCount(2)->and($s->galeria[0])->toBe($foto2);
+    Storage::disk('public')->assertMissing(substr($foto1, strlen('/storage/')));
+
+    // Con errores vuelve al formulario de ese servicio, sin cambiar nada.
+    $this->from('/negocio/catalogo?pestana=servicios')->put('/negocio/catalogo/servicios/'.$s->id, ['_servicio' => (string) $s->id, 'nombre' => '', 'descripcion' => 'x'])
+        ->assertSessionHasErrors('nombre')->assertSessionHasInput('_servicio', (string) $s->id);
+    expect($s->fresh()->nombre)->toBe('Pintura electrostática');
+
+    // Pausar y activar.
+    $this->patch('/negocio/catalogo/servicios/'.$s->id.'/disponible', ['disponible' => '0'])->assertSessionHas('ok');
+    expect($s->fresh()->disponible)->toBeFalse();
+    $this->patch('/negocio/catalogo/servicios/'.$s->id.'/disponible')->assertSessionHas('ok');
+    expect($s->fresh()->disponible)->toBeTrue();
+
+    // Eliminar: se va con sus fotos.
+    $fotos = $s->fresh()->galeria;
+    $this->delete('/negocio/catalogo/servicios/'.$s->id)->assertRedirect('/negocio/catalogo?pestana=servicios')->assertSessionHas('ok');
+    expect($this->negocio->servicios()->count())->toBe(0);
+    foreach ($fotos as $f) {
+        Storage::disk('public')->assertMissing(substr($f, strlen('/storage/')));
+    }
+});
+
+test('editar servicios de otro negocio o sin permiso no se puede', function () {
+    Gestion::activar($this->negocio);
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
+    $ajeno = $otro->servicios()->create(['nombre' => 'Ajeno', 'descripcion' => 'x', 'duracion_minutos' => 30]);
+    entrarAlPanel($this, $this->dueno);
+
+    $this->put('/negocio/catalogo/servicios/'.$ajeno->id, ['nombre' => 'Mío', 'descripcion' => 'x', 'duracion_minutos' => 30])->assertNotFound();
+    $this->patch('/negocio/catalogo/servicios/'.$ajeno->id.'/disponible')->assertNotFound();
+    $this->delete('/negocio/catalogo/servicios/'.$ajeno->id)->assertNotFound();
+    expect($ajeno->fresh()->nombre)->toBe('Ajeno');
+});
+
+test('el dueño responde una reseña desde la web una sola vez, con las reglas de la app', function () {
+    Event::fake([CambioEnVivo::class]);
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create(['name' => 'Marta', 'apellidos' => 'Pérez']);
+    $pedido = panelPedido($this->negocio, $cliente, 'entregado', now()->subDay());
+    $producto = $this->negocio->productos()->create(['nombre' => 'Bomper', 'precio' => 350000]);
+    $resena = Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pedido->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 2, 'comentario' => 'Llegó tarde']);
+    $oculta = Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pedido->id, 'negocio_id' => $this->negocio->id, 'producto_id' => $producto->id, 'objeto' => 'producto', 'estrellas' => 1, 'comentario' => 'Texto ocultado por Vitrina']);
+    $oculta->forceFill(['oculta_at' => now()])->save();
+    entrarAlPanel($this, $this->dueno);
+
+    // Se ve la visible con su autor y el botón Responder; la oculta no sale.
+    $this->get('/negocio/resenas')->assertOk()->assertSee('Llegó tarde')->assertSee('Responder')
+        ->assertDontSee('Texto ocultado por Vitrina')->assertSee('1 reseña');
+
+    // Vacía: error y vuelve al formulario de esa reseña.
+    $this->from('/negocio/resenas')->post('/negocio/resenas/'.$resena->id.'/respuesta', ['_resena' => $resena->id, 'respuesta' => ' '])
+        ->assertRedirect('/negocio/resenas')->assertSessionHasErrors('respuesta');
+
+    $this->from('/negocio/resenas')->post('/negocio/resenas/'.$resena->id.'/respuesta', ['respuesta' => '  Perdón, Marta: ya lo corregimos.  '])
+        ->assertRedirect('/negocio/resenas')->assertSessionHas('ok');
+    expect($resena->fresh()->respuesta)->toBe('Perdón, Marta: ya lo corregimos.')
+        ->and($resena->fresh()->respondida_at)->not->toBeNull();
+    EnVivo::enviar();
+    Event::assertDispatched(CambioEnVivo::class, fn ($e) => $e->tema === 'resenas' && in_array('negocio.'.$this->negocio->id, $e->canales, true));
+
+    // Ya respondida: no se cambia y se muestra la respuesta en vez del formulario.
+    $this->from('/negocio/resenas')->post('/negocio/resenas/'.$resena->id.'/respuesta', ['respuesta' => 'Otra'])->assertSessionHas('error');
+    expect($resena->fresh()->respuesta)->toBe('Perdón, Marta: ya lo corregimos.');
+    $this->get('/negocio/resenas')->assertSee('Tu respuesta')->assertDontSee('Publicar respuesta');
+
+    // La oculta no se puede responder.
+    $this->post('/negocio/resenas/'.$oculta->id.'/respuesta', ['respuesta' => 'Hola'])->assertNotFound();
+});
+
+test('un trabajador ve las reseñas pero no las responde, y nadie responde las de otro negocio', function () {
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create();
+    $resena = Resena::create(['user_id' => $cliente->id, 'pedido_id' => panelPedido($this->negocio, $cliente, 'entregado', now())->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 5, 'comentario' => 'Excelente']);
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
+    $ajena = Resena::create(['user_id' => $cliente->id, 'pedido_id' => panelPedido($otro, $cliente, 'entregado', now())->id, 'negocio_id' => $otro->id, 'objeto' => 'negocio', 'estrellas' => 5, 'comentario' => 'Ajena']);
+
+    // Con un permiso cualquiera entra al panel, pero responder es del dueño o el administrador.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
+    entrarAlPanel($this, $this->trabajador);
+    $this->get('/negocio/resenas')->assertOk()->assertSee('Excelente')->assertDontSee('Publicar respuesta');
+    $this->post('/negocio/resenas/'.$resena->id.'/respuesta', ['respuesta' => 'Gracias'])->assertForbidden();
+    expect($resena->fresh()->respuesta)->toBeNull();
+
+    auth()->logout();
+    entrarAlPanel($this, $this->dueno);
+    $this->post('/negocio/resenas/'.$ajena->id.'/respuesta', ['respuesta' => 'Gracias'])->assertNotFound();
+    expect($ajena->fresh()->respuesta)->toBeNull();
+});
+
+test('los pedidos se descargan en Excel con los mismos filtros de la lista', function () {
+    $this->travelTo(Carbon\Carbon::parse('2026-12-09 15:00'));
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create(['name' => 'Marta', 'apellidos' => 'Pérez']);
+    $entregado = panelPedido($this->negocio, $cliente, 'entregado', now()->subDay());
+    $cancelado = panelPedido($this->negocio, $cliente, 'cancelado', now()->subHour(), ['motivo_cancelacion' => '=HACK()']);
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
+    panelPedido($otro, $cliente, 'entregado', now());
+    entrarAlPanel($this, $this->dueno);
+
+    $this->get('/negocio/pedidos')->assertSee('Descargar Excel');
+
+    // Sin filtros: los dos pedidos del negocio (no el del otro), del más viejo al más nuevo.
+    $ruta = $this->get('/negocio/pedidos/exportar')->assertOk()
+        ->assertHeader('content-type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        ->assertDownload('pedidos-latoneria-2026-12-09.xlsx')->baseResponse->getFile()->getPathname();
+    $pedidos = hojaExcel($ruta, 1);
+    expect($pedidos)->toHaveCount(3)
+        ->and($pedidos[0][0])->toBe('Código')
+        ->and($pedidos[1])->toContain($entregado->codigo, '08/12/2026', 'Entregado', 'Marta Pérez', '3007654321', '32000', '4000', '36000', 'Efectivo')
+        ->and($pedidos[2])->toContain($cancelado->codigo, 'Cancelado', '=HACK()');
+    $productos = hojaExcel($ruta, 2);
+    expect($productos)->toHaveCount(3)->and($productos[1])->toContain($entregado->codigo, 'Almuerzo ejecutivo', '2', '16000', '32000');
+
+    // Con filtro de estado y de día: solo lo que se ve en la lista.
+    $ruta = $this->get('/negocio/pedidos/exportar?estado=entregados&dia=2026-12-08')->assertOk()
+        ->assertDownload('pedidos-latoneria-2026-12-08-entregados-2026-12-09.xlsx')->baseResponse->getFile()->getPathname();
+    expect(hojaExcel($ruta, 1))->toHaveCount(2)->and(hojaExcel($ruta, 1)[1][0])->toBe($entregado->codigo);
+});
+
+test('sin permiso de pedidos no se descarga el Excel', function () {
+    Gestion::activar($this->negocio);
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['modificar_inventario' => true]);
+    entrarAlPanel($this, $this->trabajador);
+    $this->get('/negocio/pedidos/exportar')->assertForbidden();
+});
+
 /** Un pedido del negocio en el estado y el momento dados (para el panel web). */
 function panelPedido(Negocio $negocio, User $cliente, string $estado, CarbonInterface $creado, array $extra = []): Pedido
 {
@@ -979,4 +1131,55 @@ test('un trabajador sin ningún permiso no entra al panel web; con uno, sí', fu
     expect(Gestion::negociosConWeb($this->trabajador))->toHaveCount(1);
     entrarAlPanel($this, $this->trabajador);
     $this->get('/negocio')->assertOk();
+});
+
+test('el inicio muestra las ventas del día sin domicilio y lo que está pendiente', function () {
+    $this->travelTo(Carbon\Carbon::parse('2026-12-09 15:00'));
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create();
+    // Entregados: hoy uno (subtotal 32.000 + 4.000 de domicilio) y ayer otro; uno de hace 10 días no cuenta.
+    panelPedido($this->negocio, $cliente, 'entregado', now()->subHours(2), ['entregado_at' => now()->subHour()]);
+    panelPedido($this->negocio, $cliente, 'entregado', now()->subDay(), ['entregado_at' => now()->subDay()])->forceFill(['subtotal' => 50000, 'total' => 54000])->save();
+    panelPedido($this->negocio, $cliente, 'entregado', now()->subDays(10), ['entregado_at' => now()->subDays(10)]);
+    $pendiente = panelPedido($this->negocio, $cliente, 'pendiente', now()->subMinutes(5));
+    Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pendiente->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 4, 'comentario' => 'Bien']);
+    $this->negocio->productos()->create(['nombre' => 'Bisagra', 'precio' => 5000, 'disponible' => false]);
+    entrarAlPanel($this, $this->dueno);
+
+    $html = $this->get('/negocio')->assertOk()
+        ->assertSee('Ventas de hoy')->assertSee('$ 32.000')->assertSee('ayer $ 50.000')
+        ->assertSee('Ventas de los últimos 7 días')->assertSee('$ 82.000')
+        ->assertSee('Pedidos por aceptar')->assertSee('Reseñas sin responder')->assertSee('Productos agotados')
+        ->assertSee(route('negocio.catalogo', ['estado' => 'agotados']), false)
+        ->getContent();
+    expect($html)->not->toContain('$ 36.000'); // el total con domicilio no es venta del negocio
+});
+
+test('el trabajador ve en el inicio solo lo que sus permisos le dan', function () {
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create();
+    $pedido = panelPedido($this->negocio, $cliente, 'pendiente', now());
+    Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pedido->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 4, 'comentario' => 'Bien']);
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
+    entrarAlPanel($this, $this->trabajador);
+
+    $this->get('/negocio')->assertOk()->assertSee('Pedidos por aceptar')
+        ->assertDontSee('Ventas de hoy')->assertDontSee('Reseñas sin responder')->assertDontSee('Productos agotados');
+});
+
+test('con inventario y varias sedes, el inicio muestra por sede los materiales por acabarse', function () {
+    Gestion::activar($this->negocio);
+    Gestion::definirModulos($this->negocio, ['inventario', 'personal', 'sedes']);
+    $principal = $this->negocio->sedes()->where('principal', true)->firstOrFail();
+    $taller = $this->negocio->sedes()->create(['nombre' => 'Taller', 'tipo' => array_key_first(App\Models\Sede::TIPOS), 'activa' => true]);
+    // La cantidad la llevan los movimientos; aquí se pone directo.
+    $this->negocio->articulosInventario()->create(['nombre' => 'Soldadura', 'sede_id' => $taller->id, 'minimo' => 5])->forceFill(['cantidad' => 1])->save();
+    $this->negocio->articulosInventario()->create(['nombre' => 'Pintura', 'sede_id' => $principal->id, 'minimo' => 2])->forceFill(['cantidad' => 10])->save();
+    entrarAlPanel($this, $this->dueno);
+
+    $this->get('/negocio')->assertOk()->assertSee('Por sede')
+        ->assertSee('1 material por acabarse')->assertSee('Materiales al día')
+        ->assertSee(route('negocio.inventario', ['estado' => 'bajos', 'sede' => $taller->id]))
+        // Nadie ha marcado llegada nunca: no se muestran (saldrían todos «sin llegar»).
+        ->assertDontSee('sin llegar');
 });

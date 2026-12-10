@@ -47,3 +47,18 @@ function verificacionTelefono(string $telefono = '3001234567'): string
 
     return $token;
 }
+
+/** Las celdas de una hoja de un .xlsx de ExcelSimple, fila por fila, como texto. @return list<list<string>> */
+function hojaExcel(string $ruta, int $hoja): array
+{
+    $zip = new ZipArchive;
+    $zip->open($ruta);
+    $xml = simplexml_load_string($zip->getFromName("xl/worksheets/sheet{$hoja}.xml"));
+    $zip->close();
+    $filas = [];
+    foreach ($xml->sheetData->row as $row) {
+        $filas[] = array_map(fn ($c) => isset($c->is) ? (string) $c->is->t : (string) $c->v, iterator_to_array($row->c, false));
+    }
+
+    return $filas;
+}

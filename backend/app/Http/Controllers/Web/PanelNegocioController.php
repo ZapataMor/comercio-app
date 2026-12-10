@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Web;
 
 use App\Gestion\Gestion;
 use App\Gestion\Inventario;
+use App\Gestion\Llegadas;
 use App\Gestion\Modulos;
+use App\Http\Controllers\Api\CitaController;
 use App\Http\Controllers\Controller;
 use App\Models\Barrio;
 use App\Models\CategoriaCatalogo;
@@ -16,13 +18,16 @@ use App\Models\Sede;
 use App\Models\TipoProducto;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
+use App\Support\AgendaCitas;
 use App\Support\Busqueda;
 use App\Support\ClavePin;
 use App\Support\EditorCuentaPago;
 use App\Support\EditorProducto;
 use App\Support\EditorServicio;
+use App\Support\ExcelSimple;
 use App\Support\FotoOptimizada;
 use App\Support\Parcial;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -32,9 +37,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Panel web del negocio (ADR-005). Por ahora:
@@ -61,20 +68,78 @@ class PanelNegocioController extends Controller
         return redirect()->route('negocio.inicio');
     }
 
+    /**
+     * El tablero: ventas del día (para quien administra), lo que espera a
+     * alguien (pedidos por aceptar, citas por confirmar, reseñas sin
+     * responder, agotados) y, por sede, las llegadas del personal y los
+     * materiales por acabarse. Cada quien ve solo lo que sus permisos le dan.
+     */
     public function inicio(Request $request): View
     {
         $negocio = $this->negocio($request);
+        $user = $request->user();
         $hoy = now()->startOfDay();
+        $administra = $negocio->administra($user);
+        $vePedidos = $negocio->puede($user, 'gestionar_pedidos') || $negocio->puede($user, 'cambiar_estado');
+        $citas = Cita::where('negocio_id', $negocio->id)->when(! $administra, fn ($q) => $q->where('profesional_id', $user->id));
+
+        // Ventas: pedidos entregados, por el día en que se entregaron. Sin el
+        // domicilio (es del domiciliario): lo que le entra al negocio.
+        $ventas = null;
+        if ($administra) {
+            $porDia = $negocio->pedidos()->where('estado', 'entregado')->where('entregado_at', '>=', $hoy->copy()->subDays(6))
+                ->selectRaw('DATE(entregado_at) as dia, SUM(subtotal) as total, COUNT(*) as cuantos')->groupBy('dia')->get()
+                ->keyBy(fn ($f) => substr((string) $f->dia, 0, 10));
+            $semana = collect(range(6, 0))->map(function (int $atras) use ($hoy, $porDia) {
+                $dia = $hoy->copy()->subDays($atras);
+                $fila = $porDia->get($dia->format('Y-m-d'));
+
+                return ['dia' => $dia, 'total' => (float) ($fila->total ?? 0), 'cuantos' => (int) ($fila->cuantos ?? 0)];
+            });
+            $ventas = ['hoy' => $semana->last(), 'ayer' => $semana->get(5), 'semana' => $semana, 'totalSemana' => $semana->sum('total'), 'maximo' => max(1, $semana->max('total'))];
+        }
+
+        // Lo que espera a alguien: cada uno con su enlace a donde se atiende.
+        $pendientes = array_values(array_filter([
+            $vePedidos ? ['texto' => 'Pedidos por aceptar', 'cuenta' => $negocio->pedidos()->where('estado', 'pendiente')->count(), 'url' => route('negocio.pedidos', ['estado' => 'en_curso']), 'urgente' => true] : null,
+            ['texto' => 'Citas por confirmar', 'cuenta' => (clone $citas)->where('estado', 'pendiente')->where('inicio', '>', now())->count(), 'url' => route('negocio.agenda'), 'urgente' => true],
+            $administra ? ['texto' => 'Reseñas sin responder', 'cuenta' => Resena::visibles()->where('negocio_id', $negocio->id)->whereNull('respuesta')->count(), 'url' => route('negocio.resenas'), 'urgente' => false] : null,
+            $negocio->puede($user, 'modificar_inventario') ? ['texto' => 'Productos agotados', 'cuenta' => $negocio->productos()->where('disponible', false)->count(), 'url' => route('negocio.catalogo', ['estado' => 'agotados']), 'urgente' => false] : null,
+        ], fn ($p) => $p !== null && $p['cuenta'] > 0));
+
+        // Por sede: llegadas de hoy (módulo Personal) y materiales por acabarse (Inventario).
+        $sedes = $negocio->sedes()->where('activa', true)->orderByDesc('principal')->orderBy('nombre')->get();
+        // Las llegadas solo si el negocio ya las usa (si no, todos saldrían «sin llegar»).
+        $veLlegadas = Gestion::puedeVerModulo($user, $negocio, 'personal') && $negocio->llegadas()->exists();
+        $veInventario = Gestion::puedeVerModulo($user, $negocio, 'inventario');
+        $porSede = $sedes->map(function (Sede $sede) use ($negocio, $veLlegadas, $veInventario, $sedes) {
+            $deEsta = fn ($q) => $sedes->count() > 1 ? $q->where('sede_id', $sede->id) : $q;
+            $materiales = $veInventario ? $deEsta($negocio->articulosInventario()->where('tipo', '!=', 'herramienta'))
+                ->where(fn ($q) => $q->where('cantidad', '<=', 0)->orWhere(fn ($q) => $q->whereNotNull('minimo')->whereColumn('cantidad', '<=', 'minimo')))->count() : null;
+
+            return [
+                'sede' => $sede,
+                'llegadas' => $veLlegadas ? Llegadas::tablero($negocio, today(), $sedes->count() > 1 ? $sede : null)['cuentas'] : null,
+                'materiales' => $materiales,
+            ];
+        });
 
         return view('negocio.inicio', [
-            'sedes' => $negocio->sedes()->where('activa', true)->orderByDesc('principal')->get(),
+            'administra' => $administra,
+            'vePedidos' => $vePedidos,
+            'ventas' => $ventas,
+            'pendientes' => $pendientes,
+            'porSede' => $porSede,
+            'variasSedes' => $sedes->count() > 1,
+            'veLlegadas' => $veLlegadas,
+            'veInventario' => $veInventario,
             'equipo' => $negocio->miembrosActivos()->count(),
             'productos' => $negocio->productos()->count(),
             'pedidosHoy' => $negocio->pedidos()->where('created_at', '>=', $hoy)->count(),
             'enCurso' => $negocio->pedidos()->whereIn('estado', Pedido::EN_CURSO)->count(),
-            'citasHoy' => Cita::where('negocio_id', $negocio->id)->whereBetween('inicio', [$hoy, $hoy->copy()->endOfDay()])->whereIn('estado', ['pendiente', 'confirmada'])->count(),
+            'citasHoy' => (clone $citas)->whereBetween('inicio', [$hoy, $hoy->copy()->endOfDay()])->whereIn('estado', ['pendiente', 'confirmada'])->count(),
             'opcionales' => array_values(array_diff(Gestion::modulosActivos($negocio), Modulos::nucleo())),
-            'permisos' => Gestion::permisosDe($request->user(), $negocio),
+            'permisos' => Gestion::permisosDe($user, $negocio),
         ]);
     }
 
@@ -264,11 +329,16 @@ class PanelNegocioController extends Controller
         return redirect()->to(url()->previous())->with('ok', 'Se guardó «'.$modelo->nombre.'».');
     }
 
-    /** Añadir un servicio desde la pestaña Servicios del catálogo (mismas reglas que la app). */
-    public function crearServicio(Request $request): RedirectResponse
+    /**
+     * Añadir (sin servicio) o editar un servicio desde la pestaña Servicios del
+     * catálogo, con las mismas reglas que la app. Al editar, las fotos que se
+     * desmarcan se borran y las nuevas se suman.
+     */
+    public function guardarServicio(Request $request, ?int $servicio = null): RedirectResponse
     {
         $negocio = $this->negocio($request);
         abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $servicio ? $negocio->servicios()->findOrFail($servicio) : null;
 
         $precio = preg_replace('/\D/', '', (string) $request->input('precio', ''));
         $request->merge([
@@ -276,9 +346,45 @@ class PanelNegocioController extends Controller
             'disponible' => $request->boolean('disponible'),
             'permite_citas' => $request->boolean('permite_citas'),
         ]);
-        $servicio = EditorServicio::guardar($request, $negocio);
+        if ($modelo) {
+            // Las casillas desmarcadas no llegan: sin ninguna, no se conserva ninguna foto.
+            $request->merge(['conservar_imagenes' => array_values(array_filter((array) $request->input('conservar_imagenes', []), 'is_string'))]);
+            $cuantas = count($request->input('conservar_imagenes')) + count($request->file('imagenes', []));
+            if ($cuantas > EditorServicio::MAX_FOTOS) {
+                throw ValidationException::withMessages(['imagenes' => 'Puedes mostrar hasta '.EditorServicio::MAX_FOTOS.' fotos por servicio: quita alguna antes de subir más.']);
+            }
+        }
+        $guardado = EditorServicio::guardar($request, $negocio, $modelo);
 
-        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])->with('ok', 'Se añadió el servicio «'.$servicio->nombre.'».');
+        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])
+            ->with('ok', $modelo ? 'Se guardó el servicio «'.$guardado->nombre.'».' : 'Se añadió el servicio «'.$guardado->nombre.'».');
+    }
+
+    /** Disponible o pausado (los clientes no lo ven ni lo agendan). Sin valor, se cambia al contrario. */
+    public function disponibilidadServicio(Request $request, int $servicio): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $negocio->servicios()->findOrFail($servicio);
+        $modelo->update(['disponible' => $request->has('disponible') ? $request->boolean('disponible') : ! $modelo->disponible]);
+
+        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])
+            ->with('ok', '«'.$modelo->nombre.'» quedó '.($modelo->disponible ? 'disponible.' : 'pausado.'));
+    }
+
+    /** Como en la app: se borra con sus fotos; las citas que tenía lo conservan por nombre (servicio_id queda vacío). */
+    public function eliminarServicio(Request $request, int $servicio): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $negocio->servicios()->findOrFail($servicio);
+        $fotos = $modelo->galeria ?? [];
+        $modelo->delete();
+        foreach ($fotos as $foto) {
+            Storage::disk('public')->delete(substr($foto, strlen('/storage/')));
+        }
+
+        return redirect()->route('negocio.catalogo', ['pestana' => 'servicios'])->with('ok', 'Se eliminó el servicio «'.$modelo->nombre.'».');
     }
 
     /**
@@ -349,41 +455,13 @@ class PanelNegocioController extends Controller
     public function pedidos(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
-        $user = $request->user();
-        abort_unless($negocio->puede($user, 'gestionar_pedidos') || $negocio->puede($user, 'cambiar_estado'), 403, 'No tienes permiso para ver los pedidos.');
-
-        $estado = $request->query('estado');
-        $buscar = trim((string) $request->query('buscar', ''));
-        $dia = null;
-        if (is_string($request->query('dia')) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $request->query('dia'))) {
-            try {
-                $dia = Carbon::createFromFormat('!Y-m-d', $request->query('dia'));
-            } catch (\Throwable) {
-                $dia = null;
-            }
-        }
-
-        $query = $negocio->pedidos()->with(['cliente', 'domiciliario', 'items', 'calificacion'])->latest()->latest('id');
-        match ($estado) {
-            'en_curso' => $query->whereIn('estado', Pedido::EN_CURSO),
-            'entregados' => $query->where('estado', 'entregado'),
-            'cancelados' => $query->where('estado', 'cancelado'),
-            default => null,
-        };
-        if ($dia) {
-            $query->whereBetween('created_at', [$dia->copy()->startOfDay(), $dia->copy()->endOfDay()]);
-        }
-        if ($buscar !== '') {
-            $digitos = preg_replace('/\D/', '', $buscar);
-            $query->where(fn ($q) => $q->where('codigo', 'like', '%'.strtoupper($buscar).'%')
-                ->when(strlen($digitos) >= 4, fn ($q) => $q->orWhere('telefono_contacto', 'like', '%'.$digitos.'%'))
-                ->orWhereHas('cliente', fn ($c) => $c->where('name', 'like', '%'.$buscar.'%')));
-        }
+        $this->autorizarPedidos($request, $negocio);
+        ['query' => $query, 'estado' => $estado, 'dia' => $dia, 'buscar' => $buscar] = $this->pedidosFiltrados($request, $negocio);
+        $query->with(['cliente', 'domiciliario', 'items', 'calificacion'])->latest()->latest('id');
 
         // Filtros, páginas y cambios en vivo sin recargar (panel-parcial.js): con
         // ?parcial=resultados llegan solo las tarjetas, con los mismos datos.
         $pedidos = $query->paginate(30)->withQueryString();
-        $estado = in_array($estado, ['en_curso', 'entregados', 'cancelados'], true) ? $estado : null;
         $filtrado = $estado || $dia || $buscar !== '';
         $de = fn (int $n) => $n.' '.($n === 1 ? 'pedido' : 'pedidos');
         $total = $filtrado ? $negocio->pedidos()->count() : $pedidos->total();
@@ -404,21 +482,214 @@ class PanelNegocioController extends Controller
         ], ['resultados' => 'negocio._pedidos_resultados']);
     }
 
+    /**
+     * Los pedidos en Excel, con los mismos filtros de la lista: una hoja con
+     * cada pedido y otra con lo que se vendió en cada uno. El total incluye
+     * el domicilio; no es la utilidad del negocio.
+     */
+    public function exportarPedidos(Request $request): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $negocio = $this->negocio($request);
+        $this->autorizarPedidos($request, $negocio);
+        ['query' => $query, 'estado' => $estado, 'dia' => $dia] = $this->pedidosFiltrados($request, $negocio);
+        // lazyById recorre por id (del más viejo al más nuevo) sin cargar todo a la vez.
+        $query->with(['cliente', 'domiciliario', 'items']);
+
+        $pedidos = [];
+        $lineas = [];
+        foreach ($query->lazyById(500) as $p) {
+            $cliente = trim(($p->cliente?->name ?? '').' '.($p->cliente?->apellidos ?? '')) ?: 'Cliente';
+            $pedidos[] = [
+                $p->codigo ?? '#'.$p->id, $p->created_at->format('d/m/Y'), $p->created_at->format('H:i'),
+                Pedido::ESTADO_LABEL[$p->estado] ?? $p->estado, $cliente, $p->telefono_contacto ?: ($p->cliente?->telefono ?? ''),
+                $p->direccion_entrega ?? '', (int) $p->items->sum('cantidad'), (float) $p->subtotal, (float) $p->costo_domicilio,
+                (float) $p->total, $p->metodo_pago === 'transferencia' ? 'Transferencia' : 'Efectivo',
+                $p->domiciliario ? trim($p->domiciliario->name.' '.$p->domiciliario->apellidos) : '',
+                $p->estado === 'cancelado' ? (string) $p->motivo_cancelacion : '',
+            ];
+            foreach ($p->items as $i) {
+                $lineas[] = [$p->codigo ?? '#'.$p->id, $p->created_at->format('d/m/Y'), $i->nombre, (string) ($i->detalle() ?? ''),
+                    (float) $i->cantidad, (float) $i->precio, (float) $i->subtotal(), Pedido::ESTADO_LABEL[$p->estado] ?? $p->estado];
+            }
+        }
+
+        $nombre = 'pedidos-'.Str::slug($negocio->nombre)
+            .($dia ? '-'.$dia->format('Y-m-d') : '')
+            .($estado ? '-'.str_replace('_', '-', $estado) : '')
+            .'-'.now()->format('Y-m-d').'.xlsx';
+
+        return ExcelSimple::descargar($nombre, [
+            'Pedidos' => [
+                'columnas' => ['Código', 'Fecha', 'Hora', 'Estado', 'Cliente', 'Teléfono', 'Dirección', 'Unidades', 'Subtotal', 'Domicilio', 'Total', 'Pago', 'Domiciliario', 'Motivo de cancelación'],
+                'filas' => $pedidos,
+                'anchos' => [12, 11, 7, 16, 24, 14, 30, 9, 12, 11, 12, 14, 22, 30],
+            ],
+            'Productos vendidos' => [
+                'columnas' => ['Pedido', 'Fecha', 'Producto', 'Detalle', 'Cantidad', 'Precio', 'Subtotal', 'Estado del pedido'],
+                'filas' => $lineas,
+                'anchos' => [12, 11, 30, 30, 9, 12, 12, 16],
+            ],
+        ]);
+    }
+
+    private function autorizarPedidos(Request $request, Negocio $negocio): void
+    {
+        $user = $request->user();
+        abort_unless($negocio->puede($user, 'gestionar_pedidos') || $negocio->puede($user, 'cambiar_estado'), 403, 'No tienes permiso para ver los pedidos.');
+    }
+
+    /**
+     * Los pedidos del negocio con los filtros de la lista (estado, día y
+     * búsqueda por código, cliente o teléfono). La lista y el Excel usan la misma.
+     *
+     * @return array{query: \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Relations\HasMany, estado: ?string, dia: ?Carbon, buscar: string}
+     */
+    private function pedidosFiltrados(Request $request, Negocio $negocio): array
+    {
+        $estado = $request->query('estado');
+        $estado = in_array($estado, ['en_curso', 'entregados', 'cancelados'], true) ? $estado : null;
+        $buscar = trim((string) $request->query('buscar', ''));
+        $dia = null;
+        if (is_string($request->query('dia')) && preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $request->query('dia'))) {
+            try {
+                $dia = Carbon::createFromFormat('!Y-m-d', $request->query('dia'));
+            } catch (\Throwable) {
+                $dia = null;
+            }
+        }
+
+        $query = $negocio->pedidos();
+        match ($estado) {
+            'en_curso' => $query->whereIn('estado', Pedido::EN_CURSO),
+            'entregados' => $query->where('estado', 'entregado'),
+            'cancelados' => $query->where('estado', 'cancelado'),
+            default => null,
+        };
+        if ($dia) {
+            $query->whereBetween('created_at', [$dia->copy()->startOfDay(), $dia->copy()->endOfDay()]);
+        }
+        if ($buscar !== '') {
+            $digitos = preg_replace('/\D/', '', $buscar);
+            $query->where(fn ($q) => $q->where('codigo', 'like', '%'.strtoupper($buscar).'%')
+                ->when(strlen($digitos) >= 4, fn ($q) => $q->orWhere('telefono_contacto', 'like', '%'.$digitos.'%'))
+                ->orWhereHas('cliente', fn ($c) => $c->where('name', 'like', '%'.$buscar.'%')));
+        }
+
+        return ['query' => $query, 'estado' => $estado, 'dia' => $dia, 'buscar' => $buscar];
+    }
+
     public function agenda(Request $request): View|Response
     {
         $negocio = $this->negocio($request);
+        $user = $request->user();
+        $administra = $negocio->administra($user);
+        // Como en la app: antes de mostrar, se vencen las solicitudes sin respuesta y las inasistencias.
+        AgendaCitas::vencer(negocioId: $negocio->id);
+        AgendaCitas::cancelarInasistencias(negocioId: $negocio->id);
+
         $citas = Cita::where('negocio_id', $negocio->id)->where('inicio', '>=', now()->startOfDay())
             // Cada trabajador ve sus citas; el dueño y el administrador, todas (como en la app).
-            ->when(! $negocio->administra($request->user()), fn ($q) => $q->where('profesional_id', $request->user()->id))
-            ->with('profesional')->orderBy('inicio')->paginate(30);
+            ->when(! $administra, fn ($q) => $q->where('profesional_id', $user->id))
+            ->with('profesional')
+            // Primero las solicitudes por responder; luego por hora.
+            ->orderByRaw("CASE WHEN estado = 'pendiente' THEN 0 ELSE 1 END")->orderBy('inicio')->orderBy('id')
+            ->paginate(30);
         $n = $citas->total();
+        $esMiembro = $negocio->esMiembroActivo($user);
 
         // Páginas y cambios en vivo sin recargar (panel-parcial.js): con
         // ?parcial=resultados llega solo la tabla, con la misma consulta.
         return Parcial::o($request, 'negocio.agenda', [
             'citas' => $citas,
             'cuentaTexto' => $n.' '.($n === 1 ? 'cita próxima' : 'citas próximas'),
+            'administra' => $administra,
+            'yo' => $user,
+            // Atender citas es de los miembros del equipo (el dueño también lo es).
+            'puedeAtender' => $esMiembro,
+            'servicios' => $esMiembro ? $negocio->servicios()->where('disponible', true)->where('permite_citas', true)->orderBy('nombre')->get(['id', 'nombre', 'duracion_minutos']) : collect(),
+            'profesionales' => $administra ? $negocio->miembrosActivos()->whereNull('users.suspendido_at')->orderBy('name')->get(['users.id', 'name', 'apellidos']) : collect([$user]),
         ], ['resultados' => 'negocio._agenda_resultados']);
+    }
+
+    /** Agendar una cita presencial (queda confirmada). El trabajador, a su nombre; a otro, el dueño o el administrador. */
+    public function crearCita(Request $request): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        if ($request->input('profesional_id') === 'yo' || (! $negocio->administra($request->user()) && ! $request->filled('profesional_id'))) {
+            $request->merge(['profesional_id' => $request->user()->id]);
+        }
+        $request->merge(['cliente_telefono' => $request->filled('cliente_telefono') ? $request->input('cliente_telefono') : null]);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio) {
+            $respuesta = app(CitaController::class)->presencial($request, $negocio);
+            $cita = $respuesta->getData(true)['cita'] ?? [];
+            // Para el aviso en vivo (EnVivo lee el id de aquí).
+            $request->attributes->set('cita_id', (int) ($cita['id'] ?? 0));
+
+            return 'Se agendó la cita de '.$request->input('cliente_nombre').'.';
+        });
+    }
+
+    /** Confirmar, rechazar, cancelar o completar una cita. */
+    public function estadoCita(Request $request, int $id): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio, $id) {
+            app(CitaController::class)->actualizar($request, $negocio, $id);
+
+            return match ($request->input('estado')) {
+                'confirmada' => 'Cita confirmada. Le avisamos al cliente.',
+                'rechazada' => 'Solicitud rechazada. Le avisamos al cliente.',
+                'cancelada' => 'Cita cancelada. Le avisamos al cliente.',
+                default => 'Cita completada.',
+            };
+        });
+    }
+
+    /** El cliente llegó a la cita. */
+    public function llegadaCita(Request $request, int $id): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio, $id) {
+            app(CitaController::class)->llegada($request, $negocio, $id);
+
+            return 'Se registró la llegada del cliente.';
+        });
+    }
+
+    /** Pasar la cita a otro trabajador (solo el dueño o el administrador). */
+    public function reasignarCita(Request $request, int $id): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+
+        return $this->conReglasDeCitas($request, function () use ($request, $negocio, $id) {
+            app(CitaController::class)->reasignar($request, $negocio, $id);
+
+            return 'Cita reasignada. Le avisamos al cliente.';
+        });
+    }
+
+    /**
+     * Corre una acción de la agenda con las reglas de la app (Api\CitaController)
+     * y vuelve a la agenda: con el aviso de éxito, o con el motivo por el que
+     * no se pudo (cita que ya cambió, horario ocupado, sin permiso…).
+     */
+    private function conReglasDeCitas(Request $request, \Closure $accion): RedirectResponse
+    {
+        $volver = fn () => redirect()->route('negocio.agenda')->withInput($request->except('_token'));
+        try {
+            return redirect()->route('negocio.agenda')->with('ok', $accion());
+        } catch (ValidationException $e) {
+            return $volver()->withErrors($e->errors());
+        } catch (ModelNotFoundException) {
+            return $volver()->with('error', 'Esa cita o ese servicio ya no existe. Actualiza la agenda.');
+        } catch (HttpExceptionInterface $e) {
+            $mensaje = $e->getMessage();
+
+            return $volver()->with('error', $mensaje !== '' ? $mensaje : 'No tienes permiso para hacer esto en la agenda.');
+        }
     }
 
     public function resenas(Request $request): View|Response
@@ -426,7 +697,9 @@ class PanelNegocioController extends Controller
         $negocio = $this->negocio($request);
         // Las reseñas de un mismo pedido tienen la misma hora: el id desempata
         // para que una reseña no salga en dos páginas (o en ninguna).
-        $resenas = Resena::where('negocio_id', $negocio->id)->latest()->latest('id')->paginate(30);
+        // Solo las visibles, como en la app: las que ocultó Vitrina no se muestran ni se responden.
+        $resenas = Resena::visibles()->where('negocio_id', $negocio->id)->with(['user', 'producto'])
+            ->latest()->latest('id')->paginate(30);
         $n = $resenas->total();
 
         // Páginas y reseñas nuevas sin recargar (panel-parcial.js): con
@@ -434,7 +707,35 @@ class PanelNegocioController extends Controller
         return Parcial::o($request, 'negocio.resenas', [
             'resenas' => $resenas,
             'cuentaTexto' => $n.' '.($n === 1 ? 'reseña' : 'reseñas'),
+            'puedeResponder' => $negocio->administra($request->user()),
         ], ['resultados' => 'negocio._resenas_resultados']);
+    }
+
+    /**
+     * Responder una reseña, con las mismas reglas que la app: solo el dueño o
+     * el administrador del negocio, una sola vez y sin editarla después.
+     */
+    public function responderResena(Request $request, int $resena): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->administra($request->user()), 403, 'Solo el dueño o el administrador del negocio responde las reseñas.');
+        $modelo = Resena::visibles()->where('negocio_id', $negocio->id)->findOrFail($resena);
+
+        $datos = $request->validate(
+            ['respuesta' => ['required', 'string', 'max:500']],
+            ['respuesta.required' => 'Escribe tu respuesta.', 'respuesta.max' => 'La respuesta no puede pasar de 500 caracteres.'],
+        );
+
+        // Condicional: dos envíos seguidos (o la app y la web a la vez) no se pisan la respuesta.
+        $guardada = Resena::whereKey($modelo->id)->whereNull('respuesta')->update([
+            'respuesta' => trim($datos['respuesta']),
+            'respondida_at' => now(),
+        ]);
+        if (! $guardada) {
+            return back()->with('error', 'Esta reseña ya tiene tu respuesta.');
+        }
+
+        return back()->with('ok', 'Se publicó tu respuesta.');
     }
 
     // --------------------------------------------------------------- Sedes

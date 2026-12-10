@@ -1,13 +1,17 @@
 @extends('layouts.negocio')
 @section('titulo', 'Pedidos')
 @section('contenido')
-<header class="panel-encabezado">
-    <span class="panel-ceja">Núcleo</span>
-    <h1>Pedidos</h1>
-    <p>Los pedidos se atienden en la app (con la alarma); aquí se consultan. Toca uno para ver todo su detalle.</p>
+<header class="panel-encabezado panel-encabezado-fila">
+    <div>
+        <span class="panel-ceja">Núcleo</span>
+        <h1>Pedidos</h1>
+        <p>Los pedidos se atienden en la app (con la alarma); aquí se consultan. Toca uno para ver todo su detalle.</p>
+    </div>
+    {{-- Descarga lo que se está viendo: al hacer clic toma los filtros del momento (panel-pedidos.js). --}}
+    <a class="boton boton-claro" href="{{ route('negocio.pedidos.exportar', request()->only(['estado', 'dia', 'buscar'])) }}" data-exportar-pedidos download>Descargar Excel</a>
 </header>
 
-<form method="GET" action="{{ route('negocio.pedidos') }}" class="pedidos-filtros" role="search" data-parcial-filtros="resultados">
+<form method="GET" action="{{ route('negocio.pedidos') }}" class="pedidos-filtros" role="search" data-parcial-filtros="resultados" id="filtros-pedidos">
     <input type="search" name="buscar" value="{{ $buscar }}" autocomplete="off" placeholder="Código, cliente o teléfono" aria-label="Buscar pedido">
     <select name="estado" aria-label="Filtrar por estado">
         <option value="">Todos los estados</option>

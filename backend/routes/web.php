@@ -169,11 +169,21 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/catalogo/productos/{producto}', 'guardarProducto')->whereNumber('producto')->name('productos.guardar');
         Route::patch('/catalogo/productos/{producto}/disponible', 'disponibilidadProducto')->whereNumber('producto')->name('productos.disponible');
         Route::delete('/catalogo/productos/{producto}', 'eliminarProducto')->whereNumber('producto')->name('productos.eliminar');
-        Route::post('/catalogo/servicios', 'crearServicio')->name('servicios.crear');
+        Route::post('/catalogo/servicios', 'guardarServicio')->name('servicios.crear');
+        Route::put('/catalogo/servicios/{servicio}', 'guardarServicio')->whereNumber('servicio')->name('servicios.guardar');
+        Route::patch('/catalogo/servicios/{servicio}/disponible', 'disponibilidadServicio')->whereNumber('servicio')->name('servicios.disponible');
+        Route::delete('/catalogo/servicios/{servicio}', 'eliminarServicio')->whereNumber('servicio')->name('servicios.eliminar');
         // Lo fabricado que espera sus datos para entrar al catálogo.
         Route::get('/pedidos', 'pedidos')->name('pedidos');
+        Route::get('/pedidos/exportar', 'exportarPedidos')->name('pedidos.exportar');
         Route::get('/agenda', 'agenda')->name('agenda');
+        // Las acciones de la agenda pasan por las mismas reglas de la app (Api\CitaController).
+        Route::post('/agenda/citas', 'crearCita')->name('citas.crear');
+        Route::post('/agenda/citas/{id}/estado', 'estadoCita')->whereNumber('id')->name('citas.estado');
+        Route::post('/agenda/citas/{id}/llegada', 'llegadaCita')->whereNumber('id')->name('citas.llegada');
+        Route::post('/agenda/citas/{id}/reasignar', 'reasignarCita')->whereNumber('id')->name('citas.reasignar');
         Route::get('/resenas', 'resenas')->name('resenas');
+        Route::post('/resenas/{resena}/respuesta', 'responderResena')->whereNumber('resena')->name('resenas.responder');
         Route::get('/sedes', 'sedes')->name('sedes');
         Route::post('/sedes', 'guardarSede')->name('sedes.crear');
         Route::put('/sedes/{sede}', 'guardarSede')->whereNumber('sede')->name('sedes.guardar');

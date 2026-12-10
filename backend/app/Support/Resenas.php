@@ -173,7 +173,7 @@ class Resenas
     }
 
     /** Nombre e inicial ("Ana M."): las reseñas son públicas. */
-    private static function autor(User $user): string
+    public static function autor(User $user): string
     {
         if ($user->eliminado_at) {
             return 'Cliente de Vitrina';

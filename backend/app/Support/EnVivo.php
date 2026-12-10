@@ -451,7 +451,15 @@ class EnVivo
             Web\PanelNegocioController::class.'@guardarProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@disponibilidadProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@eliminarProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
-            Web\PanelNegocioController::class.'@crearServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@guardarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@disponibilidadServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@eliminarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@responderResena' => ['despues' => fn (Request $r) => self::resenas($r->attributes->get('negocio_web')?->id)],
+            // La agenda web usa las reglas de Api\CitaController; avisa igual que la app.
+            Web\PanelNegocioController::class.'@crearCita' => ['despues' => fn (Request $r) => self::cita((int) $r->attributes->get('cita_id'))],
+            Web\PanelNegocioController::class.'@estadoCita' => ['despues' => fn (Request $r) => self::cita($id($r))],
+            Web\PanelNegocioController::class.'@llegadaCita' => ['despues' => fn (Request $r) => self::cita($id($r))],
+            Web\PanelNegocioController::class.'@reasignarCita' => ['despues' => fn (Request $r) => self::cita($id($r))],
 
             // --- Cuenta y perfil ---
             AuthController::class.'@register' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
