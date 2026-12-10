@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web;
 use App\Gestion\AccesosWeb;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\LoginWebAbierto;
 use App\Models\AccesoWeb;
 use App\Models\User;
 use App\Rules\Telefono;
@@ -15,6 +16,8 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -32,8 +35,14 @@ use Illuminate\View\View;
  * contraseña (AuthWebController). Cada sesión queda como una fila de
  * accesos_web, que se puede cerrar desde la app.
  */
-class AccesoWebController extends Controller
+class AccesoWebController extends Controller implements HasMiddleware
 {
+    /** Mientras el login web esté cerrado (VITRINA_LOGIN_WEB=false), nadie nuevo entra. */
+    public static function middleware(): array
+    {
+        return [new Middleware(LoginWebAbierto::class, except: ['cancelar', 'salir'])];
+    }
+
     /** Minutos que se recuerda el primer paso (clave ya revisada) antes de pedir el código o la clave. */
     private const MINUTOS_PASO = 10;
 

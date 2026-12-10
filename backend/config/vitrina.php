@@ -44,4 +44,10 @@ return [
     // solo se sube en el entorno de pruebas de carga.
     'limite_api_ip' => (int) env('VITRINA_LIMITE_API_IP', 300),
     'limite_api_usuario' => (int) env('VITRINA_LIMITE_API_USUARIO', 300),
+
+    // Login web (/login: QR, WhatsApp, Google y usuario del administrador).
+    // En false, /login muestra «cerrado por ahora» y no deja entrar a nadie
+    // nuevo al panel del negocio ni al del administrador; las sesiones ya
+    // abiertas siguen. Ver App\Http\Middleware\LoginWebAbierto.
+    'login_web' => (bool) env('VITRINA_LOGIN_WEB', true),
 ];

@@ -33,7 +33,7 @@
                 <a href="{{ route('sitio.planes') }}" @class(['activo' => request()->routeIs('sitio.planes')])>Planes</a>
                 <a href="{{ route('sitio.preguntas') }}" @class(['activo' => request()->routeIs('sitio.preguntas', 'sitio.contacto')])>Ayuda</a>
             </nav>
-            @unless (request()->routeIs('pre-registro'))
+            @unless (request()->routeIs('pre-registro') || ! config('vitrina.login_web'))
                 <a href="{{ route('login') }}" class="boton boton-claro boton-chico">Iniciar sesión</a>
             @endunless
         </div>
@@ -59,7 +59,9 @@
                 <h2>Vitrina</h2>
                 <a href="{{ route('sitio.como-funciona') }}">Cómo funciona</a>
                 <a href="{{ route('sitio.planes') }}">Planes para negocios</a>
+                @if (config('vitrina.login_web'))
                 <a href="{{ route('login') }}">Pagar mi membresía</a>
+                @endif
             </nav>
             <nav aria-label="Ayuda">
                 <h2>Ayuda</h2>

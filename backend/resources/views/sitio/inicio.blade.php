@@ -108,7 +108,9 @@
             </p>
             <div class="acciones">
                 <a href="{{ route('sitio.planes') }}" class="boton boton-oscuro">Ver planes</a>
+                @if (config('vitrina.login_web'))
                 <a href="{{ route('login') }}" class="boton boton-claro">Pagar mi membresía</a>
+                @endif
             </div>
         </div>
         <ul class="lista tarjeta">

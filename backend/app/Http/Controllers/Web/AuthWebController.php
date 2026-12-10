@@ -5,17 +5,26 @@ namespace App\Http\Controllers\Web;
 use App\Gestion\AccesosWeb;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\CuentaActiva;
+use App\Http\Middleware\LoginWebAbierto;
 use App\Models\AccesoWeb;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 
 /**
  * Login/Logout para la interfaz WEB (Blade), usando sesión con cookies.
  * Es independiente del login de la API (que usa tokens Sanctum).
  */
-class AuthWebController extends Controller
+class AuthWebController extends Controller implements HasMiddleware
 {
+    /** Mientras el login web esté cerrado (VITRINA_LOGIN_WEB=false), nadie nuevo entra. */
+    public static function middleware(): array
+    {
+        return [new Middleware(LoginWebAbierto::class, except: ['logout'])];
+    }
+
     /** Procesa el login web. */
     public function login(Request $request): RedirectResponse
     {

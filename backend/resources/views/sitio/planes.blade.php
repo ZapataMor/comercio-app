@@ -61,9 +61,11 @@
             </article>
         </div>
 
+        @if (config('vitrina.login_web'))
         <p class="planes-nota">
             ¿Ya tienes tu negocio en Vitrina? <a href="{{ route('login') }}">Inicia sesión para pagar tu membresía</a>.
         </p>
+        @endif
         <p class="planes-nota">
             Al contratar un plan aceptas las <a href="{{ route('membresia') }}">condiciones de la membresía</a>:
             5 días hábiles de retracto y sin renovación automática.
