@@ -31,7 +31,9 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
 5. ✅ **Inicio** (2026-12-09): ventas de hoy y de 7 días (sin domicilio, solo para quien
    administra), pendientes con enlace y, por sede, materiales por acabarse y llegadas del día.
    Los pedidos de Vitrina no tienen sede: las ventas van por negocio.
-6. ~~**Catálogo en cantidad**: importar productos desde Excel.~~ Descartado el 2026-12-10: no se hace.
+6. ⏸️ **Catálogo en cantidad**: importar productos desde Excel. Sí va, pero más adelante
+   (decidido el 2026-12-10). Idea: plantilla para descargar, .xlsx o .csv, vista previa con
+   errores por fila antes de guardar y las mismas reglas de `EditorProducto`.
 
 ### Después (según lo que pida el cliente)
 - Pedidos a la medida: cotización, visita para medir, fecha de entrega y garantías (fase 4).
