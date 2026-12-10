@@ -12,6 +12,7 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PlantillaGestion;
 use App\Models\Producto;
+use App\Models\Resena;
 use App\Models\TareaTrabajo;
 use App\Models\TipoProducto;
 use App\Models\User;
@@ -772,6 +773,61 @@ test('editar servicios de otro negocio o sin permiso no se puede', function () {
     $this->patch('/negocio/catalogo/servicios/'.$ajeno->id.'/disponible')->assertNotFound();
     $this->delete('/negocio/catalogo/servicios/'.$ajeno->id)->assertNotFound();
     expect($ajeno->fresh()->nombre)->toBe('Ajeno');
+});
+
+test('el dueño responde una reseña desde la web una sola vez, con las reglas de la app', function () {
+    Event::fake([CambioEnVivo::class]);
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create(['name' => 'Marta', 'apellidos' => 'Pérez']);
+    $pedido = panelPedido($this->negocio, $cliente, 'entregado', now()->subDay());
+    $producto = $this->negocio->productos()->create(['nombre' => 'Bomper', 'precio' => 350000]);
+    $resena = Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pedido->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 2, 'comentario' => 'Llegó tarde']);
+    $oculta = Resena::create(['user_id' => $cliente->id, 'pedido_id' => $pedido->id, 'negocio_id' => $this->negocio->id, 'producto_id' => $producto->id, 'objeto' => 'producto', 'estrellas' => 1, 'comentario' => 'Texto ocultado por Vitrina']);
+    $oculta->forceFill(['oculta_at' => now()])->save();
+    entrarAlPanel($this, $this->dueno);
+
+    // Se ve la visible con su autor y el botón Responder; la oculta no sale.
+    $this->get('/negocio/resenas')->assertOk()->assertSee('Llegó tarde')->assertSee('Responder')
+        ->assertDontSee('Texto ocultado por Vitrina')->assertSee('1 reseña');
+
+    // Vacía: error y vuelve al formulario de esa reseña.
+    $this->from('/negocio/resenas')->post('/negocio/resenas/'.$resena->id.'/respuesta', ['_resena' => $resena->id, 'respuesta' => ' '])
+        ->assertRedirect('/negocio/resenas')->assertSessionHasErrors('respuesta');
+
+    $this->from('/negocio/resenas')->post('/negocio/resenas/'.$resena->id.'/respuesta', ['respuesta' => '  Perdón, Marta: ya lo corregimos.  '])
+        ->assertRedirect('/negocio/resenas')->assertSessionHas('ok');
+    expect($resena->fresh()->respuesta)->toBe('Perdón, Marta: ya lo corregimos.')
+        ->and($resena->fresh()->respondida_at)->not->toBeNull();
+    EnVivo::enviar();
+    Event::assertDispatched(CambioEnVivo::class, fn ($e) => $e->tema === 'resenas' && in_array('negocio.'.$this->negocio->id, $e->canales, true));
+
+    // Ya respondida: no se cambia y se muestra la respuesta en vez del formulario.
+    $this->from('/negocio/resenas')->post('/negocio/resenas/'.$resena->id.'/respuesta', ['respuesta' => 'Otra'])->assertSessionHas('error');
+    expect($resena->fresh()->respuesta)->toBe('Perdón, Marta: ya lo corregimos.');
+    $this->get('/negocio/resenas')->assertSee('Tu respuesta')->assertDontSee('Publicar respuesta');
+
+    // La oculta no se puede responder.
+    $this->post('/negocio/resenas/'.$oculta->id.'/respuesta', ['respuesta' => 'Hola'])->assertNotFound();
+});
+
+test('un trabajador ve las reseñas pero no las responde, y nadie responde las de otro negocio', function () {
+    Gestion::activar($this->negocio);
+    $cliente = User::factory()->create();
+    $resena = Resena::create(['user_id' => $cliente->id, 'pedido_id' => panelPedido($this->negocio, $cliente, 'entregado', now())->id, 'negocio_id' => $this->negocio->id, 'objeto' => 'negocio', 'estrellas' => 5, 'comentario' => 'Excelente']);
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
+    $ajena = Resena::create(['user_id' => $cliente->id, 'pedido_id' => panelPedido($otro, $cliente, 'entregado', now())->id, 'negocio_id' => $otro->id, 'objeto' => 'negocio', 'estrellas' => 5, 'comentario' => 'Ajena']);
+
+    // Con un permiso cualquiera entra al panel, pero responder es del dueño o el administrador.
+    $this->negocio->miembros()->updateExistingPivot($this->trabajador->id, ['gestionar_pedidos' => true]);
+    entrarAlPanel($this, $this->trabajador);
+    $this->get('/negocio/resenas')->assertOk()->assertSee('Excelente')->assertDontSee('Publicar respuesta');
+    $this->post('/negocio/resenas/'.$resena->id.'/respuesta', ['respuesta' => 'Gracias'])->assertForbidden();
+    expect($resena->fresh()->respuesta)->toBeNull();
+
+    auth()->logout();
+    entrarAlPanel($this, $this->dueno);
+    $this->post('/negocio/resenas/'.$ajena->id.'/respuesta', ['respuesta' => 'Gracias'])->assertNotFound();
+    expect($ajena->fresh()->respuesta)->toBeNull();
 });
 
 /** Un pedido del negocio en el estado y el momento dados (para el panel web). */

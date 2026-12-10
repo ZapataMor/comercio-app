@@ -144,6 +144,13 @@ body.panel{min-height:100vh;font-size:15px}
 .estrellas{color:var(--accent);letter-spacing:2px;font-size:16px}
 .resena{display:block!important}
 .resena p{margin-top:4px}
+.resena-cabeza{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.estrellas-vacias{color:var(--line)}
+.resena-respuesta{margin-top:10px;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 10px 10px 0;background:var(--bg)}
+.resena-respuesta-titulo{font-size:12px;font-weight:600;color:var(--muted)}
+.resena-responder{margin-top:8px}
+.resena-responder summary{cursor:pointer;width:max-content}
+.resena-responder form{margin-top:10px}
 
 /* Avisos */
 .aviso{margin:0 0 20px;padding:14px 18px;border-radius:14px;font-size:14px;border:1px solid transparent}

@@ -467,7 +467,9 @@ class PanelNegocioController extends Controller
         $negocio = $this->negocio($request);
         // Las reseñas de un mismo pedido tienen la misma hora: el id desempata
         // para que una reseña no salga en dos páginas (o en ninguna).
-        $resenas = Resena::where('negocio_id', $negocio->id)->latest()->latest('id')->paginate(30);
+        // Solo las visibles, como en la app: las que ocultó Vitrina no se muestran ni se responden.
+        $resenas = Resena::visibles()->where('negocio_id', $negocio->id)->with(['user', 'producto'])
+            ->latest()->latest('id')->paginate(30);
         $n = $resenas->total();
 
         // Páginas y reseñas nuevas sin recargar (panel-parcial.js): con
@@ -475,7 +477,35 @@ class PanelNegocioController extends Controller
         return Parcial::o($request, 'negocio.resenas', [
             'resenas' => $resenas,
             'cuentaTexto' => $n.' '.($n === 1 ? 'reseña' : 'reseñas'),
+            'puedeResponder' => $negocio->administra($request->user()),
         ], ['resultados' => 'negocio._resenas_resultados']);
+    }
+
+    /**
+     * Responder una reseña, con las mismas reglas que la app: solo el dueño o
+     * el administrador del negocio, una sola vez y sin editarla después.
+     */
+    public function responderResena(Request $request, int $resena): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->administra($request->user()), 403, 'Solo el dueño o el administrador del negocio responde las reseñas.');
+        $modelo = Resena::visibles()->where('negocio_id', $negocio->id)->findOrFail($resena);
+
+        $datos = $request->validate(
+            ['respuesta' => ['required', 'string', 'max:500']],
+            ['respuesta.required' => 'Escribe tu respuesta.', 'respuesta.max' => 'La respuesta no puede pasar de 500 caracteres.'],
+        );
+
+        // Condicional: dos envíos seguidos (o la app y la web a la vez) no se pisan la respuesta.
+        $guardada = Resena::whereKey($modelo->id)->whereNull('respuesta')->update([
+            'respuesta' => trim($datos['respuesta']),
+            'respondida_at' => now(),
+        ]);
+        if (! $guardada) {
+            return back()->with('error', 'Esta reseña ya tiene tu respuesta.');
+        }
+
+        return back()->with('ok', 'Se publicó tu respuesta.');
     }
 
     // --------------------------------------------------------------- Sedes

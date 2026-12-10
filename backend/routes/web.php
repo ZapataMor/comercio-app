@@ -177,6 +177,7 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::get('/pedidos', 'pedidos')->name('pedidos');
         Route::get('/agenda', 'agenda')->name('agenda');
         Route::get('/resenas', 'resenas')->name('resenas');
+        Route::post('/resenas/{resena}/respuesta', 'responderResena')->whereNumber('resena')->name('resenas.responder');
         Route::get('/sedes', 'sedes')->name('sedes');
         Route::post('/sedes', 'guardarSede')->name('sedes.crear');
         Route::put('/sedes/{sede}', 'guardarSede')->whereNumber('sede')->name('sedes.guardar');

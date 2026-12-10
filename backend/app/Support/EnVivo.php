@@ -454,6 +454,7 @@ class EnVivo
             Web\PanelNegocioController::class.'@guardarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@disponibilidadServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@eliminarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@responderResena' => ['despues' => fn (Request $r) => self::resenas($r->attributes->get('negocio_web')?->id)],
 
             // --- Cuenta y perfil ---
             AuthController::class.'@register' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],

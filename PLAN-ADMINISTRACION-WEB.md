@@ -22,7 +22,8 @@ producción y modelos.
 Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
 
 1. ✅ **Servicios** (2026-12-09): ya se crean, se editan (incluidas las fotos), se pausan y se borran.
-2. **Reseñas**: hoy solo se ven. Falta **responder** (la app ya lo hace, y la regla está en la API).
+2. ✅ **Reseñas** (2026-12-09): el dueño o administrador responde una vez (como en la app); se ve
+   el autor y de qué producto es; las ocultas por Vitrina ya no salen.
 3. **Pedidos**: hoy es solo la lista. Faltan el detalle de cada pedido, los filtros por estado y
    fecha, y **exportar a Excel** (se puede reutilizar el exportador CSV del admin).
 4. **Agenda**: hoy solo se ve. Faltan confirmar, cancelar y registrar una cita presencial.
