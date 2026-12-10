@@ -1168,8 +1168,11 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .cot-tarjeta > *{min-width:0}
 .cot-tarjeta:hover,.cot-tarjeta:focus-within{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));box-shadow:var(--sombra)}
 .cot-tarjeta-vencida{border-color:color-mix(in srgb,#B23A17 35%,var(--line))}
-.cot-tarjeta-rechazada{opacity:.78}
-.cot-tarjeta-rechazada:hover,.cot-tarjeta-rechazada:focus-within{opacity:1}
+/* Atenuada: solo el contenido (si fuera la tarjeta entera, su menú ⋯ quedaría
+   desteñido y debajo de la tarjeta siguiente). */
+.cot-tarjeta-rechazada > :not(.cot-acciones){opacity:.78}
+.cot-tarjeta-rechazada:hover > *,.cot-tarjeta-rechazada:focus-within > *{opacity:1}
+.cot-tarjeta:has(.cot-mas[open]){z-index:30}
 .cot-chips{display:flex;flex-wrap:nowrap;gap:6px;min-height:24px;overflow:hidden}
 .cot-chips .chip{flex-shrink:0}
 .cot-chips .chip:last-child{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
@@ -1204,6 +1207,7 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .cot-menu-opcion{display:block;width:100%;padding:9px 10px;border:0;border-radius:10px;background:none;color:var(--strong);font:500 14px SitioInter,system-ui,sans-serif;text-align:left;cursor:pointer}
 .cot-menu-opcion:hover,.cot-menu-opcion:focus-visible{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .cot-menu-opcion.peligro{color:#B23A17}
+a.cot-menu-opcion{text-decoration:none}
 :root[data-mode="noche"] .cot-menu-opcion.peligro{color:#FF9C7E}
 @media (max-width:1100px){.cot-resumen{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.cot-tarjetas{grid-template-columns:minmax(0,1fr)}}

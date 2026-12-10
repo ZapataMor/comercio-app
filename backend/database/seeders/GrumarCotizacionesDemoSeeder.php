@@ -168,6 +168,8 @@ class GrumarCotizacionesDemoSeeder extends Seeder
                 'empezado_at' => in_array($d['trabajo'] ?? null, ['en_produccion', 'listo', 'entregado'], true) ? $creada->copy()->addDays(3) : null,
                 'listo_at' => in_array($d['trabajo'] ?? null, ['listo', 'entregado'], true) ? $creada->copy()->addDays(15) : null,
                 'entregado_at' => ($d['trabajo'] ?? null) === 'entregado' ? $creada->copy()->addDays(24) : null,
+                // La garantía de siempre: 12 meses desde la entrega.
+                'garantia_hasta' => ($d['trabajo'] ?? null) === 'entregado' ? $creada->copy()->addDays(24)->startOfDay()->addMonthsNoOverflow(12) : null,
                 'created_at' => $creada,
                 'updated_at' => $creada,
             ])->save();

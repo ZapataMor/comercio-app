@@ -47,6 +47,7 @@
 
     <label class="campo-panel">Entrega estimada <span class="ayuda">Opcional</span><input type="date" name="entrega_estimada" value="{{ $valor('entrega_estimada', $fecha($c?->entrega_estimada)) }}"></label>
     <label class="campo-panel">Precio válido hasta <span class="ayuda">Después sale «vencida»</span><input type="date" name="valida_hasta" value="{{ $valor('valida_hasta', $fecha($c?->valida_hasta) ?? ($c ? '' : now()->addDays(15)->format('Y-m-d'))) }}"></label>
+    <label class="campo-panel">Garantía <span class="ayuda">Meses desde la entrega; 0 = sin garantía</span><input type="number" name="garantia_meses" min="0" max="{{ \App\Models\Cotizacion::MAX_GARANTIA_MESES }}" required value="{{ $valor('garantia_meses', $c?->garantia_meses ?? 12) }}"></label>
     <label class="campo-panel ancho">Notas para el cliente <span class="ayuda">Salen en la hoja impresa (forma de pago, garantía, qué no incluye…)</span>
         <textarea name="notas" rows="2" maxlength="2000">{{ $valor('notas', $c?->notas) }}</textarea>
     </label>

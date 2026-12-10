@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthWebController;
 use App\Http\Controllers\Web\CotizacionesController;
 use App\Http\Controllers\Web\EnVivoWebController;
+use App\Http\Controllers\Web\GarantiasController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
 use App\Http\Controllers\Web\InventarioController;
@@ -271,6 +272,14 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::post('/trabajos/{trabajo}/estado', 'mover')->whereNumber('trabajo')->name('medida.trabajos.mover');
         Route::post('/trabajos/{trabajo}/plan', 'planear')->whereNumber('trabajo')->name('medida.trabajos.planear');
         Route::post('/trabajos/{trabajo}/produccion', 'produccion')->whereNumber('trabajo')->name('medida.trabajos.produccion');
+        Route::post('/trabajos/{trabajo}/garantia', 'garantia')->whereNumber('trabajo')->name('medida.trabajos.garantia');
+    });
+    // Garantías: los reclamos de los trabajos entregados.
+    Route::middleware(NegocioWeb::class)->controller(GarantiasController::class)->group(function () {
+        Route::get('/garantias', 'index')->name('medida.garantias');
+        Route::post('/garantias', 'registrar')->name('medida.garantias.crear');
+        Route::put('/garantias/{reclamo}', 'guardar')->whereNumber('reclamo')->name('medida.garantias.guardar');
+        Route::post('/garantias/{reclamo}/estado', 'estado')->whereNumber('reclamo')->name('medida.garantias.estado');
     });
     // Modelos: la base de lo que se hace, con sus materiales predeterminados.
     Route::middleware(NegocioWeb::class)->controller(ModelosController::class)->group(function () {

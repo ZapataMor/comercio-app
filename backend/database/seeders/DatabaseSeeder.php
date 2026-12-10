@@ -75,6 +75,7 @@ class DatabaseSeeder extends Seeder
         // Cotizaciones de Pedidos a la medida, una en cada estado.
         $this->call(GrumarCotizacionesDemoSeeder::class);
         $this->call(GrumarVisitasDemoSeeder::class);
+        $this->call(GrumarGarantiasDemoSeeder::class);
 
         // Insumos y recetas «con cada pedido» en dos restaurantes.
         $this->comando('vitrina:recetas-restaurante-de-prueba', ['negocio' => 'El Rincón Paisa']);

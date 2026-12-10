@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  * enlazada al trabajo (con un modelo y sus materiales, o solo el nombre).
  * Cuando esa producción se termina, queda como encargo (no va al catálogo) y
  * el trabajo pasa a listo (Etapas::terminar).
+ *
+ * Al entregarlo empieza la garantía (los meses que decía la cotización).
  */
 final class Trabajos
 {
@@ -51,10 +53,28 @@ final class Trabajos
             $cambios += match ($destino) {
                 'en_produccion' => ['empezado_at' => now()],
                 'listo' => ['listo_at' => now(), 'empezado_at' => $trabajo->empezado_at ?? now()],
-                default => ['entregado_at' => now()],
+                // La garantía empieza a correr el día de la entrega.
+                default => ['entregado_at' => now(), 'garantia_hasta' => $trabajo->garantia_meses ? today()->addMonthsNoOverflow($trabajo->garantia_meses) : null],
             };
         }
+        if ($accion === 'volver' && $actual === 'entregado') {
+            $cambios['garantia_hasta'] = null;
+        }
         $trabajo->forceFill($cambios)->save();
+
+        return $trabajo;
+    }
+
+    /** Corrige los meses de garantía de un trabajo ya entregado (cuentan desde la entrega). */
+    public static function garantia(Cotizacion $trabajo, int $meses): Cotizacion
+    {
+        if ($trabajo->trabajo_estado !== 'entregado' || ! $trabajo->entregado_at) {
+            throw ValidationException::withMessages(['trabajo' => 'La garantía se ajusta cuando el trabajo ya está entregado.']);
+        }
+        $trabajo->forceFill([
+            'garantia_meses' => $meses,
+            'garantia_hasta' => $meses ? $trabajo->entregado_at->copy()->startOfDay()->addMonthsNoOverflow($meses) : null,
+        ])->save();
 
         return $trabajo;
     }

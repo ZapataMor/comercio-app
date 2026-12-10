@@ -194,6 +194,12 @@ class Negocio extends Model
         return $this->hasMany(Cotizacion::class);
     }
 
+    /** Reclamos de garantía de los trabajos a la medida. */
+    public function reclamosGarantia(): HasMany
+    {
+        return $this->hasMany(ReclamoGarantia::class);
+    }
+
     /** Visitas para medir de «Pedidos a la medida». */
     public function visitasMedida(): HasMany
     {

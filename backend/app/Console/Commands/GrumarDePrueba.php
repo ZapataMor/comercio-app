@@ -89,7 +89,7 @@ class GrumarDePrueba extends Command
             ['Yuleidis', 'Ipuana', 'Vendedora', 'ls-tarde', ['gestionar_pedidos'], ['inventario.ver']],
             ['Samir', 'Abdala', 'Cajero', 'ls', ['gestionar_pedidos'], ['caja.vender', 'caja.cerrar']],
             ['Edwin', 'Pana', 'Instalador', 'lv', [], ['inventario.ver']],
-            ['Óscar', 'Choles', 'Instalador y medidas', 'lv', [], ['inventario.ver', 'medida.cotizar', 'medida.visitas', 'medida.trabajos']],
+            ['Óscar', 'Choles', 'Instalador y medidas', 'lv', [], ['inventario.ver', 'medida.cotizar', 'medida.visitas', 'medida.trabajos', 'medida.garantias']],
             ['Kevin', 'Solano', 'Mensajero', 'ls', [], []],
         ],
         'fabrica' => [

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web;
 
 use App\Gestion\Etapas;
+use App\Gestion\Garantias;
 use App\Gestion\Gestion;
 use App\Gestion\Inventario;
 use App\Gestion\Trabajos;
@@ -77,6 +78,7 @@ class TrabajosController extends Controller
             ],
             'puedeLlevar' => $this->puedeLlevar($request),
             'puedeProducir' => $puedeProducir,
+            'puedeGarantias' => Gestion::puede($request->user(), $negocio, Garantias::PERMISO),
             'modelos' => $puedeProducir ? $negocio->modelosProduccion()->orderBy('nombre')->get(['id', 'nombre']) : collect(),
         ], ['resultados' => 'negocio._trabajos_resultados']);
     }
@@ -102,6 +104,18 @@ class TrabajosController extends Controller
         Trabajos::planear($modelo, $datos['entrega_estimada'] ?? null, $datos['prioridad']);
 
         return back()->with('ok', 'Se guardaron la fecha y la prioridad de '.$modelo->codigo().'.');
+    }
+
+    /** Meses de garantía de un trabajo ya entregado (cuentan desde la entrega). */
+    public function garantia(Request $request, int $trabajo): RedirectResponse
+    {
+        $modelo = $this->trabajo($request, $trabajo);
+        $datos = $request->validate(['garantia_meses' => ['required', 'integer', 'min:0', 'max:'.Cotizacion::MAX_GARANTIA_MESES]], [], ['garantia_meses' => 'garantía']);
+        Trabajos::garantia($modelo, (int) $datos['garantia_meses']);
+
+        return back()->with('ok', $modelo->garantia_hasta
+            ? 'La garantía de '.$modelo->codigo().' va hasta el '.$modelo->garantia_hasta->locale('es')->translatedFormat('j \d\e F \d\e Y').'.'
+            : $modelo->codigo().' quedó sin garantía.');
     }
 
     /** Lo crea en Inventario y producción, enlazado al trabajo. */

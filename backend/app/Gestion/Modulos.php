@@ -113,7 +113,7 @@ final class Modulos
                 'permisos' => ['medida.cotizar' => 'Hacer y enviar cotizaciones', 'medida.visitas' => 'Agendar visitas para medir y anotar las medidas', 'medida.trabajos' => 'Llevar los trabajos: fechas, prioridad y entrega', 'medida.garantias' => 'Atender garantías'],
                 'secciones' => ['Cotizaciones', 'Trabajos en curso', 'Fechas de entrega', 'Garantías', 'Visitas para medir'],
                 'en_app' => ['Tomar medidas y fotos en la visita', 'Aprobar una cotización', 'Aviso de reclamo de garantía'],
-                // Ya funcionan visitas para medir, cotizaciones y trabajos en curso; lo demás va por partes.
+                // Ya funcionan visitas para medir, cotizaciones, trabajos en curso y garantías; aprobar desde la app va después.
                 'estado' => 'disponible',
             ],
             'clientes' => [

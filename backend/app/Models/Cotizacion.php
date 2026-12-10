@@ -35,10 +35,13 @@ class Cotizacion extends Model
 
     protected $fillable = [
         'cliente_nombre', 'cliente_telefono', 'titulo', 'descripcion', 'medidas',
-        'lineas', 'entrega_estimada', 'valida_hasta', 'notas',
+        'lineas', 'entrega_estimada', 'valida_hasta', 'notas', 'garantia_meses',
     ];
 
-    protected $attributes = ['estado' => 'borrador', 'lineas' => '[]'];
+    /** Cuántos meses de garantía se pueden ofrecer. */
+    public const MAX_GARANTIA_MESES = 60;
+
+    protected $attributes = ['estado' => 'borrador', 'lineas' => '[]', 'garantia_meses' => 12];
 
     protected function casts(): array
     {
@@ -55,6 +58,8 @@ class Cotizacion extends Model
             'empezado_at' => 'datetime',
             'listo_at' => 'datetime',
             'entregado_at' => 'datetime',
+            'garantia_meses' => 'integer',
+            'garantia_hasta' => 'date',
         ];
     }
 
@@ -66,6 +71,12 @@ class Cotizacion extends Model
     public function autor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'creada_por');
+    }
+
+    /** Reclamos de garantía de este trabajo. */
+    public function reclamos(): HasMany
+    {
+        return $this->hasMany(ReclamoGarantia::class);
     }
 
     /** Lo que se mandó a hacer en Inventario y producción para este trabajo. */
@@ -163,6 +174,20 @@ class Cotizacion extends Model
         }
 
         return (int) $this->entrega_estimada->diffInDays(today());
+    }
+
+    /** ¿Sigue cubierto por la garantía en esa fecha (hoy si no se dice)? */
+    public function enGarantia($fecha = null): bool
+    {
+        return $this->garantia_hasta !== null && $this->garantia_hasta->gte(($fecha ?? today())->copy()->startOfDay());
+    }
+
+    /** «12 meses», «1 mes» o «Sin garantía». */
+    public function garantiaTexto(): string
+    {
+        $m = (int) $this->garantia_meses;
+
+        return $m === 0 ? 'Sin garantía' : $m.' '.($m === 1 ? 'mes' : 'meses');
     }
 
     /** Las que esperan respuesta del cliente (borrador o enviada). */

@@ -66,7 +66,7 @@ test('el dueño agenda una visita con quien va; sale en la lista, en la Agenda y
         ->assertSeeInOrder(['VIS-0001', '3 ventanas corredizas', 'Óscar', 'VIS-0002', 'Portón'])
         ->assertSee('Anotar medidas');
     $this->get('/negocio/agenda')->assertOk()->assertSee('Visitas para medir')->assertSee('3 ventanas corredizas');
-    $this->get('/negocio/cotizaciones')->assertOk()->assertSee('Visitas para medir');
+    $this->get('/negocio/cotizaciones')->assertOk()->assertSee(route('negocio.medida.visitas'));
 });
 
 test('a quien va no se le cruza con sus citas ni con otra visita suya', function () {

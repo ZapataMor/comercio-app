@@ -49,7 +49,15 @@
                 </div>
                 <div class="cot-chips">
                     <span @class(['chip', $t->trabajoChip()])>{{ $t->trabajoTexto() }}</span>
-                    @if($t->prioridad !== 'normal')<span @class(['chip', $t->prioridadChip()])>Prioridad {{ mb_strtolower(Cotizacion::PRIORIDADES[$t->prioridad]) }}</span>@endif
+                    @if($t->prioridad !== 'normal' && $abierto)<span @class(['chip', $t->prioridadChip()])>Prioridad {{ mb_strtolower(Cotizacion::PRIORIDADES[$t->prioridad]) }}</span>@endif
+                    @if(! $abierto)
+                        {{-- Entregado: lo que importa es hasta cuándo cubre la garantía. --}}
+                        @if($t->enGarantia())
+                            <span @class(['chip', 'chip-acento' => $t->garantia_hasta->gt(today()->addDays(30)), 'chip-aviso' => $t->garantia_hasta->lte(today()->addDays(30))]) title="Hasta el {{ $t->garantia_hasta->locale('es')->translatedFormat('j \d\e F \d\e Y') }}">Garantía hasta {{ $t->garantia_hasta->locale('es')->translatedFormat('M Y') }}</span>
+                        @else
+                            <span class="chip">{{ $t->garantia_meses ? 'Garantía vencida' : 'Sin garantía' }}</span>
+                        @endif
+                    @endif
                 </div>
                 <h3 class="cot-titulo">{{ $t->titulo }}</h3>
                 <p class="cot-cliente">
@@ -96,6 +104,29 @@
                     @endif
                     <a @class(['boton', 'boton-claro', 'boton-chico', 'cot-principal' => ! $principal]) href="{{ route('negocio.medida.imprimir', $t->id) }}" target="_blank" rel="noopener">Ver hoja</a>
 
+                    @if(! $abierto && ($puedeLlevar || $puedeGarantias))
+                        <details class="cot-mas">
+                            <summary class="boton boton-claro boton-chico" aria-label="Más acciones de {{ $t->codigo() }}" title="Más acciones">⋯</summary>
+                            <div class="cot-menu">
+                                @if($puedeGarantias)
+                                    <a class="cot-menu-opcion" href="{{ route('negocio.medida.garantias', ['reclamar' => $t->id]) }}">Registrar un reclamo de garantía</a>
+                                @endif
+                                @if($puedeLlevar)
+                                    <form method="POST" action="{{ route('negocio.medida.trabajos.garantia', $t->id) }}" class="cot-menu-form">@csrf
+                                        <p class="cot-menu-titulo">Garantía</p>
+                                        <label class="campo-panel">Meses desde la entrega (0 = sin garantía)
+                                            <input type="number" name="garantia_meses" min="0" max="{{ Cotizacion::MAX_GARANTIA_MESES }}" required value="{{ $t->garantia_meses }}">
+                                        </label>
+                                        <button class="boton boton-claro boton-chico">Guardar garantía</button>
+                                    </form>
+                                    <form method="POST" action="{{ route('negocio.medida.trabajos.mover', $t->id) }}" class="cot-menu-separado">@csrf
+                                        <input type="hidden" name="accion" value="volver">
+                                        <button class="cot-menu-opcion">Volver a «listo» (se marcó por error)</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </details>
+                    @endif
                     @if($puedeLlevar && $abierto)
                         <details class="cot-mas">
                             <summary class="boton boton-claro boton-chico" aria-label="Más acciones de {{ $t->codigo() }}" title="Más acciones">⋯</summary>

@@ -50,7 +50,13 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
      hace la cotización en borrador con el cliente, las medidas y una copia de las fotos; solo
      falta ponerle precios. Permiso `medida.visitas`. Falta: anotar desde la app en la visita y
      enlazar las citas del servicio «Visita para tomar medidas» que reservan los clientes.
-  4. Garantías y reclamos.
+  4. ✅ Garantías y reclamos (2026-12-10): la cotización dice los meses de garantía (12 por
+     defecto, salen en la hoja); corre desde la entrega y se puede ajustar o quitar en el trabajo
+     entregado. Reclamos de un trabajo entregado con qué falla, fotos, quién lo atiende y día de
+     revisión; quedan marcados si ya no estaba en garantía. Recibido → en revisión → resuelto
+     (con lo que se hizo) o no procede (con el motivo), y se reabre si el problema vuelve. Los
+     abiertos hace más de 7 días salen como demorados, también en Inicio. Permiso
+     `medida.garantias`.
   5. Que el cliente apruebe desde la app.
   - Anticipo y cobro de la visita: pendiente de preguntarle a Grumar (toca plata).
 - Proveedores y pedidos de material (fase 5; materiales y producción ya existen).

@@ -60,6 +60,7 @@ final class Cotizaciones
             'entrega_estimada' => ['nullable', 'date_format:Y-m-d'],
             'valida_hasta' => ['nullable', 'date_format:Y-m-d'],
             'notas' => ['nullable', 'string', 'max:2000'],
+            'garantia_meses' => ['nullable', 'integer', 'min:0', 'max:'.Cotizacion::MAX_GARANTIA_MESES],
             'fotos' => ['sometimes', 'array', 'max:'.self::MAX_FOTOS],
             'fotos.*' => ['image', 'max:4096'],
             'conservar_fotos' => ['sometimes', 'array'],
@@ -72,7 +73,7 @@ final class Cotizaciones
         ], [
             'cliente_nombre' => 'nombre del cliente', 'cliente_telefono' => 'celular del cliente', 'titulo' => 'qué se cotiza',
             'descripcion' => 'descripción', 'medidas' => 'medidas', 'entrega_estimada' => 'fecha de entrega',
-            'valida_hasta' => 'válida hasta', 'notas' => 'notas', 'fotos' => 'fotos', 'fotos.*' => 'foto',
+            'valida_hasta' => 'válida hasta', 'notas' => 'notas', 'garantia_meses' => 'garantía', 'fotos' => 'fotos', 'fotos.*' => 'foto',
         ]);
 
         $conservar = array_values(array_intersect((array) ($datos['conservar_fotos'] ?? []), $cotizacion?->fotos ?? []));
@@ -80,6 +81,8 @@ final class Cotizaciones
             throw ValidationException::withMessages(['fotos' => 'Puedes poner hasta '.self::MAX_FOTOS.' fotos por cotización.']);
         }
         $datos['conservar_fotos'] = $conservar;
+        // Sin decirlo, la garantía de siempre: 12 meses (o la que ya tenía).
+        $datos['garantia_meses'] = (int) ($datos['garantia_meses'] ?? $cotizacion?->garantia_meses ?? 12);
         $datos['lineas'] = array_map(fn ($l) => [
             'descripcion' => $l['descripcion'],
             'cantidad' => round((float) $l['cantidad'], 3),

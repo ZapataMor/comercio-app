@@ -66,6 +66,7 @@
         <section class="cot-hoja-bloque cot-hoja-condiciones">
             @if($c->entrega_estimada)<p><span class="apagado">Entrega estimada:</span> {{ $fecha($c->entrega_estimada) }}</p>@endif
             @if($c->valida_hasta)<p><span class="apagado">Precio válido hasta:</span> {{ $fecha($c->valida_hasta) }}</p>@endif
+            <p><span class="apagado">Garantía:</span> {{ $c->garantia_meses ? $c->garantiaTexto().' desde la entrega' : 'Sin garantía' }}</p>
             @if($c->notas)<p class="cot-hoja-texto">{{ $c->notas }}</p>@endif
         </section>
 
