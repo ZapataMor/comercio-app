@@ -145,7 +145,12 @@ class PreRegistroController extends Controller
             'terminos_aceptados_at' => now(),
         ]);
 
-        return response()->json(['ok' => true, 'nombre' => $registro->nombre]);
+        return response()->json([
+            'ok' => true,
+            'nombre' => $registro->nombre,
+            'rol' => $registro->rol(),
+            'numero' => $registro->numeroEnSuGrupo(),
+        ]);
     }
 
     // --- Panel del administrador ---

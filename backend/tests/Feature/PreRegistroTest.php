@@ -64,6 +64,24 @@ it('guarda a una persona sin negocio con su casa en el mapa', function () {
         ->and($r->email)->toBeNull();
 });
 
+it('responde qué número de comerciante, propietario o cliente es cada inscrito', function () {
+    $propiedad = ['tiene_propiedad' => '1', 'propiedades' => [[
+        'tipo' => 'alquiler', 'titulo' => 'Casa de 2 habitaciones', 'precio' => '900.000',
+        'calle' => '', 'carrera' => '8', 'numero' => '22-10', 'barrio' => 'San José', 'lat' => '11.37', 'lng' => '-72.25',
+    ]]];
+
+    $this->postJson('/pre-registro', datosPreRegistro(['telefono' => '3000000001']))
+        ->assertOk()->assertJson(['rol' => 'cliente', 'numero' => 1]);
+    $this->postJson('/pre-registro', datosPreRegistro(negocioPreRegistro() + ['telefono' => '3000000002']))
+        ->assertOk()->assertJson(['rol' => 'comerciante', 'numero' => 1]);
+    $this->postJson('/pre-registro', datosPreRegistro(['telefono' => '3000000003']))
+        ->assertOk()->assertJson(['rol' => 'cliente', 'numero' => 2]);
+    $this->postJson('/pre-registro', datosPreRegistro($propiedad + ['telefono' => '3000000004']))
+        ->assertOk()->assertJson(['rol' => 'propietario', 'numero' => 1]);
+    $this->postJson('/pre-registro', datosPreRegistro(negocioPreRegistro('productos') + ['telefono' => '3000000005']))
+        ->assertOk()->assertJson(['rol' => 'comerciante', 'numero' => 2]);
+});
+
 it('guarda el negocio con sus productos, servicios y la foto de la fachada', function () {
     Storage::fake('local');
     $datos = datosPreRegistro(negocioPreRegistro());

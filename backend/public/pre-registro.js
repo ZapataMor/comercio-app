@@ -630,7 +630,7 @@
                 method: 'POST', body: fd, credentials: 'same-origin',
                 headers: {Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
             });
-            if (r.ok) return terminar();
+            if (r.ok) return terminar(await r.json().catch(() => ({})));
             if (r.status === 419 && !reintento && await renovarToken()) return enviar(true);
             if (r.status === 422) return erroresDelServidor((await r.json()).errors || {});
             if (r.status === 429) return errorDeEnvio('Se han enviado muchos pre-registros seguidos desde esta conexión. Espera un minuto e inténtalo de nuevo.');
@@ -673,9 +673,16 @@
         setTimeout(() => primero.scrollIntoView({block: 'center', behavior: 'smooth'}), 50);
     }
 
-    function terminar() {
+    const ROLES = {comerciante: 'comerciante', propietario: 'propietario', cliente: 'cliente'};
+
+    function terminar(respuesta = {}) {
         estado.enviado = true;
         $('[data-listo-nombre]').textContent = form.elements.nombre.value.trim().split(' ')[0];
+        const numero = $('[data-listo-numero]');
+        if (ROLES[respuesta.rol] && Number.isInteger(respuesta.numero)) {
+            numero.innerHTML = `Eres el ${ROLES[respuesta.rol]} <b>número ${respuesta.numero}</b>`;
+            numero.hidden = false;
+        }
         const d = form.elements.telefono.value.replace(/\D/g, '').slice(-10);
         $('[data-listo-celular]').textContent = `${d.slice(0, 3)} ${d.slice(3, 6)} ${d.slice(6)}`;
         mostrar('listo');

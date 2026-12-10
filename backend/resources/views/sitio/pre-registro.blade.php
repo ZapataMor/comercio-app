@@ -234,6 +234,7 @@
         <section class="pr-paso pr-listo" data-paso="listo" hidden tabindex="-1">
             <div class="pr-listo-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4.2 4.2 8.8-9.4"/></svg></div>
             <h2>¡Listo, <span data-listo-nombre></span>!</h2>
+            <p class="pr-listo-numero" data-listo-numero hidden></p>
             <p>Ya quedaste pre-registrado en Vitrina. Cuando la app esté lista para probarla te escribiremos por WhatsApp al <b data-listo-celular></b>.</p>
             <p class="pr-ayuda">Si te equivocaste en algo, escríbenos a <a href="mailto:{{ config('vitrina.correo_contacto') }}">{{ config('vitrina.correo_contacto') }}</a>.</p>
             <a href="{{ route('sitio.inicio') }}" class="boton boton-oscuro">Conoce Vitrina</a>

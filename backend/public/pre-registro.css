@@ -187,6 +187,8 @@
 .pr-listo-icono svg{width:38px;height:38px}
 .pr-listo h2{font-size:clamp(26px,3.6vw,34px)}
 .pr-listo p{max-width:520px;margin:12px auto 0;color:var(--text)}
+.pr-listo .pr-listo-numero{display:inline-block;margin-top:14px;padding:8px 18px;border-radius:999px;background:var(--success-soft);color:var(--success);font-size:17px;font-weight:600}
+.pr-listo .pr-listo-numero b{font-weight:800}
 .pr-listo .boton{margin-top:28px}
 
 @media (max-width:640px){

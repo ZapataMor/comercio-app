@@ -60,6 +60,31 @@ class PreRegistro extends Model
         return trim($this->nombre.' '.$this->apellidos);
     }
 
+    /**
+     * «comerciante» si dejó un negocio, «propietario» si solo dejó casas o
+     * patios, «cliente» si solo dejó sus datos (los mismos grupos de la lista
+     * del administrador).
+     */
+    public function rol(): string
+    {
+        return match (true) {
+            $this->tiene_negocio => 'comerciante',
+            $this->propiedades !== null => 'propietario',
+            default => 'cliente',
+        };
+    }
+
+    /** Su puesto entre los inscritos de su mismo grupo, por orden de llegada (1, 2, 3…). */
+    public function numeroEnSuGrupo(): int
+    {
+        return self::query()
+            ->where('id', '<=', $this->id)
+            ->when($this->rol() === 'comerciante', fn ($q) => $q->where('tiene_negocio', true))
+            ->when($this->rol() === 'propietario', fn ($q) => $q->where('tiene_negocio', false)->whereNotNull('propiedades'))
+            ->when($this->rol() === 'cliente', fn ($q) => $q->where('tiene_negocio', false)->whereNull('propiedades'))
+            ->count();
+    }
+
     /** ¿Ya hay una cuenta en la app con este celular? */
     public function tieneCuenta(): bool
     {
