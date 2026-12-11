@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Support\EnVivo;
+use App\Support\Telefono\CodigosTelefono;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,6 +55,7 @@ class Cotizacion extends Model
             'entrega_estimada' => 'date',
             'valida_hasta' => 'date',
             'enviada_at' => 'datetime',
+            'vista_cliente_at' => 'datetime',
             'aprobada_at' => 'datetime',
             'rechazada_at' => 'datetime',
             'empezado_at' => 'datetime',
@@ -63,9 +66,60 @@ class Cotizacion extends Model
         ];
     }
 
+    /**
+     * Lo que ya le llegó al cliente cambia en su app al momento (lo enviado,
+     * aprobado o rechazado, y cómo va el trabajo). El equipo se entera por la
+     * ruta que hizo el cambio (EnVivo::acciones).
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (Cotizacion $c) {
+            if ($c->estado !== 'borrador' || $c->wasChanged('estado')) {
+                EnVivo::avisar(EnVivo::usuario($c->clienteEnApp()?->id), 'cotizaciones', ['id' => $c->id]);
+            }
+        });
+    }
+
     public function negocio(): BelongsTo
     {
         return $this->belongsTo(Negocio::class);
+    }
+
+    /** Quien la aprobó o rechazó desde la app (null si la marcó el negocio). */
+    public function respondidaPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'respondida_por');
+    }
+
+    /**
+     * La cuenta de Vitrina del cliente: la que tiene verificado el mismo
+     * celular de la cotización. Esa persona la ve y la responde en la app.
+     */
+    public function clienteEnApp(): ?User
+    {
+        return $this->cliente_telefono ? CodigosTelefono::cuentaConTelefono($this->cliente_telefono) : null;
+    }
+
+    /**
+     * Las que el cliente ve en su app: ya enviadas (no borradores), con su
+     * celular verificado y de un negocio que tiene encendido Pedidos a la medida.
+     */
+    public function scopeParaCliente(Builder $query, User $user): Builder
+    {
+        if (! $user->telefono || ! $user->telefono_verificado_at) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('cliente_telefono', $user->telefono)
+            ->whereIn('estado', ['enviada', 'aprobada', 'rechazada'])
+            ->whereHas('negocio', fn ($n) => $n->where('gestion_activa', true)
+                ->whereHas('modulosGestion', fn ($m) => $m->where('modulo', 'medida')->where('activo', true)));
+    }
+
+    /** ¿El cliente todavía puede aprobarla o rechazarla desde la app? (enviada y sin vencer) */
+    public function respondibleDesdeApp(): bool
+    {
+        return $this->estadoActual() === 'enviada';
     }
 
     public function autor(): BelongsTo

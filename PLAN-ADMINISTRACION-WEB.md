@@ -57,7 +57,14 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
      (con lo que se hizo) o no procede (con el motivo), y se reabre si el problema vuelve. Los
      abiertos hace más de 7 días salen como demorados, también en Inicio. Permiso
      `medida.garantias`.
-  5. Que el cliente apruebe desde la app.
+  5. ✅ Que el cliente apruebe desde la app (2026-12-10): la cotización enviada le llega a la
+     cuenta de Vitrina con ese celular verificado (push y aviso en Inicio). En Mi espacio →
+     «Mis cotizaciones» la ve con líneas, total y garantía, y la aprueba (se crea el trabajo) o
+     dice que no, con motivo opcional; vencida o ya respondida, no deja. Después ve en qué va su
+     trabajo (aprobada → en producción → listo → entregado) y le llega push cuando está listo y
+     al entregarlo. Al negocio le llega push a quienes cotizan y el panel se actualiza solo: en la
+     tarjeta sale «Vista en la app», «En su app, sin ver» o «Aprobada/Rechazada en la app». Si el
+     celular no tiene cuenta, se sigue mandando impresa o en PDF.
   - Anticipo y cobro de la visita: pendiente de preguntarle a Grumar (toca plata).
 - Proveedores y pedidos de material (fase 5; materiales y producción ya existen).
 - Clientes preferenciales: niveles y descuentos (fase 6).

@@ -7,7 +7,10 @@ use App\Gestion\Gestion;
 use App\Http\Controllers\Controller;
 use App\Models\Cotizacion;
 use App\Models\Negocio;
+use App\Models\User;
+use App\Notifications\CotizacionRecibida;
 use App\Support\Parcial;
+use App\Support\Push;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -44,12 +47,17 @@ class CotizacionesController extends Controller
 
         $cotizaciones = $query->paginate(20)->withQueryString();
         $total = $negocio->cotizaciones()->count();
+        // Celulares de esta página que son de una cuenta de Vitrina: a esos clientes les llega a la app.
+        $celulares = $cotizaciones->getCollection()->pluck('cliente_telefono')->filter()->unique()->values();
+        $enApp = $celulares->isEmpty() ? [] : User::whereIn('telefono', $celulares)->whereNotNull('telefono_verificado_at')
+            ->whereNull('eliminado_at')->pluck('telefono')->flip()->all();
         $filtrado = $estado || $buscar !== '';
         $de = fn (int $n) => $n.' '.($n === 1 ? 'cotización' : 'cotizaciones');
 
         // Filtros, páginas y cambios en vivo sin recargar (panel-parcial.js).
         return Parcial::o($request, 'negocio.cotizaciones', [
             'cotizaciones' => $cotizaciones,
+            'enApp' => $enApp,
             'estado' => $estado,
             'buscar' => $buscar,
             'filtrado' => $filtrado,
@@ -90,9 +98,16 @@ class CotizacionesController extends Controller
         ]);
 
         Cotizaciones::cambiarEstado($modelo, $datos['accion'], $datos['motivo_rechazo'] ?? null);
+        // Si el celular es de una cuenta de Vitrina, la cotización le llega a la app para aprobarla.
+        $cliente = $datos['accion'] === 'enviar' ? $modelo->clienteEnApp() : null;
+        if ($cliente) {
+            Push::enviar($cliente, new CotizacionRecibida($modelo));
+        }
 
         return back()->with('ok', match ($datos['accion']) {
-            'enviar' => $modelo->codigo().' quedó enviada. Imprímela o guárdala en PDF para mandársela al cliente.',
+            'enviar' => $cliente
+                ? $modelo->codigo().' quedó enviada y le llegó a la app de '.$modelo->cliente_nombre.': la puede aprobar desde allá y aquí verás su respuesta.'
+                : $modelo->codigo().' quedó enviada. Imprímela o guárdala en PDF para mandársela al cliente'.($modelo->cliente_telefono ? ' (ese celular no tiene cuenta en Vitrina).' : '.'),
             'aprobar' => '¡'.$modelo->codigo().' aprobada! El cliente aceptó el trabajo.',
             'rechazar' => $modelo->codigo().' quedó rechazada.',
             default => $modelo->codigo().' volvió a borrador para corregirla.',

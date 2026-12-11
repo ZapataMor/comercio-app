@@ -97,6 +97,8 @@ import EmpleoScreen from './src/screens/EmpleoScreen';
 import MisEmpleosScreen from './src/screens/MisEmpleosScreen';
 import EditarEmpleoScreen from './src/screens/EditarEmpleoScreen';
 import MisPostulacionesScreen from './src/screens/MisPostulacionesScreen';
+import MisCotizacionesScreen from './src/screens/MisCotizacionesScreen';
+import CotizacionScreen from './src/screens/CotizacionScreen';
 import PedirViajeScreen from './src/screens/PedirViajeScreen';
 import ViajeScreen from './src/screens/ViajeScreen';
 import ConductorScreen from './src/screens/ConductorScreen';
@@ -362,6 +364,8 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="CuentasPago" component={CuentasPagoScreen} options={{ title: 'Cuentas para transferencias' }} />
             <Stack.Screen name="AgendarCita" component={AgendarCitaScreen} options={{ title: 'Agendar cita' }} />
             <Stack.Screen name="MisCitas" component={CitasScreen} options={{ title: 'Mis citas' }} />
+            <Stack.Screen name="MisCotizaciones" component={MisCotizacionesScreen} options={{ title: 'Mis cotizaciones' }} />
+            <Stack.Screen name="Cotizacion" component={CotizacionScreen} options={({ route }) => ({ title: route.params.titulo ?? 'Cotización' })} />
             {/* Mi espacio: propiedades, actividades, vacantes, postulaciones y citas en una lista. */}
             <Stack.Screen name="MiEspacio" component={MiEspacioScreen} options={{ title: 'Mi espacio' }} />
             <Stack.Screen name="AgendaNegocio" component={CitasScreen} options={{ title: 'Agenda de citas' }} />

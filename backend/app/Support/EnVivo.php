@@ -13,6 +13,7 @@ use App\Http\Controllers\Web;
 use App\Models\Actividad;
 use App\Models\Cita;
 use App\Models\Conductor;
+use App\Models\Cotizacion;
 use App\Models\Empleo;
 use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
@@ -740,6 +741,10 @@ class EnVivo
             Api\CitaController::class.'@llegada' => ['despues' => fn (Request $r) => self::cita($id($r))],
             Api\CitaController::class.'@cancelar' => ['despues' => fn (Request $r) => self::cita($id($r))],
             Api\CitaController::class.'@reprogramar' => ['despues' => fn (Request $r) => self::cita($id($r))],
+
+            // --- Mis cotizaciones: el cliente responde desde la app (a él le avisa Cotizacion::booted) ---
+            Api\CotizacionClienteController::class.'@aprobar' => ['despues' => fn (Request $r) => self::medida(Cotizacion::whereKey($id($r))->value('negocio_id'))],
+            Api\CotizacionClienteController::class.'@rechazar' => ['despues' => fn (Request $r) => self::medida(Cotizacion::whereKey($id($r))->value('negocio_id'))],
 
             // --- Administración ---
             Web\OperacionController::class.'@accion' => ['despues' => function (Request $r) {

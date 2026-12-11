@@ -22,6 +22,7 @@ let refrescar: () => void;
 
 // El atajo al pedido en curso tiene su propia prueba (PedidoEnCurso).
 jest.mock('../src/components/AvisoPedidoEnCurso', () => () => null);
+jest.mock('../src/components/AvisoCotizacion', () => () => null);
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useFocusEffect: (callback: () => void) => { require('react').useEffect(callback, [callback]); },

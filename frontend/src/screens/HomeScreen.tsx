@@ -1,4 +1,5 @@
 import AvisoPedidoEnCurso from '../components/AvisoPedidoEnCurso';
+import AvisoCotizacion from '../components/AvisoCotizacion';
 import { useLecturaEnFoco } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -423,6 +424,7 @@ export default function HomeScreen({ navigation, route }: Props) {
 
       {/* Un pedido propio que aún no llega: se ve antes que todo lo demás. */}
       <AvisoPedidoEnCurso />
+      <AvisoCotizacion />
 
       {cargandoPanel && <ActivityIndicator size="large" color={c.accent} accessibilityLabel="Cargando tu negocio" />}
 

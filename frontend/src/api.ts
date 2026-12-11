@@ -2788,6 +2788,59 @@ export async function registrarLlegadaCita(token: string, negocioId: number, id:
   return (await authSend('POST', `/api/negocios/${negocioId}/citas/${id}/llegada`, token)).cita;
 }
 
+// --- Mis cotizaciones: las que un negocio le manda al celular del cliente (Pedidos a la medida) ---
+export type EstadoCotizacion = 'enviada' | 'aprobada' | 'rechazada' | 'vencida';
+export type TrabajoCotizacion = {
+  estado: 'por_empezar' | 'en_produccion' | 'listo' | 'entregado';
+  texto: string;
+  entregado_at: string | null;
+  garantia_hasta: string | null;
+  en_garantia: boolean;
+};
+export type CotizacionCliente = {
+  id: number;
+  codigo: string;
+  titulo: string;
+  total: number;
+  estado: EstadoCotizacion;
+  estado_texto: string;
+  /** Enviada y sin vencer: se puede aprobar o rechazar. */
+  puede_responder: boolean;
+  enviada_at: string | null;
+  valida_hasta: string | null;
+  entrega_estimada: string | null;
+  negocio: { id: number; nombre: string; imagen: string | null; telefono: string | null };
+  /** Después de aprobada: cómo va el trabajo. */
+  trabajo: TrabajoCotizacion | null;
+  // Solo en el detalle:
+  descripcion?: string | null;
+  medidas?: string | null;
+  lineas?: { descripcion: string; cantidad: number; precio: number; subtotal: number }[];
+  fotos?: string[];
+  notas?: string | null;
+  garantia_texto?: string;
+  garantia_meses?: number;
+  aprobada_at?: string | null;
+  rechazada_at?: string | null;
+  motivo_rechazo?: string | null;
+  respondida_en_app?: boolean;
+};
+export async function getMisCotizaciones(token: string): Promise<CotizacionCliente[]> {
+  return (await authGet('/api/mis-cotizaciones', token)).cotizaciones;
+}
+/** Abrirla le avisa al negocio que ya la viste. */
+export async function getMiCotizacion(token: string, id: number): Promise<CotizacionCliente> {
+  return (await authGet(`/api/mis-cotizaciones/${id}`, token)).cotizacion;
+}
+export async function responderCotizacion(
+  token: string,
+  id: number,
+  accion: 'aprobar' | 'rechazar',
+  motivo?: string,
+): Promise<{ message: string; cotizacion: CotizacionCliente }> {
+  return authSend('POST', `/api/mis-cotizaciones/${id}/${accion}`, token, motivo ? { motivo } : undefined);
+}
+
 export async function actualizarPermisosMiembro(token: string, negocioId: number, userId: number, permisos: PermisosNegocio): Promise<void> {
   await authSend('PUT', `/api/negocios/${negocioId}/miembros/${userId}/permisos`, token, { permisos });
 }

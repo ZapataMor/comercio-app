@@ -10,7 +10,9 @@ use App\Gestion\Trabajos;
 use App\Http\Controllers\Controller;
 use App\Models\Cotizacion;
 use App\Models\Negocio;
+use App\Notifications\CotizacionRecibida;
 use App\Support\Parcial;
+use App\Support\Push;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -89,6 +91,10 @@ class TrabajosController extends Controller
         $modelo = $this->trabajo($request, $trabajo);
         $datos = $request->validate(['accion' => ['required', Rule::in(['empezar', 'listo', 'entregar', 'volver'])]]);
         Trabajos::mover($modelo, $datos['accion']);
+        // Al cliente con la app le avisa cuando está listo y cuando se entrega.
+        if (in_array($datos['accion'], ['listo', 'entregar'], true) && ($cliente = $modelo->clienteEnApp())) {
+            Push::enviar($cliente, new CotizacionRecibida($modelo, $datos['accion'] === 'listo' ? 'listo' : 'entregado'));
+        }
 
         return back()->with('ok', $modelo->codigo().' · '.$modelo->titulo.': '.mb_strtolower($modelo->trabajoTexto()).'.');
     }

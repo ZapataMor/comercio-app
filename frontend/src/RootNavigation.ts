@@ -41,6 +41,7 @@ type PushData = {
   negocio_id?: string;
   viaje_id?: string;
   empleo_id?: string;
+  cotizacion_id?: string;
 };
 
 let pendingData: PushData | null = null;
@@ -48,6 +49,13 @@ let pendingData: PushData | null = null;
 function navigateFromData(data: PushData, user: Usuario) {
   if (data.tipo === 'cita_cliente') {
     navigationRef.navigate('MisCitas');
+    return;
+  }
+  // Un negocio le mandó una cotización (o su trabajo quedó listo o entregado).
+  if (data.tipo === 'cotizacion_cliente') {
+    const id = Number(data.cotizacion_id);
+    if (Number.isInteger(id) && id > 0) navigationRef.navigate('Cotizacion', { id });
+    else navigationRef.navigate('MisCotizaciones');
     return;
   }
   if (data.tipo === 'cita_negocio') {

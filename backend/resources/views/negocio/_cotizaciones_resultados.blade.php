@@ -40,7 +40,11 @@
                     <span class="pedido-hora" title="Hecha el {{ $fechaLarga($c->created_at) }}{{ $c->autor ? ' por '.$c->autor->name : '' }}">{{ $fecha($c->created_at) }}</span>
                 </div>
                 <div class="cot-chips">
-                    <span @class(['chip', $c->estadoChip()])>{{ $c->estadoTexto() }}</span>
+                    <span @class(['chip', $c->estadoChip()])>{{ $c->estadoTexto() }}{{ $c->respondida_por && in_array($c->estado, ['aprobada', 'rechazada'], true) ? ' en la app' : '' }}</span>
+                    @if($c->estadoActual() === 'enviada' && isset($enApp[$c->cliente_telefono]))
+                        {{-- Le llegó a su app: ¿ya la abrió? --}}
+                        <span @class(['chip', 'chip-exito' => $c->vista_cliente_at]) title="{{ $c->vista_cliente_at ? 'La abrió el '.$c->vista_cliente_at->locale('es')->translatedFormat('j M, g:i a') : 'Le llegó a su app de Vitrina' }}">{{ $c->vista_cliente_at ? 'Vista en la app' : 'En su app, sin ver' }}</span>
+                    @endif
                     @if($c->trabajo_estado)
                         <a @class(['chip', 'chip-enlace', $c->trabajoChip()]) href="{{ route('negocio.medida.trabajos', ['vista' => 'todos', 'buscar' => $c->codigo()]) }}">Trabajo: {{ mb_strtolower($c->trabajoTexto()) }}</a>
                     @endif
