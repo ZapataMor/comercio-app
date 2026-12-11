@@ -10,3 +10,5 @@
 /frontend/android/app/src/staging/res/raw/
 #publicidad
 /publicidad/*
+# Contexto de Claude con datos sensibles: nunca al repo (es público)
+/CLAUDE.local.md

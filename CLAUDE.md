@@ -1,0 +1,226 @@
+# Vitrina (comercio-app): contexto para Claude
+
+Lo que Claude necesita saber para trabajar en este repo en cualquier equipo. Sale de la
+memoria de trabajo acumulada hasta el 2026-12-11. Los datos sensibles (servidor, accesos,
+datos personales) van aparte en `CLAUDE.local.md`, que no está en git.
+
+---
+
+## 1. Reglas de trabajo (obligatorias)
+
+- **Todo en español, sin excepción**: respuestas, avisos de progreso, resúmenes, preguntas,
+  mensajes de commit, notas y mensajes a otras sesiones. Revisarlo antes de enviar cualquier
+  texto, sobre todo en sesiones largas. Los nombres del código no cambian la regla.
+- **Git:** commitear directamente en `develop`. `main` es para producción (futuro). No crear
+  otras ramas (tampoco `claude/*`) ni PRs salvo que el usuario lo pida. Verificar la rama
+  antes de commitear.
+- **Varias sesiones de Claude en el mismo checkout:** antes de editar, mirar `git status`;
+  si hay cambios ajenos, repartir archivos con la otra sesión. Commitear solo lo propio con
+  `git commit -- <rutas>` (un `git commit` a secas se lleva lo que otra sesión dejó en el
+  índice). En archivos compartidos (`routes/api.php`, `frontend/src/api.ts`, `User.php`)
+  solo ediciones puntuales.
+- **Finales de línea mixtos:** `core.autocrlf=true` en Windows y en el working copy conviven
+  LF y CRLF (el índice está en LF). Preferir la herramienta Edit. Si se edita por script:
+  abrir con `newline=''`, detectar el final de línea del archivo y conservarlo; escribir el
+  .py con Write y correrlo con `PYTHONUTF8=1`. `sed -i` de Git Bash convierte todo el archivo
+  a LF. Antes de commitear revisar `git diff --stat` y `git ls-files --eol`.
+- **La app no está en producción:** corre en local con datos demo y en un VPS de pruebas
+  para amigos y probadores. No presentar despliegues ni migraciones "de producción" como
+  tarea de cada cambio.
+- **Modelo de negocio:** nunca comisiones por pedido ni pagos a través de Vitrina. Los
+  pedidos se pagan en efectivo o por transferencia directa al negocio; las devoluciones las
+  hace el negocio. No proponer pasarelas para pedidos. Los **planes de los negocios** sí se
+  cobrarán con una pasarela en la web (no en la app: política de cobros de Play).
+- **Probar de verdad:** muchas fallas solo se ven en el emulador o el teléfono (Jest las
+  simula). Ver §5.
+
+---
+
+## 2. Qué es el proyecto
+
+- **Marca:** el nombre para el usuario es **Vitrina** («Maicao es la vitrina comercial de
+  Colombia»). `comercio-api` / `comercio-app` es solo el nombre técnico.
+- **Carpetas:** `backend/` (Laravel 13, PHP ≥ 8.3, MySQL, Blade + Vite/Tailwind 4, Reverb,
+  colas en BD, FCM), `frontend/` (React Native 0.86 *bare*, sin Expo, TypeScript, Hermes +
+  New Architecture, Firebase Messaging + Notifee, MapLibre), `Vitrina/` (bóveda Obsidian:
+  el «cerebro» de la app), `docker/` (preproducción y pruebas de carga), `load/` (k6).
+- **Roles:** cliente, comerciante (dueño o trabajador de un negocio), domiciliario y
+  administrador (solo web).
+- **Documentos clave en la raíz:** `ENTORNO.md` (instalar en Windows), `MAC.md` (iOS en
+  Mac), `DESPLIEGUE.md`, `PREPRODUCCION.md`, `PRUEBAS-CARGA.md`, `PENDIENTES-PUBLICACION.md`,
+  `DECISIONES-PILOTO.md`, `ADMINISTRACION-WEB.md`, `PLAN-ADMINISTRACION-WEB.md`.
+- **Bóveda `Vitrina/`:** ideas y ADR en `08 - Ideas/`, estrategia fuera del código
+  (publicidad, reuniones, propiedad intelectual, planes, publicar en Play) en
+  `09 - Estrategia/` con su hub `_MOC Estrategia.md`. Una idea nueva de estrategia se anota
+  con fecha en la «📥 Bandeja de ideas» de ese hub, con las convenciones de la bóveda
+  (frontmatter, `[[wikilinks]]`, `> [!todo]`).
+
+---
+
+## 3. Diseño
+
+- Moderna, premium, que sorprenda. **Nunca** los colores de la bandera de Maicao.
+- Dos modos por hora del dispositivo: **día 5:00–17:59, noche el resto**. **Toda** la app
+  sigue el modo: `frontend/src/theme.tsx` (`paletas.dia` / `paletas.noche`, `useTheme()`,
+  `makeStyles((c, shadow) => …)`). Nunca colores fijos en pantallas nuevas. Logo en
+  `Logo.tsx` (`useModoVitrina`).
+- Tipografía Sora + Inter (`frontend/assets/fonts`).
+- Design system para Claude Design: https://claude.ai/artifact/LxcZ4q2gW8yk8w1Hwz5zU9 —
+  actualizarlo si cambian `theme.tsx`, el logo o los íconos (`Icon.tsx`).
+- **Menús:** listas de opciones con `MenuDesplegable` anclado al ícono (abajo o
+  `haciaArriba`), no paneles a pantalla completa. La barra de Explorar se encoge y se aclara
+  (opacidad 0,7) al desplazar.
+
+---
+
+## 4. Funciones y decisiones que no se ven en el código
+
+- **Acceso:** celular + **clave de 4 números**; en teléfono nuevo, código por WhatsApp y
+  luego queda de confianza (`dispositivos_confianza`). 5 fallos bloquean (423). No existe
+  acceso con contraseña en la app (el admin usa usuario/contraseña solo en la web). ADR-004.
+- **Cuentas de prueba:** `php artisan vitrina:cuentas-de-prueba --force` (borra clientes y
+  sus pedidos; comerciantes y domiciliarios con celulares desde `3000000000`, clave `1920`;
+  lista en `comercios-demo.txt`). Trabajadores: `vitrina:trabajadores-de-prueba` (desde
+  `3200000000`). En local el admin web es `admin@demo.co` / `password123` (en el VPS no).
+- **WhatsApp:** Cloud API de Meta propia (no Twilio ni Firebase). Hoy `WHATSAPP_DRIVER=log`:
+  el código sale en pantalla (`codigo_prueba`). La cuenta de Meta está bloqueada por
+  método de pago y verificación del negocio (detalle en `CLAUDE.local.md`). Guía:
+  `Vitrina/00 - Inicio/Configurar WhatsApp Cloud API.md`. Pendiente: enviar por WhatsApp los
+  códigos de recogida y entrega de pedidos.
+- **Google:** módulo nativo propio `GoogleAccesoPackage.kt` con Credential Manager (no
+  `@react-native-google-signin`). El ID de cliente web está en `src/config.ts` y en
+  `GOOGLE_CLIENT_IDS` del backend. Un correo existente no se une solo (409): se conecta desde
+  Mi información. Consentimiento en modo Prueba; faltan SHA-1 de producción y publicarlo.
+  En iOS no existe aún.
+- **Mapa:** MapLibre + teselas de OpenFreeMap (Google rechazó la facturación; no volver a
+  proponer Google Maps). Todo en `components/Mapa.tsx` y `estiloMapa.ts`. Trampas: el
+  `onPress` de un `Marker` necesita `e.stopPropagation()`; la capa `park` pinta la Guajira
+  de verde (se usa `landcover`); mapas pequeños redondeados con `androidView="texture"`; el
+  zoom es uno menos que el de Google. Para producción, servir teselas propias (PMTiles).
+- **Tiempo real:** Reverb + `pusher-js`. Se importa `{ Pusher }` de `pusher-js/react-native`
+  y el transporte es `'ws'` con `forceTLS` (no `'wss'`): con lo otro nunca conectó y Jest no
+  lo veía. Las pantallas tienen refresco de respaldo.
+- **GPS del domiciliario en segundo plano** (Android): servicio en primer plano de Notifee
+  tipo `location` (reemplazado en el manifiesto con `tools:replace`; Notifee lo declara
+  `shortService` y Android lo corta a los 3 min). Solo se inicia con la app activa. Sin
+  timers de JS con la pantalla apagada: el envío va con cada lectura del GPS. El rastreo es
+  de módulo y sobrevive al desmontar la UI.
+- **Alarma de pedidos** (`alarmaPedidos.ts`): notificación de Notifee con `loopSound` y
+  sonido de 10 s. Publicar dos veces seguidas la misma la deja muda (por eso 15 s de
+  espera); solo suena una a la vez; bajar la cortina la calla. Verificar con
+  `adb shell dumpsys notification --noredact` (`mSoundNotificationKey`).
+- **Categorías:** tres conceptos: `categorias` (secciones del menú de un negocio),
+  `tipos_negocio` (Restaurante, Barbería…) y `categorias_catalogo` (globales del admin).
+  Productos, negocios y categorías tienen `nombres_alternos` para la búsqueda.
+- **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
+  copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con
+  `measureInWindow`. Modales con `<PantallaTutorial>`.
+- **Vitrina Gestión:** módulos de gestión por tipo de negocio (primer cliente: la latonería
+  Grumar). El 100 % del negocio se maneja en la web (`/negocio`, Laravel + Blade) y la app
+  hace lo del día a día (ADR-005). La transcripción de la reunión está solo en
+  `artifacts/grumar/`: no copiarla a la bóveda ni a nada que vaya a git.
+- **Publicación:** cuenta personal de Play Console a nombre del usuario (persona natural, con
+  RUT): prueba cerrada de 12 personas por 14 días. Lo que falta está en
+  `PENDIENTES-PUBLICACION.md` (pospuesto; ahora se siguen funcionalidades) y en
+  `Vitrina/09 - Estrategia/Publicar en Play Store.md`.
+- **Comerciales en video:** en `Publicidad/` (fuera de git), cada uno con su
+  `proyecto-edicion/`. Mismo cierre del logo con su sonido en todos, sin recortar tomas.
+  Enlace público de preinscripción: `/pre-registro`.
+
+---
+
+## 5. Trampas técnicas (React Native / Android)
+
+- **Animación nativa condicional:** con `useNativeDriver`, quitar un `transform` u
+  `opacity` animado de una vista viva (`cond && {transform…}`) cierra la app en Android
+  (RN 0.86). Dejarlos siempre puestos o cambiar la `key`.
+- **Fondos y bordes condicionales:** agregar `backgroundColor` o `borderWidth` a una vista
+  ya montada con `borderRadius` la deja con esquinas rectas. Fondo en vista aparte siempre
+  montada y cambiar su `opacity`; `borderWidth` siempre puesto. Radio = mitad del alto, no
+  `radius.pill`. Probar con captura **después** de cambiar de estado.
+- **Fotos de red:** toda `<Image>` con foto remota lleva `resizeMethod="resize"`; sin eso
+  las texturas pasan la caché de HWUI y la app cae a ~15 fps.
+- **Capa bajo la barra superior:** un hijo `absoluteFill` arranca detrás de `HeaderVitrina`:
+  sumar `useContext(HeaderHeightContext) ?? 0` (no `useHeaderHeight()`, que falla en Jest).
+- **Teclado y borde a borde** (targetSdk 36): todo pasa por `EspacioTeclado.tsx`. Pantallas
+  que ponen su propio inset van en la lista `bordeABorde` de `App.tsx`. Los `<Modal>` usan
+  `EspacioTecladoModal`. Formulario de un campo: `ScrollTeclado` / `useBloqueConTeclado`.
+  `KeyboardAvoidingView` sin `behavior` no hace nada en Android.
+- **Login de vidrio:** `BlurView` nativo con una hija `collapsable={false}`; precarga de
+  fotos; las pantallas de acceso usan `animation: 'none'` (el fundido de rn-screens deja un
+  velo).
+- **Pantallas restauradas:** `MainActivity.kt` usa `RNScreensFragmentFactory` (si no, la app
+  se cae al abrir desde una notificación con el proceso muerto).
+- **Probar push con la app cerrada:** HOME + `adb shell am kill com.comercioapp` (no
+  `force-stop`). `queue:work` guarda el código viejo: `$user->notifyNow(...)` por tinker.
+
+---
+
+## 6. Emuladores y pruebas
+
+- **Tres AVD por rol:** `Cliente` (carpeta `Pixel_6.avd`), `Comerciante`, `Domiciliario`.
+  Con más de uno, `adb -e` falla: siempre `adb -s emulator-XXXX`, y `adb devices` en el mismo
+  comando antes de instalar o borrar algo. El rol sale con `adb -s … emu avd name`.
+- **Desarrollo:** API en `localhost:8000` vía `adb reverse` de 8081, 8000 y 8080 (se pierde
+  al reiniciar; `scripts/vigilar-emuladores.ps1` lo repone; `iniciar-emulador.bat` arranca
+  todo). Sin cambios nativos basta `adb -s … install -r …/app-debug.apk`.
+- **Zona horaria** America/Bogota (el modo día/noche depende de ella) y GPS en Maicao:
+  `adb -s … emu geo fix -72.2395 11.3779` (longitud primero).
+- **APK staging** (Docker 8443 o VPS) no carga Metro y usa otra BD. Tras probar en Docker,
+  reinstalar el APK debug y el `adb reverse` en los tres emuladores. Trampas de Docker:
+  `PREPRODUCCION.md` (cert de Caddy vencido → reiniciar el contenedor https; en Windows
+  forzar IPv4).
+- **Cliente y Domiciliario usan imagen `google_apis_ps16k`:** sus cierres son del ART de esa
+  imagen, no del código. Mirar `adb logcat -d -b crash` antes de culpar un cambio.
+- **Conducir la app por adb:** preferir capturas (`uiautomator dump` se cuelga en pantallas
+  con animación continua). En Git Bash, `MSYS_NO_PATHCONV=1` antes de rutas como `/sdcard`.
+  Gboard: `settings put secure stylus_handwriting_enabled 0`.
+- **Backend:** suite completa con `php -d memory_limit=-1 vendor/bin/pest` («Premature end
+  of PHP process» = memoria). No aplicar Pint a archivos ajenos.
+- **Frontend:** `npx tsc --noEmit`, `npx jest`, `npx eslint`.
+- **Transcribir audio:** faster-whisper en venv de Python 3.12, decodificando con PyAV a mano,
+  CPU int8 (`large-v3-turbo`).
+
+---
+
+## 7. Servidor de pruebas (VPS) y producción
+
+- El VPS de pruebas es del **semillero de la universidad** (dominio
+  `vitrina.desarrollougmaicao.com`), sin git: se despliega con `git archive` + rsync y
+  respaldo previo. Acceso y bitácora en `CLAUDE.local.md` y
+  `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git).
+- APK de pruebas: `gradlew assembleStaging -PreactNativeArchitectures=arm64-v8a,x86_64
+  -PstagingApiUrl=https://vitrina.desarrollougmaicao.com` → `artifacts/vitrina-vps.apk`
+  (renombrar antes el anterior con su fecha; es el único APK versionado).
+- **Login web cerrado** desde 2026-12-09 (`VITRINA_LOGIN_WEB=false`); la API de la app sigue
+  abierta. Reabrir: `VITRINA_LOGIN_WEB=true` + `artisan optimize`.
+- **Desfase:** el VPS no tiene todo `develop` (muchos commits y migraciones sin subir:
+  Empleos, Propiedades, Transporte, Lugares…). La tabla `pre_registros` del VPS puede tener
+  datos reales de probadores.
+- Un proveedor de internet colombiano bloquea la IP del VPS: si alguien no puede entrar,
+  preguntar qué red usa y probar `/up` desde ella. Cloudflare queda para el dominio propio.
+- **Producción (decidido 2026-11-22):** VPS propio solo para Vitrina (Hostinger KVM 2) +
+  dominio propio + Cloudflare (SSL Full strict, Bot Fight Mode apagado, `set_real_ip_from` +
+  `CF-Connecting-IP`), respaldos diarios fuera del servidor (Backblaze B2), seguridad básica
+  y monitoreo de `/up`. Para crecer: subir de plan → fotos a S3 → BD aparte → cola/Reverb
+  aparte → balanceador. Mudarse = restaurar respaldo + cambiar DNS, conservando `APP_KEY`.
+
+---
+
+## 8. iOS
+
+Preparado el 2026-12-11 sin compilar todavía. Todo en `MAC.md`: requisitos, pasos en la Mac,
+`VITRINA_API_URL` (equivalente de `-PstagingApiUrl`), TestFlight y lo que falta solo en
+iOS (avisos de pedido «solo datos» que iOS no muestra con la app cerrada, alarma en bucle,
+GPS en fondo, Google).
+
+---
+
+## 9. Pendientes que el usuario pidió recordar
+
+- Reglas de pagos: falta decidir el efectivo no cobrado (cliente ausente).
+- Revisar ideas nuevas que mejoren la app.
+- Dependencias: probar el APK tras subir CLI/Metro; alertas de Sentry, eslint-config y
+  deepmerge; al subir `@react-native-firebase` a la 27, revisar el override de
+  `@grpc/grpc-js`.
+- WhatsApp real (ver `CLAUDE.local.md`) y luego publicar (`PENDIENTES-PUBLICACION.md`).
