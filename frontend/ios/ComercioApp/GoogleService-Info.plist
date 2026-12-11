@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>801366967290-apqn475sjfhff3hkd7uv6cgitv8cu3o9.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyB2yX5zM4je-ZFOB61kzTZjCfA7ETwJq3A</string>
+	<key>GCM_SENDER_ID</key>
+	<string>801366967290</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.comercioapp</string>
+	<key>PROJECT_ID</key>
+	<string>miproyecto-48045</string>
+	<key>STORAGE_BUCKET</key>
+	<string>miproyecto-48045.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:801366967290:ios:6da8c5f795977e64cc5a43</string>
+</dict>
+</plist>
