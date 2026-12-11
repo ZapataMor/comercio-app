@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Sede de un negocio con Vitrina Gestión: punto de venta, fábrica, bodega u
@@ -21,7 +22,7 @@ class Sede extends Model
         'oficina' => 'Oficina',
     ];
 
-    protected $fillable = ['nombre', 'tipo', 'direccion', 'barrio', 'telefono', 'factura', 'principal', 'activa'];
+    protected $fillable = ['nombre', 'tipo', 'direccion', 'barrio', 'telefono', 'factura', 'principal', 'activa', 'llegada_con_qr'];
 
     protected $attributes = ['tipo' => 'punto_venta', 'factura' => true, 'principal' => false, 'activa' => true];
 
@@ -31,12 +32,19 @@ class Sede extends Model
             'factura' => 'boolean',
             'principal' => 'boolean',
             'activa' => 'boolean',
+            'llegada_con_qr' => 'boolean',
         ];
     }
 
     public function negocio(): BelongsTo
     {
         return $this->belongsTo(Negocio::class);
+    }
+
+    /** Equipos del taller que muestran el código para marcar la llegada aquí. */
+    public function pantallas(): HasMany
+    {
+        return $this->hasMany(PantallaSede::class);
     }
 
     public function tipoTexto(): string

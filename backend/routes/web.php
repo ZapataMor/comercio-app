@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\LugaresController;
 use App\Http\Controllers\Web\ModelosController;
 use App\Http\Controllers\Web\OperacionController;
 use App\Http\Controllers\Web\PanelNegocioController;
+use App\Http\Controllers\Web\PantallaSedeController;
 use App\Http\Controllers\Web\PreRegistroController;
 use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
@@ -60,6 +61,11 @@ Route::post('/pre-registro', [PreRegistroController::class, 'guardar'])->middlew
 Route::get('/robots.txt', [SitioController::class, 'robots']);
 Route::get('/sitemap.xml', [SitioController::class, 'sitemap']);
 Route::get('/.well-known/security.txt', [SitioController::class, 'seguridad']);
+
+// --- Pantalla de la sede: el equipo del taller muestra el código QR para marcar la llegada ---
+// Se reconoce por su cookie (la pone el panel al abrirla); no da entrada al panel.
+Route::get('/pantalla', [PantallaSedeController::class, 'ver'])->middleware('throttle:30,1')->name('pantalla');
+Route::get('/pantalla/estado', [PantallaSedeController::class, 'estado'])->middleware('throttle:120,1')->name('pantalla.estado');
 
 // --- Login web (sesión con cookies) ---
 // Una sola puerta para el panel del negocio y el del administrador: QR desde
@@ -192,6 +198,13 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::post('/sedes', 'guardarSede')->name('sedes.crear');
         Route::put('/sedes/{sede}', 'guardarSede')->whereNumber('sede')->name('sedes.guardar');
         Route::get('/modulos/{modulo}', 'modulo')->name('modulo');
+    });
+    // Pantalla de la sede (módulo «personal», pestaña Llegadas): abrirla en el equipo del taller,
+    // quitarla y decidir si la sede pide el código para marcar.
+    Route::middleware(NegocioWeb::class)->controller(PantallaSedeController::class)->group(function () {
+        Route::post('/trabajadores/pantallas', 'abrir')->name('pantallas.abrir');
+        Route::delete('/trabajadores/pantallas/{pantalla}', 'quitar')->whereNumber('pantalla')->name('pantallas.quitar');
+        Route::put('/trabajadores/sedes/{sede}/codigo', 'pedirCodigo')->whereNumber('sede')->name('pantallas.pedir');
     });
     // Trabajadores (módulo «equipo» del núcleo): asociar con el código, sede,
     // días y horas, permisos y tareas. /equipo queda por los enlaces viejos.

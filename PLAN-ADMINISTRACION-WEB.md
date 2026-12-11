@@ -68,7 +68,16 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
   - Anticipo y cobro de la visita: pendiente de preguntarle a Grumar (toca plata).
 - Proveedores y pedidos de material (fase 5; materiales y producción ya existen).
 - Clientes preferenciales: niveles y descuentos (fase 6).
-- Pantalla de la sede: QR que cambia para marcar la llegada en el taller.
+- ✅ Pantalla de la sede (2026-12-10): en Trabajadores → Llegadas, el dueño o el administrador abre
+  la pantalla en la tablet o el computador del taller (ahí se cierra su sesión del panel; el equipo
+  queda solo mostrando el código). El QR cambia cada 20 segundos; el trabajador toca «Escanear el
+  código» en su app, la llegada o la salida queda en esa sede y la pantalla lo saluda con su nombre
+  y la hora. Por sede se elige si se marca con el código o con el botón; si quitan todas las
+  pantallas, vuelve el botón. En el tablero sale «📍 Con el código» y si la pantalla está prendida.
+  Si la cámara no lee el QR, debajo sale un código corto de 6 letras y números («889 S5Z») que se
+  escribe en la app (botón «Escribir el código» en el escáner); vale hasta un minuto y solo para
+  quien trabaja en ese negocio. Sin GPS ni fotos. Falta: probar la cámara con un celular de verdad
+  frente a la tablet.
 
 ### En espera: necesita asesoría de un contador
 Decidido el 2026-12-09: nada contable se construye hasta hablar con un contador.

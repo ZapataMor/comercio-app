@@ -155,8 +155,9 @@ y lo que más reutiliza de Vitrina; el detalle está en [[Reunión con Grumar#�
 > - Preguntarle al señor Ismael: ¿sus trabajadores tienen celular con datos?, ¿quiere controlar la
 >   hora de almuerzo?, ¿maneja otras novedades además de permiso, incapacidad y vacaciones?
 
-> [!todo] Pendiente: confirmar que el trabajador está en la sede al marcar
-> Hoy basta el botón: entra desde su teléfono de confianza (nadie marca por otro), pero podría
+> [!done] Hecho (2026-12-10): confirmar que el trabajador está en la sede al marcar
+> Se construyó la **pantalla de la sede** (ver PLAN-ADMINISTRACION-WEB.md). Lo que se pensó:
+> hoy basta el botón: entra desde su teléfono de confianza (nadie marca por otro), pero podría
 > marcar desde la casa. **Recomendado**: la **pantalla de la sede**, una tablet del taller con la
 > web abierta por el dueño que muestra un **código QR que cambia cada pocos segundos** (como el
 > ingreso a la web); el trabajador lo escanea con su app y la llegada queda en esa sede. No necesita

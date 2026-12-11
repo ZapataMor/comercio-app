@@ -5,6 +5,7 @@ namespace App\Gestion;
 use App\Models\Llegada;
 use App\Models\LlegadaCambio;
 use App\Models\Negocio;
+use App\Models\PantallaSede;
 use App\Models\Sede;
 use App\Models\User;
 use App\Notifications\LlegadasPendientes;
@@ -25,8 +26,9 @@ use Illuminate\Validation\ValidationException;
  *   (pasada la tolerancia), sin llegar o descansa. El dueño no llena nada nuevo.
  * - El dueño no marca: no es un trabajador (no sale en la lista).
  *
- * Pendiente (anotado en «Idea - Vitrina Gestión»): confirmar que está en la
- * sede con el código QR de la pantalla de la sede; por ahora solo el botón.
+ * - Si su sede lo pide, se marca escaneando el código de la pantalla de la
+ *   sede (App\Gestion\PantallasSede): la llegada queda en esa sede y con
+ *   origen «sede». Sin pantalla, basta el botón.
  */
 final class Llegadas
 {
@@ -112,6 +114,8 @@ final class Llegadas
                 && $ahora->lt($ahora->copy()->setTimeFromTimeString($hoy['salida'])->subMinutes(self::SALIDA_TEMPRANO_MINUTOS)),
             'vuelve' => $descansa && ! $llegada && $horario !== null ? self::proximoDia($horario, $ahora, $novedades) : null,
             'olvido' => self::datosOlvido(self::salidaOlvidada($negocio, $user, $ahora), $ahora),
+            // Su sede pide el código de la pantalla: la app abre la cámara en vez de marcar con el botón.
+            'con_codigo' => PantallasSede::pideCodigo($negocio, $miembro),
         ];
     }
 
@@ -345,11 +349,13 @@ final class Llegadas
         return Carbon::instance($ahora)->setTimeFromTimeString($turno['entrada'])->subMinutes(self::MARCAR_ANTES_MINUTOS);
     }
 
-    public static function marcarLlegada(Negocio $negocio, User $user, ?CarbonInterface $ahora = null): Llegada
+    /** Con `$pantalla`, la marca viene del código escaneado en esa sede. */
+    public static function marcarLlegada(Negocio $negocio, User $user, ?CarbonInterface $ahora = null, ?PantallaSede $pantalla = null): Llegada
     {
         $ahora ??= now();
         $miembro = self::miembro($negocio, $user);
         abort_unless($miembro && Gestion::tieneModulo($negocio, 'personal'), 403, 'Este negocio no lleva las llegadas en Vitrina.');
+        self::exigirCodigo($negocio, $miembro, $pantalla, 'llegada');
         $ya = $negocio->llegadas()->where('user_id', $user->id)->whereDate('fecha', $ahora->toDateString())->first();
         if ($ya) {
             throw ValidationException::withMessages(['llegada' => 'Ya marcaste tu llegada hoy a las '.Horario::hora($ya->entrada_at->format('H:i'))]);
@@ -362,19 +368,30 @@ final class Llegadas
 
         return $negocio->llegadas()->create([
             'user_id' => $user->id,
-            'sede_id' => $miembro->pivot->sede_id,
+            // Con el código, la sede donde de verdad está; con el botón, la suya.
+            'sede_id' => $pantalla?->sede_id ?? $miembro->pivot->sede_id,
             'fecha' => $ahora->toDateString(),
             'entrada_at' => $ahora,
             'entrada_esperada' => $hoy['entrada'] ?? null,
             'salida_esperada' => $hoy['salida'] ?? null,
-            'origen' => 'app',
+            'origen' => $pantalla ? 'sede' : 'app',
         ]);
     }
 
-    public static function marcarSalida(Negocio $negocio, User $user, ?CarbonInterface $ahora = null): Llegada
+    /** Su sede pide el código y llegó sin él (el botón de una app vieja o una petición a mano). */
+    private static function exigirCodigo(Negocio $negocio, User $miembro, ?PantallaSede $pantalla, string $campo): void
+    {
+        if (! $pantalla && PantallasSede::pideCodigo($negocio, $miembro)) {
+            throw ValidationException::withMessages([$campo => 'En tu sede se marca con el código de la pantalla: escanéalo desde la app.']);
+        }
+    }
+
+    public static function marcarSalida(Negocio $negocio, User $user, ?CarbonInterface $ahora = null, ?PantallaSede $pantalla = null): Llegada
     {
         $ahora ??= now();
-        abort_unless(self::miembro($negocio, $user) && Gestion::tieneModulo($negocio, 'personal'), 403, 'Este negocio no lleva las llegadas en Vitrina.');
+        $miembro = self::miembro($negocio, $user);
+        abort_unless($miembro && Gestion::tieneModulo($negocio, 'personal'), 403, 'Este negocio no lleva las llegadas en Vitrina.');
+        self::exigirCodigo($negocio, $miembro, $pantalla, 'salida');
         $llegada = $negocio->llegadas()->where('user_id', $user->id)->whereDate('fecha', $ahora->toDateString())->first();
         if (! $llegada) {
             throw ValidationException::withMessages(['salida' => 'Primero marca tu llegada.']);
@@ -382,7 +399,7 @@ final class Llegadas
         if ($llegada->salida_at) {
             throw ValidationException::withMessages(['salida' => 'Ya marcaste tu salida a las '.Horario::hora($llegada->salida_at->format('H:i'))]);
         }
-        $llegada->update(['salida_at' => $ahora, 'salida_origen' => 'app']);
+        $llegada->update(['salida_at' => $ahora, 'salida_origen' => $pantalla ? 'sede' : 'app']);
 
         return $llegada;
     }
@@ -447,6 +464,8 @@ final class Llegadas
                     // Ya pasó el día y no marcó la salida.
                     'sin_salida' => $llegada !== null && ! $llegada->salida_at && ! $esHoy,
                     'salida_la_puso' => $llegada?->salida_origen === 'trabajador' ? 'trabajador' : null,
+                    // Llegó escaneando el código de la pantalla de la sede.
+                    'con_codigo' => $llegada?->origen === 'sede',
                     // La última corrección del dueño (no la del trabajador): «Ismael: se le olvidó».
                     'correccion' => ($c = $llegada?->cambios->firstWhere('tipo', '!=', 'salida_olvidada'))
                         ? ($c->autor?->name ?? 'Alguien').' '.mb_strtolower(LlegadaCambio::TIPOS[$c->tipo] ?? 'La cambió').' el '.$c->created_at->format('d/m g:i a').($c->motivo ? ': '.$c->motivo : '')

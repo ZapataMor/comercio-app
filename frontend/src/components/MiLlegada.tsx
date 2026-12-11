@@ -10,16 +10,20 @@
  * - Terminó: un resumen corto del día.
  * - Descansa: cuándo vuelve, y un enlace por si igual vino a trabajar.
  *
+ * Si su sede lo pide (hoy.con_codigo), los botones abren la cámara para
+ * escanear el código de la pantalla de la sede, en vez de marcar de una.
+ *
  * Solo se muestra si el negocio lleva las llegadas (negocio.marca_llegada).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
-import { decirSalidaOlvidada, getMiLlegada, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../api';
+import { ActivityIndicator, ScrollView, Text, TextInput, View } from 'react-native';
+import { decirSalidaOlvidada, getMiLlegada, marcarConCodigo, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../api';
 import { messageFromError } from '../formErrors';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { usePolling } from '../usePolling';
 import { PressableScale } from './anim';
+import EscanerQR, { codigoDeQrSede } from './EscanerQR';
 import Icon from './Icon';
 
 type Props = { token: string; negocioId: number };
@@ -113,6 +117,11 @@ export default function MiLlegada({ token, negocioId }: Props) {
   const [marcando, setMarcando] = useState(false);
   // «¿Ya te vas?»: se pregunta en la misma tarjeta, sin ventana encima.
   const [confirmarSalida, setConfirmarSalida] = useState(false);
+  // Con el código de la sede: qué se marca al escanearlo (null = cámara cerrada).
+  const [escanear, setEscanear] = useState<'llegada' | 'salida' | null>(null);
+  // Si la cámara no lee el QR: el código corto de la pantalla, escrito a mano.
+  const [escribir, setEscribir] = useState<'llegada' | 'salida' | null>(null);
+  const [escrito, setEscrito] = useState('');
   const negocioActual = useRef(negocioId);
   negocioActual.current = negocioId;
 
@@ -143,6 +152,10 @@ export default function MiLlegada({ token, negocioId }: Props) {
 
   async function marcar(que: 'llegada' | 'salida') {
     setConfirmarSalida(false);
+    if (hoy?.con_codigo) {
+      setEscanear(que);
+      return;
+    }
     setMarcando(true);
     try {
       const d = await (que === 'llegada' ? marcarLlegada : marcarSalida)(token, negocioId);
@@ -156,8 +169,41 @@ export default function MiLlegada({ token, negocioId }: Props) {
     }
   }
 
+  function alEscanear(codigo: string) {
+    const que = escanear;
+    setEscanear(null);
+    if (que) marcarConElCodigo(codigo, que);
+  }
+
+  /** De la cámara a escribirlo: se cierra el escáner y aparece el campo en la tarjeta. */
+  function pasarAEscribir() {
+    setEscribir(escanear ?? 'llegada');
+    setEscanear(null);
+    setEscrito('');
+  }
+
+  async function marcarConElCodigo(codigo: string, que: 'llegada' | 'salida') {
+    setMarcando(true);
+    try {
+      const d = await marcarConCodigo(token, codigo, que);
+      setEscribir(null);
+      // Si el código es de otro negocio donde también trabaja, aquí solo se recarga.
+      if (d.negocio_id === negocioActual.current) setHoy(d.hoy);
+      else cargar();
+      toast.exito(que === 'llegada' ? 'Llegada marcada' : 'Salida marcada', d.message);
+    } catch (e) {
+      toast.error('No se pudo marcar', messageFromError(e));
+      cargar();
+    } finally {
+      setMarcando(false);
+    }
+  }
+
   if (!hoy) return null;
   const puntualidad = textoPuntualidad(hoy);
+  const conCodigo = !!hoy.con_codigo;
+  // Mientras escribe el código, el campo va en lugar del botón.
+  const escribiendo = conCodigo && escribir !== null;
 
   return (
     <View style={styles.tarjeta} accessibilityRole="summary">
@@ -167,7 +213,7 @@ export default function MiLlegada({ token, negocioId }: Props) {
         <>
           <Text style={styles.titulo}>{hoy.entrada_esperada ? `Hoy entras a las ${hoy.entrada_esperada}` : 'Marca tu llegada'}</Text>
           {!!hoy.sede && <Text style={styles.detalle}>📍 {hoy.sede}</Text>}
-          {hoy.marca_desde ? (
+          {escribiendo ? null : hoy.marca_desde ? (
             // Muy temprano: el botón espera (la tarjeta se revisa cada minuto y se enciende sola).
             <View style={styles.botonEspera} accessibilityRole="text">
               <Icon name="reloj" size={20} color={c.muted} />
@@ -179,13 +225,14 @@ export default function MiLlegada({ token, negocioId }: Props) {
               style={[styles.botonGrande, marcando && styles.botonOcupado]}
               disabled={marcando}
               accessibilityRole="button"
-              accessibilityLabel="Marcar llegada"
+              accessibilityLabel={conCodigo ? 'Escanear el código de la sede para marcar la llegada' : 'Marcar llegada'}
               accessibilityState={{ busy: marcando }}
               onPress={() => marcar('llegada')}>
-              {marcando ? <ActivityIndicator color={c.onBrand} /> : <Icon name="reloj" size={22} color={c.onBrand} />}
-              <Text style={styles.botonGrandeTxt}>Marcar llegada</Text>
+              {marcando ? <ActivityIndicator color={c.onBrand} /> : <Icon name={conCodigo ? 'camara' : 'reloj'} size={22} color={c.onBrand} />}
+              <Text style={styles.botonGrandeTxt}>{conCodigo ? 'Escanear el código' : 'Marcar llegada'}</Text>
             </PressableScale>
           )}
+          {conCodigo && !hoy.marca_desde && !escribiendo && <Text style={styles.ayudaCodigo}>Está en la pantalla de la sede.</Text>}
         </>
       )}
 
@@ -202,16 +249,16 @@ export default function MiLlegada({ token, negocioId }: Props) {
               )}
             </View>
           </View>
-          {hoy.estado === 'trabajando' && !confirmarSalida && (
+          {hoy.estado === 'trabajando' && !confirmarSalida && !escribiendo && (
             <PressableScale
               style={styles.botonSuave}
               disabled={marcando}
               accessibilityRole="button"
-              accessibilityLabel="Marcar salida"
+              accessibilityLabel={conCodigo ? 'Escanear el código de la sede para marcar la salida' : 'Marcar salida'}
               accessibilityState={{ busy: marcando }}
               onPress={() => (hoy.salida_temprano ? setConfirmarSalida(true) : marcar('salida'))}>
               {marcando ? <ActivityIndicator color={c.textStrong} /> : (
-                <Text style={styles.botonSuaveTxt}>Marcar salida{hoy.salida_esperada ? ` · ${hoy.salida_esperada}` : ''}</Text>
+                <Text style={styles.botonSuaveTxt}>{conCodigo ? 'Escanear para salir' : 'Marcar salida'}{hoy.salida_esperada ? ` · ${hoy.salida_esperada}` : ''}</Text>
               )}
             </PressableScale>
           )}
@@ -228,7 +275,7 @@ export default function MiLlegada({ token, negocioId }: Props) {
                   accessibilityLabel="Sí, marcar mi salida"
                   accessibilityState={{ busy: marcando }}
                   onPress={() => marcar('salida')}>
-                  <Text style={styles.confirmarSiTxt}>Sí, ya me voy</Text>
+                  <Text style={styles.confirmarSiTxt}>{conCodigo ? 'Sí, escanear' : 'Sí, ya me voy'}</Text>
                 </PressableScale>
                 <PressableScale hitSlop={8} accessibilityRole="button" accessibilityLabel="Todavía no me voy" onPress={() => setConfirmarSalida(false)}>
                   <Text style={styles.enlaceSolo}>Todavía no</Text>
@@ -237,6 +284,41 @@ export default function MiLlegada({ token, negocioId }: Props) {
             </View>
           )}
         </>
+      )}
+
+      {escribiendo && (hoy.estado === 'por_marcar' || hoy.estado === 'trabajando') && (
+        <View style={styles.escribir}>
+          <Text style={styles.detalle}>Escribe el código de 6 letras y números que sale debajo del QR, en la pantalla de la sede.</Text>
+          <TextInput
+            style={styles.input}
+            value={escrito}
+            onChangeText={t => setEscrito(t.toUpperCase().replace(/[^A-Z0-9 ]/g, ''))}
+            placeholder="K7P 2M4"
+            placeholderTextColor={c.muted}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            autoFocus
+            maxLength={7}
+            accessibilityLabel="Código de la pantalla de la sede"
+            editable={!marcando}
+            onSubmitEditing={() => escrito.replace(/ /g, '').length === 6 && marcarConElCodigo(escrito, escribir ?? 'llegada')}
+          />
+          <View style={styles.confirmarBotones}>
+            <PressableScale
+              style={[styles.confirmarSi, (marcando || escrito.replace(/ /g, '').length !== 6) && styles.botonOcupado]}
+              disabled={marcando || escrito.replace(/ /g, '').length !== 6}
+              accessibilityRole="button"
+              accessibilityState={{ busy: marcando }}
+              onPress={() => marcarConElCodigo(escrito, escribir ?? 'llegada')}>
+              {marcando ? <ActivityIndicator color={c.onBrand} /> : (
+                <Text style={styles.confirmarSiTxt}>{escribir === 'salida' ? 'Marcar mi salida' : 'Marcar mi llegada'}</Text>
+              )}
+            </PressableScale>
+            <PressableScale hitSlop={8} accessibilityRole="button" onPress={() => setEscribir(null)}>
+              <Text style={styles.enlaceSolo}>Cancelar</Text>
+            </PressableScale>
+          </View>
+        </View>
       )}
 
       {hoy.estado === 'descansa' && (
@@ -258,6 +340,19 @@ export default function MiLlegada({ token, negocioId }: Props) {
           </View>
         </View>
       )}
+
+      <EscanerQR
+        visible={escanear !== null}
+        onCodigo={alEscanear}
+        onCerrar={() => setEscanear(null)}
+        leer={codigoDeQrSede}
+        titulo={escanear === 'salida' ? 'Escanea para marcar tu salida' : 'Escanea para marcar tu llegada'}
+        texto="Apunta al código que muestra la pantalla de la sede."
+        invalido="Ese código no es de la pantalla de la sede."
+        cerrar="Cancelar"
+        otro={{ texto: 'Escribir el código', onPress: pasarAEscribir }}
+        sinCamara="Sin permiso de cámara no se puede escanear el código de la sede. Si no puedes, pídele a tu jefe que te agregue la llegada."
+      />
     </View>
   );
 }
@@ -287,6 +382,12 @@ const useStyles = makeStyles((c, shadow) => ({
   botonSuave: { borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingVertical: 12, alignItems: 'center' },
   botonSuaveTxt: { fontFamily: font.semibold, fontSize: 15, color: c.textStrong },
   enlace: { fontFamily: font.semibold, fontSize: 14, color: c.goldText, marginTop: 6 },
+  escribir: { gap: 10 },
+  input: {
+    borderWidth: 1, borderColor: c.border, borderRadius: radius.md, backgroundColor: c.bg, color: c.textStrong,
+    paddingVertical: 12, paddingHorizontal: 14, fontFamily: font.bold, fontSize: 22, letterSpacing: 4, textAlign: 'center',
+  },
+  ayudaCodigo: { fontFamily: font.regular, fontSize: 13, color: c.muted, textAlign: 'center', marginTop: -4 },
   // «¿Ya te vas?» antes de marcar la salida muy temprano.
   confirmar: { backgroundColor: c.bg, borderRadius: radius.md, padding: 14, gap: 4 },
   confirmarTitulo: { fontFamily: font.bold, fontSize: 15, color: c.textStrong },

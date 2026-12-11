@@ -424,9 +424,13 @@ class EnVivo
             Api\LlegadaController::class.'@llegada' => null,
             Api\LlegadaController::class.'@salida' => null,
             Api\LlegadaController::class.'@salidaOlvidada' => null,
+            Api\LlegadaController::class.'@conCodigo' => null,
             Web\TrabajadoresController::class.'@corregirLlegada' => null,
             Web\TrabajadoresController::class.'@crearNovedad' => null,
             Web\TrabajadoresController::class.'@avisoLlegadas' => null,
+            Web\PantallaSedeController::class.'@abrir' => null,
+            Web\PantallaSedeController::class.'@quitar' => null,
+            Web\PantallaSedeController::class.'@pedirCodigo' => null,
             Web\TrabajadoresController::class.'@quitarNovedad' => null,
             Web\PanelNegocioController::class.'@guardarSede' => null,
             // Materiales, herramientas (con su hoja de vida), producción y modelos: la

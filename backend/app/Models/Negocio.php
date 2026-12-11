@@ -242,6 +242,12 @@ class Negocio extends Model
         return $this->hasMany(Llegada::class);
     }
 
+    /** Equipos del taller que muestran el código QR para marcar la llegada. */
+    public function pantallasSede(): HasMany
+    {
+        return $this->hasMany(PantallaSede::class);
+    }
+
     /** Permisos, incapacidades y vacaciones del personal. */
     public function novedadesPersonal(): HasMany
     {

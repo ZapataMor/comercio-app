@@ -2599,6 +2599,8 @@ export type MiLlegada = {
   razon: string | null;
   /** Un día anterior (de esta semana) en el que no marcó la salida: se le pregunta a qué hora salió. */
   olvido: SalidaOlvidada | null;
+  /** Su sede pide el código de la pantalla: el botón abre la cámara en vez de marcar. */
+  con_codigo?: boolean;
 };
 
 export type SalidaOlvidada = {
@@ -2629,6 +2631,15 @@ export async function marcarLlegada(token: string, negocioId: number): Promise<{
 
 export async function marcarSalida(token: string, negocioId: number): Promise<{ hoy: MiLlegada; message: string }> {
   return authSend('POST', `/api/negocios/${negocioId}/mi-llegada/salida`, token);
+}
+
+/** Marcar la llegada o la salida con el código escaneado en la pantalla de la sede (el negocio sale del código). */
+export async function marcarConCodigo(
+  token: string,
+  codigo: string,
+  accion: 'llegada' | 'salida',
+): Promise<{ hoy: MiLlegada; message: string; negocio_id: number }> {
+  return authSend('POST', '/api/llegada-con-codigo', token, { codigo, accion });
 }
 
 /** Un material del negocio (Inventario y producción) para usar en una producción. */

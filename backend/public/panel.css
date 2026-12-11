@@ -1213,3 +1213,20 @@ a.cot-menu-opcion{text-decoration:none}
 @media (max-width:640px){.cot-tarjetas{grid-template-columns:minmax(0,1fr)}}
 .cot-texto-corto{display:none}
 @media (max-width:359px){.cot-texto-largo{display:none}.cot-texto-corto{display:inline}.cot-acciones .boton{padding:7px 10px}.cot-menu-campos{grid-template-columns:minmax(0,1fr)}}
+/* Pantalla de la sede (_pantallas_sede.blade.php), en la pestaña Llegadas. */
+.pantallas-sede{display:flex;flex-direction:column;gap:14px;margin-top:16px;padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.pantallas-sede h3{font:700 15px SitioSora,system-ui,sans-serif;color:var(--strong)}
+.pantallas-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.pantallas-lista li{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.pantallas-quien{flex:1;display:flex;flex-direction:column;min-width:0;font-size:13px}
+.pantallas-quien strong{color:var(--strong);font-size:14px}
+.pantalla-punto{width:10px;height:10px;border-radius:50%;background:var(--muted);flex-shrink:0}
+.pantalla-punto.en-linea{background:#22a35a;box-shadow:0 0 0 3px rgba(34,163,90,.2)}
+.pantallas-sedes{display:flex;flex-direction:column;gap:8px}
+.pantallas-sede-fila{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.pantallas-sede-fila>span{font-weight:600;color:var(--strong);font-size:14px}
+.pantallas-ayuda{font-size:12px;line-height:1.5;margin:0}
+.pantallas-abrir{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}
+.pantallas-sede .aviso-llegadas-texto{flex:none}
+.pantallas-abrir .campo-panel{flex:1 1 220px}
+.pantallas-abrir .boton{min-height:46px}
