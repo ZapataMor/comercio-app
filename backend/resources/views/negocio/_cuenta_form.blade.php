@@ -39,7 +39,7 @@
 
     <div class="ancho producto-form-foto" data-cuenta-qr>
         <div class="producto-form-vista cuenta-form-qr" data-vista-foto>
-            @if($c?->qr)<img src="{{ \App\Support\EditorProducto::urlImagen($c->qr) }}" alt="">@else<span>Sin QR</span>@endif
+            @if($c?->qr)<img src="{{ \App\Support\EditorProducto::urlImagen($c->qr) }}" alt="" loading="lazy" decoding="async">@else<span>Sin QR</span>@endif
         </div>
         <div class="cuenta-form-qr-campos">
             <label class="campo-panel">Código QR <span class="ayuda">Imagen del QR para pagar. Opcional, salvo si el tipo es «Código QR».</span>

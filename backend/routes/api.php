@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\BloqueoDomiciliarioController;
 use App\Http\Controllers\Api\CarritoController;
 use App\Http\Controllers\Api\CatalogoController;
 use App\Http\Controllers\Api\CitaController;
+use App\Http\Controllers\Api\CotizacionClienteController;
 use App\Http\Controllers\Api\ClaveController;
 use App\Http\Controllers\Api\ClienteDireccionController;
 use App\Http\Controllers\Api\ComercioPedidoController;
@@ -361,6 +362,15 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/invitaciones', [InvitacionController::class, 'index']);
     Route::put('/invitaciones/{id}/aceptar', [InvitacionController::class, 'aceptar']);
     Route::put('/invitaciones/{id}/rechazar', [InvitacionController::class, 'rechazar']);
+
+    // --- Marcar la llegada o la salida con el código QR de la pantalla de la sede (módulo Personal) ---
+    Route::post('/llegada-con-codigo', [LlegadaController::class, 'conCodigo'])->middleware('throttle:20,1');
+
+    // --- Mis cotizaciones: las que los negocios le mandan a su celular (Pedidos a la medida) ---
+    Route::get('/mis-cotizaciones', [CotizacionClienteController::class, 'index']);
+    Route::get('/mis-cotizaciones/{id}', [CotizacionClienteController::class, 'ver'])->whereNumber('id');
+    Route::post('/mis-cotizaciones/{id}/aprobar', [CotizacionClienteController::class, 'aprobar'])->whereNumber('id')->middleware('throttle:20,1');
+    Route::post('/mis-cotizaciones/{id}/rechazar', [CotizacionClienteController::class, 'rechazar'])->whereNumber('id')->middleware('throttle:20,1');
 
     // --- Pedidos del cliente ---
     Route::get('/citas', [CitaController::class, 'index']);

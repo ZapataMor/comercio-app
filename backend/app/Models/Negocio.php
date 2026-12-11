@@ -188,6 +188,24 @@ class Negocio extends Model
         return $this->puede($user, 'administrador');
     }
 
+    /** Cotizaciones de «Pedidos a la medida». */
+    public function cotizaciones(): HasMany
+    {
+        return $this->hasMany(Cotizacion::class);
+    }
+
+    /** Reclamos de garantía de los trabajos a la medida. */
+    public function reclamosGarantia(): HasMany
+    {
+        return $this->hasMany(ReclamoGarantia::class);
+    }
+
+    /** Visitas para medir de «Pedidos a la medida». */
+    public function visitasMedida(): HasMany
+    {
+        return $this->hasMany(VisitaMedida::class);
+    }
+
     /** Materiales y herramientas del panel web. */
     public function articulosInventario(): HasMany
     {
@@ -222,6 +240,24 @@ class Negocio extends Model
     public function llegadas(): HasMany
     {
         return $this->hasMany(Llegada::class);
+    }
+
+    /** Equipos del taller que muestran el código QR para marcar la llegada. */
+    /** Niveles de cliente del negocio (Clientes preferenciales). */
+    public function nivelesCliente(): HasMany
+    {
+        return $this->hasMany(NivelCliente::class)->orderByDesc('descuento')->orderBy('nombre');
+    }
+
+    /** Clientes con nivel en este negocio. */
+    public function clientesNegocio(): HasMany
+    {
+        return $this->hasMany(ClienteNegocio::class);
+    }
+
+    public function pantallasSede(): HasMany
+    {
+        return $this->hasMany(PantallaSede::class);
     }
 
     /** Permisos, incapacidades y vacaciones del personal. */

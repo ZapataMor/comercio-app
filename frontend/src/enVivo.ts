@@ -18,6 +18,7 @@
  *  ubicacion    se movió el domiciliario de un pedido            { id, negocio_id }
  *  disponibles  pedidos para tomar (domiciliarios)               { id, negocio_id }
  *  citas        una cita cambió                                  { id, negocio_id }
+ *  cotizaciones una cotización que me mandaron cambió            { id }
  *  equipo       miembros o invitaciones de un negocio            { negocio_id }
  *  negocios     cambió a qué negocios pertenezco o mis permisos  { negocio_id? }
  *  invitaciones me invitaron o cambió una invitación mía

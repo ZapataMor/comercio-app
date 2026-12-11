@@ -83,10 +83,13 @@ class PedidoIncidenciaController extends Controller
                 ];
             }
             $subtotal = collect($lineas)->sum(fn ($i) => round($i['cantidad'] * $i['precio'], 2));
+            // Cliente preferencial: el mismo porcentaje con el que pidió.
+            $rebaja = \App\Gestion\ClientesPreferenciales::rebaja($subtotal, $pedido->descuento_porcentaje);
+            $subtotal -= $rebaja;
             abort_if(abs($subtotal + (float) $pedido->costo_domicilio - $datos['total_esperado']) >= 0.01, 409, 'El total cambió. Revisa los productos antes de confirmar el cambio.');
             $pedido->items()->delete();
             $pedido->items()->createMany($lineas);
-            $pedido->update(['subtotal' => $subtotal, 'total' => $subtotal + (float) $pedido->costo_domicilio, 'faltante_motivo' => null, 'ajustado_at' => now()]);
+            $pedido->update(['subtotal' => $subtotal, 'descuento' => $rebaja, 'total' => $subtotal + (float) $pedido->costo_domicilio, 'faltante_motivo' => null, 'ajustado_at' => now()]);
 
             return $pedido;
         });

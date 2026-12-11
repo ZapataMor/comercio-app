@@ -21,7 +21,7 @@
 
     <div class="ancho producto-form-foto">
         <div class="producto-form-vista" data-vista-foto>
-            @if($p?->imagen)<img src="{{ \App\Support\EditorProducto::urlImagen($p->imagen) }}" alt="">@else<span>Sin imagen</span>@endif
+            @if($p?->imagen)<img src="{{ \App\Support\EditorProducto::urlImagen($p->imagen) }}" alt="" loading="lazy" decoding="async">@else<span>Sin imagen</span>@endif
         </div>
         <label class="campo-panel">Imagen <span class="ayuda">JPG o PNG, hasta 4 MB. {{ $p?->imagen ? 'Si eliges otra, reemplaza la actual.' : '' }}</span>
             <input type="file" name="imagen" accept="image/*" data-elegir-foto>

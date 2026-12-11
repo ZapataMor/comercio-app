@@ -13,6 +13,7 @@ use App\Http\Controllers\Web;
 use App\Models\Actividad;
 use App\Models\Cita;
 use App\Models\Conductor;
+use App\Models\Cotizacion;
 use App\Models\Empleo;
 use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
@@ -268,6 +269,12 @@ class EnVivo
         self::avisar(self::negocio($negocioId), 'inventario', ['negocio_id' => $negocioId]);
     }
 
+    /** Pedidos a la medida (visitas, cotizaciones y trabajos): solo los ve el equipo del negocio. */
+    public static function medida(?int $negocioId): void
+    {
+        self::avisar(self::negocio($negocioId), 'medida', ['negocio_id' => $negocioId]);
+    }
+
     public static function resenas(?int $negocioId): void
     {
         self::avisar([self::CATALOGO, self::negocio($negocioId), self::ADMIN], 'resenas', ['negocio_id' => $negocioId]);
@@ -325,7 +332,14 @@ class EnVivo
         $pedido = ['despues' => fn (Request $r) => self::pedido($id($r))];
         $viaje = ['despues' => fn (Request $r) => self::viaje($id($r))];
         // Web: el negocio que se mira; app: el de la ruta.
+        $medida = ['despues' => fn (Request $r) => self::medida($r->attributes->get('negocio_web')?->id)];
         $inventario = ['despues' => fn (Request $r) => self::inventario($r->attributes->get('negocio_web')?->id ?? $negocioRuta($r))];
+        // Terminar una producción de un trabajo a la medida lo deja listo: avisa también a esa página.
+        $produccionYMedida = ['despues' => function (Request $r) use ($negocioRuta) {
+            $negocioId = $r->attributes->get('negocio_web')?->id ?? $negocioRuta($r);
+            self::inventario($negocioId);
+            self::medida($negocioId);
+        }];
 
         return [
             // --- Sesión, dispositivos y lectura: no cambian lo que ven otros ---
@@ -403,16 +417,24 @@ class EnVivo
             // pero sí lo que el panel web muestra en Inventario y producción.
             Api\ProduccionController::class.'@index' => null,
             Api\ProduccionController::class.'@crear' => $inventario,
-            Api\ProduccionController::class.'@guardar' => $inventario,
+            Api\ProduccionController::class.'@guardar' => $produccionYMedida,
             Api\ProduccionController::class.'@cancelar' => $inventario,
             Api\TareaController::class.'@estado' => ['despues' => fn (Request $r) => self::tareas($negocioRuta($r), [$yo($r)])],
             // Mi llegada: solo la ve quien marca; el tablero de la web se lee al abrir la pestaña.
             Api\LlegadaController::class.'@llegada' => null,
             Api\LlegadaController::class.'@salida' => null,
             Api\LlegadaController::class.'@salidaOlvidada' => null,
+            Api\LlegadaController::class.'@conCodigo' => null,
             Web\TrabajadoresController::class.'@corregirLlegada' => null,
             Web\TrabajadoresController::class.'@crearNovedad' => null,
             Web\TrabajadoresController::class.'@avisoLlegadas' => null,
+            Web\PantallaSedeController::class.'@abrir' => null,
+            Web\PantallaSedeController::class.'@quitar' => null,
+            Web\PantallaSedeController::class.'@pedirCodigo' => null,
+            // Clientes preferenciales: el cliente lo ve la próxima vez que abre la tienda.
+            Web\ClientesController::class.'@guardarNivel' => null,
+            Web\ClientesController::class.'@borrarNivel' => null,
+            Web\ClientesController::class.'@asignar' => null,
             Web\TrabajadoresController::class.'@quitarNovedad' => null,
             Web\PanelNegocioController::class.'@guardarSede' => null,
             // Materiales, herramientas (con su hoja de vida), producción y modelos: la
@@ -428,7 +450,7 @@ class EnVivo
             Web\HerramientasController::class.'@nota' => $inventario,
             Web\HerramientasController::class.'@borrarEvento' => $inventario,
             Web\ProduccionController::class.'@crear' => $inventario,
-            Web\ProduccionController::class.'@guardar' => $inventario,
+            Web\ProduccionController::class.'@guardar' => $produccionYMedida,
             Web\ProduccionController::class.'@cancelar' => $inventario,
             // Publicar (o anular algo publicado) cambia también las unidades del catálogo.
             Web\ProduccionController::class.'@nombrar' => ['despues' => function (Request $r) {
@@ -441,6 +463,21 @@ class EnVivo
             }],
             Web\ModelosController::class.'@guardar' => $inventario,
             Web\ModelosController::class.'@eliminar' => $inventario,
+            // Pedidos a la medida: las cotizaciones.
+            Web\CotizacionesController::class.'@guardar' => $medida,
+            Web\CotizacionesController::class.'@estado' => $medida,
+            Web\CotizacionesController::class.'@eliminar' => $medida,
+            Web\VisitasController::class.'@guardar' => $medida,
+            Web\VisitasController::class.'@anotar' => $medida,
+            Web\VisitasController::class.'@estado' => $medida,
+            Web\VisitasController::class.'@cotizar' => $medida,
+            Web\GarantiasController::class.'@registrar' => $medida,
+            Web\GarantiasController::class.'@guardar' => $medida,
+            Web\GarantiasController::class.'@estado' => $medida,
+            Web\TrabajosController::class.'@garantia' => $medida,
+            Web\TrabajosController::class.'@mover' => $medida,
+            Web\TrabajosController::class.'@planear' => $medida,
+            Web\TrabajosController::class.'@produccion' => $produccionYMedida,
             // La autorización del canal en vivo del panel web no cambia nada.
             Web\EnVivoWebController::class.'@autorizar' => null,
             Web\EnVivoWebController::class.'@autorizarAdmin' => null,
@@ -712,6 +749,10 @@ class EnVivo
             Api\CitaController::class.'@llegada' => ['despues' => fn (Request $r) => self::cita($id($r))],
             Api\CitaController::class.'@cancelar' => ['despues' => fn (Request $r) => self::cita($id($r))],
             Api\CitaController::class.'@reprogramar' => ['despues' => fn (Request $r) => self::cita($id($r))],
+
+            // --- Mis cotizaciones: el cliente responde desde la app (a él le avisa Cotizacion::booted) ---
+            Api\CotizacionClienteController::class.'@aprobar' => ['despues' => fn (Request $r) => self::medida(Cotizacion::whereKey($id($r))->value('negocio_id'))],
+            Api\CotizacionClienteController::class.'@rechazar' => ['despues' => fn (Request $r) => self::medida(Cotizacion::whereKey($id($r))->value('negocio_id'))],
 
             // --- Administración ---
             Web\OperacionController::class.'@accion' => ['despues' => function (Request $r) {

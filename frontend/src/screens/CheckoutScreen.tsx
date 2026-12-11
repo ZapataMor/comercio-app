@@ -25,12 +25,14 @@ import {
 import {
   ClienteDireccion,
   Coordenadas,
+  DescuentoCliente,
   crearClienteDireccion,
   getCatalogo,
   getClienteDirecciones,
   getEstadoNegocio,
   getTarifaDomicilio,
   nuevaClaveIntento,
+  rebajaCliente,
   TipoEntrega,
 } from '../api';
 import { useAuth } from '../AuthContext';
@@ -99,7 +101,7 @@ export default function CheckoutScreen({ navigation }: Props) {
   // A domicilio o para recoger en la tienda. Sin domicilio (la tienda no lo
   // hace o algún producto no se lleva) solo queda recoger.
   const [tipoEntrega, setTipoEntrega] = useState<TipoEntrega>('domicilio');
-  const [tienda, setTienda] = useState<{ haceDomicilios: boolean; direccion: string | null } | null>(null);
+  const [tienda, setTienda] = useState<{ haceDomicilios: boolean; direccion: string | null; descuento: DescuentoCliente | null } | null>(null);
   const sinDomicilio = cart.items.filter(i => i.domicilio === false);
   const motivoSinDomicilio = tienda && !tienda.haceDomicilios
     ? `${cart.negocioNombre ?? 'Esta tienda'} no hace domicilios.`
@@ -108,7 +110,9 @@ export default function CheckoutScreen({ navigation }: Props) {
       : null;
   const aDomicilio = tipoEntrega === 'domicilio' && !motivoSinDomicilio;
   const costoEntrega = aDomicilio ? domicilio : 0;
-  const totalConDomicilio = cart.total + (costoEntrega ?? 0);
+  // Cliente preferencial de esta tienda: su porcentaje sobre los productos (no sobre el domicilio).
+  const rebaja = rebajaCliente(cart.total, tienda?.descuento?.porcentaje);
+  const totalConDomicilio = cart.total - rebaja + (costoEntrega ?? 0);
   const billetes = costoEntrega == null ? [] : billetesPara(totalConDomicilio);
   // Dónde queda cada parte del formulario, para llevar al cliente al primer error.
   const posiciones = useRef<Record<string, { y: number; dentroDe?: string }>>({});
@@ -153,7 +157,7 @@ export default function CheckoutScreen({ navigation }: Props) {
   useLectura(() => {
     if (!auth?.token || !negocioEntrega) return;
     getCatalogo(auth.token, negocioEntrega)
-      .then(r => setTienda({ haceDomicilios: r.negocio.hace_domicilios !== false, direccion: r.negocio.direccion ?? null }))
+      .then(r => setTienda({ haceDomicilios: r.negocio.hace_domicilios !== false, direccion: r.negocio.direccion ?? null, descuento: r.negocio.mi_descuento ?? null }))
       .catch(() => {});
   }, [auth?.token, negocioEntrega]);
 
@@ -425,6 +429,12 @@ export default function CheckoutScreen({ navigation }: Props) {
           <Text style={styles.lineaTxt}>Productos</Text>
           <Text style={styles.lineaTxt}>{cop(cart.total)}</Text>
         </View>
+        {rebaja > 0 && (
+          <View style={styles.linea}>
+            <Text style={[styles.lineaTxt, styles.descuentoTxt]}>Tu descuento: cliente {tienda!.descuento!.nivel} ({tienda!.descuento!.porcentaje} %)</Text>
+            <Text style={[styles.lineaTxt, styles.descuentoTxt]}>−{cop(rebaja)}</Text>
+          </View>
+        )}
         <View style={styles.linea}>
           <Text style={styles.lineaTxt}>{aDomicilio ? 'Domicilio' : 'Recoger en la tienda'}</Text>
           <Text style={styles.lineaTxt}>{!aDomicilio ? 'Sin costo' : domicilio == null ? (tarifaFallo ? 'Sin consultar' : '…') : cop(domicilio)}</Text>
@@ -788,6 +798,7 @@ const useStyles = makeStyles((c, shadow) => ({
   lineaProducto: { flex: 1, marginRight: 12 },
   reintentar: { color: c.danger, fontFamily: font.regular, fontSize: 13, paddingVertical: 6 },
   lineaDetalle: { color: c.muted, fontSize: 12, lineHeight: 17, marginTop: 1, fontFamily: font.regular },
+  descuentoTxt: { color: c.success, fontFamily: font.semibold },
   subtotalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, paddingBottom: 3, borderTopWidth: 1, borderTopColor: c.border },
   totalRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: c.border },
   totalLabel: { fontFamily: font.bold, color: c.textStrong },

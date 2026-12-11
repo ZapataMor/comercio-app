@@ -56,6 +56,9 @@ export type RootStackParamList = {
     reprogramar?: { citaId: number; fecha: string; profesionalId: number | null };
   };
   MisCitas: undefined;
+  // Las cotizaciones que los negocios le mandan al celular del cliente.
+  MisCotizaciones: undefined;
+  Cotizacion: { id: number; titulo?: string };
   // Lista de entrada a Mis propiedades, actividades, vacantes, postulaciones y citas.
   MiEspacio: undefined;
   AgendaNegocio: { negocioId?: number } | undefined;

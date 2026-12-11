@@ -1,4 +1,5 @@
 import AvisoPedidoEnCurso from '../components/AvisoPedidoEnCurso';
+import AvisoCotizacion from '../components/AvisoCotizacion';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -288,6 +289,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
             {/* Si tiene un pedido que aún no llega, lo ve aquí y vuelve a él de un toque. */}
             <View style={styles.pedidoEnCurso}>
               <AvisoPedidoEnCurso />
+              <AvisoCotizacion />
             </View>
           </View>
 

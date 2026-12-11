@@ -112,6 +112,17 @@ export type EventoReputacion = {
   fecha: string;
 };
 
+/** Cliente preferencial de un negocio: su nivel y lo que le rebajan en ESA tienda. */
+export type DescuentoCliente = { nivel: string; porcentaje: number; texto: string };
+
+/** Lo que se le rebajó a un pedido por ser cliente preferencial (el subtotal ya viene rebajado). */
+export type DescuentoPedido = { nivel: string; porcentaje: number; valor: number; texto: string };
+
+/** Lo que se rebaja de unos productos con ese porcentaje, al peso (como lo calcula el servidor). */
+export function rebajaCliente(productos: number, porcentaje?: number | null): number {
+  return porcentaje ? Math.round((productos * porcentaje) / 100) : 0;
+}
+
 export type Negocio = {
   permisos?: PermisosNegocio;
   /** Revisión del administrador (solo en «mis negocios»): rechazado trae el motivo. */
@@ -155,6 +166,8 @@ export type Negocio = {
   /** Mi rol en este negocio (solo en las rutas de "mis negocios"). */
   rol?: RolNegocio | null;
   /** Pin en el mapa (null = aún no lo ha fijado). */
+  /** Si soy cliente preferencial de ESTA tienda (solo las que tienen el módulo): mi nivel y porcentaje. */
+  mi_descuento?: DescuentoCliente | null;
   lat?: number | null;
   lng?: number | null;
 };
@@ -1164,6 +1177,8 @@ export type ComercioPedido = {
   fecha?: string;
   /** Lo del negocio (productos); el domicilio es aparte. */
   subtotal?: number;
+  /** Cliente preferencial: lo que se le rebajó (el subtotal ya viene rebajado). */
+  descuento?: DescuentoPedido | null;
   costo_domicilio?: number;
   total: number;
   metodo_pago: string;
@@ -2302,8 +2317,10 @@ export type SeguimientoPedido = {
   estado_label: string;
   estados: string[];
   estado_index: number;
-  /** Productos + domicilio = total. */
+  /** Productos (ya con el descuento, si hay) + domicilio = total. */
   subtotal: number;
+  /** Cliente preferencial: lo que se le rebajó. */
+  descuento?: DescuentoPedido | null;
   costo_domicilio: number;
   total: number;
   metodo_pago: string;
@@ -2599,6 +2616,8 @@ export type MiLlegada = {
   razon: string | null;
   /** Un día anterior (de esta semana) en el que no marcó la salida: se le pregunta a qué hora salió. */
   olvido: SalidaOlvidada | null;
+  /** Su sede pide el código de la pantalla: el botón abre la cámara en vez de marcar. */
+  con_codigo?: boolean;
 };
 
 export type SalidaOlvidada = {
@@ -2629,6 +2648,15 @@ export async function marcarLlegada(token: string, negocioId: number): Promise<{
 
 export async function marcarSalida(token: string, negocioId: number): Promise<{ hoy: MiLlegada; message: string }> {
   return authSend('POST', `/api/negocios/${negocioId}/mi-llegada/salida`, token);
+}
+
+/** Marcar la llegada o la salida con el código escaneado en la pantalla de la sede (el negocio sale del código). */
+export async function marcarConCodigo(
+  token: string,
+  codigo: string,
+  accion: 'llegada' | 'salida',
+): Promise<{ hoy: MiLlegada; message: string; negocio_id: number }> {
+  return authSend('POST', '/api/llegada-con-codigo', token, { codigo, accion });
 }
 
 /** Un material del negocio (Inventario y producción) para usar en una producción. */
@@ -2786,6 +2814,59 @@ export async function cancelarCita(token: string, id: number): Promise<Cita> {
 }
 export async function registrarLlegadaCita(token: string, negocioId: number, id: number): Promise<Cita> {
   return (await authSend('POST', `/api/negocios/${negocioId}/citas/${id}/llegada`, token)).cita;
+}
+
+// --- Mis cotizaciones: las que un negocio le manda al celular del cliente (Pedidos a la medida) ---
+export type EstadoCotizacion = 'enviada' | 'aprobada' | 'rechazada' | 'vencida';
+export type TrabajoCotizacion = {
+  estado: 'por_empezar' | 'en_produccion' | 'listo' | 'entregado';
+  texto: string;
+  entregado_at: string | null;
+  garantia_hasta: string | null;
+  en_garantia: boolean;
+};
+export type CotizacionCliente = {
+  id: number;
+  codigo: string;
+  titulo: string;
+  total: number;
+  estado: EstadoCotizacion;
+  estado_texto: string;
+  /** Enviada y sin vencer: se puede aprobar o rechazar. */
+  puede_responder: boolean;
+  enviada_at: string | null;
+  valida_hasta: string | null;
+  entrega_estimada: string | null;
+  negocio: { id: number; nombre: string; imagen: string | null; telefono: string | null };
+  /** Después de aprobada: cómo va el trabajo. */
+  trabajo: TrabajoCotizacion | null;
+  // Solo en el detalle:
+  descripcion?: string | null;
+  medidas?: string | null;
+  lineas?: { descripcion: string; cantidad: number; precio: number; subtotal: number }[];
+  fotos?: string[];
+  notas?: string | null;
+  garantia_texto?: string;
+  garantia_meses?: number;
+  aprobada_at?: string | null;
+  rechazada_at?: string | null;
+  motivo_rechazo?: string | null;
+  respondida_en_app?: boolean;
+};
+export async function getMisCotizaciones(token: string): Promise<CotizacionCliente[]> {
+  return (await authGet('/api/mis-cotizaciones', token)).cotizaciones;
+}
+/** Abrirla le avisa al negocio que ya la viste. */
+export async function getMiCotizacion(token: string, id: number): Promise<CotizacionCliente> {
+  return (await authGet(`/api/mis-cotizaciones/${id}`, token)).cotizacion;
+}
+export async function responderCotizacion(
+  token: string,
+  id: number,
+  accion: 'aprobar' | 'rechazar',
+  motivo?: string,
+): Promise<{ message: string; cotizacion: CotizacionCliente }> {
+  return authSend('POST', `/api/mis-cotizaciones/${id}/${accion}`, token, motivo ? { motivo } : undefined);
 }
 
 export async function actualizarPermisosMiembro(token: string, negocioId: number, userId: number, permisos: PermisosNegocio): Promise<void> {

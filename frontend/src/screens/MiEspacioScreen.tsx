@@ -1,7 +1,7 @@
 /**
  * "Mi espacio" (desde el menú de Mi perfil): reúne en una sola lista lo que
  * la persona publica, organiza o tiene pendiente fuera de sus negocios
- * (propiedades, actividades, vacantes, postulaciones y citas). Cada renglón
+ * (propiedades, actividades, vacantes, postulaciones, citas y cotizaciones). Cada renglón
  * lleva a su pantalla de siempre.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -19,7 +19,7 @@ type Entrada = {
   icono: IconName;
   titulo: string;
   detalle: string;
-  ruta: 'MisPropiedades' | 'MisActividades' | 'MisEmpleos' | 'MisPostulaciones' | 'MisCitas';
+  ruta: 'MisPropiedades' | 'MisActividades' | 'MisEmpleos' | 'MisPostulaciones' | 'MisCitas' | 'MisCotizaciones';
   /** Solo para quien tiene el rol de cliente ('usuario'). */
   soloCliente?: boolean;
 };
@@ -30,6 +30,7 @@ const ENTRADAS: Entrada[] = [
   { icono: 'maletin', titulo: 'Mis vacantes', detalle: 'Empleos que publicas', ruta: 'MisEmpleos', soloCliente: true },
   { icono: 'sobre', titulo: 'Mis postulaciones', detalle: 'Empleos a los que te postulaste', ruta: 'MisPostulaciones', soloCliente: true },
   { icono: 'calendario', titulo: 'Mis citas', detalle: 'Las que pediste en los negocios', ruta: 'MisCitas' },
+  { icono: 'lista', titulo: 'Mis cotizaciones', detalle: 'Trabajos a la medida que te cotizaron', ruta: 'MisCotizaciones' },
 ];
 
 /** Las entradas que le tocan a una cuenta según sus roles. */

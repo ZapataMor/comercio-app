@@ -193,6 +193,8 @@ class ComercioPedidoController extends Controller
             'estado_label' => $p->estadoLabel(),
             'fecha' => $p->created_at->format('d/m/Y H:i'),
             'subtotal' => (float) $p->subtotal,
+            // Cliente preferencial: lo que se le rebajó (el subtotal ya viene rebajado).
+            'descuento' => $p->descuentoParaApp(),
             'costo_domicilio' => (float) $p->costo_domicilio,
             'total' => (float) $p->total,
             'metodo_pago' => $p->metodo_pago,

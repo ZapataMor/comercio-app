@@ -110,10 +110,11 @@ final class Modulos
                 'grupo' => 'ventas', 'nombre' => 'Pedidos a la medida',
                 'descripcion' => 'Cotizaciones, bocetos, visitas para medir, fechas de entrega y garantías.',
                 'depende_de' => [],
-                'permisos' => ['medida.cotizar' => 'Hacer y enviar cotizaciones', 'medida.garantias' => 'Atender garantías'],
+                'permisos' => ['medida.cotizar' => 'Hacer y enviar cotizaciones', 'medida.visitas' => 'Agendar visitas para medir y anotar las medidas', 'medida.trabajos' => 'Llevar los trabajos: fechas, prioridad y entrega', 'medida.garantias' => 'Atender garantías'],
                 'secciones' => ['Cotizaciones', 'Trabajos en curso', 'Fechas de entrega', 'Garantías', 'Visitas para medir'],
                 'en_app' => ['Tomar medidas y fotos en la visita', 'Aprobar una cotización', 'Aviso de reclamo de garantía'],
-                'estado' => 'en_construccion',
+                // Ya funcionan visitas para medir, cotizaciones, trabajos en curso y garantías; aprobar desde la app va después.
+                'estado' => 'disponible',
             ],
             'clientes' => [
                 'grupo' => 'ventas', 'nombre' => 'Clientes preferenciales',
@@ -121,8 +122,9 @@ final class Modulos
                 'depende_de' => [],
                 'permisos' => ['clientes.gestionar' => 'Gestionar niveles, afiliados y descuentos', 'clientes.avisos' => 'Enviar avisos y ofertas'],
                 'secciones' => ['Clientes', 'Niveles', 'Afiliados', 'Descuentos', 'Avisos y ofertas'],
-                'en_app' => [],
-                'estado' => 'en_construccion',
+                'en_app' => ['El cliente ve su descuento en la tienda y en el pedido'],
+                // Ya funcionan los niveles con su porcentaje; afiliados con código y avisos van después.
+                'estado' => 'disponible',
             ],
 
             // ------------------------------------------------------- Operación

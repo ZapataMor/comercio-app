@@ -374,7 +374,7 @@ class CatalogoController extends Controller
     }
 
     /** Detalle de un negocio + sus productos disponibles. */
-    public function show(int $id): JsonResponse
+    public function show(Request $request, int $id): JsonResponse
     {
         $negocio = Negocio::with('tiposNegocio')->publicos()->find($id);
 
@@ -416,6 +416,8 @@ class CatalogoController extends Controller
                 'resenas' => Resenas::resumen($negocio),
                 'lat' => $negocio->lat,
                 'lng' => $negocio->lng,
+                // Cliente preferencial de este negocio (solo si tiene el módulo): su porcentaje.
+                'mi_descuento' => \App\Gestion\ClientesPreferenciales::paraApp($negocio, $request->user('sanctum')),
             ],
             'productos' => ProductoResource::collection($productos),
             'servicios' => $negocio->servicios()->where('disponible', true)->orderBy('nombre')->get(),

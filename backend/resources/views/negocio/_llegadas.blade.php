@@ -87,7 +87,8 @@
                                 @if($f['salida'])<small>Salió {{ $f['salida'] }}{{ $f['salida_la_puso'] ? ' · la dijo después' : '' }}</small>
                                 @elseif($f['sin_salida'])<small class="llegada-sin-salida">Sin salida</small>@endif
                             </span>
-                            @if($f['correccion'])<span class="chip" title="{{ $f['correccion'] }}">✎ Corregida</span>@endif
+                            @if($f['correccion'])<span class="chip" title="{{ $f['correccion'] }}">✎ Corregida</span>
+                            @elseif($f['con_codigo'])<span class="chip" title="Escaneó el código de la pantalla de la sede">📍 Con el código</span>@endif
                             @if($f['minutos_tarde'] > 0)
                                 <span class="chip">{{ \App\Gestion\Llegadas::textoTarde($f['minutos_tarde']) }}</span>
                             @elseif($f['minutos_tarde'] === 0)
@@ -151,6 +152,8 @@
             <p class="aviso-llegadas-estado" data-aviso-estado aria-live="polite">{{ $espera === null ? 'Ahora no te avisamos.' : 'Ahora te avisamos a los '.$textoEspera($espera).' de su hora de entrada.' }}</p>
         </form>
     </section>
+
+    @include('negocio._pantallas_sede')
 @endif
 
-<p class="bloque-nota llegadas-nota">Cada trabajador marca su llegada y su salida desde el Inicio de su app. La hora esperada sale de su horario en Trabajadores; hasta {{ \App\Gestion\Llegadas::TOLERANCIA_MINUTOS }} minutos después cuenta como a tiempo.</p>
+<p class="bloque-nota llegadas-nota">Cada trabajador marca su llegada y su salida desde el Inicio de su app (con el botón o, si su sede lo pide, escaneando el código de la pantalla). La hora esperada sale de su horario en Trabajadores; hasta {{ \App\Gestion\Llegadas::TOLERANCIA_MINUTOS }} minutos después cuenta como a tiempo.</p>

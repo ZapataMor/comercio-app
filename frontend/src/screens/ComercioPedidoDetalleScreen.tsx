@@ -405,6 +405,9 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
 
         {pedido.subtotal != null && (
           <View style={styles.desglose}>
+            {!!pedido.descuento && (
+              <Text style={styles.linea}>Descuento {pedido.descuento.texto.replace('Cliente', 'cliente')}: −{cop(pedido.descuento.valor)}</Text>
+            )}
             <Text style={styles.linea}>Productos (para el negocio): {cop(pedido.subtotal)}</Text>
             {!paraRecoger && <Text style={styles.linea}>Domicilio: {cop(pedido.costo_domicilio ?? 0)}</Text>}
           </View>

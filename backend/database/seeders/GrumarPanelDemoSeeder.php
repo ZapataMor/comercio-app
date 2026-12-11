@@ -39,6 +39,13 @@ class GrumarPanelDemoSeeder extends Seeder
 {
     private const CLIENTES = ['Carlos Pérez', 'Luz Marina Ortiz', 'Andrés Epiayú', 'Yolanda Uriana', 'Jorge Mendoza'];
 
+    /**
+     * Su celular (verificado), el mismo de sus cotizaciones de prueba
+     * (GrumarCotizacionesDemoSeeder): así las ven y las aprueban en la app.
+     * Entran con ese celular y la clave 1920.
+     */
+    private const CELULARES = ['3004567812', '3015550198', '3127778899', '3201234567', '3109876543'];
+
     private const DIRECCIONES = ['Calle 15 #8-20, Centro', 'Carrera 10 #22-14, San José', 'Calle 12 #3-45, Los Olivos', 'Carrera 6 #18-02, El Carmen', 'Calle 20 #19-41, La Floresta'];
 
     /** Tareas ya hechas (para el filtro «Hechas»): se reconocen por el título. */
@@ -79,7 +86,12 @@ class GrumarPanelDemoSeeder extends Seeder
     private function clientes(): Collection
     {
         return collect(self::CLIENTES)->map(function (string $nombre, int $i) {
-            $user = User::updateOrCreate(['email' => 'cliente.grumar'.($i + 1).'@demo.co'], ['name' => $nombre, 'password' => 'password123']);
+            $correo = 'cliente.grumar'.($i + 1).'@demo.co';
+            // El celular es de una sola cuenta: se le quita a otra que lo tuviera.
+            User::where('telefono', self::CELULARES[$i])->where('email', '!=', $correo)->update(['telefono' => null, 'telefono_verificado_at' => null]);
+            $user = User::updateOrCreate(['email' => $correo], ['name' => $nombre, 'password' => 'password123']);
+            // Entran a la app con su celular y la clave de prueba de Grumar (1920).
+            $user->forceFill(['telefono' => self::CELULARES[$i], 'telefono_verificado_at' => $user->telefono_verificado_at ?? now(), 'pin' => '1920', 'pin_fallidos' => 0, 'pin_bloqueado_at' => null])->save();
             $user->syncRoles(User::rolesDelTipo('usuario'));
 
             return $user;

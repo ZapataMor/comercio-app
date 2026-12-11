@@ -119,8 +119,9 @@ final class Etapas
                 throw ValidationException::withMessages(['materiales' => 'No alcanza el material. Faltan: '.self::textoFaltantes($faltantes).'. Registra primero la entrada, baja la cantidad o marca «descontar lo que haya».']);
             }
 
+            // Si era para un trabajo a la medida, ya tiene dueño: queda como encargo.
             $actual->forceFill([
-                'estado' => Produccion::TERMINADA,
+                'estado' => $actual->cotizacion_id ? Produccion::ENCARGO : Produccion::TERMINADA,
                 'terminada_at' => now(),
                 'faltantes' => $faltantes ?: null,
                 'costo' => $costo,
@@ -132,6 +133,7 @@ final class Etapas
                 }
             }
             $produccion->setRawAttributes($actual->getAttributes(), true);
+            Trabajos::produccionTerminada($actual);
 
             return $produccion;
         });

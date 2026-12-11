@@ -6,7 +6,8 @@ import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
 import MiLlegada, { horasDespuesDe, textoHora, textoTarde } from '../src/components/MiLlegada';
-import { decirSalidaOlvidada, getMiLlegada, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../src/api';
+import { decirSalidaOlvidada, getMiLlegada, marcarConCodigo, marcarLlegada, marcarSalida, MiLlegada as Hoy } from '../src/api';
+import EscanerQR, { codigoDeQrSede } from '../src/components/EscanerQR';
 
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
@@ -20,6 +21,13 @@ jest.mock('../src/api', () => ({
   marcarLlegada: jest.fn(),
   marcarSalida: jest.fn(),
   decirSalidaOlvidada: jest.fn(),
+  marcarConCodigo: jest.fn(),
+}));
+// La cámara no existe en las pruebas: se reemplaza el escáner por uno que solo guarda sus props.
+jest.mock('../src/components/EscanerQR', () => ({
+  ...jest.requireActual('../src/components/EscanerQR'),
+  __esModule: true,
+  default: () => null,
 }));
 
 function hoy(extra: Partial<Hoy> = {}): Hoy {
@@ -133,4 +141,66 @@ test('el día de descanso dice cuándo vuelve', async () => {
   (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ estado: 'descansa', vuelve: 'mañana a las 7:30 a. m.' }));
   await montar();
   expect(textos()).toEqual(expect.arrayContaining(['Hoy descansas', 'Vuelves mañana a las 7:30 a. m.', 'Vine a trabajar hoy ›']));
+});
+
+test('si su sede pide el código, el botón abre la cámara y marca con lo que escanea', async () => {
+  (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ con_codigo: true }));
+  (marcarConCodigo as jest.Mock).mockResolvedValue({
+    message: '¡Listo! Ya quedó tu llegada. 📍 Taller',
+    negocio_id: 7,
+    hoy: hoy({ con_codigo: true, estado: 'trabajando', llegada: '7:24 a. m.', minutos_tarde: 0 }),
+  });
+  await montar();
+  expect(textos()).toEqual(expect.arrayContaining(['Escanear el código', 'Está en la pantalla de la sede.']));
+  const escaner = () => raiz.root.findByType(EscanerQR);
+  expect(escaner().props.visible).toBe(false);
+
+  await act(async () => { boton('Escanear el código de la sede para marcar la llegada').props.onPress(); });
+  expect(marcarLlegada).not.toHaveBeenCalled();
+  expect(escaner().props.visible).toBe(true);
+  expect(escaner().props.titulo).toBe('Escanea para marcar tu llegada');
+
+  await act(async () => { escaner().props.onCodigo('vitrina-sede:3-ABCDEF123456'); });
+  expect(marcarConCodigo).toHaveBeenCalledWith('t', 'vitrina-sede:3-ABCDEF123456', 'llegada');
+  expect(escaner().props.visible).toBe(false);
+  expect(textos()).toEqual(expect.arrayContaining(['Llegaste 7:24 a. m.', 'Escanear para salir · 5:30 p. m.']));
+  expect(mockToast.exito).toHaveBeenCalledWith('Llegada marcada', '¡Listo! Ya quedó tu llegada. 📍 Taller');
+});
+
+test('si la cámara no lee el QR, escribe el código corto de la pantalla', async () => {
+  (getMiLlegada as jest.Mock).mockResolvedValue(hoy({ con_codigo: true }));
+  (marcarConCodigo as jest.Mock).mockResolvedValue({
+    message: '¡Listo! Ya quedó tu llegada. 📍 Taller',
+    negocio_id: 7,
+    hoy: hoy({ con_codigo: true, estado: 'trabajando', llegada: '7:24 a. m.', minutos_tarde: 0 }),
+  });
+  await montar();
+  const escaner = () => raiz.root.findByType(EscanerQR);
+  await act(async () => { boton('Escanear el código de la sede para marcar la llegada').props.onPress(); });
+  expect(escaner().props.otro.texto).toBe('Escribir el código');
+
+  await act(async () => { escaner().props.otro.onPress(); });
+  expect(escaner().props.visible).toBe(false);
+  const campo = () => raiz.root.findByProps({ accessibilityLabel: 'Código de la pantalla de la sede' });
+  expect(textos()).not.toContain('Escanear el código');
+
+  // Con menos de 6 letras no deja marcar; en minúsculas se vuelve mayúsculas.
+  await act(async () => { campo().props.onChangeText('k7p 2m'); });
+  expect(campo().props.value).toBe('K7P 2M');
+  const marcarEscrito = () => raiz.root.find(n => n.props.accessibilityRole === 'button' && typeof n.props.onPress === 'function'
+    && n.findAllByType(Text).some(t => t.props.children === 'Marcar mi llegada'));
+  expect(marcarEscrito().props.disabled).toBe(true);
+
+  await act(async () => { campo().props.onChangeText('k7p 2m4'); });
+  await act(async () => { marcarEscrito().props.onPress(); });
+  expect(marcarConCodigo).toHaveBeenCalledWith('t', 'K7P 2M4', 'llegada');
+  expect(textos()).toEqual(expect.arrayContaining(['Llegaste 7:24 a. m.']));
+  expect(raiz.root.findAllByProps({ accessibilityLabel: 'Código de la pantalla de la sede' })).toHaveLength(0);
+});
+
+test('solo acepta el QR de la pantalla de la sede', () => {
+  expect(codigoDeQrSede(' vitrina-sede:15-1a2b3c4d5e6f ')).toBe('vitrina-sede:15-1a2b3c4d5e6f');
+  expect(codigoDeQrSede('vitrina-web:ABCDEFGH')).toBeNull();
+  expect(codigoDeQrSede('vitrina-sede:15-123')).toBeNull();
+  expect(codigoDeQrSede('https://otra-cosa.com')).toBeNull();
 });

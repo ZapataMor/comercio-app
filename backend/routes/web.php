@@ -3,7 +3,10 @@
 use App\Http\Controllers\Web\AccesoWebController;
 use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthWebController;
+use App\Http\Controllers\Web\CotizacionesController;
 use App\Http\Controllers\Web\EnVivoWebController;
+use App\Http\Controllers\Web\ClientesController;
+use App\Http\Controllers\Web\GarantiasController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
 use App\Http\Controllers\Web\InventarioController;
@@ -11,13 +14,16 @@ use App\Http\Controllers\Web\LugaresController;
 use App\Http\Controllers\Web\ModelosController;
 use App\Http\Controllers\Web\OperacionController;
 use App\Http\Controllers\Web\PanelNegocioController;
+use App\Http\Controllers\Web\PantallaSedeController;
 use App\Http\Controllers\Web\PreRegistroController;
 use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
 use App\Http\Controllers\Web\SeguimientoViajeController;
 use App\Http\Controllers\Web\SitioController;
 use App\Http\Controllers\Web\TrabajadoresController;
+use App\Http\Controllers\Web\TrabajosController;
 use App\Http\Controllers\Web\TransporteController;
+use App\Http\Controllers\Web\VisitasController;
 use App\Http\Middleware\AdminWeb;
 use App\Http\Middleware\NegocioWeb;
 use Illuminate\Support\Facades\Route;
@@ -56,6 +62,11 @@ Route::post('/pre-registro', [PreRegistroController::class, 'guardar'])->middlew
 Route::get('/robots.txt', [SitioController::class, 'robots']);
 Route::get('/sitemap.xml', [SitioController::class, 'sitemap']);
 Route::get('/.well-known/security.txt', [SitioController::class, 'seguridad']);
+
+// --- Pantalla de la sede: el equipo del taller muestra el código QR para marcar la llegada ---
+// Se reconoce por su cookie (la pone el panel al abrirla); no da entrada al panel.
+Route::get('/pantalla', [PantallaSedeController::class, 'ver'])->middleware('throttle:30,1')->name('pantalla');
+Route::get('/pantalla/estado', [PantallaSedeController::class, 'estado'])->middleware('throttle:120,1')->name('pantalla.estado');
 
 // --- Login web (sesión con cookies) ---
 // Una sola puerta para el panel del negocio y el del administrador: QR desde
@@ -189,6 +200,13 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/sedes/{sede}', 'guardarSede')->whereNumber('sede')->name('sedes.guardar');
         Route::get('/modulos/{modulo}', 'modulo')->name('modulo');
     });
+    // Pantalla de la sede (módulo «personal», pestaña Llegadas): abrirla en el equipo del taller,
+    // quitarla y decidir si la sede pide el código para marcar.
+    Route::middleware(NegocioWeb::class)->controller(PantallaSedeController::class)->group(function () {
+        Route::post('/trabajadores/pantallas', 'abrir')->name('pantallas.abrir');
+        Route::delete('/trabajadores/pantallas/{pantalla}', 'quitar')->whereNumber('pantalla')->name('pantallas.quitar');
+        Route::put('/trabajadores/sedes/{sede}/codigo', 'pedirCodigo')->whereNumber('sede')->name('pantallas.pedir');
+    });
     // Trabajadores (módulo «equipo» del núcleo): asociar con el código, sede,
     // días y horas, permisos y tareas. /equipo queda por los enlaces viejos.
     Route::middleware(NegocioWeb::class)->controller(TrabajadoresController::class)->group(function () {
@@ -242,6 +260,48 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::delete('/inventario/produccion/{produccion}', 'cancelar')->whereNumber('produccion')->name('inventario.produccion.cancelar');
         Route::put('/inventario/produccion/{produccion}/nombre', 'nombrar')->whereNumber('produccion')->name('inventario.produccion.nombrar');
         Route::post('/inventario/produccion/{produccion}/anular', 'anular')->whereNumber('produccion')->name('inventario.produccion.anular');
+    });
+    // Pedidos a la medida (módulo opcional «medida»): por ahora, las cotizaciones.
+    // La ruta se llama negocio.medida para que el menú la encuentre.
+    Route::middleware(NegocioWeb::class)->controller(CotizacionesController::class)->group(function () {
+        Route::get('/cotizaciones', 'index')->name('medida');
+        Route::post('/cotizaciones', 'guardar')->name('medida.crear');
+        Route::put('/cotizaciones/{cotizacion}', 'guardar')->whereNumber('cotizacion')->name('medida.guardar');
+        Route::post('/cotizaciones/{cotizacion}/estado', 'estado')->whereNumber('cotizacion')->name('medida.estado');
+        Route::delete('/cotizaciones/{cotizacion}', 'eliminar')->whereNumber('cotizacion')->name('medida.eliminar');
+        Route::get('/cotizaciones/{cotizacion}/imprimir', 'imprimir')->whereNumber('cotizacion')->name('medida.imprimir');
+    });
+    // Visitas para medir: van antes de la cotización.
+    Route::middleware(NegocioWeb::class)->controller(VisitasController::class)->group(function () {
+        Route::get('/visitas', 'index')->name('medida.visitas');
+        Route::post('/visitas', 'guardar')->name('medida.visitas.crear');
+        Route::put('/visitas/{visita}', 'guardar')->whereNumber('visita')->name('medida.visitas.guardar');
+        Route::post('/visitas/{visita}/medidas', 'anotar')->whereNumber('visita')->name('medida.visitas.anotar');
+        Route::post('/visitas/{visita}/estado', 'estado')->whereNumber('visita')->name('medida.visitas.estado');
+        Route::post('/visitas/{visita}/cotizar', 'cotizar')->whereNumber('visita')->name('medida.visitas.cotizar');
+    });
+    // Trabajos en curso: las cotizaciones aprobadas.
+    Route::middleware(NegocioWeb::class)->controller(TrabajosController::class)->group(function () {
+        Route::get('/trabajos', 'index')->name('medida.trabajos');
+        Route::post('/trabajos/{trabajo}/estado', 'mover')->whereNumber('trabajo')->name('medida.trabajos.mover');
+        Route::post('/trabajos/{trabajo}/plan', 'planear')->whereNumber('trabajo')->name('medida.trabajos.planear');
+        Route::post('/trabajos/{trabajo}/produccion', 'produccion')->whereNumber('trabajo')->name('medida.trabajos.produccion');
+        Route::post('/trabajos/{trabajo}/garantia', 'garantia')->whereNumber('trabajo')->name('medida.trabajos.garantia');
+    });
+    // Clientes preferenciales: niveles con su porcentaje y el nivel de cada cliente.
+    Route::middleware(NegocioWeb::class)->controller(ClientesController::class)->group(function () {
+        Route::get('/clientes', 'index')->name('clientes');
+        Route::post('/clientes/niveles', 'guardarNivel')->name('clientes.niveles.crear');
+        Route::put('/clientes/niveles/{nivel}', 'guardarNivel')->whereNumber('nivel')->name('clientes.niveles.guardar');
+        Route::delete('/clientes/niveles/{nivel}', 'borrarNivel')->whereNumber('nivel')->name('clientes.niveles.borrar');
+        Route::put('/clientes/{cliente}/nivel', 'asignar')->whereNumber('cliente')->name('clientes.asignar');
+    });
+    // Garantías: los reclamos de los trabajos entregados.
+    Route::middleware(NegocioWeb::class)->controller(GarantiasController::class)->group(function () {
+        Route::get('/garantias', 'index')->name('medida.garantias');
+        Route::post('/garantias', 'registrar')->name('medida.garantias.crear');
+        Route::put('/garantias/{reclamo}', 'guardar')->whereNumber('reclamo')->name('medida.garantias.guardar');
+        Route::post('/garantias/{reclamo}/estado', 'estado')->whereNumber('reclamo')->name('medida.garantias.estado');
     });
     // Modelos: la base de lo que se hace, con sus materiales predeterminados.
     Route::middleware(NegocioWeb::class)->controller(ModelosController::class)->group(function () {
