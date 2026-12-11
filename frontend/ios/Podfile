@@ -8,7 +8,10 @@ require Pod::Executable.execute_command('node', ['-p',
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
-linkage = ENV['USE_FRAMEWORKS']
+# Firebase (notificaciones) exige compilar los pods como frameworks estáticos:
+# https://rnfirebase.io/#configure-react-native-firebase-modules
+$RNFirebaseAsStaticFramework = true
+linkage = ENV['USE_FRAMEWORKS'] || 'static'
 if linkage != nil
   Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
   use_frameworks! :linkage => linkage.to_sym
@@ -32,5 +35,19 @@ target 'ComercioApp' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+    # Xcode 27 rechaza pods con un iOS mínimo menor al de la app
+    # (Firebase, nanopb, RNSVG…): se suben todos al mínimo de React Native.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |bc|
+        if Gem::Version.new(bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] || '0') < Gem::Version.new(min_ios_version_supported)
+          bc.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = min_ios_version_supported
+        end
+        # RNFirebase como framework estático incluye cabeceras de React no modulares.
+        if target.name.start_with?('RNFB')
+          bc.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+          bc.build_settings['CLANG_ENABLE_MODULES'] = 'NO'
+        end
+      end
+    end
   end
 end

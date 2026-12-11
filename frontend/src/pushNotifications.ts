@@ -1,4 +1,5 @@
 import notifee, { AndroidImportance, Event, EventType } from '@notifee/react-native';
+import { getApps } from '@react-native-firebase/app';
 import {
   FirebaseMessagingTypes,
   getInitialNotification,
@@ -23,7 +24,15 @@ import {
 } from './ofertasPedidos';
 import { abrirNotificacion } from './RootNavigation';
 
-const fcm = getMessaging();
+/**
+ * Sin GoogleService-Info.plist (iOS) o google-services.json (Android) no hay app
+ * de Firebase y getMessaging() revienta al cargar el módulo. Así la app abre
+ * igual, solo que sin notificaciones push.
+ */
+const fcm = getApps().length > 0 ? getMessaging() : null;
+if (!fcm) {
+  console.warn('Firebase no está configurado en esta plataforma: la app funciona sin notificaciones push.');
+}
 const CANAL_PEDIDOS = 'pedidos';
 
 function dataPlano(data?: Record<string, unknown>): Record<string, string> {
@@ -60,7 +69,9 @@ async function prepararPermisos() {
   }
   permisosPedidos = true;
   await pedirPermisoAndroid();
-  await requestPermission(fcm);
+  if (fcm) {
+    await requestPermission(fcm);
+  }
 }
 
 async function canalPedidos() {
@@ -176,6 +187,9 @@ async function mostrarNotificacionForeground(message: FirebaseMessagingTypes.Rem
 }
 
 export async function registrarPush(tokenAuth: string): Promise<string | null> {
+  if (!fcm) {
+    return null;
+  }
   try {
     await prepararPermisos();
     await canalPedidos();
@@ -195,6 +209,9 @@ export async function registrarPush(tokenAuth: string): Promise<string | null> {
 }
 
 export async function eliminarPush(tokenAuth: string): Promise<void> {
+  if (!fcm) {
+    return;
+  }
   try {
     const token = await getToken(fcm);
     if (token) {
@@ -206,6 +223,9 @@ export async function eliminarPush(tokenAuth: string): Promise<void> {
 }
 
 export function escucharRotacionToken(tokenAuth: string) {
+  if (!fcm) {
+    return () => {};
+  }
   return onTokenRefresh(fcm, async token => {
     try {
       await registrarDeviceToken(tokenAuth, token);
@@ -219,7 +239,7 @@ export function configurarMensajesForeground(
   user: Usuario | undefined,
   onMensaje: (message: FirebaseMessagingTypes.RemoteMessage) => void,
 ) {
-  const unsubscribeMessage = onMessage(fcm, message => {
+  const unsubscribeMessage = !fcm ? () => {} : onMessage(fcm, message => {
     atenderAlarma(dataPlano(message.data));
     retirarOferta(dataPlano(message.data));
     // Los de datos (la alarma) no traen notificación que mostrar, y la pregunta
@@ -230,15 +250,17 @@ export function configurarMensajesForeground(
     onMensaje(message);
   });
 
-  const unsubscribeOpened = onNotificationOpenedApp(fcm, message => {
+  const unsubscribeOpened = !fcm ? () => {} : onNotificationOpenedApp(fcm, message => {
     abrirNotificacion(dataPlano(message.data), user);
   });
 
-  getInitialNotification(fcm).then(message => {
-    if (message?.data) {
-      abrirNotificacion(dataPlano(message.data), user);
-    }
-  });
+  if (fcm) {
+    getInitialNotification(fcm).then(message => {
+      if (message?.data) {
+        abrirNotificacion(dataPlano(message.data), user);
+      }
+    });
+  }
 
   // La alarma la muestra Notifee: si se tocó con la app cerrada, se sabe aquí.
   notifee.getInitialNotification().then(inicial => {
@@ -267,11 +289,13 @@ export function configurarMensajesForeground(
 export function configurarMensajesBackground() {
   // Con la app cerrada o en segundo plano, solo este código puede arrancar o
   // callar la alarma de pedidos y ofrecerle pedidos al domiciliario.
-  setBackgroundMessageHandler(fcm, async message => {
-    const data = dataPlano(message.data);
-    await atenderAlarma(data);
-    await ofrecerPedido(data);
-    await retirarOferta(data);
-  });
+  if (fcm) {
+    setBackgroundMessageHandler(fcm, async message => {
+      const data = dataPlano(message.data);
+      await atenderAlarma(data);
+      await ofrecerPedido(data);
+      await retirarOferta(data);
+    });
+  }
   notifee.onBackgroundEvent(evento => atenderToque(evento));
 }

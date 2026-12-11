@@ -384,7 +384,8 @@ No hay nada que configurar: con internet en el celular o el emulador, el mapa sa
 - **Sin garantía de servicio:** OpenFreeMap es un servicio público sostenido con donaciones. Para
   producción conviene servir el mapa de Maicao desde un servidor propio.
 
-> **iOS:** usa el mismo mapa. Falta `cd ios && pod install` en una Mac (sin probar todavía).
+> **iOS:** usa el mismo mapa. En una Mac: `cd ios && pod install` y compilar con Xcode (probado en
+> el simulador con Xcode 27.2).
 
 ---
 

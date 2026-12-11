@@ -40,12 +40,13 @@ solo en local.
       clasificación de contenido, seguridad de los datos (texto en §4.4).
 
 ### App Store (lo que más falta)
-- [ ] **iOS nunca se ha compilado** desde el cambio a MapLibre. Hace falta Mac
-      con Xcode, cuenta Apple Developer (USD 99/año) y prueba en un iPhone.
-- [ ] **Identificador y nombre**: `PRODUCT_BUNDLE_IDENTIFIER` sigue siendo el de
-      la plantilla (`org.reactjs.native.example…`) y `CFBundleDisplayName` dice
-      "ComercioApp" en vez de Vitrina.
-- [ ] **Push en iOS sin configurar**: falta `GoogleService-Info.plist`,
+- [ ] **iOS ya compila y abre en el simulador** (11 de diciembre de 2026, Xcode
+      27.2, iOS 27.2). Falta la cuenta Apple Developer (USD 99/año) y probar en
+      un iPhone de verdad.
+- [ ] **Identificador**: `PRODUCT_BUNDLE_IDENTIFIER` sigue siendo el de la
+      plantilla (`org.reactjs.native.example…`). El nombre visible ya es Vitrina.
+- [ ] **Push en iOS sin configurar** (sin el archivo la app abre, pero sin
+      push): falta `GoogleService-Info.plist`,
       `FirebaseApp.configure()` en `AppDelegate.swift`, la capacidad Push
       Notifications (entitlements), `UIBackgroundModes` → `remote-notification`
       y la llave APNs en Firebase.
