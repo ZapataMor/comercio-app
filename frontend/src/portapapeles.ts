@@ -1,7 +1,7 @@
 /**
  * Copiar texto al portapapeles con el módulo nativo propio
- * (android/.../PortapapelesPackage.kt). Si no está (iOS aún sin compilar,
- * Jest), abre la hoja de compartir, que también deja copiarlo.
+ * (android/.../PortapapelesPackage.kt e ios/ComercioApp/VitrinaModulos.m).
+ * Si no está (Jest), abre la hoja de compartir, que también deja copiarlo.
  */
 import { NativeModules, Share } from 'react-native';
 

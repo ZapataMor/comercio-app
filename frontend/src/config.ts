@@ -16,6 +16,9 @@ const API_URL_PRODUCCION = 'https://api.vitrina.example';
 
 // La variante Android staging lleva su propia URL y CA local. Release conserva
 // exclusivamente la URL de produccion y las autoridades del sistema.
+// En iOS la URL propia sale de VITRINA_API_URL al compilar con Xcode
+// (ios/ComercioApp/VitrinaModulos.m y MAC.md); vacía, se usan las de arriba.
+// En el simulador de iOS, localhost es la propia Mac (no hace falta adb reverse).
 const stagingUrl: string | undefined = NativeModules.EnvironmentConfig?.apiUrl;
 export const API_URL = stagingUrl || (__DEV__ ? API_URL_DESARROLLO : API_URL_PRODUCCION);
 

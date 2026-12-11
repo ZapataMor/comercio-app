@@ -1987,7 +1987,7 @@ export async function levantarVeto(token: string, tipo: TipoReputacion, id: numb
 export async function registrarDeviceToken(token: string, fcmToken: string): Promise<void> {
   await authSend('POST', '/api/device-tokens', token, {
     token: fcmToken,
-    plataforma: 'android',
+    plataforma: Platform.OS === 'ios' ? 'ios' : 'android',
   });
 }
 

@@ -7,6 +7,8 @@ Versiones tomadas del propio proyecto (`composer.json`, `package.json`, `android
 > ejecutar cada vez que enciendes el PC) usa `iniciar-dev.bat` en la raíz (con teléfono) o
 > `iniciar-emulador.bat` (solo PC, con el emulador), o lee
 > `Vitrina/00 - Inicio/Cómo levantar el proyecto cada día.md`.
+>
+> 🍎 Para compilar la app de **iPhone en una Mac**, la guía es `MAC.md` en la raíz.
 
 ---
 
