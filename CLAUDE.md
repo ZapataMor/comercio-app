@@ -1,8 +1,10 @@
 # Vitrina (comercio-app): contexto para Claude
 
 Lo que Claude necesita saber para trabajar en este repo en cualquier equipo. Sale de la
-memoria de trabajo acumulada hasta el 2026-12-11. Los datos sensibles (servidor, accesos,
-datos personales) van aparte en `CLAUDE.local.md`, que no está en git.
+memoria de trabajo acumulada hasta el 2026-12-11. El repo es **público**: aquí no van datos
+sensibles (accesos al servidor, contraseñas, datos personales, IDs de cuentas). Esos quedan
+solo en el PC con Windows (`artifacts/`, `backend/.env` y la memoria local de Claude); si
+hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo.
 
 ---
 
@@ -84,7 +86,10 @@ datos personales) van aparte en `CLAUDE.local.md`, que no está en git.
   `3200000000`). En local el admin web es `admin@demo.co` / `password123` (en el VPS no).
 - **WhatsApp:** Cloud API de Meta propia (no Twilio ni Firebase). Hoy `WHATSAPP_DRIVER=log`:
   el código sale en pantalla (`codigo_prueba`). La cuenta de Meta está bloqueada por
-  método de pago y verificación del negocio (detalle en `CLAUDE.local.md`). Guía:
+  método de pago (Meta rechaza las tarjetas del usuario) y verificación del negocio (Meta
+  pidió un documento que pruebe el teléfono; el RUT no sirvió). Después de verificar:
+  reintentar el pago y agregar el número propio del negocio. `whatsapp:probar` dice «Listo»
+  aunque luego falle; el estado real se ve con `GET /{waba_id}?fields=health_status`. Guía:
   `Vitrina/00 - Inicio/Configurar WhatsApp Cloud API.md`. Pendiente: enviar por WhatsApp los
   códigos de recogida y entrega de pedidos.
 - **Google:** módulo nativo propio `GoogleAccesoPackage.kt` con Credential Manager (no
@@ -187,8 +192,16 @@ datos personales) van aparte en `CLAUDE.local.md`, que no está en git.
 
 - El VPS de pruebas es del **semillero de la universidad** (dominio
   `vitrina.desarrollougmaicao.com`), sin git: se despliega con `git archive` + rsync y
-  respaldo previo. Acceso y bitácora en `CLAUDE.local.md` y
-  `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git).
+  respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
+  `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
+  `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
+- **Último despliegue: 2026-12-10**, solo archivos sueltos de `4e82cbc` (y antes `01a2198`,
+  `9f438d5`, `f70fffd`, el pre-registro `cd4c79b`) encima de `8a0d219`. El APK del VPS sigue
+  en `8a0d219`. Hay archivos subidos con CRLF: comparar con `diff --strip-trailing-cr`.
+- En el VPS: WhatsApp en modo `log` con el código en pantalla
+  (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
+  negocio 11 y el panel de Gestión está encendido en Arepas El Fogón (negocio 3). El
+  administrador de la web no es `admin@demo.co` (ese solo existe en local y Docker).
 - APK de pruebas: `gradlew assembleStaging -PreactNativeArchitectures=arm64-v8a,x86_64
   -PstagingApiUrl=https://vitrina.desarrollougmaicao.com` → `artifacts/vitrina-vps.apk`
   (renombrar antes el anterior con su fecha; es el único APK versionado).
@@ -223,4 +236,5 @@ GPS en fondo, Google).
 - Dependencias: probar el APK tras subir CLI/Metro; alertas de Sentry, eslint-config y
   deepmerge; al subir `@react-native-firebase` a la 27, revisar el override de
   `@grpc/grpc-js`.
-- WhatsApp real (ver `CLAUDE.local.md`) y luego publicar (`PENDIENTES-PUBLICACION.md`).
+- WhatsApp real (§4) y luego publicar (`PENDIENTES-PUBLICACION.md`).
+- Grumar: llevarle «cómo va a funcionar» con parte visual y la propuesta de precio.
