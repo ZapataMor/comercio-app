@@ -122,8 +122,9 @@ final class Modulos
                 'depende_de' => [],
                 'permisos' => ['clientes.gestionar' => 'Gestionar niveles, afiliados y descuentos', 'clientes.avisos' => 'Enviar avisos y ofertas'],
                 'secciones' => ['Clientes', 'Niveles', 'Afiliados', 'Descuentos', 'Avisos y ofertas'],
-                'en_app' => [],
-                'estado' => 'en_construccion',
+                'en_app' => ['El cliente ve su descuento en la tienda y en el pedido'],
+                // Ya funcionan los niveles con su porcentaje; afiliados con código y avisos van después.
+                'estado' => 'disponible',
             ],
 
             // ------------------------------------------------------- Operación

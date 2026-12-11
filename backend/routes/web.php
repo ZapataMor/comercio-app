@@ -5,6 +5,7 @@ use App\Http\Controllers\Web\AdminController;
 use App\Http\Controllers\Web\AuthWebController;
 use App\Http\Controllers\Web\CotizacionesController;
 use App\Http\Controllers\Web\EnVivoWebController;
+use App\Http\Controllers\Web\ClientesController;
 use App\Http\Controllers\Web\GarantiasController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
@@ -286,6 +287,14 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::post('/trabajos/{trabajo}/plan', 'planear')->whereNumber('trabajo')->name('medida.trabajos.planear');
         Route::post('/trabajos/{trabajo}/produccion', 'produccion')->whereNumber('trabajo')->name('medida.trabajos.produccion');
         Route::post('/trabajos/{trabajo}/garantia', 'garantia')->whereNumber('trabajo')->name('medida.trabajos.garantia');
+    });
+    // Clientes preferenciales: niveles con su porcentaje y el nivel de cada cliente.
+    Route::middleware(NegocioWeb::class)->controller(ClientesController::class)->group(function () {
+        Route::get('/clientes', 'index')->name('clientes');
+        Route::post('/clientes/niveles', 'guardarNivel')->name('clientes.niveles.crear');
+        Route::put('/clientes/niveles/{nivel}', 'guardarNivel')->whereNumber('nivel')->name('clientes.niveles.guardar');
+        Route::delete('/clientes/niveles/{nivel}', 'borrarNivel')->whereNumber('nivel')->name('clientes.niveles.borrar');
+        Route::put('/clientes/{cliente}/nivel', 'asignar')->whereNumber('cliente')->name('clientes.asignar');
     });
     // Garantías: los reclamos de los trabajos entregados.
     Route::middleware(NegocioWeb::class)->controller(GarantiasController::class)->group(function () {

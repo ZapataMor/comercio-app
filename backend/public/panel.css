@@ -1230,3 +1230,25 @@ a.cot-menu-opcion{text-decoration:none}
 .pantallas-sede .aviso-llegadas-texto{flex:none}
 .pantallas-abrir .campo-panel{flex:1 1 220px}
 .pantallas-abrir .boton{min-height:46px}
+
+/* ---------------------------------------------- Clientes preferenciales */
+.niveles-lista{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px}
+.niveles-lista li{display:flex;align-items:flex-end;gap:12px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.niveles-lista li > .nivel-form{min-width:0}
+.nivel-form{display:flex;align-items:flex-end;gap:12px;flex:1 1 auto}
+.nivel-form .campo-panel input{min-width:0;width:100%}
+@media (max-width:700px){.nivel-form{flex-wrap:wrap}.niveles-lista li{flex-wrap:wrap}}
+.nivel-form .campo-panel{flex:1 1 140px;max-width:240px}
+.nivel-form .nivel-porcentaje{flex:0 0 auto}
+.nivel-porcentaje span{display:flex;align-items:center;gap:6px}
+.nivel-porcentaje input{width:84px}
+.nivel-cuenta{font-size:13px;color:var(--muted);padding-bottom:12px;white-space:nowrap;min-width:64px}
+.nivel-form .boton{min-height:44px}
+.niveles-lista .boton-peligro{min-height:44px}
+/* «Nombre» y «Descuento» solo en la primera fila; en las demás quedan para el lector de pantalla. */
+.niveles-lista li + li .nivel-etiqueta{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cliente-nivel{display:flex;gap:8px;align-items:center}
+.cliente-nivel select{min-width:170px;min-height:40px;padding:7px 12px;border-radius:12px;border:1px solid var(--input-line);background:var(--surface);color:var(--strong);font:14px SitioInter,system-ui,sans-serif}
+.cliente-nivel select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+.clientes-tabla td{vertical-align:top}
+.clientes-tabla td:nth-child(2),.clientes-tabla td:nth-child(3){white-space:nowrap}

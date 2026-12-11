@@ -95,6 +95,9 @@ class Pedido extends Model
         'tipo_entrega',
         'paga_con',
         'subtotal',
+        'descuento',
+        'descuento_porcentaje',
+        'descuento_nivel',
         'costo_domicilio',
         'total',
         'direccion_entrega',
@@ -197,10 +200,27 @@ class Pedido extends Model
     /** Lo que el negocio dice del dinero de un pedido en efectivo. */
     public const DINERO_ESTADOS = ['recibido', 'incompleto', 'no_recibido'];
 
+    /** El descuento de cliente preferencial para mostrar: «Cliente 1A (10 %)» y cuánto, o null. */
+    public function descuentoParaApp(): ?array
+    {
+        if ((float) $this->descuento <= 0) {
+            return null;
+        }
+
+        return [
+            'nivel' => $this->descuento_nivel,
+            'porcentaje' => $this->descuento_porcentaje,
+            'valor' => (float) $this->descuento,
+            'texto' => 'Cliente '.$this->descuento_nivel.' ('.$this->descuento_porcentaje.' %)',
+        ];
+    }
+
     protected function casts(): array
     {
         return [
             'subtotal' => 'decimal:2',
+            'descuento' => 'decimal:2',
+            'descuento_porcentaje' => 'integer',
             'costo_domicilio' => 'decimal:2',
             'total' => 'decimal:2',
             'paga_con' => 'decimal:2',

@@ -45,8 +45,8 @@ const mockCrear = crearPedido as jest.Mock;
 const mockCatalogo = getCatalogo as jest.Mock;
 let raiz: ReactTestRenderer.ReactTestRenderer;
 
-async function montar(haceDomicilios = true) {
-  mockCatalogo.mockResolvedValue({ negocio: { nombre: 'Arepas Ana', direccion: 'Calle 10 #5-20', hace_domicilios: haceDomicilios }, productos: [] });
+async function montar(haceDomicilios = true, extra: Record<string, unknown> = {}) {
+  mockCatalogo.mockResolvedValue({ negocio: { nombre: 'Arepas Ana', direccion: 'Calle 10 #5-20', hace_domicilios: haceDomicilios, ...extra }, productos: [] });
   await act(async () => {
     raiz = ReactTestRenderer.create(
       <ConfirmacionProvider>
@@ -117,4 +117,12 @@ test('a domicilio sigue mandando la dirección', async () => {
   await montar();
   await tocar('Confirmar pedido');
   expect(mockCrear.mock.calls[0][1]).toEqual(expect.objectContaining({ tipo_entrega: 'domicilio', direccion_id: 1, total_esperado: 14000 }));
+});
+
+test('el cliente preferencial de la tienda ve su descuento y paga menos (el domicilio no se rebaja)', async () => {
+  await montar(true, { mi_descuento: { nivel: '1A', porcentaje: 10, texto: 'Eres cliente 1A: 10 % menos en todo.' } });
+  expect(textos()).toEqual(expect.arrayContaining(['Tu descuento: cliente 1A (10 %)', '−$1.000', '$13.000']));
+
+  await tocar('Confirmar pedido');
+  expect(mockCrear.mock.calls[0][1]).toEqual(expect.objectContaining({ total_esperado: 13000 }));
 });

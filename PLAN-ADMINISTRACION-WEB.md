@@ -67,7 +67,21 @@ Son cosas cortas y se ven enseguida. Es lo mejor para mostrar avance seguido.
      celular no tiene cuenta, se sigue mandando impresa o en PDF.
   - Anticipo y cobro de la visita: pendiente de preguntarle a Grumar (toca plata).
 - Proveedores y pedidos de material (fase 5; materiales y producción ya existen).
-- Clientes preferenciales: niveles y descuentos (fase 6).
+- Clientes preferenciales (fase 6), por partes:
+  - ✅ Niveles y descuento por porcentaje (2026-12-10): en Ventas → Clientes preferenciales el dueño
+    crea niveles (p. ej. 1A 10 %, 1B 5 %, hasta 10 niveles y hasta 50 %) y se los pone a sus clientes
+    desde la lista de quienes le han comprado (búsqueda por nombre o celular). Es por negocio y solo
+    cuenta si el negocio tiene el módulo «clientes»: en las demás tiendas el cliente paga normal.
+    Un solo porcentaje para todo el catálogo, nunca sobre el domicilio. En la app el cliente ve
+    «Eres cliente 1B: 5 % menos en todo» en la tienda, la rebaja en el pago y en su pedido; el negocio
+    la ve en el detalle del pedido (app y panel). El pedido guarda el descuento (monto, % y nivel) y el
+    subtotal ya va rebajado, así cuadran lo que entrega el domiciliario y los reembolsos; si después
+    cambian el porcentaje, los pedidos viejos no se tocan. El nivel vence a los 6 meses sin compras
+    entregadas y vuelve solo con la siguiente compra entregada. Permiso «clientes.gestionar».
+    Demo: `php artisan db:seed --class=GrumarClientesDemoSeeder`.
+  - Afiliados con código (pendiente).
+  - Avisos a los clientes de un nivel (pendiente).
+  - Subir de nivel solo según lo comprado (opcional, pendiente).
 - ✅ Pantalla de la sede (2026-12-10): en Trabajadores → Llegadas, el dueño o el administrador abre
   la pantalla en la tablet o el computador del taller (ahí se cierra su sesión del panel; el equipo
   queda solo mostrando el código). El QR cambia cada 20 segundos; el trabajador toca «Escanear el

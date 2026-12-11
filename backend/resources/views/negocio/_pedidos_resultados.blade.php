@@ -146,6 +146,11 @@
                         @endforeach
                     </ul>
                     <dl class="pedido-cuentas">
+                        @if((float) $p->descuento > 0)
+                            {{-- Cliente preferencial: el subtotal ya viene rebajado. --}}
+                            <dt>Productos</dt><dd>{{ $dinero($p->subtotal + $p->descuento) }}</dd>
+                            <dt>Descuento cliente {{ $p->descuento_nivel }} ({{ $p->descuento_porcentaje }} %)</dt><dd>−{{ $dinero($p->descuento) }}</dd>
+                        @endif
                         <dt>Subtotal</dt><dd>{{ $dinero($p->subtotal) }}</dd>
                         <dt>Domicilio</dt><dd>{{ $dinero($p->costo_domicilio) }}</dd>
                         <dt class="fuerte">Total</dt><dd class="fuerte">{{ $dinero($p->total) }}</dd>

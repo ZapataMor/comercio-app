@@ -243,6 +243,18 @@ class Negocio extends Model
     }
 
     /** Equipos del taller que muestran el código QR para marcar la llegada. */
+    /** Niveles de cliente del negocio (Clientes preferenciales). */
+    public function nivelesCliente(): HasMany
+    {
+        return $this->hasMany(NivelCliente::class)->orderByDesc('descuento')->orderBy('nombre');
+    }
+
+    /** Clientes con nivel en este negocio. */
+    public function clientesNegocio(): HasMany
+    {
+        return $this->hasMany(ClienteNegocio::class);
+    }
+
     public function pantallasSede(): HasMany
     {
         return $this->hasMany(PantallaSede::class);

@@ -112,6 +112,17 @@ export type EventoReputacion = {
   fecha: string;
 };
 
+/** Cliente preferencial de un negocio: su nivel y lo que le rebajan en ESA tienda. */
+export type DescuentoCliente = { nivel: string; porcentaje: number; texto: string };
+
+/** Lo que se le rebajó a un pedido por ser cliente preferencial (el subtotal ya viene rebajado). */
+export type DescuentoPedido = { nivel: string; porcentaje: number; valor: number; texto: string };
+
+/** Lo que se rebaja de unos productos con ese porcentaje, al peso (como lo calcula el servidor). */
+export function rebajaCliente(productos: number, porcentaje?: number | null): number {
+  return porcentaje ? Math.round((productos * porcentaje) / 100) : 0;
+}
+
 export type Negocio = {
   permisos?: PermisosNegocio;
   /** Revisión del administrador (solo en «mis negocios»): rechazado trae el motivo. */
@@ -155,6 +166,8 @@ export type Negocio = {
   /** Mi rol en este negocio (solo en las rutas de "mis negocios"). */
   rol?: RolNegocio | null;
   /** Pin en el mapa (null = aún no lo ha fijado). */
+  /** Si soy cliente preferencial de ESTA tienda (solo las que tienen el módulo): mi nivel y porcentaje. */
+  mi_descuento?: DescuentoCliente | null;
   lat?: number | null;
   lng?: number | null;
 };
@@ -1164,6 +1177,8 @@ export type ComercioPedido = {
   fecha?: string;
   /** Lo del negocio (productos); el domicilio es aparte. */
   subtotal?: number;
+  /** Cliente preferencial: lo que se le rebajó (el subtotal ya viene rebajado). */
+  descuento?: DescuentoPedido | null;
   costo_domicilio?: number;
   total: number;
   metodo_pago: string;
@@ -2302,8 +2317,10 @@ export type SeguimientoPedido = {
   estado_label: string;
   estados: string[];
   estado_index: number;
-  /** Productos + domicilio = total. */
+  /** Productos (ya con el descuento, si hay) + domicilio = total. */
   subtotal: number;
+  /** Cliente preferencial: lo que se le rebajó. */
+  descuento?: DescuentoPedido | null;
   costo_domicilio: number;
   total: number;
   metodo_pago: string;

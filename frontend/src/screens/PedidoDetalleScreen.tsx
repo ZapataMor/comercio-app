@@ -512,8 +512,15 @@ export default function PedidoDetalleScreen({ route }: Props) {
         ))}
         <View style={styles.subtotalRow}>
           <Text style={styles.lineaTxt}>Productos</Text>
-          <Text style={styles.lineaTxt}>{cop(pedido.subtotal ?? pedido.total)}</Text>
+          {/* El subtotal ya viene con el descuento: aquí se muestra antes de rebajar. */}
+          <Text style={styles.lineaTxt}>{cop((pedido.subtotal ?? pedido.total) + (pedido.descuento?.valor ?? 0))}</Text>
         </View>
+        {!!pedido.descuento && (
+          <View style={styles.linea}>
+            <Text style={[styles.lineaTxt, styles.descuentoTxt]}>Tu descuento: {pedido.descuento.texto.replace('Cliente', 'cliente')}</Text>
+            <Text style={[styles.lineaTxt, styles.descuentoTxt]}>−{cop(pedido.descuento.valor)}</Text>
+          </View>
+        )}
         <View style={styles.linea}>
           <Text style={styles.lineaTxt}>{pedido.tipo_entrega === 'recoger' ? 'Recoger en la tienda' : 'Domicilio'}</Text>
           <Text style={styles.lineaTxt}>{pedido.tipo_entrega === 'recoger' ? 'Sin costo' : cop(pedido.costo_domicilio ?? 0)}</Text>
@@ -623,6 +630,7 @@ const useStyles = makeStyles((c, shadow) => ({
   lineaTxt: { color: c.text, fontFamily: font.regular },
   lineaProducto: { flex: 1, marginRight: 12 },
   lineaDetalle: { color: c.muted, fontSize: 12, lineHeight: 17, marginTop: 1, fontFamily: font.regular },
+  descuentoTxt: { color: c.success, fontFamily: font.semibold },
   subtotalRow: {
     flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, paddingTop: 8, paddingBottom: 3,
     borderTopWidth: 1, borderTopColor: c.border,

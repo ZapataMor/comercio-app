@@ -431,6 +431,10 @@ class EnVivo
             Web\PantallaSedeController::class.'@abrir' => null,
             Web\PantallaSedeController::class.'@quitar' => null,
             Web\PantallaSedeController::class.'@pedirCodigo' => null,
+            // Clientes preferenciales: el cliente lo ve la próxima vez que abre la tienda.
+            Web\ClientesController::class.'@guardarNivel' => null,
+            Web\ClientesController::class.'@borrarNivel' => null,
+            Web\ClientesController::class.'@asignar' => null,
             Web\TrabajadoresController::class.'@quitarNovedad' => null,
             Web\PanelNegocioController::class.'@guardarSede' => null,
             // Materiales, herramientas (con su hoja de vida), producción y modelos: la

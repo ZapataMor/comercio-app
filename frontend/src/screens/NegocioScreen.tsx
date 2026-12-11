@@ -392,6 +392,13 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 <Text style={styles.dato} numberOfLines={1}>{direccionConBarrio(negocio)}</Text>
               )}
               {!!negocio.descripcion && <Text style={styles.descripcion}>{negocio.descripcion}</Text>}
+              {/* Cliente preferencial de esta tienda: el descuento sale en el pago. */}
+              {!!negocio.mi_descuento && (
+                <View style={styles.miDescuento} accessibilityRole="text">
+                  <Text style={styles.miDescuentoTxt}>{negocio.mi_descuento.texto}</Text>
+                  <Text style={styles.miDescuentoAyuda}>Se rebaja al pagar.</Text>
+                </View>
+              )}
             </View>
             {seccion === 'productos' && <RecetasPreferidas
               recetas={recetas}
@@ -563,6 +570,9 @@ const useStyles = makeStyles(c => ({
   resenasMarca: { alignSelf: 'flex-start' },
   resenas: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, paddingVertical: 3 },
   descripcion: { color: c.text, fontSize: 14, lineHeight: 20, fontFamily: font.regular, marginTop: 8 },
+  miDescuento: { alignSelf: 'flex-start', marginTop: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: c.successSoft },
+  miDescuentoTxt: { color: c.success, fontFamily: font.bold, fontSize: 14 },
+  miDescuentoAyuda: { color: c.success, fontFamily: font.regular, fontSize: 12, marginTop: 1 },
   seccion: {
     flexDirection: 'row',
     alignItems: 'baseline',

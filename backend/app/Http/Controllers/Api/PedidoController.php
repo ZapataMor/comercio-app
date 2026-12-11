@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Gestion\ClientesPreferenciales;
 use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
 use App\Models\BloqueoDomiciliario;
@@ -144,6 +145,11 @@ class PedidoController extends Controller
         }
         unset($item);
         $subtotal = collect($datos['items'])->sum(fn ($item) => round($item['precio_reservado'] * $item['cantidad'], 2));
+        // Cliente preferencial de ESTE negocio: el porcentaje de su nivel sobre
+        // los productos (no sobre el domicilio). El subtotal queda rebajado.
+        $descuento = ClientesPreferenciales::descuentoPara($negocio, $request->user());
+        $rebaja = ClientesPreferenciales::rebaja($subtotal, $descuento['porcentaje'] ?? null);
+        $subtotal -= $rebaja;
         $total = $subtotal + $domicilio;
 
         if (isset($datos['total_esperado']) && $total - (float) $datos['total_esperado'] >= 0.01) {
@@ -151,6 +157,7 @@ class PedidoController extends Controller
                 'message' => 'El total cambió desde que armaste el pedido. Revisa el nuevo total y confirma de nuevo.',
                 'codigo' => 'total_cambio',
                 'subtotal' => (float) $subtotal,
+                'descuento' => (float) $rebaja,
                 'costo_domicilio' => (float) $domicilio,
                 'total' => (float) $total,
                 'precios' => $productos->map(fn ($p) => ['producto_id' => $p->id, 'precio' => (float) $p->precio])->values(),
@@ -168,7 +175,7 @@ class PedidoController extends Controller
         }
 
         try {
-            $pedido = $this->crear($request, $negocio, $datos, $productos, $subtotal, $domicilio);
+            $pedido = $this->crear($request, $negocio, $datos, $productos, $subtotal, $domicilio, $rebaja > 0 ? $descuento + ['rebaja' => $rebaja] : null);
         } catch (UniqueConstraintViolationException $e) {
             // Dos envíos del mismo intento a la vez: el segundo recibe el del primero.
             $repetido = $clave ? $request->user()->pedidos()->where('clave_intento', $clave)->first() : null;
@@ -265,9 +272,9 @@ class PedidoController extends Controller
     }
 
     /** Guarda los ítems con su precio reservado válido o el precio confirmado. */
-    private function crear(Request $request, Negocio $negocio, array $datos, $productos, float $subtotal, float $domicilio): Pedido
+    private function crear(Request $request, Negocio $negocio, array $datos, $productos, float $subtotal, float $domicilio, ?array $descuento = null): Pedido
     {
-        return DB::transaction(function () use ($request, $negocio, $datos, $productos, $subtotal, $domicilio) {
+        return DB::transaction(function () use ($request, $negocio, $datos, $productos, $subtotal, $domicilio, $descuento) {
             $negocio = Negocio::whereKey($negocio->id)->lockForUpdate()->firstOrFail();
             abort_if($negocio->archivado_at || $negocio->desactivado_at || ! $negocio->activo, 409, 'El negocio ya no está disponible.');
             $cliente = User::whereKey($request->user()->id)->lockForUpdate()->firstOrFail();
@@ -332,6 +339,10 @@ class PedidoController extends Controller
 
             $pedido->update([
                 'subtotal' => $subtotal,
+                // Queda copiado: si después le cambian el nivel, este pedido no cambia.
+                'descuento' => $descuento['rebaja'] ?? 0,
+                'descuento_porcentaje' => $descuento['porcentaje'] ?? null,
+                'descuento_nivel' => $descuento['nivel'] ?? null,
                 'costo_domicilio' => $domicilio,
                 'total' => $subtotal + $domicilio,
             ]);
@@ -475,6 +486,8 @@ class PedidoController extends Controller
             'estados' => $this->pasos($pedido),
             'estado_index' => $this->pasoActual($pedido),
             'subtotal' => (float) $pedido->subtotal,
+            // Cliente preferencial: lo que le rebajaron (el subtotal ya viene rebajado).
+            'descuento' => $pedido->descuentoParaApp(),
             'costo_domicilio' => (float) $pedido->costo_domicilio,
             'total' => (float) $pedido->total,
             'metodo_pago' => $pedido->metodo_pago,

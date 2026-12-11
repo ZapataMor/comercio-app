@@ -3,7 +3,7 @@ import CantidadPeso from './CantidadPeso';
 import { esPorPeso } from '../cantidades';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { ajustarMiPedido, getCatalogo, Producto, SeguimientoPedido } from '../api';
+import { ajustarMiPedido, getCatalogo, Producto, rebajaCliente, SeguimientoPedido } from '../api';
 import { useAuth } from '../AuthContext';
 import { CartItem } from '../CartContext';
 import { messageFromError } from '../formErrors';
@@ -67,7 +67,9 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
     const anterior = pedido.items.find(i => i.producto_id === productoId);
     return anterior ? anterior.precio - costoExtras(anterior.opciones) : undefined;
   }
-  const total = lineas.reduce((s, i) => s + precioLinea(i), pedido.costo_domicilio);
+  // Cliente preferencial: el mismo porcentaje con el que pidió.
+  const sumaProductos = lineas.reduce((s, i) => s + precioLinea(i), 0);
+  const total = sumaProductos - rebajaCliente(sumaProductos, pedido.descuento?.porcentaje) + pedido.costo_domicilio;
   const noDisponibles = lineas.some(i => !productos.some(p => p.id === i.producto_id && p.disponible));
   async function guardar() {
     if (!auth || enviando || !pedido.faltante_version) return;
@@ -100,7 +102,7 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
       </View>)}
       <Text style={styles.nombre}>Agregar una alternativa</Text>
       {productos.filter(p => p.disponible).map(p => <TouchableOpacity key={p.id} disabled={enviando} onPress={() => agregar(p)}><Text style={styles.enlace}>+ {p.nombre} · {cop(precioBase(p.id) ?? p.precio)}</Text></TouchableOpacity>)}
-      <Text style={styles.nombre}>Total con domicilio: {cop(total)}</Text>
+      <Text style={styles.nombre}>Total con domicilio{pedido.descuento ? ` y tu descuento de ${pedido.descuento.porcentaje} %` : ''}: {cop(total)}</Text>
       {!!error && <Text style={styles.error}>{error}</Text>}
       <TouchableOpacity style={styles.boton} disabled={enviando || cargando || !lineas.length || noDisponibles} onPress={guardar}><Text style={styles.botonTexto}>{enviando ? 'Confirmando…' : 'Confirmar nueva elección'}</Text></TouchableOpacity>
       <TouchableOpacity disabled={enviando} onPress={onCerrar}><Text style={styles.enlace}>Volver al pedido</Text></TouchableOpacity>
