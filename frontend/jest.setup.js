@@ -78,6 +78,10 @@ jest.mock('@react-native-documents/picker', () => ({
   errorCodes: { OPERATION_CANCELED: 'OPERATION_CANCELED' },
 }));
 
+jest.mock('@react-native-firebase/app', () => ({
+  getApps: jest.fn(() => [{}]),
+}));
+
 jest.mock('@react-native-firebase/messaging', () => ({
   getMessaging: jest.fn(() => ({})),
   getInitialNotification: jest.fn().mockResolvedValue(null),

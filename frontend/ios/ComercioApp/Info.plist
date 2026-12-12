@@ -39,6 +39,36 @@
 	<string>Vitrina usa la cámara para escanear el código QR con el que entras al panel web de tu negocio o marcas tu llegada.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Vitrina usa tu ubicación para mostrarte en el mapa mientras llevas una entrega y para fijar dónde queda tu negocio.</string>
+	<key>RCTNewArchEnabled</key>
+	<true/>
+	<key>UIAppFonts</key>
+	<array>
+		<string>Inter_400Regular.ttf</string>
+		<string>Inter_500Medium.ttf</string>
+		<string>Inter_600SemiBold.ttf</string>
+		<string>Inter_700Bold.ttf</string>
+		<string>Inter_800ExtraBold.ttf</string>
+		<string>Sora_600SemiBold.ttf</string>
+		<string>Sora_700Bold.ttf</string>
+		<string>Sora_800ExtraBold.ttf</string>
+	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array>
+				<dict>
+					<key>UISceneConfigurationName</key>
+					<string>Default Configuration</string>
+					<key>UISceneDelegateClassName</key>
+					<string>$(PRODUCT_MODULE_NAME).SceneDelegate</string>
+				</dict>
+			</array>
+		</dict>
+	</dict>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>
@@ -64,16 +94,5 @@
 	<false/>
 	<key>VitrinaApiUrl</key>
 	<string>$(VITRINA_API_URL)</string>
-	<key>UIAppFonts</key>
-	<array>
-		<string>Inter_400Regular.ttf</string>
-		<string>Inter_500Medium.ttf</string>
-		<string>Inter_600SemiBold.ttf</string>
-		<string>Inter_700Bold.ttf</string>
-		<string>Inter_800ExtraBold.ttf</string>
-		<string>Sora_600SemiBold.ttf</string>
-		<string>Sora_700Bold.ttf</string>
-		<string>Sora_800ExtraBold.ttf</string>
-	</array>
 </dict>
 </plist>

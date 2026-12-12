@@ -40,15 +40,15 @@ solo en local.
       clasificación de contenido, seguridad de los datos (texto en §4.4).
 
 ### App Store (lo que más falta)
-- [ ] **iOS nunca se ha compilado** desde el cambio a MapLibre. Hace falta Mac
-      con Xcode, cuenta Apple Developer (USD 99/año) y prueba en un iPhone.
-- [ ] **Identificador y nombre**: `PRODUCT_BUNDLE_IDENTIFIER` sigue siendo el de
-      la plantilla (`org.reactjs.native.example…`) y `CFBundleDisplayName` dice
-      "ComercioApp" en vez de Vitrina.
-- [ ] **Push en iOS sin configurar**: falta `GoogleService-Info.plist`,
-      `FirebaseApp.configure()` en `AppDelegate.swift`, la capacidad Push
-      Notifications (entitlements), `UIBackgroundModes` → `remote-notification`
-      y la llave APNs en Firebase.
+- [ ] **iOS ya compila y abre en el simulador** (11 de diciembre de 2026, Xcode
+      27.2, iOS 27.2). Falta la cuenta Apple Developer (USD 99/año) y probar en
+      un iPhone de verdad.
+- [x] **Identificador y nombre**: `com.comercioapp` y nombre visible Vitrina.
+- [ ] **Push en iOS a medias**: ya están `GoogleService-Info.plist`,
+      `FirebaseApp.configure()` en `AppDelegate.swift` y `UIBackgroundModes` →
+      `remote-notification` (si faltara el archivo, la app abre sin push).
+      Faltan la capacidad Push Notifications (entitlements) y la llave APNs en
+      Firebase, y probarlo en un iPhone.
 - [ ] **Alarma de pedidos en iPhone**: iOS no repite sonidos de notificación ni
       admite más de 30 s; hay que definir cómo avisa al negocio allá.
 - [ ] **`PrivacyInfo.xcprivacy`** no declara datos recogidos (nombre, teléfono,

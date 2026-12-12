@@ -222,7 +222,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 
 ## 8. iOS
 
-Preparado el 2026-12-11 sin compilar todavía. Todo en `MAC.md`: requisitos, pasos en la Mac,
+Preparado el 2026-12-11 y ese mismo día compiló y abrió en el simulador (Xcode 27.2, rama
+`ios-simulador` fusionada en `develop`: SceneDelegate porque iOS 27 exige UIScene, y pods
+subidos al iOS mínimo de React Native en el `post_install` del Podfile). Todo en `MAC.md`: requisitos, pasos en la Mac,
 `VITRINA_API_URL` (equivalente de `-PstagingApiUrl`), TestFlight y lo que falta solo en
 iOS (avisos de pedido «solo datos» que iOS no muestra con la app cerrada, alarma en bucle,
 GPS en fondo, Google).
