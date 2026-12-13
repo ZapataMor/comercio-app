@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
 use App\Support\ConsultaDrogueria;
+use App\Support\ConsultaMercado;
 use App\Support\FotoOptimizada;
 use App\Support\Solicitudes;
 use Illuminate\Http\JsonResponse;
@@ -22,7 +23,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Consultas abiertas, lado de la PERSONA que pregunta: «Tengo cólicos» y las
- * droguerías cercanas le ofrecen sus productos. Elige la que prefiera (en el
+ * droguerías cercanas le ofrecen sus productos, o su lista de mercado y las
+ * tiendas de barrio se la cotizan. Elige la que prefiera (en el
  * orden en que llegaron) y queda un pedido normal, sin comisiones.
  */
 class SolicitudController extends Controller
@@ -31,56 +33,49 @@ class SolicitudController extends Controller
     public function store(Request $request): JsonResponse
     {
         $yo = $request->user();
-        foreach (['texto', 'alergias'] as $campo) {
+        $tipo = $request->validate(['tipo' => ['required', Rule::in(Solicitud::TIPOS)]])['tipo'];
+        foreach (['texto', 'alergias', 'nota'] as $campo) {
             if (is_string($request->input($campo))) {
                 $request->merge([$campo => trim(preg_replace('/\s+/', ' ', $request->input($campo)))]);
             }
         }
-        $datos = $request->validate([
-            'tipo' => ['required', Rule::in(Solicitud::TIPOS)],
-            'texto' => ['required', 'string', 'min:4', 'max:300'],
-            'para' => ['required', Rule::in(array_keys(Solicitud::PARA))],
-            'alergias' => ['nullable', 'string', 'max:120'],
-            'desde' => ['required', Rule::in(array_keys(Solicitud::DESDE))],
+        $comun = $request->validate([
             'direccion_id' => ['required', 'integer'],
-            'formula' => ['nullable', 'image', 'max:8192'],
-            // Ya vio el aviso de urgencias y quiere publicar igual.
-            'confirmo_alerta' => ['sometimes', 'boolean'],
-            // Aceptó que su consulta (sin su nombre) la lean las droguerías cercanas.
+            // Aceptó que su consulta (sin su nombre) la lean los negocios cercanos.
             'acepto_datos' => ['accepted'],
         ], [
-            'texto.required' => 'Cuéntanos qué sientes o qué necesitas.',
-            'texto.min' => 'Cuéntanos un poco más de lo que sientes.',
-            'para.required' => 'Dinos para quién es.',
-            'desde.required' => 'Dinos desde cuándo te pasa.',
             'direccion_id.required' => 'Elige a dónde te lo llevan.',
-            'formula.image' => 'La fórmula debe ser una foto.',
-            'formula.max' => 'La foto de la fórmula es muy pesada (máximo 8 MB).',
-            'acepto_datos.accepted' => 'Para publicarla, acepta que las droguerías cercanas lean tu consulta.',
+            'acepto_datos.accepted' => 'Para publicarla, acepta que las '.Solicitudes::nombre($tipo, true).' cercanas lean tu consulta.',
         ]);
 
-        // Primero la seguridad: lo que parece urgencia no va a una droguería.
-        $alerta = ConsultaDrogueria::alerta($datos['texto']);
-        if ($alerta && ! ($datos['confirmo_alerta'] ?? false)) {
-            return response()->json(['message' => $alerta['mensaje'], 'codigo' => 'senal_alarma', 'alerta' => $alerta], 422);
+        $alerta = null;
+        if ($tipo === 'mercado') {
+            [$texto, $datosConsulta] = $this->validarLista($request);
+        } else {
+            [$texto, $datosConsulta, $confirmo] = $this->validarDrogueria($request);
+            // Primero la seguridad: lo que parece urgencia no va a una droguería.
+            $alerta = ConsultaDrogueria::alerta($texto);
+            if ($alerta && ! $confirmo) {
+                return response()->json(['message' => $alerta['mensaje'], 'codigo' => 'senal_alarma', 'alerta' => $alerta], 422);
+            }
         }
 
-        $direccion = $yo->clienteDirecciones()->find($datos['direccion_id']);
+        $direccion = $yo->clienteDirecciones()->find($comun['direccion_id']);
         if (! $direccion || ! $direccion->tieneUbicacion()) {
             throw ValidationException::withMessages(['direccion_id' => 'Edita la dirección: marca tu casa en el mapa.']);
         }
 
-        $negocios = Solicitudes::negociosCerca($datos['tipo'], $direccion->lat, $direccion->lng, $yo);
+        $negocios = Solicitudes::negociosCerca($tipo, $direccion->lat, $direccion->lng, $yo);
         if ($negocios->isEmpty()) {
             return response()->json([
-                'message' => 'Ahora no hay droguerías abiertas cerca de esa dirección. Prueba más tarde o busca en el catálogo.',
+                'message' => 'Ahora no hay '.Solicitudes::nombre($tipo, true).' abiertas cerca de esa dirección. Prueba más tarde o busca en el catálogo.',
                 'codigo' => 'sin_negocios',
             ], 422);
         }
 
-        $foto = $request->file('formula') ? FotoOptimizada::guardarEn($request->file('formula'), 'formulas', 'local') : null;
+        $foto = $tipo === 'drogueria' && $request->file('formula') ? FotoOptimizada::guardarEn($request->file('formula'), 'formulas', 'local') : null;
 
-        $solicitud = DB::transaction(function () use ($yo, $datos, $direccion, $negocios, $foto, $alerta) {
+        $solicitud = DB::transaction(function () use ($yo, $tipo, $texto, $datosConsulta, $direccion, $negocios, $foto, $alerta) {
             // Dos toques seguidos no publican dos consultas.
             User::whereKey($yo->id)->lockForUpdate()->first();
             Solicitudes::vencerDe($yo);
@@ -90,20 +85,16 @@ class SolicitudController extends Controller
 
             $s = Solicitud::create([
                 'user_id' => $yo->id,
-                'tipo' => $datos['tipo'],
-                'texto' => $datos['texto'],
-                'datos' => array_filter([
-                    'para' => $datos['para'],
-                    'alergias' => $datos['alergias'] ?? null,
-                    'desde' => $datos['desde'],
-                ]),
+                'tipo' => $tipo,
+                'texto' => $texto,
+                'datos' => $datosConsulta,
                 'formula_foto' => $foto,
                 'direccion_id' => $direccion->id,
                 'barrio' => $direccion->barrio,
                 'lat' => $direccion->lat,
                 'lng' => $direccion->lng,
                 'alerta_confirmada' => $alerta !== null,
-                'expira_at' => now()->addMinutes((int) Solicitudes::config($datos['tipo'], 'minutos')),
+                'expira_at' => now()->addMinutes((int) Solicitudes::config($tipo, 'minutos')),
             ]);
             foreach ($negocios as $d) {
                 $s->destinos()->create(['negocio_id' => $d['negocio']->id, 'distancia_m' => $d['distancia_m']]);
@@ -112,18 +103,86 @@ class SolicitudController extends Controller
             return $s;
         });
 
+        $lista = $solicitud->datos['lista'] ?? null;
         foreach ($negocios as $d) {
             Solicitudes::avisar(
                 Solicitudes::equipo($d['negocio']),
                 $solicitud,
-                'Consulta nueva cerca 💊',
-                '«'.\Illuminate\Support\Str::limit($solicitud->texto, 70).'» · a '.self::distancia($d['distancia_m']).'. Ofrécele lo que tengas.',
+                $lista ? 'Lista de mercado cerca 🛒' : 'Consulta nueva cerca 💊',
+                $lista
+                    ? count($lista).' producto'.(count($lista) === 1 ? '' : 's').' · a '.self::distancia($d['distancia_m']).'. Cotízala con lo que tengas.'
+                    : '«'.\Illuminate\Support\Str::limit($solicitud->texto, 70).'» · a '.self::distancia($d['distancia_m']).'. Ofrécele lo que tengas.',
                 'solicitud_negocio',
                 $d['negocio']->id,
             );
         }
 
         return response()->json(['solicitud' => Solicitudes::paraCliente($solicitud)], 201);
+    }
+
+    /**
+     * Lo que cuenta en la droguería: qué siente, para quién, desde cuándo y
+     * sus alergias.
+     *
+     * @return array{0: string, 1: array, 2: bool}
+     */
+    private function validarDrogueria(Request $request): array
+    {
+        $datos = $request->validate([
+            'texto' => ['required', 'string', 'min:4', 'max:300'],
+            'para' => ['required', Rule::in(array_keys(Solicitud::PARA))],
+            'alergias' => ['nullable', 'string', 'max:120'],
+            'desde' => ['required', Rule::in(array_keys(Solicitud::DESDE))],
+            'formula' => ['nullable', 'image', 'max:8192'],
+            // Ya vio el aviso de urgencias y quiere publicar igual.
+            'confirmo_alerta' => ['sometimes', 'boolean'],
+        ], [
+            'texto.required' => 'Cuéntanos qué sientes o qué necesitas.',
+            'texto.min' => 'Cuéntanos un poco más de lo que sientes.',
+            'para.required' => 'Dinos para quién es.',
+            'desde.required' => 'Dinos desde cuándo te pasa.',
+            'formula.image' => 'La fórmula debe ser una foto.',
+            'formula.max' => 'La foto de la fórmula es muy pesada (máximo 8 MB).',
+        ]);
+
+        return [$datos['texto'], array_filter([
+            'para' => $datos['para'],
+            'alergias' => $datos['alergias'] ?? null,
+            'desde' => $datos['desde'],
+        ]), (bool) ($datos['confirmo_alerta'] ?? false)];
+    }
+
+    /**
+     * La lista de mercado: cada producto con su cantidad, una nota para la
+     * tienda y si acepta otra marca cuando no está la que pidió.
+     *
+     * @return array{0: string, 1: array}
+     */
+    private function validarLista(Request $request): array
+    {
+        $max = (int) Solicitudes::config('mercado', 'max_lineas');
+        $datos = $request->validate([
+            'lista' => ['required', 'array', 'min:1', 'max:'.$max],
+            'lista.*.nombre' => ['required', 'string', 'min:2', 'max:80'],
+            'lista.*.cantidad' => ['required', 'integer', 'min:1', 'max:99'],
+            'nota' => ['nullable', 'string', 'max:200'],
+            'acepta_reemplazos' => ['sometimes', 'boolean'],
+        ], [
+            'lista.required' => 'Agrega al menos un producto a tu lista.',
+            'lista.min' => 'Agrega al menos un producto a tu lista.',
+            'lista.max' => 'Tu lista puede tener máximo '.$max.' productos.',
+            'lista.*.nombre.required' => 'Escribe el nombre de cada producto.',
+            'lista.*.nombre.min' => 'Escribe el nombre de cada producto.',
+            'lista.*.cantidad.min' => 'Revisa las cantidades.',
+            'lista.*.cantidad.max' => 'Máximo 99 de cada producto.',
+        ]);
+        $lista = ConsultaMercado::limpiar($datos['lista']);
+
+        return [ConsultaMercado::resumen($lista), array_filter([
+            'lista' => $lista,
+            'nota' => $datos['nota'] ?? null,
+            'acepta_reemplazos' => (bool) ($datos['acepta_reemplazos'] ?? false),
+        ], fn ($v) => $v !== null)];
     }
 
     /** Mis consultas: las abiertas primero y las últimas cerradas. */
@@ -172,7 +231,7 @@ class SolicitudController extends Controller
             $negocio = Negocio::publicos()->whereKey($o->negocio_id)->lockForUpdate()->first();
             if (! $negocio || ! $negocio->activo) {
                 $o->update(['estado' => 'retirada']);
-                abort(409, 'Esa droguería acaba de cerrar. Elige otra oferta.');
+                abort(409, 'Esa '.Solicitudes::nombre($s->tipo).' acaba de cerrar. Elige otra oferta.');
             }
             $cliente = User::whereKey($yo->id)->lockForUpdate()->firstOrFail();
             abort_if($cliente->eliminado_at || $cliente->suspendido_at, 403, 'Tu cuenta no está habilitada para hacer pedidos.');
@@ -182,7 +241,7 @@ class SolicitudController extends Controller
                 throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Elige «Recoger en la tienda».']);
             }
             if ($datos['metodo_pago'] === 'transferencia' && ! $negocio->aceptaTransferencia()) {
-                throw ValidationException::withMessages(['metodo_pago' => 'Esta droguería no recibe transferencias. Elige efectivo.']);
+                throw ValidationException::withMessages(['metodo_pago' => 'Esta '.Solicitudes::nombre($s->tipo).' no recibe transferencias. Elige efectivo.']);
             }
             $direccion = $aDomicilio ? $this->direccionEntrega($cliente, $datos['direccion_id'] ?? $s->direccion_id) : null;
 
@@ -219,8 +278,8 @@ class SolicitudController extends Controller
             'solicitud' => Solicitudes::paraCliente($solicitud),
             'pedido_id' => $pedido->id,
             'message' => $pedido->esperaPago()
-                ? '¡Listo! Págale a la droguería por transferencia: abre el pedido para ver sus cuentas.'
-                : '¡Listo! La droguería ya está preparando tu pedido.',
+                ? '¡Listo! Págale a la '.Solicitudes::nombre($solicitud->tipo).' por transferencia: abre el pedido para ver sus cuentas.'
+                : '¡Listo! La '.Solicitudes::nombre($solicitud->tipo).' ya está preparando tu pedido.',
         ], 201);
     }
 

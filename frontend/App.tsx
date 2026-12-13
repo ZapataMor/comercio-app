@@ -65,6 +65,7 @@ import MiEspacioScreen from './src/screens/MiEspacioScreen';
 import ComercioPedidoDetalleScreen from './src/screens/ComercioPedidoDetalleScreen';
 import PedidosNegocioScreen from './src/screens/PedidosNegocioScreen';
 import ConsultarDrogueriaScreen from './src/screens/ConsultarDrogueriaScreen';
+import ConsultarMercadoScreen from './src/screens/ConsultarMercadoScreen';
 import ConsultaScreen from './src/screens/ConsultaScreen';
 import ConsultasNegocioScreen from './src/screens/ConsultasNegocioScreen';
 import ResponderConsultaScreen from './src/screens/ResponderConsultaScreen';
@@ -301,6 +302,7 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen name="PedidoDetalle" component={PedidoDetalleScreen} options={{ title: 'Seguimiento' }} />
                 {/* Consultas a droguerías: «¿Qué sientes?» y las ofertas que llegan. */}
                 <Stack.Screen name="ConsultarDrogueria" component={ConsultarDrogueriaScreen} options={{ title: 'Pregúntale a las droguerías' }} />
+                <Stack.Screen name="ConsultarMercado" component={ConsultarMercadoScreen} options={{ title: 'Cotiza tu mercado' }} />
                 <Stack.Screen name="Consulta" component={ConsultaScreen} options={{ title: 'Tu consulta' }} />
                 {/* Propiedades: casas en venta o alquiler y patios para eventos. */}
                 <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />

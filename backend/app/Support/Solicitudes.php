@@ -34,6 +34,17 @@ class Solicitudes
         return config("solicitudes.tipos.{$tipo}.{$clave}");
     }
 
+    /** «droguería» / «tienda» (o en plural): para los textos de cada tipo. */
+    public static function nombre(string $tipo, bool $plural = false): string
+    {
+        return (string) self::config($tipo, $plural ? 'negocios' : 'negocio');
+    }
+
+    public static function esMercado(Solicitud $s): bool
+    {
+        return $s->tipo === 'mercado';
+    }
+
     /** Si ya pasó su tiempo sin elegir, se cierra y las ofertas quedan «no elegida». */
     public static function vencer(Solicitud $s): Solicitud
     {
@@ -68,7 +79,7 @@ class Solicitudes
         return Negocio::query()->publicos()
             ->where('activo', true)
             ->whereNotNull('lat')->whereNotNull('lng')
-            ->whereHas('tiposNegocio', fn ($q) => $q->where('nombre', self::config($tipo, 'tipo_negocio')))
+            ->whereHas('tiposNegocio', fn ($q) => $q->whereIn('nombre', (array) self::config($tipo, 'tipo_negocio')))
             ->whereDoesntHave('miembros', fn ($q) => $q->where('users.id', $persona->id))
             ->whereNotIn('id', self::negociosEnPausa())
             ->get()
@@ -100,7 +111,7 @@ class Solicitudes
         $nombres = $negocio->tiposNegocio->pluck('nombre')->all();
 
         return collect(config('solicitudes.tipos'))
-            ->filter(fn ($t) => in_array($t['tipo_negocio'], $nombres, true))
+            ->filter(fn ($t) => array_intersect((array) $t['tipo_negocio'], $nombres) !== [])
             ->keys()->values()->all();
     }
 
@@ -117,7 +128,10 @@ class Solicitudes
             + (int) TiempoEntrega::minutos(['lat' => $n->lat, 'lng' => $n->lng], ['lat' => $s->lat, 'lng' => $s->lng]);
     }
 
-    /** Las respuestas a las preguntas rápidas, con su texto. */
+    /**
+     * Las respuestas a las preguntas rápidas, con su texto (droguería), o la
+     * lista con la nota y si acepta otra marca (mercado).
+     */
     public static function datos(Solicitud $s): array
     {
         $d = $s->datos ?? [];
@@ -128,11 +142,14 @@ class Solicitudes
             'alergias' => $d['alergias'] ?? null,
             'desde' => $d['desde'] ?? null,
             'desde_texto' => isset($d['desde']) ? (Solicitud::DESDE[$d['desde']] ?? null) : null,
+            'lista' => $d['lista'] ?? null,
+            'nota' => $d['nota'] ?? null,
+            'acepta_reemplazos' => (bool) ($d['acepta_reemplazos'] ?? false),
         ];
     }
 
     /** Una oferta como la ve la persona que consultó. */
-    public static function ofertaParaCliente(SolicitudOferta $o, int $orden): array
+    public static function ofertaParaCliente(SolicitudOferta $o, int $orden, Solicitud $s): array
     {
         $n = $o->negocio;
 
@@ -152,6 +169,8 @@ class Solicitudes
                 'acepta_transferencia' => $n->aceptaTransferencia(),
             ],
             'lineas' => $o->lineas,
+            // Lista de mercado: cuántos tiene, qué le falta y cuántos cambió de marca.
+            'cobertura' => self::esMercado($s) ? ConsultaMercado::cobertura($s, $o->lineas) : null,
             'subtotal' => $o->subtotal,
             'costo_domicilio' => $o->costo_domicilio,
             'total' => $o->subtotal + (int) $o->costo_domicilio,
@@ -184,7 +203,7 @@ class Solicitudes
             // Las que dijeron «No lo tengo».
             'negocios_sin' => $s->destinos()->whereNotNull('descartada_at')->count(),
             'max_ofertas' => (int) config('solicitudes.max_ofertas'),
-            'ofertas' => $ofertas->values()->map(fn (SolicitudOferta $o, int $i) => self::ofertaParaCliente($o, $i + 1))->all(),
+            'ofertas' => $ofertas->values()->map(fn (SolicitudOferta $o, int $i) => self::ofertaParaCliente($o, $i + 1, $s))->all(),
             'oferta_id' => $s->oferta_id,
             'pedido_id' => $s->pedido_id,
             'expira_at' => $s->expira_at->toIso8601String(),
@@ -223,6 +242,7 @@ class Solicitudes
                 'id' => $mia->id,
                 'estado' => $mia->estado,
                 'lineas' => $mia->lineas,
+                'cobertura' => self::esMercado($s) ? ConsultaMercado::cobertura($s, $mia->lineas) : null,
                 'subtotal' => $mia->subtotal,
                 'costo_domicilio' => $mia->costo_domicilio,
                 'minutos' => $mia->minutos,
@@ -230,7 +250,9 @@ class Solicitudes
             ] : null,
             // El pedido que salió de mi oferta.
             'pedido_id' => $estado === 'te_eligieron' ? $s->pedido_id : null,
-            'sugeridos' => $conSugeridos ? ConsultaDrogueria::sugeridos($destino->negocio, $s)->all() : null,
+            'sugeridos' => $conSugeridos && ! self::esMercado($s) ? ConsultaDrogueria::sugeridos($destino->negocio, $s)->all() : null,
+            // Mercado: cada producto de la lista con los de mi catálogo que se le parecen.
+            'sugeridos_lista' => $conSugeridos && self::esMercado($s) ? ConsultaMercado::sugeridos($destino->negocio, $s) : null,
             'expira_at' => $s->expira_at->toIso8601String(),
             'creada_at' => $s->created_at?->toIso8601String(),
         ];

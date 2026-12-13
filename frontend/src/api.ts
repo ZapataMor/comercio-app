@@ -3749,7 +3749,13 @@ export async function getReembolsos(token: string, pagina = 1): Promise<{ solici
   return authGet(`/api/negocios/mios/reembolsos?page=${pagina}`, token);
 }
 
-// ---------- Consultas abiertas («¿Qué necesitas?»): droguerías ----------
+// ---------- Consultas abiertas («¿Qué necesitas?»): droguerías y listas de mercado ----------
+
+/** drogueria: «Tengo cólicos». mercado: una lista que cotizan las tiendas de barrio. */
+export type TipoConsulta = 'drogueria' | 'mercado';
+
+/** Un producto de la lista de mercado. */
+export type ItemLista = { nombre: string; cantidad: number };
 
 /** Para quién es lo que se pregunta en la droguería. */
 export type ParaConsulta = 'adulto' | 'nino' | 'embarazo' | 'mayor';
@@ -3774,10 +3780,28 @@ export type DatosConsulta = {
   alergias: string | null;
   desde: DesdeConsulta | null;
   desde_texto: string | null;
+  /** Mercado: la lista (cada línea de una oferta apunta a su posición con `item`). */
+  lista: ItemLista[] | null;
+  nota: string | null;
+  /** Si la tienda puede ofrecer otra marca cuando no tiene la que pidió. */
+  acepta_reemplazos: boolean;
 };
 
+/** Cuánto de la lista cubre una oferta. */
+export type CoberturaLista = { tiene: number; de: number; faltan: string[]; reemplazos: number };
+
 /** Un producto de una oferta: del catálogo (producto_id) o escrito a mano. */
-export type LineaOferta = { producto_id: number | null; nombre: string; precio: number; cantidad: number; unidad_medida?: string };
+export type LineaOferta = {
+  producto_id: number | null;
+  nombre: string;
+  precio: number;
+  cantidad: number;
+  unidad_medida?: string;
+  /** Mercado: a qué producto de la lista responde (su posición). */
+  item?: number;
+  /** Mercado: es otra marca o presentación de la que pidió. */
+  reemplazo?: boolean;
+};
 
 /**
  * pendiente: espera a que la persona elija. elegida: de aquí salió el pedido.
@@ -3802,6 +3826,8 @@ export type OfertaConsulta = {
     acepta_transferencia: boolean;
   };
   lineas: LineaOferta[];
+  /** Mercado: cuánto de la lista tiene y qué le falta. */
+  cobertura: CoberturaLista | null;
   subtotal: number;
   /** null = no hace domicilios (solo para recoger). */
   costo_domicilio: number | null;
@@ -3818,7 +3844,7 @@ export type EstadoConsulta = 'abierta' | 'elegida' | 'vencida' | 'cancelada';
 /** Una consulta, como la ve quien la hizo. */
 export type Consulta = {
   id: number;
-  tipo: 'drogueria';
+  tipo: TipoConsulta;
   estado: EstadoConsulta;
   texto: string;
   datos: DatosConsulta;
@@ -3868,6 +3894,26 @@ export async function crearConsulta(token: string, d: NuevaConsulta): Promise<Co
   const r = d.formulaUri
     ? await authUpload('POST', '/api/solicitudes', token, campos, undefined, undefined, { formula: d.formulaUri })
     : await authSend('POST', '/api/solicitudes', token, campos);
+  return r.solicitud as Consulta;
+}
+
+export type NuevaLista = {
+  lista: ItemLista[];
+  nota: string;
+  aceptaReemplazos: boolean;
+  direccionId: number;
+};
+
+/** Publica una lista de mercado: les llega a las tiendas abiertas cerca. */
+export async function crearListaMercado(token: string, d: NuevaLista): Promise<Consulta> {
+  const r = await authSend('POST', '/api/solicitudes', token, {
+    tipo: 'mercado',
+    lista: d.lista.map(i => ({ nombre: i.nombre.trim(), cantidad: i.cantidad })),
+    nota: d.nota.trim() || null,
+    acepta_reemplazos: d.aceptaReemplazos,
+    direccion_id: d.direccionId,
+    acepto_datos: true,
+  });
   return r.solicitud as Consulta;
 }
 
@@ -3923,7 +3969,7 @@ export type ProductoSugerido = { id: number; nombre: string; precio: number; ima
 /** Una consulta como la ve el negocio: sin el nombre ni el celular de la persona. */
 export type ConsultaNegocio = {
   id: number;
-  tipo: 'drogueria';
+  tipo: TipoConsulta;
   estado: EstadoConsultaNegocio;
   texto: string;
   datos: DatosConsulta;
@@ -3939,6 +3985,7 @@ export type ConsultaNegocio = {
     id: number;
     estado: EstadoOfertaConsulta;
     lineas: LineaOferta[];
+    cobertura: CoberturaLista | null;
     subtotal: number;
     costo_domicilio: number | null;
     minutos: number;
@@ -3946,6 +3993,8 @@ export type ConsultaNegocio = {
   } | null;
   pedido_id: number | null;
   sugeridos: ProductoSugerido[] | null;
+  /** Mercado: cada producto de la lista con los de mi catálogo que se le parecen. */
+  sugeridos_lista: { item: number; nombre: string; cantidad: number; productos: ProductoSugerido[] }[] | null;
   expira_at: string;
   creada_at: string | null;
 };
@@ -3976,11 +4025,16 @@ export async function ofrecerConsulta(
   token: string,
   negocioId: number,
   id: number,
-  lineas: { producto_id: number | null; nombre: string; precio: number; cantidad: number }[],
+  lineas: { producto_id: number | null; nombre: string; precio: number; cantidad: number; item?: number; reemplazo?: boolean }[],
   mensaje: string,
 ): Promise<{ consulta: ConsultaNegocio; message: string }> {
   const d = await authSend('PUT', `/api/negocios/${negocioId}/solicitudes/${id}/oferta`, token, {
-    lineas: lineas.map(l => (l.producto_id ? { producto_id: l.producto_id, precio: l.precio, cantidad: l.cantidad } : { nombre: l.nombre, precio: l.precio, cantidad: l.cantidad })),
+    lineas: lineas.map(l => ({
+      ...(l.producto_id ? { producto_id: l.producto_id } : { nombre: l.nombre }),
+      precio: l.precio,
+      cantidad: l.cantidad,
+      ...(l.item != null ? { item: l.item, reemplazo: !!l.reemplazo } : {}),
+    })),
     mensaje: mensaje.trim() || null,
   });
   return { consulta: d.solicitud as ConsultaNegocio, message: d.message as string };
@@ -3995,7 +4049,7 @@ export async function descartarConsulta(token: string, negocioId: number, id: nu
 }
 
 /** Mis negocios que reciben consultas y cuántas esperan respuesta (para el Inicio). */
-export type ConsultasDeMisNegocios = { negocio_id: number; nombre: string; abierto: boolean; por_responder: number }[];
+export type ConsultasDeMisNegocios = { negocio_id: number; nombre: string; abierto: boolean; tipos: TipoConsulta[]; por_responder: number }[];
 
 export async function getConsultasDeMisNegocios(token: string): Promise<ConsultasDeMisNegocios> {
   return ((await authGet('/api/negocios/mios/consultas', token)).negocios ?? []) as ConsultasDeMisNegocios;

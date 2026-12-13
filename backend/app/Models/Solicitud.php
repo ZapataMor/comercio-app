@@ -14,7 +14,7 @@ class Solicitud extends Model
 {
     protected $table = 'solicitudes';
 
-    public const TIPOS = ['drogueria'];
+    public const TIPOS = ['drogueria', 'mercado'];
 
     public const ESTADOS = ['abierta', 'elegida', 'vencida', 'cancelada'];
 

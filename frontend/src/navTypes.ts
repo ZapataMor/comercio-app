@@ -1,5 +1,5 @@
 // Rutas de navegación de la app (React Navigation - native stack).
-import { ComercioPedido, Coordenadas, DestinoViaje, ModoRuta, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Servicio, Vehiculo } from './api';
+import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Servicio, Vehiculo } from './api';
 
 /** A dónde lleva «Cómo llegar» (pantalla Ruta). */
 export type DestinoRuta = {
@@ -108,6 +108,7 @@ export type RootStackParamList = {
   // preguntar otra vez), mi consulta con sus ofertas, y del lado del negocio
   // la bandeja y responder una.
   ConsultarDrogueria: { texto?: string } | undefined;
+  ConsultarMercado: { lista?: ItemLista[] } | undefined;
   Consulta: { id: number };
   ConsultasNegocio: { negocioId?: number } | undefined;
   ResponderConsulta: { id: number; negocioId: number };

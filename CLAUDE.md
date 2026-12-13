@@ -117,11 +117,14 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Categorías:** tres conceptos: `categorias` (secciones del menú de un negocio),
   `tipos_negocio` (Restaurante, Barbería…) y `categorias_catalogo` (globales del admin).
   Productos, negocios y categorías tienen `nombres_alternos` para la búsqueda.
-- **Consultas a droguerías** (`Solicitudes`, `ConsultaDrogueria`, `config/solicitudes.php`):
-  el cliente cuenta qué siente; las droguerías abiertas a ≤ 3 km ofertan a ciegas entre sí,
-  en orden de llegada (no por precio), 20 min y máx. 8 ofertas; anónimo (solo barrio) hasta
-  elegir; elegir crea un pedido ya aceptado. Frases de alarma → aviso de urgencias 123.
-  Pensado para extenderse a tiendas de barrio (lista de mercado).
+- **Consultas abiertas** (`Solicitudes`, `config/solicitudes.php`, tipos `drogueria` y
+  `mercado`): los negocios abiertos a ≤ 3 km ofertan a ciegas entre sí, en orden de llegada
+  (no por precio), máx. 8 ofertas; anónimo (solo barrio) hasta elegir; elegir crea un pedido
+  ya aceptado. **Droguerías** (`ConsultaDrogueria`): el cliente cuenta qué siente, 20 min;
+  frases de alarma → aviso de urgencias 123. **Lista de mercado** (`ConsultaMercado`):
+  Minimercado y Supermercado, 30 min, hasta 30 productos; la tienda cotiza por producto (con
+  sugerencias de su catálogo por palabra completa del nombre), el cliente ve «Tiene X de Y»,
+  lo que falta y lo de «otra marca» (solo si aceptó reemplazos).
 - **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
   copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con
   `measureInWindow`. Modales con `<PantallaTutorial>`.

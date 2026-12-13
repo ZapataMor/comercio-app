@@ -7,6 +7,9 @@
  *
  * La persona ve las ofertas en el orden en que llegan: responder rápido
  * cuenta. «No lo tengo» la saca de la bandeja.
+ *
+ * Una lista de mercado (tienda) se cotiza producto por producto en
+ * CotizarLista.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -26,6 +29,7 @@ import { useAuth } from '../AuthContext';
 import { API_URL } from '../config';
 import { FadeInView, PressableScale } from '../components/anim';
 import { ScrollTeclado } from '../components/EspacioTeclado';
+import CotizarLista, { LineaLista } from '../components/CotizarLista';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon from '../components/Icon';
 import { ChipsDatosConsulta, cop, distanciaTexto, restanteTexto, useSegundosRestantes } from '../components/PiezasConsulta';
@@ -184,13 +188,28 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
 
   async function retirar() {
     try {
-      setConsulta(await retirarOfertaConsulta(token, negocioId, id));
+      const nueva = await retirarOfertaConsulta(token, negocioId, id);
+      // La respuesta no trae las sugerencias: se conservan las que había.
+      setConsulta(antes => ({ ...nueva, sugeridos: nueva.sugeridos ?? antes?.sugeridos ?? null, sugeridos_lista: nueva.sugeridos_lista ?? antes?.sugeridos_lista ?? null }));
       toast.exito('Retiraste tu oferta');
     } catch (e) {
       toast.error('No se pudo retirar', messageFromError(e, 'Intenta de nuevo.'));
     }
   }
 
+  async function enviarLista(lineas: LineaLista[], nota: string) {
+    try {
+      const r = await ofrecerConsulta(token, negocioId, id, lineas, nota);
+      setConsulta(r.consulta);
+      toast.exito(r.message);
+      navigation.goBack();
+    } catch (e) {
+      cargar();
+      throw new Error(messageFromError(e, 'No pudimos enviar tu cotización. Intenta de nuevo.'));
+    }
+  }
+
+  const mercado = consulta.tipo === 'mercado';
   const sugeridos = consulta.sugeridos ?? [];
   const formulaFuente = { uri: `${API_URL}${rutaFormulaConsulta(id)}`, headers: { Authorization: `Bearer ${token}` } };
 
@@ -204,8 +223,17 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
             </Text>
             <Text style={styles.reloj}>{abierta ? restanteTexto(segundos) : 'Cerrada'}</Text>
           </View>
-          <Text style={styles.texto}>«{consulta.texto}»</Text>
-          <ChipsDatosConsulta datos={consulta.datos} tieneFormula={consulta.tiene_formula} />
+          {mercado ? (
+            <>
+              <Text style={styles.texto}>🛒 Lista de {consulta.datos.lista?.length ?? 0} producto{consulta.datos.lista?.length === 1 ? '' : 's'}</Text>
+              <Text style={styles.ayuda}>{consulta.texto}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.texto}>«{consulta.texto}»</Text>
+              <ChipsDatosConsulta datos={consulta.datos} tieneFormula={consulta.tiene_formula} />
+            </>
+          )}
           {consulta.tiene_formula && (
             <PressableScale style={styles.formula} onPress={() => setVerFormula(true)}>
               <Image source={formulaFuente} resizeMethod="resize" style={styles.formulaMini} />
@@ -235,7 +263,18 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
         {abierta && consulta.llena && !miPendiente && <Text style={styles.cerrada}>Esta persona ya recibió todas las ofertas que caben.</Text>}
         {consulta.mi_oferta?.estado === 'reportada' && <Text style={styles.cerrada}>La persona reportó tu oferta.</Text>}
 
-        {puedeOfrecer && (
+        {puedeOfrecer && mercado && (
+          <CotizarLista
+            consulta={consulta}
+            domicilio={domicilio}
+            minutos={minutos}
+            miPendiente={miPendiente}
+            onEnviar={enviarLista}
+            onNoLaTengo={noLoTengo}
+            onRetirar={retirar}
+          />
+        )}
+        {puedeOfrecer && !mercado && (
           <>
             <View style={styles.recordatorio}>
               <Icon name="escudo" size={16} color={c.info} />

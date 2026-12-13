@@ -1,6 +1,7 @@
 /**
- * En Explorar: la entrada a «Pregúntale a las droguerías» y, si tengo una
- * consulta abierta, cuántas ofertas lleva (un toque la abre).
+ * En Explorar: las entradas a «Pregúntale a las droguerías» y «Cotiza tu
+ * mercado» y, si tengo una consulta abierta, cuántas ofertas lleva (un toque
+ * la abre).
  */
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
@@ -48,53 +49,66 @@ export default function AvisoConsulta() {
               <Text style={styles.contadorTxt}>{n}</Text>
             </View>
             <View style={styles.texto}>
-              <Text style={styles.titulo} numberOfLines={1}>«{s.texto}»</Text>
-              <Text style={styles.ver}>{n === 0 ? 'Esperando ofertas de las droguerías…' : `${n} oferta${n === 1 ? '' : 's'} · compáralas y elige ›`}</Text>
+              <Text style={styles.titulo} numberOfLines={1}>{s.tipo === 'mercado' ? `🛒 ${s.texto}` : `«${s.texto}»`}</Text>
+              <Text style={styles.ver}>
+                {n === 0
+                  ? `Esperando ofertas de las ${s.tipo === 'mercado' ? 'tiendas' : 'droguerías'}…`
+                  : `${n} oferta${n === 1 ? '' : 's'} · compáralas y elige ›`}
+              </Text>
             </View>
           </PressableScale>
         );
       })}
-      <PressableScale
-        style={styles.entrada}
-        onPress={() => navigation.navigate('ConsultarDrogueria')}
-        accessibilityRole="button"
-        accessibilityLabel="Pregúntale a las droguerías cercanas qué tomar">
-        <View style={styles.icono}>
-          <Icon name="hospital" size={20} color={c.onAccent} />
-        </View>
-        <View style={styles.texto}>
+      <View style={styles.entradas}>
+        <PressableScale
+          style={styles.entrada}
+          onPress={() => navigation.navigate('ConsultarDrogueria')}
+          accessibilityRole="button"
+          accessibilityLabel="¿Te sientes mal? Pregúntale a las droguerías cercanas qué tomar">
+          <View style={styles.icono}>
+            <Icon name="hospital" size={18} color={c.onAccent} />
+          </View>
           <Text style={styles.titulo}>¿Te sientes mal?</Text>
-          <Text style={styles.detalle}>Cuéntalo y las droguerías cercanas te ofrecen qué tomar. Tú eliges.</Text>
-        </View>
-        <Icon name="atras" size={16} color={c.chevron} style={styles.flecha} />
-      </PressableScale>
+          <Text style={styles.detalle}>Las droguerías cerca te ofrecen qué tomar.</Text>
+        </PressableScale>
+        <PressableScale
+          style={styles.entrada}
+          onPress={() => navigation.navigate('ConsultarMercado')}
+          accessibilityRole="button"
+          accessibilityLabel="Cotiza tu mercado: las tiendas cercanas te dicen cuánto te sale tu lista">
+          <View style={styles.icono}>
+            <Icon name="carrito" size={18} color={c.onAccent} />
+          </View>
+          <Text style={styles.titulo}>Cotiza tu mercado</Text>
+          <Text style={styles.detalle}>Las tiendas cerca te dicen cuánto sale tu lista.</Text>
+        </PressableScale>
+      </View>
     </View>
   );
 }
 
 const useStyles = makeStyles((c, shadow) => ({
   grupo: { gap: 10, marginBottom: 16 },
+  entradas: { flexDirection: 'row', gap: 10 },
   entrada: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+    flex: 1,
+    gap: 6,
     padding: 14,
     borderRadius: radius.lg,
     backgroundColor: c.surface,
     ...shadow.soft,
   },
   icono: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.accent,
   },
   texto: { flex: 1, gap: 2 },
   titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
-  detalle: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
-  flecha: { transform: [{ rotate: '180deg' }] },
+  detalle: { color: c.muted, fontFamily: font.regular, fontSize: 12, lineHeight: 17 },
   abierta: {
     flexDirection: 'row',
     alignItems: 'center',

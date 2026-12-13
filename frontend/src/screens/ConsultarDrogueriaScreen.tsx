@@ -8,16 +8,14 @@
  * pide llamar al 123 antes de publicar.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { ActivityIndicator, Linking, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import {
   AlertaConsulta,
   ApiError,
-  ClienteDireccion,
   crearConsulta,
   DESDE_CONSULTA,
   DesdeConsulta,
-  getClienteDirecciones,
   PARA_CONSULTA,
   ParaConsulta,
 } from '../api';
@@ -25,12 +23,12 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 import Icon from '../components/Icon';
+import { Casilla, SelectorDireccionConsulta, useDireccionesConsulta } from '../components/PiezasConsulta';
 import SelectorImagen from '../components/SelectorImagen';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
-import { useLecturaEnFoco } from '../useLectura';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ConsultarDrogueria'>;
 
@@ -50,26 +48,11 @@ export default function ConsultarDrogueriaScreen({ navigation, route }: Props) {
   const [alergias, setAlergias] = useState('');
   const [formula, setFormula] = useState<string | null>(null);
   const [acepto, setAcepto] = useState(false);
-  const [direcciones, setDirecciones] = useState<ClienteDireccion[] | null>(null);
-  const [direccionId, setDireccionId] = useState<number | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [alerta, setAlerta] = useState<AlertaConsulta | null>(null);
 
-  // Al volver de Mis direcciones aparece la que acaba de agregar.
-  useLecturaEnFoco(
-    useCallback(() => {
-      getClienteDirecciones(token)
-        .then(lista => {
-          const conPunto = lista.filter(d => d.lat != null && d.lng != null);
-          setDirecciones(conPunto);
-          setDireccionId(actual =>
-            actual && conPunto.some(d => d.id === actual) ? actual : (conPunto.find(d => d.es_principal) ?? conPunto[0])?.id ?? null,
-          );
-        })
-        .catch(() => setDirecciones([]));
-    }, [token]),
-  );
+  const { direcciones, direccionId, setDireccionId } = useDireccionesConsulta(token);
 
   const faltante = !texto.trim()
     ? 'Cuéntanos qué sientes o qué necesitas.'
@@ -167,54 +150,19 @@ export default function ConsultarDrogueriaScreen({ navigation, route }: Props) {
         />
 
         <Text style={styles.seccion}>¿A dónde te lo llevan?</Text>
-        {direcciones === null ? (
-          <ActivityIndicator color={c.accent} />
-        ) : direcciones.length === 0 ? (
-          <PressableScale style={styles.sinDireccion} onPress={() => navigation.navigate('MisDirecciones')}>
-            <Icon name="ubicacion" size={18} color={c.goldText} />
-            <Text style={styles.sinDireccionTxt}>Agrega tu dirección con el punto en el mapa ›</Text>
-          </PressableScale>
-        ) : (
-          <View style={styles.direcciones}>
-            {direcciones.map(d => {
-              const activa = d.id === direccionId;
-              return (
-                <Pressable
-                  key={d.id}
-                  style={[styles.direccion, activa && styles.direccionActiva]}
-                  onPress={() => setDireccionId(d.id)}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected: activa }}>
-                  <Icon name={activa ? 'casa' : 'ubicacion'} size={16} color={activa ? c.goldText : c.muted} />
-                  <View style={styles.direccionTxt}>
-                    <Text style={styles.direccionNombre} numberOfLines={1}>{d.nombre || d.direccion}</Text>
-                    <Text style={styles.direccionBarrio} numberOfLines={1}>Barrio {d.barrio}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
-          </View>
-        )}
+        <SelectorDireccionConsulta direcciones={direcciones} direccionId={direccionId} onCambiar={setDireccionId} />
 
         <Text style={styles.seccion}>Fórmula médica (opcional)</Text>
         <Text style={styles.ayuda}>Si tienes fórmula, súbela: así te pueden ofrecer los medicamentos que la necesitan.</Text>
         <SelectorImagen uri={formula ?? undefined} onSelect={setFormula} label="Foto de la fórmula" disabled={enviando} />
 
-        <Pressable
-          style={styles.acepto}
-          onPress={() => setAcepto(a => !a)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: acepto }}>
-          {/* El borde va siempre: cambiarlo a una vista ya montada deja las esquinas rectas. */}
-          <View style={styles.caja}>
-            <View style={[styles.cajaLlena, { opacity: acepto ? 1 : 0 }]}>
-              <Icon name="check" size={14} color={c.onAccent} />
-            </View>
-          </View>
-          <Text style={styles.aceptoTxt}>
-            Acepto que las droguerías cercanas lean mi consulta. No ven mi nombre ni mi celular: solo el barrio, hasta que elija una.
-          </Text>
-        </Pressable>
+        <View style={styles.acepto}>
+          <Casilla
+            marcada={acepto}
+            onCambiar={() => setAcepto(a => !a)}
+            texto="Acepto que las droguerías cercanas lean mi consulta. No ven mi nombre ni mi celular: solo el barrio, hasta que elija una."
+          />
+        </View>
 
         <View style={styles.aviso}>
           <Icon name="escudo" size={16} color={c.muted} />
@@ -338,42 +286,7 @@ const useStyles = makeStyles((c, shadow) => ({
     fontFamily: font.regular,
     fontSize: 15,
   },
-  direcciones: { gap: 8 },
-  direccion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: c.surface,
-    borderRadius: radius.md,
-    borderWidth: 1.5,
-    borderColor: c.border,
-    padding: 12,
-  },
-  direccionActiva: { borderColor: c.accent },
-  direccionTxt: { flex: 1 },
-  direccionNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
-  direccionBarrio: { color: c.muted, fontFamily: font.regular, fontSize: 12 },
-  sinDireccion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: c.accentSoft,
-    borderRadius: radius.md,
-    padding: 14,
-  },
-  sinDireccionTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 14, flex: 1 },
-  acepto: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', marginTop: 12 },
-  caja: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: c.accent,
-    overflow: 'hidden',
-    marginTop: 1,
-  },
-  cajaLlena: { flex: 1, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
-  aceptoTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 13, lineHeight: 19 },
+  acepto: { marginTop: 12 },
   aviso: { flexDirection: 'row', gap: 8, backgroundColor: c.surface2, borderRadius: radius.md, padding: 12, marginTop: 4 },
   avisoTxt: { flex: 1, color: c.muted, fontFamily: font.regular, fontSize: 12, lineHeight: 17 },
   error: { color: c.danger, fontFamily: font.semibold, fontSize: 13, textAlign: 'center' },

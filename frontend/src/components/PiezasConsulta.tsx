@@ -1,11 +1,14 @@
 /**
- * Piezas de las consultas a droguerías («¿Qué necesitas?») que comparten la
- * persona que pregunta y la droguería que responde.
+ * Piezas de las consultas («¿Qué necesitas?»: droguerías y listas de mercado)
+ * que comparten la persona que pregunta y el negocio que responde.
  */
-import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
-import { DatosConsulta } from '../api';
+import { useNavigation } from '@react-navigation/native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ClienteDireccion, DatosConsulta, getClienteDirecciones } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { useLecturaEnFoco } from '../useLectura';
+import { PressableScale } from './anim';
 import Icon from './Icon';
 
 export function cop(n: number): string {
@@ -80,7 +83,129 @@ export function ChipsDatosConsulta({ datos, tieneFormula }: { datos: DatosConsul
   );
 }
 
+/**
+ * Las direcciones de la persona que tienen el punto en el mapa (de ahí se
+ * miden las distancias), con la principal elegida. Al volver de Mis
+ * direcciones aparece la que acaba de agregar.
+ */
+export function useDireccionesConsulta(token: string) {
+  const [direcciones, setDirecciones] = useState<ClienteDireccion[] | null>(null);
+  const [direccionId, setDireccionId] = useState<number | null>(null);
+  useLecturaEnFoco(
+    useCallback(() => {
+      getClienteDirecciones(token)
+        .then(lista => {
+          const conPunto = lista.filter(d => d.lat != null && d.lng != null);
+          setDirecciones(conPunto);
+          setDireccionId(actual =>
+            actual && conPunto.some(d => d.id === actual) ? actual : (conPunto.find(d => d.es_principal) ?? conPunto[0])?.id ?? null,
+          );
+        })
+        .catch(() => setDirecciones([]));
+    }, [token]),
+  );
+  return { direcciones, direccionId, setDireccionId };
+}
+
+/** «¿A dónde te lo llevan?»: una tarjeta por dirección, o el atajo para agregar una. */
+export function SelectorDireccionConsulta({
+  direcciones,
+  direccionId,
+  onCambiar,
+}: {
+  direcciones: ClienteDireccion[] | null;
+  direccionId: number | null;
+  onCambiar: (id: number) => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const navigation = useNavigation<any>();
+  if (direcciones === null) return <ActivityIndicator color={c.accent} />;
+  if (direcciones.length === 0) {
+    return (
+      <PressableScale style={styles.sinDireccion} onPress={() => navigation.navigate('MisDirecciones')}>
+        <Icon name="ubicacion" size={18} color={c.goldText} />
+        <Text style={styles.sinDireccionTxt}>Agrega tu dirección con el punto en el mapa ›</Text>
+      </PressableScale>
+    );
+  }
+  return (
+    <View style={styles.direcciones}>
+      {direcciones.map(d => {
+        const activa = d.id === direccionId;
+        return (
+          <Pressable
+            key={d.id}
+            style={[styles.direccion, activa && styles.direccionActiva]}
+            onPress={() => onCambiar(d.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: activa }}>
+            <Icon name={activa ? 'casa' : 'ubicacion'} size={16} color={activa ? c.goldText : c.muted} />
+            <View style={styles.direccionTxt}>
+              <Text style={styles.direccionNombre} numberOfLines={1}>{d.nombre || d.direccion}</Text>
+              <Text style={styles.direccionBarrio} numberOfLines={1}>Barrio {d.barrio}</Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Casilla con su texto (aceptar que los negocios lean la consulta, aceptar otra marca…). */
+export function Casilla({ marcada, onCambiar, texto }: { marcada: boolean; onCambiar: () => void; texto: string }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable style={styles.casilla} onPress={onCambiar} accessibilityRole="checkbox" accessibilityState={{ checked: marcada }}>
+      {/* El borde va siempre: cambiarlo a una vista ya montada deja las esquinas rectas. */}
+      <View style={styles.caja}>
+        <View style={[styles.cajaLlena, { opacity: marcada ? 1 : 0 }]}>
+          <Icon name="check" size={14} color={c.onAccent} />
+        </View>
+      </View>
+      <Text style={styles.casillaTxt}>{texto}</Text>
+    </Pressable>
+  );
+}
+
 const useStyles = makeStyles(c => ({
+  direcciones: { gap: 8 },
+  direccion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: c.surface,
+    borderRadius: radius.md,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    padding: 12,
+  },
+  direccionActiva: { borderColor: c.accent },
+  direccionTxt: { flex: 1 },
+  direccionNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
+  direccionBarrio: { color: c.muted, fontFamily: font.regular, fontSize: 12 },
+  sinDireccion: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: c.accentSoft,
+    borderRadius: radius.md,
+    padding: 14,
+  },
+  sinDireccionTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 14, flex: 1 },
+  casilla: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  caja: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: c.accent,
+    overflow: 'hidden',
+    marginTop: 1,
+  },
+  cajaLlena: { flex: 1, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
+  casillaTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 13, lineHeight: 19 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: {
     flexDirection: 'row',

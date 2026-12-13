@@ -10,6 +10,7 @@ use App\Models\SolicitudNegocio;
 use App\Models\SolicitudOferta;
 use App\Support\Busqueda;
 use App\Support\ConsultaDrogueria;
+use App\Support\ConsultaMercado;
 use App\Support\Solicitudes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Consultas abiertas, lado del NEGOCIO: la bandeja de lo que piden cerca, y
- * ofrecer productos con un toque (sugeridos de su propio catálogo). Ve el
+ * ofrecer productos con un toque (sugeridos de su propio catálogo). Las
+ * tiendas cotizan listas de mercado producto por producto. Ve el
  * barrio y la distancia, nunca el nombre ni el celular de la persona, ni lo
  * que ofrecen los demás.
  */
@@ -37,6 +39,8 @@ class SolicitudNegocioController extends Controller
             'negocio_id' => $n->id,
             'nombre' => $n->nombre,
             'abierto' => (bool) $n->activo,
+            // drogueria, mercado: para el ícono y el texto del Inicio.
+            'tipos' => Solicitudes::tiposDe($n),
             'por_responder' => $this->porResponder($n)->count(),
         ])->values()]);
     }
@@ -90,36 +94,53 @@ class SolicitudNegocioController extends Controller
         ]);
     }
 
-    /** Ofrecer (o cambiar mi oferta mientras no haya elegido). */
+    /**
+     * Ofrecer (o cambiar mi oferta mientras no haya elegido). En una lista de
+     * mercado, cada línea dice a qué producto de la lista responde (`item`) y
+     * si es otra marca (`reemplazo`); lo que no cotice queda como «me falta».
+     */
     public function ofertar(Request $request, Negocio $negocio, int $id): JsonResponse
     {
         $this->autorizar($request, $negocio);
-        $maxLineas = (int) config('solicitudes.max_lineas');
+        [$consulta] = $this->consulta($negocio, $id);
+        $mercado = Solicitudes::esMercado($consulta);
+        $lista = $consulta->datos['lista'] ?? [];
+        $maxLineas = $mercado ? count($lista) : (int) Solicitudes::config($consulta->tipo, 'max_lineas');
         if (is_string($request->input('mensaje'))) {
             $request->merge(['mensaje' => trim(preg_replace('/\s+/', ' ', $request->input('mensaje'))) ?: null]);
         }
+        $reglasLista = $mercado ? [
+            'lineas.*.item' => ['required', 'integer', 'min:0', 'max:'.max(0, count($lista) - 1), 'distinct'],
+            'lineas.*.reemplazo' => ['sometimes', 'boolean'],
+        ] : [];
         $datos = $request->validate([
             'lineas' => ['required', 'array', 'min:1', 'max:'.$maxLineas],
             'lineas.*.producto_id' => ['nullable', 'integer'],
             'lineas.*.nombre' => ['required_without:lineas.*.producto_id', 'nullable', 'string', 'min:2', 'max:120'],
             'lineas.*.precio' => ['required', 'integer', 'min:100', 'max:5000000'],
-            'lineas.*.cantidad' => ['required', 'integer', 'min:1', 'max:20'],
+            'lineas.*.cantidad' => ['required', 'integer', 'min:1', 'max:'.($mercado ? 99 : 20)],
             'mensaje' => ['nullable', 'string', 'max:300'],
-        ], [
-            'lineas.required' => 'Agrega al menos un producto.',
-            'lineas.min' => 'Agrega al menos un producto.',
+        ] + $reglasLista, [
+            'lineas.required' => $mercado ? 'Cotiza al menos un producto de la lista.' : 'Agrega al menos un producto.',
+            'lineas.min' => $mercado ? 'Cotiza al menos un producto de la lista.' : 'Agrega al menos un producto.',
             'lineas.max' => 'Ofrece máximo '.$maxLineas.' productos.',
             'lineas.*.nombre.required_without' => 'Escribe el nombre del producto.',
             'lineas.*.precio.required' => 'Escribe el precio de cada producto.',
             'lineas.*.precio.min' => 'Revisa el precio: es muy bajo.',
             'lineas.*.precio.max' => 'Revisa el precio: es muy alto.',
+            'lineas.*.item.required' => 'Cada precio debe ser de un producto de la lista.',
+            'lineas.*.item.distinct' => 'Cotiza cada producto de la lista una sola vez.',
         ]);
         abort_unless($negocio->activo, 409, 'Abre tu negocio para responder consultas.');
+        if ($mercado && empty($consulta->datos['acepta_reemplazos'])
+            && collect($datos['lineas'])->contains(fn ($l) => ! empty($l['reemplazo']))) {
+            throw ValidationException::withMessages(['lineas' => 'Esta persona no acepta otras marcas: si no tienes la que pidió, déjala como «no la tengo».']);
+        }
 
         // Los del catálogo se copian con su nombre y su unidad; los demás, como los escribió.
         $ids = collect($datos['lineas'])->pluck('producto_id')->filter()->unique();
         $productos = $negocio->productos()->whereIn('id', $ids)->get()->keyBy('id');
-        $lineas = collect($datos['lineas'])->map(function (array $l, int $i) use ($productos) {
+        $lineas = collect($datos['lineas'])->map(function (array $l, int $i) use ($productos, $mercado) {
             $p = isset($l['producto_id']) ? $productos->get($l['producto_id']) : null;
             if (isset($l['producto_id']) && ! $p) {
                 throw ValidationException::withMessages(["lineas.{$i}.producto_id" => 'Ese producto ya no está en tu catálogo.']);
@@ -131,8 +152,10 @@ class SolicitudNegocioController extends Controller
                 'precio' => (int) $l['precio'],
                 'cantidad' => (int) $l['cantidad'],
                 'unidad_medida' => $p?->unidad_medida ?? 'unidad',
-            ];
-        })->values()->all();
+            ] + ($mercado ? ['item' => (int) $l['item'], 'reemplazo' => (bool) ($l['reemplazo'] ?? false)] : []);
+        })
+            // En el orden de la lista de la persona.
+            ->sortBy(fn ($l) => $l['item'] ?? 0)->values()->all();
         $subtotal = collect($lineas)->sum(fn ($l) => $l['precio'] * $l['cantidad']);
 
         [$s, $oferta, $nueva] = DB::transaction(function () use ($request, $negocio, $id, $lineas, $subtotal, $datos) {
@@ -174,13 +197,15 @@ class SolicitudNegocioController extends Controller
         if ($nueva) {
             $total = $oferta->subtotal + (int) $oferta->costo_domicilio;
             $vigentes = Solicitudes::ofertasVigentes($s);
+            $emoji = Solicitudes::config($s->tipo, 'emoji');
             if ($vigentes === 1) {
-                Solicitudes::avisar($s->user, $s, 'Llegó la primera oferta 💊',
-                    $negocio->nombre.' te ofrece '.$oferta->lineas[0]['nombre'].(count($oferta->lineas) > 1 ? ' y más' : '').' por '.Solicitudes::pesos($total).'.',
-                    'solicitud_cliente');
+                $que = $mercado
+                    ? $negocio->nombre.' tiene '.count($oferta->lineas).' de '.count($lista).' productos de tu lista por '.Solicitudes::pesos($total).'.'
+                    : $negocio->nombre.' te ofrece '.$oferta->lineas[0]['nombre'].(count($oferta->lineas) > 1 ? ' y más' : '').' por '.Solicitudes::pesos($total).'.';
+                Solicitudes::avisar($s->user, $s, 'Llegó la primera oferta '.$emoji, $que, 'solicitud_cliente');
             } elseif (Cache::add("solicitud-ofertas:{$s->id}", true, 60)) {
                 // Un aviso por minuto: con varias ofertas seguidas no suena cada vez.
-                Solicitudes::avisar($s->user, $s, 'Tienes '.$vigentes.' ofertas 💊', 'Compáralas y elige la que prefieras.', 'solicitud_cliente');
+                Solicitudes::avisar($s->user, $s, 'Tienes '.$vigentes.' ofertas '.$emoji, 'Compáralas y elige la que prefieras.', 'solicitud_cliente');
             }
         }
         $destino = SolicitudNegocio::where('solicitud_id', $s->id)->where('negocio_id', $negocio->id)->first();

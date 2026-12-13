@@ -79,7 +79,7 @@ export default function ConsultasNegocioScreen({ navigation, route }: Props) {
       {!bandeja.recibe && (
         <View style={styles.aviso}>
           <Icon name="alerta" size={16} color={c.warning} />
-          <Text style={styles.avisoTxt}>Las consultas les llegan a los negocios de tipo Droguería. Cámbialo en Mi negocio si vendes medicamentos.</Text>
+          <Text style={styles.avisoTxt}>Las consultas les llegan a las droguerías y las listas de mercado a los minimercados y supermercados. Revisa el tipo en Mi negocio.</Text>
         </View>
       )}
       {bandeja.recibe && !bandeja.abierto && (
@@ -94,7 +94,7 @@ export default function ConsultasNegocioScreen({ navigation, route }: Props) {
       </Text>
       {bandeja.por_responder.length === 0 ? (
         <View style={styles.vacioBox}>
-          <Icon name="hospital" size={22} color={c.muted} />
+          <Icon name="lista" size={22} color={c.muted} />
           <Text style={styles.vacio}>No hay consultas por responder. Te avisamos apenas alguien cerca pregunte.</Text>
         </View>
       ) : (
@@ -127,8 +127,21 @@ function TarjetaConsulta({ consulta: s, onPress }: { consulta: ConsultaNegocio; 
         </Text>
         {s.estado === 'abierta' && <Text style={styles.reloj}>{restanteTexto(segundos)}</Text>}
       </View>
-      <Text style={styles.texto} numberOfLines={3}>«{s.texto}»</Text>
-      <ChipsDatosConsulta datos={s.datos} tieneFormula={s.tiene_formula} />
+      {s.tipo === 'mercado' ? (
+        <Text style={styles.texto} numberOfLines={3}>
+          🛒 {s.datos.lista?.length ?? 0} producto{s.datos.lista?.length === 1 ? '' : 's'}: {s.texto}
+        </Text>
+      ) : (
+        <>
+          <Text style={styles.texto} numberOfLines={3}>«{s.texto}»</Text>
+          <ChipsDatosConsulta datos={s.datos} tieneFormula={s.tiene_formula} />
+        </>
+      )}
+      {!!s.mi_oferta?.cobertura && (
+        <Text style={styles.meta}>
+          Cotizaste {s.mi_oferta.cobertura.tiene} de {s.mi_oferta.cobertura.de}
+        </Text>
+      )}
       <View style={styles.fila}>
         <View style={[styles.badge, { backgroundColor: colores.bg }]}>
           <Text style={[styles.badgeTxt, { color: colores.fg }]}>{estado.texto}</Text>
