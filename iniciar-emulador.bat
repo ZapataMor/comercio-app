@@ -19,6 +19,7 @@ if "%SDK%"=="" set "SDK=%LOCALAPPDATA%\Android\Sdk"
 set "EMULADOR=%SDK%\emulator\emulator.exe"
 set "ADB=%SDK%\platform-tools\adb.exe"
 set "ADB_CMD=powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%RAIZ%scripts\adb-con-tiempo.ps1" -Adb "%ADB%""
+set "ESTADO=powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%RAIZ%scripts\estado-servicio.ps1""
 
 echo.
 echo   comercio-app - levantando entorno con el emulador
@@ -82,16 +83,44 @@ if not "%MIGRACION_RESULTADO%"=="0" (
     echo   [X] No se pudo actualizar la base local. Revisa MySQL y backend\.env.
     goto fin
 )
+REM Cada servicio solo si no esta corriendo ya (otra ejecucion del lanzador, Android
+REM Studio o una sesion de Claude): dos Reverb en el 8080 se reparten las conexiones y
+REM los cambios en vivo se pierden; un segundo Metro falla con el 8081 ocupado.
 echo   [2/4] API Laravel        -^> puerto 8000 ^(+ cola y tareas^)
-start "API - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan serve --port=8000
+%ESTADO% -Puerto 8000
+if errorlevel 1 (
+    start "API - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan serve --port=8000
+) else (
+    echo         La API ya estaba corriendo en el 8000.
+)
 REM La cola envia los push; schedule:work corre las tareas programadas (horarios).
-start "Cola - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan queue:work --tries=3
-start "Tareas - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan schedule:work
+%ESTADO% -Artisan queue:work
+if errorlevel 1 (
+    start "Cola - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan queue:work --tries=3
+) else (
+    echo         La cola ya estaba corriendo.
+)
+%ESTADO% -Artisan schedule:work
+if errorlevel 1 (
+    start "Tareas - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan schedule:work
+) else (
+    echo         Las tareas programadas ya estaban corriendo.
+)
 REM Reverb: los cambios en vivo (abrir/cerrar negocio, pedidos...) llegan al instante a todos.
-start "En vivo - Reverb"  /D "%RAIZ%backend"  cmd /k php artisan reverb:start
+%ESTADO% -Puerto 8080
+if errorlevel 1 (
+    start "En vivo - Reverb"  /D "%RAIZ%backend"  cmd /k php artisan reverb:start
+) else (
+    echo         Reverb ya estaba corriendo en el 8080.
+)
 
 echo   [3/4] Metro React Native -^> puerto 8081
-start "Metro - React Native"  /D "%RAIZ%frontend"  cmd /k npm start
+%ESTADO% -Puerto 8081
+if errorlevel 1 (
+    start "Metro - React Native"  /D "%RAIZ%frontend"  cmd /k npm start
+) else (
+    echo         Metro ya estaba corriendo en el 8081.
+)
 
 REM ---- 4. Esperar a que Android arranque y abrir la app ----
 echo   [4/4] Esperando a que el emulador termine de arrancar...
@@ -118,17 +147,30 @@ if not "%BOOT:~0,1%"=="1" (
     timeout /t 2 /nobreak >nul
     goto esperar
 )
+REM Si la app arranca antes que Metro se queda en "Unable to load script".
+echo         Esperando a que Metro responda ^(maximo 2 minutos^)...
+%ESTADO% -EsperarMetro 120
+if errorlevel 1 (
+    echo   [!] Metro no respondio en http://localhost:8081. Revisa la ventana de Metro.
+    echo       El vigilante relanzara la app cuando Metro este listo.
+)
 REM Preparar todos: cliente, comerciante y domiciliario pueden usar emuladores distintos.
+REM Si uno falla se sigue con los demas y el vigilante igual se abre.
 set /a PREPARADOS=0
+set /a FALLIDOS=0
 for /f "tokens=1,2" %%a in ('%ADB_CMD% devices') do if "%%b"=="device" (
     echo %%a | findstr /b "emulator-" >nul
     if not errorlevel 1 (
         call :preparar_emulador %%a
-        if errorlevel 1 goto fin
-        set /a PREPARADOS+=1 >nul
+        if errorlevel 1 (
+            echo   [!] No se pudo preparar %%a. Sigo con los demas.
+            set /a FALLIDOS+=1 >nul
+        ) else (
+            set /a PREPARADOS+=1 >nul
+        )
     )
 )
-if %PREPARADOS% equ 0 (
+if %PREPARADOS% equ 0 if %FALLIDOS% equ 0 (
     echo   [X] No hay emuladores conectados. Revisa ADB y vuelve a intentar.
     goto fin
 )
@@ -139,6 +181,7 @@ echo.
 echo   Listo. Deja abiertas las ventanas del emulador, la API, la cola, las tareas, Reverb, Metro
 echo   y "Emuladores - adb reverse" ^(repone la conexion si abres o reinicias otro emulador^).
 echo   Emuladores conectados al entorno local: %PREPARADOS%.
+if %FALLIDOS% gtr 0 echo   [!] Emuladores con error: %FALLIDOS%. Revisa los mensajes de arriba.
 echo.
 echo   - Panel admin web: http://localhost:8000
 echo   - Recargar la app: pulsa R dos veces en el emulador ^(o r en Metro^).
@@ -153,6 +196,22 @@ exit /b
 
 :preparar_emulador
 set "DISPOSITIVO=%~1"
+REM Cada emulador espera su propio arranque: uno que aun inicia no tiene listo el
+REM gestor de paquetes, parece que le falta la app y se ponia a compilarla.
+set /a ESPERA_BOOT=0
+:preparar_esperar_boot
+set "BOOT_D="
+for /f "delims=" %%b in ('%ADB_CMD% -s %DISPOSITIVO% shell getprop sys.boot_completed') do set "BOOT_D=%%b"
+if not "!BOOT_D:~0,1!"=="1" (
+    set /a ESPERA_BOOT+=1
+    if !ESPERA_BOOT! gtr 60 (
+        echo   [X] %DISPOSITIVO% no termino de arrancar en 2 minutos.
+        exit /b 1
+    )
+    if !ESPERA_BOOT! equ 1 echo         %DISPOSITIVO% aun esta arrancando, esperando...
+    timeout /t 2 /nobreak >nul
+    goto preparar_esperar_boot
+)
 echo         Preparando %DISPOSITIVO% para desarrollo local...
 %ADB_CMD% -s %DISPOSITIVO% reverse tcp:8081 tcp:8081
 if errorlevel 1 exit /b 1
@@ -178,5 +237,8 @@ if errorlevel 1 (
 echo         Reiniciando la app de desarrollo en %DISPOSITIVO%...
 %ADB_CMD% -s %DISPOSITIVO% shell am force-stop %PAQUETE%
 if errorlevel 1 exit /b 1
+REM Metro por localhost:8081 ^(adb reverse^) y no por 10.0.2.2, que se queda en "Loading from 10.0.2.2".
+%ADB_CMD% -s %DISPOSITIVO% push "%RAIZ%scripts\metro-localhost.sh" /data/local/tmp/metro-localhost.sh >nul 2>&1
+%ADB_CMD% -s %DISPOSITIVO% shell run-as %PAQUETE% sh /data/local/tmp/metro-localhost.sh >nul 2>&1
 %ADB_CMD% -s %DISPOSITIVO% shell am start -n %PAQUETE%/.MainActivity
 exit /b %errorlevel%

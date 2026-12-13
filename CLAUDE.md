@@ -177,14 +177,21 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Desarrollo:** API en `localhost:8000` vía `adb reverse` de 8081, 8000 y 8080 (se pierde
   al reiniciar; `scripts/vigilar-emuladores.ps1` lo repone; `iniciar-emulador.bat` arranca
   todo). Sin cambios nativos basta `adb -s … install -r …/app-debug.apk`.
+- **Metro por `localhost:8081`, no `10.0.2.2`:** sin la preferencia `debug_http_host` la
+  app de desarrollo se queda en «Loading from 10.0.2.2…» o en «Unable to load script». El
+  lanzador la fija con `scripts/metro-localhost.sh` y el vigilante relanza la app que no
+  cargó. El lanzador no abre servicios que ya corren (dos Reverb en el 8080 pierden
+  cambios en vivo).
 - **Zona horaria** America/Bogota (el modo día/noche depende de ella) y GPS en Maicao:
   `adb -s … emu geo fix -72.2395 11.3779` (longitud primero).
 - **APK staging** (Docker 8443 o VPS) no carga Metro y usa otra BD. Tras probar en Docker,
   reinstalar el APK debug y el `adb reverse` en los tres emuladores. Trampas de Docker:
   `PREPRODUCCION.md` (cert de Caddy vencido → reiniciar el contenedor https; en Windows
   forzar IPv4).
-- **Cliente y Domiciliario usan imagen `google_apis_ps16k`:** sus cierres son del ART de esa
-  imagen, no del código. Mirar `adb logcat -d -b crash` antes de culpar un cambio.
+- **Imagen de los AVD:** los tres usan `google_apis` (android-35, páginas de 4 KB). La
+  imagen `google_apis_ps16k` tiene un ART que cierra apps solo; usarla únicamente para
+  revisar la alineación a 16 KB. Ante un cierre, mirar `adb logcat -d -b crash` antes de
+  culpar un cambio.
 - **Conducir la app por adb:** preferir capturas (`uiautomator dump` se cuelga en pantallas
   con animación continua). En Git Bash, `MSYS_NO_PATHCONV=1` antes de rutas como `/sdcard`.
   Gboard: `settings put secure stylus_handwriting_enabled 0`.

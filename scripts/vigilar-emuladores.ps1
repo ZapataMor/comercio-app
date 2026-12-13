@@ -59,11 +59,84 @@ function Revisar-Emuladores {
 
         $lista = (& $Adb -s $d reverse --list 2>$null) -join "`n"
         $faltan = @($puertos | Where-Object { $lista -notmatch "tcp:$_ tcp:$_" })
-        if ($faltan.Count -eq 0) { continue }
+        if ($faltan.Count -gt 0) {
+            foreach ($p in $faltan) { & $Adb -s $d reverse "tcp:$p" "tcp:$p" *> $null }
+            Write-Host ("[{0}] {1} {2} -> reverse {3}" -f (Get-Date -Format 'HH:mm:ss'), $d, (Obtener-Rol $d), ($faltan -join ', '))
+        }
 
-        foreach ($p in $faltan) { & $Adb -s $d reverse "tcp:$p" "tcp:$p" *> $null }
-        Write-Host ("[{0}] {1} {2} -> reverse {3}" -f (Get-Date -Format 'HH:mm:ss'), $d, (Obtener-Rol $d), ($faltan -join ', '))
+        if ($estado.Count -ge 1 -and "$($estado[0])".Trim() -eq '1') { Revisar-PantallaRoja $d }
     }
+}
+
+# La app de desarrollo que arranca antes que Metro o que el reverse (emulador abierto
+# despues del lanzador, arranque rapido desde snapshot) se queda en la pantalla roja
+# "Unable to load script" y no reintenta sola. Si pasa, relanzarla cuando Metro responda.
+$paquete = 'com.comercioapp'
+$appsVistas = @{}
+
+function Metro-Listo {
+    try {
+        # Metro responde sin charset y PowerShell 5.1 entrega bytes en vez de texto.
+        $c = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 3 -Uri 'http://127.0.0.1:8081/status').Content
+        if ($c -is [byte[]]) { $c = [Text.Encoding]::UTF8.GetString($c) }
+        $c -match 'packager-status:running'
+    } catch { $false }
+}
+
+# Segundos que lleva vivo un proceso del emulador (ETIME de ps: [[D-]HH:]MM:SS).
+function Edad-Proceso([string]$d, [string]$appPid) {
+    $etime = "$(& $Adb -s $d shell ps -o ETIME= -p $appPid 2>$null)".Trim()
+    if ($etime -notmatch '^(?:(\d+)-)?(?:(\d+):)?(\d+):(\d+)$') { return -1 }
+    $dias = if ($Matches[1]) { [int]$Matches[1] } else { 0 }
+    $horas = if ($Matches[2]) { [int]$Matches[2] } else { 0 }
+    (($dias * 24 + $horas) * 60 + [int]$Matches[3]) * 60 + [int]$Matches[4]
+}
+
+# React Native usa 10.0.2.2:8081 en el emulador, una ruta lenta que se queda en
+# "Loading from 10.0.2.2:8081..." o termina en "Unable to load script". Con
+# debug_http_host = localhost:8081 pasa por el adb reverse. Llamar con la app detenida.
+$scriptHost = Join-Path $PSScriptRoot 'metro-localhost.sh'
+function Fijar-MetroLocalhost([string]$d) {
+    & $Adb -s $d push $scriptHost /data/local/tmp/metro-localhost.sh *> $null
+    & $Adb -s $d shell run-as $paquete sh /data/local/tmp/metro-localhost.sh 2>$null
+}
+
+function Revisar-PantallaRoja([string]$d) {
+    $appPid = ("$(& $Adb -s $d shell pidof $paquete 2>$null)".Trim() -split '\s+')[0]
+    if (-not $appPid) { return }
+
+    $vista = $appsVistas[$d]
+    if (-not $vista -or $vista.Pid -ne $appPid) {
+        $relanzos = if ($vista) { $vista.Relanzos } else { 0 }
+        # Solo la app de desarrollo carga de Metro; el APK staging no se toca.
+        $debug = "$(& $Adb -s $d shell dumpsys package $paquete 2>$null)" -match 'DEBUGGABLE'
+        $vista = @{ Pid = $appPid; Lista = -not $debug; Relanzos = $relanzos }
+        $appsVistas[$d] = $vista
+    }
+    if ($vista.Lista) { return }
+
+    # Solo procesos recientes: en uno de horas el "Running" ya salio del logcat.
+    $edad = Edad-Proceso $d $appPid
+    if ($edad -lt 0 -or $edad -gt 180) { $vista.Lista = $true; return }
+
+    $log = @(& $Adb -s $d logcat -d --pid=$appPid -e 'Unable to load script|Running "ComercioApp"' 2>$null) -join "`n"
+    if ($log -match 'Running "ComercioApp"') { $vista.Lista = $true; $vista.Relanzos = 0; return }
+    $fallo = if ($log -match 'Unable to load script') { 'pantalla roja "Unable to load script"' }
+             elseif ($edad -gt 60) { 'mas de 1 minuto cargando el JS' }
+    if (-not $fallo) { return }
+    if ($vista.Relanzos -ge 3) {
+        $vista.Lista = $true
+        Write-Host ("[{0}] {1} {2} -> la app sigue sin cargar el JS tras 3 intentos; revisa Metro" -f (Get-Date -Format 'HH:mm:ss'), $d, (Obtener-Rol $d))
+        return
+    }
+    if (-not (Metro-Listo)) { return }
+
+    & $Adb -s $d shell am force-stop $paquete *> $null
+    Fijar-MetroLocalhost $d *> $null
+    & $Adb -s $d shell am start -n "$paquete/.MainActivity" *> $null
+    $vista.Relanzos++
+    $vista.Lista = $true
+    Write-Host ("[{0}] {1} {2} -> app relanzada ({3})" -f (Get-Date -Format 'HH:mm:ss'), $d, (Obtener-Rol $d), $fallo)
 }
 
 if ($UnaVez) {
