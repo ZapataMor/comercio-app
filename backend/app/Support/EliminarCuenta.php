@@ -122,6 +122,11 @@ class EliminarCuenta
             \App\Models\Viaje::where('pasajero_id', $user->id)->update(['para_nombre' => null, 'para_telefono' => null]);
             // Los enlaces de seguimiento de sus viajes dejan de funcionar.
             \App\Models\Viaje::where('pasajero_id', $user->id)->orWhere('conductor_id', $user->id)->update(['seguimiento' => null]);
+            // Consultas a droguerías: lo que contó de su salud y sus fórmulas son
+            // datos sensibles; se borran (los pedidos que salieron de ellas quedan).
+            $formulas = \App\Models\Solicitud::where('user_id', $user->id)->whereNotNull('formula_foto')->pluck('formula_foto')->all();
+            \App\Models\Solicitud::where('user_id', $user->id)->delete();
+            DB::afterCommit(fn () => Storage::disk('local')->delete($formulas));
             DB::afterCommit(fn () => Storage::disk('public')->delete(array_map(fn ($f) => substr((string) $f, strlen('/storage/')), $fotos)));
             $user->deviceTokens()->delete();
             $user->tokens()->delete();

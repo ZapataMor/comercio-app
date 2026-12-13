@@ -38,6 +38,8 @@ use App\Http\Controllers\Api\RecetaPreferidaController;
 use App\Http\Controllers\Api\RecuperarClaveController;
 use App\Http\Controllers\Api\ResenaController;
 use App\Http\Controllers\Api\RutaController;
+use App\Http\Controllers\Api\SolicitudController;
+use App\Http\Controllers\Api\SolicitudNegocioController;
 use App\Http\Controllers\Api\TareaController;
 use App\Http\Controllers\Api\TelefonoController;
 use App\Http\Controllers\Api\TrabajadorController;
@@ -254,6 +256,8 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // Pedidos sin aceptar de todos mis negocios: de aquí sale la alarma con la app abierta.
     Route::get('/negocios/mios/reembolsos', [ApiPedidoController::class, 'reembolsos']);
     Route::get('/negocios/mios/por-aceptar', [ComercioPedidoController::class, 'porAceptar']);
+    // Consultas abiertas (droguerías) que esperan respuesta en mis negocios: para el Inicio.
+    Route::get('/negocios/mios/consultas', [SolicitudNegocioController::class, 'mios']);
     // Cierres del horario automático que el dueño debe confirmar (20 min antes).
     Route::get('/negocios/mios/por-cerrar', [NegocioController::class, 'cierresPorConfirmar']);
     Route::put('/negocios/mios/{negocio}/cierre', [NegocioController::class, 'confirmarCierre'])->whereNumber('negocio');
@@ -356,6 +360,13 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         Route::post('/produccion', [ProduccionController::class, 'crear']);
         Route::put('/produccion/{produccion}', [ProduccionController::class, 'guardar'])->whereNumber('produccion');
         Route::delete('/produccion/{produccion}', [ProduccionController::class, 'cancelar'])->whereNumber('produccion');
+
+        // Consultas abiertas que le llegan (droguerías): la bandeja, ofrecer, retirar y «No lo tengo».
+        Route::get('/solicitudes', [SolicitudNegocioController::class, 'index']);
+        Route::get('/solicitudes/{id}', [SolicitudNegocioController::class, 'show'])->whereNumber('id');
+        Route::put('/solicitudes/{id}/oferta', [SolicitudNegocioController::class, 'ofertar'])->whereNumber('id')->middleware('throttle:60,1');
+        Route::delete('/solicitudes/{id}/oferta', [SolicitudNegocioController::class, 'retirar'])->whereNumber('id');
+        Route::put('/solicitudes/{id}/descartar', [SolicitudNegocioController::class, 'descartar'])->whereNumber('id');
     });
 
     // --- Invitaciones de trabajo recibidas (lado del invitado) ---
@@ -371,6 +382,15 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/mis-cotizaciones/{id}', [CotizacionClienteController::class, 'ver'])->whereNumber('id');
     Route::post('/mis-cotizaciones/{id}/aprobar', [CotizacionClienteController::class, 'aprobar'])->whereNumber('id')->middleware('throttle:20,1');
     Route::post('/mis-cotizaciones/{id}/rechazar', [CotizacionClienteController::class, 'rechazar'])->whereNumber('id')->middleware('throttle:20,1');
+
+    // --- Consultas abiertas («¿Qué necesitas?»): las droguerías cercanas ofrecen y la persona elige ---
+    Route::post('/solicitudes', [SolicitudController::class, 'store'])->middleware('throttle:10,60');
+    Route::get('/solicitudes', [SolicitudController::class, 'index']);
+    Route::get('/solicitudes/{id}', [SolicitudController::class, 'show'])->whereNumber('id');
+    Route::get('/solicitudes/{id}/formula', [SolicitudController::class, 'formula'])->whereNumber('id');
+    Route::post('/solicitudes/{id}/ofertas/{oferta}/elegir', [SolicitudController::class, 'elegir'])->whereNumber(['id', 'oferta'])->middleware('throttle:20,1');
+    Route::post('/solicitudes/{id}/ofertas/{oferta}/reportar', [SolicitudController::class, 'reportar'])->whereNumber(['id', 'oferta'])->middleware('throttle:20,1');
+    Route::put('/solicitudes/{id}/cancelar', [SolicitudController::class, 'cancelar'])->whereNumber('id');
 
     // --- Pedidos del cliente ---
     Route::get('/citas', [CitaController::class, 'index']);

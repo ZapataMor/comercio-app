@@ -1,5 +1,6 @@
 import AvisoPedidoEnCurso from '../components/AvisoPedidoEnCurso';
 import AvisoCotizacion from '../components/AvisoCotizacion';
+import AvisoConsulta from '../components/AvisoConsulta';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -290,6 +291,8 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
             <View style={styles.pedidoEnCurso}>
               <AvisoPedidoEnCurso />
               <AvisoCotizacion />
+              {/* Pregúntale a las droguerías (y mis consultas abiertas): con lo que vende, no con servicios. */}
+              {seccion === 'productos' && <AvisoConsulta />}
             </View>
           </View>
 

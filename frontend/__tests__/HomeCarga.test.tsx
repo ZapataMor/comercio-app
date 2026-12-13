@@ -46,6 +46,7 @@ jest.mock('../src/api', () => ({
   getServicios: jest.fn(async () => []),
   getCitas: jest.fn(async () => ({ citas: [] })),
   getMisTareas: jest.fn(async () => []),
+  getConsultasDeMisNegocios: jest.fn(async () => []),
 }));
 
 let raiz: ReactTestRenderer.ReactTestRenderer;

@@ -104,6 +104,13 @@ export type RootStackParamList = {
     | undefined;
   Viaje: { id: number };
   Conductor: undefined;
+  // Consultas a droguerías: contar qué siento (con `texto` ya escrito, al
+  // preguntar otra vez), mi consulta con sus ofertas, y del lado del negocio
+  // la bandeja y responder una.
+  ConsultarDrogueria: { texto?: string } | undefined;
+  Consulta: { id: number };
+  ConsultasNegocio: { negocioId?: number } | undefined;
+  ResponderConsulta: { id: number; negocioId: number };
   // Sin `id`: publicar una nueva.
   EditarPropiedad: { id?: number } | undefined;
   // `productoId` opcional: al entrar desde una búsqueda de producto, el catálogo

@@ -765,7 +765,7 @@ async function authUpload(
     // El servidor web corta lo que pasa de su límite antes de llegar a Laravel (sin JSON).
     if (res.status === 413) throw new ApiError('Las fotos pesan demasiado. Prueba con menos fotos o más livianas.', 413);
     const errors = validationErrors(data);
-    throw new ApiError(firstValidationMessage(errors) ?? data?.message ?? 'Error en la petición.', res.status, errors);
+    throw new ApiError(firstValidationMessage(errors) ?? data?.message ?? 'Error en la petición.', res.status, errors, data);
   }
   return data;
 }
@@ -3747,4 +3747,256 @@ export type SolicitudReembolso = {
 };
 export async function getReembolsos(token: string, pagina = 1): Promise<{ solicitudes: SolicitudReembolso[]; total: number; pagina: number; ultima_pagina: number }> {
   return authGet(`/api/negocios/mios/reembolsos?page=${pagina}`, token);
+}
+
+// ---------- Consultas abiertas («¿Qué necesitas?»): droguerías ----------
+
+/** Para quién es lo que se pregunta en la droguería. */
+export type ParaConsulta = 'adulto' | 'nino' | 'embarazo' | 'mayor';
+/** Desde cuándo le pasa. */
+export type DesdeConsulta = 'hoy' | 'dias' | 'semana';
+
+export const PARA_CONSULTA: { valor: ParaConsulta; texto: string }[] = [
+  { valor: 'adulto', texto: 'Adulto' },
+  { valor: 'nino', texto: 'Niño o niña' },
+  { valor: 'embarazo', texto: 'Embarazada o lactando' },
+  { valor: 'mayor', texto: 'Adulto mayor' },
+];
+export const DESDE_CONSULTA: { valor: DesdeConsulta; texto: string }[] = [
+  { valor: 'hoy', texto: 'Desde hoy' },
+  { valor: 'dias', texto: 'Hace unos días' },
+  { valor: 'semana', texto: 'Más de una semana' },
+];
+
+export type DatosConsulta = {
+  para: ParaConsulta | null;
+  para_texto: string | null;
+  alergias: string | null;
+  desde: DesdeConsulta | null;
+  desde_texto: string | null;
+};
+
+/** Un producto de una oferta: del catálogo (producto_id) o escrito a mano. */
+export type LineaOferta = { producto_id: number | null; nombre: string; precio: number; cantidad: number; unidad_medida?: string };
+
+/**
+ * pendiente: espera a que la persona elija. elegida: de aquí salió el pedido.
+ * no_elegida: eligió otra o se cerró. retirada: el negocio la quitó.
+ * reportada: la persona la reportó.
+ */
+export type EstadoOfertaConsulta = 'pendiente' | 'elegida' | 'no_elegida' | 'retirada' | 'reportada';
+
+export type OfertaConsulta = {
+  id: number;
+  /** 1 = la primera que llegó. */
+  orden: number;
+  estado: EstadoOfertaConsulta;
+  negocio: {
+    id: number;
+    nombre: string;
+    imagen: string | null;
+    barrio: string | null;
+    resenas: ResumenResenas;
+    abierto: boolean;
+    hace_domicilios: boolean;
+    acepta_transferencia: boolean;
+  };
+  lineas: LineaOferta[];
+  subtotal: number;
+  /** null = no hace domicilios (solo para recoger). */
+  costo_domicilio: number | null;
+  total: number;
+  minutos: number;
+  distancia_m: number;
+  mensaje: string | null;
+  creada_at: string | null;
+};
+
+/** abierta: recibe ofertas. elegida: ya hay pedido. vencida: pasó el tiempo. cancelada: la cerró la persona. */
+export type EstadoConsulta = 'abierta' | 'elegida' | 'vencida' | 'cancelada';
+
+/** Una consulta, como la ve quien la hizo. */
+export type Consulta = {
+  id: number;
+  tipo: 'drogueria';
+  estado: EstadoConsulta;
+  texto: string;
+  datos: DatosConsulta;
+  tiene_formula: boolean;
+  barrio: string | null;
+  negocios_avisados: number;
+  /** Las que dijeron «No lo tengo». */
+  negocios_sin: number;
+  max_ofertas: number;
+  /** En el orden en que llegaron. */
+  ofertas: OfertaConsulta[];
+  oferta_id: number | null;
+  pedido_id: number | null;
+  expira_at: string;
+  creada_at: string | null;
+};
+
+/** Lo que pide el servidor cuando la consulta parece una urgencia. */
+export type AlertaConsulta = { mensaje: string; telefonos: { numero: string; texto: string }[] };
+
+export type NuevaConsulta = {
+  texto: string;
+  para: ParaConsulta;
+  alergias: string;
+  desde: DesdeConsulta;
+  direccionId: number;
+  formulaUri?: string | null;
+  confirmoAlerta?: boolean;
+};
+
+/**
+ * Publica la consulta. Si parece una urgencia el servidor responde 422 con
+ * `codigo: 'senal_alarma'` y la alerta (ver ApiError.data); con
+ * `confirmoAlerta` se publica igual.
+ */
+export async function crearConsulta(token: string, d: NuevaConsulta): Promise<Consulta> {
+  const campos = {
+    tipo: 'drogueria',
+    texto: d.texto.trim(),
+    para: d.para,
+    alergias: d.alergias.trim() || null,
+    desde: d.desde,
+    direccion_id: d.direccionId,
+    confirmo_alerta: !!d.confirmoAlerta,
+    acepto_datos: true,
+  };
+  const r = d.formulaUri
+    ? await authUpload('POST', '/api/solicitudes', token, campos, undefined, undefined, { formula: d.formulaUri })
+    : await authSend('POST', '/api/solicitudes', token, campos);
+  return r.solicitud as Consulta;
+}
+
+export async function getConsultas(token: string): Promise<Consulta[]> {
+  return ((await authGet('/api/solicitudes', token)).solicitudes ?? []) as Consulta[];
+}
+
+export async function getConsulta(token: string, id: number): Promise<Consulta> {
+  return (await authGet(`/api/solicitudes/${id}`, token)).solicitud as Consulta;
+}
+
+export type EleccionOferta = {
+  metodoPago: 'efectivo' | 'transferencia';
+  tipoEntrega: 'domicilio' | 'recoger';
+  telefono: string;
+  pagaCon?: number | null;
+};
+
+/** Elige una oferta: queda un pedido ya aceptado por la droguería. */
+export async function elegirOfertaConsulta(token: string, id: number, ofertaId: number, e: EleccionOferta): Promise<{ consulta: Consulta; pedidoId: number; message: string }> {
+  const d = await authSend('POST', `/api/solicitudes/${id}/ofertas/${ofertaId}/elegir`, token, {
+    metodo_pago: e.metodoPago,
+    tipo_entrega: e.tipoEntrega,
+    telefono_contacto: e.telefono,
+    paga_con: e.pagaCon ?? null,
+  });
+  return { consulta: d.solicitud as Consulta, pedidoId: d.pedido_id as number, message: d.message as string };
+}
+
+export async function reportarOfertaConsulta(token: string, id: number, ofertaId: number, motivo: string): Promise<Consulta> {
+  return (await authSend('POST', `/api/solicitudes/${id}/ofertas/${ofertaId}/reportar`, token, { motivo })).solicitud as Consulta;
+}
+
+export async function cancelarConsulta(token: string, id: number): Promise<Consulta> {
+  return (await authSend('PUT', `/api/solicitudes/${id}/cancelar`, token)).solicitud as Consulta;
+}
+
+/** Ruta de la foto de la fórmula (va con el token en el header). */
+export function rutaFormulaConsulta(id: number): string {
+  return `/api/solicitudes/${id}/formula`;
+}
+
+// --- Lado del negocio ---
+
+/**
+ * abierta: puede ofrecer. te_eligieron: salió un pedido de su oferta.
+ * eligio_otra: la persona eligió otra. cerrada: venció o la cancelaron.
+ */
+export type EstadoConsultaNegocio = 'abierta' | 'te_eligieron' | 'eligio_otra' | 'cerrada';
+
+export type ProductoSugerido = { id: number; nombre: string; precio: number; imagen: string | null; unidad_medida: string | null };
+
+/** Una consulta como la ve el negocio: sin el nombre ni el celular de la persona. */
+export type ConsultaNegocio = {
+  id: number;
+  tipo: 'drogueria';
+  estado: EstadoConsultaNegocio;
+  texto: string;
+  datos: DatosConsulta;
+  tiene_formula: boolean;
+  barrio: string | null;
+  distancia_m: number;
+  descartada: boolean;
+  /** Cuántas ofertas van (de todos los negocios). */
+  ofertas: number;
+  /** Ya no caben más ofertas. */
+  llena: boolean;
+  mi_oferta: {
+    id: number;
+    estado: EstadoOfertaConsulta;
+    lineas: LineaOferta[];
+    subtotal: number;
+    costo_domicilio: number | null;
+    minutos: number;
+    mensaje: string | null;
+  } | null;
+  pedido_id: number | null;
+  sugeridos: ProductoSugerido[] | null;
+  expira_at: string;
+  creada_at: string | null;
+};
+
+export type BandejaConsultas = {
+  recibe: boolean;
+  abierto: boolean;
+  por_responder: ConsultaNegocio[];
+  respondidas: ConsultaNegocio[];
+};
+
+export async function getBandejaConsultas(token: string, negocioId: number): Promise<BandejaConsultas> {
+  return (await authGet(`/api/negocios/${negocioId}/solicitudes`, token)) as BandejaConsultas;
+}
+
+export async function getConsultaNegocio(token: string, negocioId: number, id: number): Promise<{ consulta: ConsultaNegocio; costoDomicilio: number | null; minutos: number }> {
+  const d = await authGet(`/api/negocios/${negocioId}/solicitudes/${id}`, token);
+  return { consulta: d.solicitud as ConsultaNegocio, costoDomicilio: d.costo_domicilio ?? null, minutos: d.minutos as number };
+}
+
+/** Productos de mi catálogo que se llaman así (para ofrecer lo que no salió sugerido). */
+export async function buscarProductosConsulta(token: string, negocioId: number, id: number, texto: string): Promise<ProductoSugerido[]> {
+  const d = await authGet(`/api/negocios/${negocioId}/solicitudes/${id}?buscar=${encodeURIComponent(texto)}`, token);
+  return (d.encontrados ?? []) as ProductoSugerido[];
+}
+
+export async function ofrecerConsulta(
+  token: string,
+  negocioId: number,
+  id: number,
+  lineas: { producto_id: number | null; nombre: string; precio: number; cantidad: number }[],
+  mensaje: string,
+): Promise<{ consulta: ConsultaNegocio; message: string }> {
+  const d = await authSend('PUT', `/api/negocios/${negocioId}/solicitudes/${id}/oferta`, token, {
+    lineas: lineas.map(l => (l.producto_id ? { producto_id: l.producto_id, precio: l.precio, cantidad: l.cantidad } : { nombre: l.nombre, precio: l.precio, cantidad: l.cantidad })),
+    mensaje: mensaje.trim() || null,
+  });
+  return { consulta: d.solicitud as ConsultaNegocio, message: d.message as string };
+}
+
+export async function retirarOfertaConsulta(token: string, negocioId: number, id: number): Promise<ConsultaNegocio> {
+  return (await authSend('DELETE', `/api/negocios/${negocioId}/solicitudes/${id}/oferta`, token)).solicitud as ConsultaNegocio;
+}
+
+export async function descartarConsulta(token: string, negocioId: number, id: number): Promise<ConsultaNegocio> {
+  return (await authSend('PUT', `/api/negocios/${negocioId}/solicitudes/${id}/descartar`, token)).solicitud as ConsultaNegocio;
+}
+
+/** Mis negocios que reciben consultas y cuántas esperan respuesta (para el Inicio). */
+export type ConsultasDeMisNegocios = { negocio_id: number; nombre: string; abierto: boolean; por_responder: number }[];
+
+export async function getConsultasDeMisNegocios(token: string): Promise<ConsultasDeMisNegocios> {
+  return ((await authGet('/api/negocios/mios/consultas', token)).negocios ?? []) as ConsultasDeMisNegocios;
 }

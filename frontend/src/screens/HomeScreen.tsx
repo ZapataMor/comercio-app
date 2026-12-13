@@ -5,7 +5,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Text, View } from 'react-native';
 import { detenerAlarma } from '../alarmaPedidos';
-import { tienePermiso, aceptarPedido, ComercioPedido, confirmarRecogida, getCitas, getPedidosComercio, getReembolsos, getServicios, SolicitudReembolso } from '../api';
+import { tienePermiso, aceptarPedido, ComercioPedido, confirmarRecogida, ConsultasDeMisNegocios, getCitas, getConsultasDeMisNegocios, getPedidosComercio, getReembolsos, getServicios, SolicitudReembolso } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BotonMantener from '../components/BotonMantener';
@@ -330,6 +330,14 @@ export default function HomeScreen({ navigation, route }: Props) {
       .catch(() => {});
   }, [negocioId, token, negocio]);
 
+  // Droguerías: consultas cercanas que esperan respuesta (su acceso y su tarjeta).
+  const [consultas, setConsultas] = useState<ConsultasDeMisNegocios>([]);
+  const cargarConsultas = useCallback(() => {
+    if (!tienePanel) return;
+    getConsultasDeMisNegocios(token).then(setConsultas).catch(() => {});
+  }, [token, tienePanel]);
+  const consultasNegocio = consultas.find(x => x.negocio_id === negocioId) ?? null;
+
   // Al cambiar de negocio no se muestran los pedidos del anterior.
   useEffect(() => { setPedidos([]); setCitasPendientes(0); setDevoluciones([]); }, [negocioId]);
 
@@ -346,8 +354,10 @@ export default function HomeScreen({ navigation, route }: Props) {
       recargar();
     } else {
       cargarPedidos();
+      cargarConsultas();
     }
-  }, 15000, temasDelNegocio(['pedidos', 'citas', 'catalogo'], negocioId));
+  }, 15000, temasDelNegocio(['pedidos', 'citas', 'catalogo', 'solicitudes'], negocioId));
+  useLecturaEnFoco(cargarConsultas);
 
   /** Si el código no es correcto, el error lo muestra el mismo campo. */
   async function entregarAlDomiciliario(pedido: ComercioPedido, codigo: string) {
@@ -405,6 +415,8 @@ export default function HomeScreen({ navigation, route }: Props) {
             { icono: 'usuarios', titulo: 'Equipo', abrir: () => navigation.navigate('Equipo') },
             { icono: 'banco', titulo: 'Cuentas de pago', abrir: () => navigation.navigate('CuentasPago') },
           ] satisfies Acceso[] : []),
+          // Droguerías: lo que la gente cercana pregunta («Tengo cólicos»).
+          ...(consultasNegocio ? [{ icono: 'hospital', titulo: 'Consultas', abrir: () => navigation.navigate('ConsultasNegocio', { negocioId: negocio.id }) } satisfies Acceso] : []),
           ...(tieneServicios ? [{ icono: 'calendario', titulo: 'Agenda de citas', abrir: () => navigation.navigate('AgendaNegocio', { negocioId: negocio.id }) } satisfies Acceso] : []),
         ] satisfies Acceso[])
       : []),
@@ -440,6 +452,15 @@ export default function HomeScreen({ navigation, route }: Props) {
             <Text style={styles.pedidoId}>{citasPendientes}{citasPendientes === 30 ? '+' : ''} solicitud(es) de cita por confirmar</Text>
             <Text style={styles.pedidoVer}>Revisa la agenda presencial y responde antes de una hora. Ver agenda ›</Text>
           </PressableScale>}
+
+          {!!negocio && !!consultasNegocio && consultasNegocio.por_responder > 0 && (
+            <PressableScale style={styles.pedidoCard} onPress={() => navigation.navigate('ConsultasNegocio', { negocioId: negocio.id })}>
+              <Text style={styles.pedidoId}>
+                {consultasNegocio.por_responder === 1 ? '1 consulta cerca espera' : `${consultasNegocio.por_responder} consultas cerca esperan`} tu respuesta 💊
+              </Text>
+              <Text style={styles.pedidoVer}>Responde rápido: la persona ve las ofertas en el orden en que llegan. Responder ›</Text>
+            </PressableScale>
+          )}
 
           {/* Pedidos en espera del negocio activo, directamente en el Inicio. */}
           {negocio && tienePermiso(negocio, 'gestionar_pedidos') && (

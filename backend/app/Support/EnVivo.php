@@ -21,6 +21,7 @@ use App\Models\Pedido;
 use App\Models\PedidoReporte;
 use App\Models\ReputacionEvento;
 use App\Models\Resena;
+use App\Models\Solicitud;
 use App\Models\TareaTrabajo;
 use App\Models\User;
 use App\Models\Viaje;
@@ -234,6 +235,20 @@ class EnVivo
         }
         $ofertantes = $viaje->ofertas()->pluck('conductor_id')->map(fn ($id) => self::usuario((int) $id))->all();
         self::avisar([self::usuario($viaje->pasajero_id), self::usuario($viaje->conductor_id), ...$ofertantes, self::CONDUCTORES], 'viajes', ['id' => $viaje->id]);
+    }
+
+    /**
+     * Una consulta abierta cambió (nueva, oferta, elegida, cerrada): quien la
+     * hizo y los negocios a los que les llegó (su bandeja y su Inicio).
+     */
+    public static function solicitud(Solicitud|int|null $solicitud): void
+    {
+        $solicitud = $solicitud instanceof Solicitud ? $solicitud : ($solicitud ? Solicitud::find($solicitud) : null);
+        if (! $solicitud) {
+            return;
+        }
+        $negocios = $solicitud->destinos()->pluck('negocio_id')->map(fn ($id) => self::negocio((int) $id))->all();
+        self::avisar([self::usuario($solicitud->user_id), ...$negocios], 'solicitudes', ['id' => $solicitud->id]);
     }
 
     /** Alguien publicó, cambió o se postuló a una vacante: el listado, el detalle y sus «Mis vacantes». */
@@ -655,6 +670,19 @@ class EnVivo
                 }
                 self::avisar(self::ADMIN, 'mapa');
             }],
+
+            // --- Consultas abiertas (droguerías): la persona y los negocios a los que les llegó ---
+            Api\SolicitudController::class.'@store' => ['despues' => fn (Request $r, Response $res) => self::solicitud($json($res, 'solicitud', 'id'))],
+            Api\SolicitudController::class.'@elegir' => ['despues' => function (Request $r, Response $res) use ($id, $json) {
+                self::solicitud($id($r));
+                self::pedido($json($res, 'pedido_id'));
+            }],
+            Api\SolicitudController::class.'@reportar' => ['despues' => fn (Request $r) => self::solicitud($id($r))],
+            Api\SolicitudController::class.'@cancelar' => ['despues' => fn (Request $r) => self::solicitud($id($r))],
+            Api\SolicitudNegocioController::class.'@ofertar' => ['despues' => fn (Request $r) => self::solicitud($id($r))],
+            Api\SolicitudNegocioController::class.'@retirar' => ['despues' => fn (Request $r) => self::solicitud($id($r))],
+            // «No lo tengo»: solo cambia su bandeja (y el contador de la persona).
+            Api\SolicitudNegocioController::class.'@descartar' => ['despues' => fn (Request $r) => self::solicitud($id($r))],
 
             // --- Empleos (vacantes que publica una persona o un negocio) ---
             Api\EmpleoController::class.'@store' => ['despues' => fn (Request $r) => self::empleos($yo($r))],

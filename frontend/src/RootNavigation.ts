@@ -42,6 +42,7 @@ type PushData = {
   viaje_id?: string;
   empleo_id?: string;
   cotizacion_id?: string;
+  solicitud_id?: string;
 };
 
 let pendingData: PushData | null = null;
@@ -77,6 +78,25 @@ function navigateFromData(data: PushData, user: Usuario) {
   }
   if (data.tipo === 'viaje_solicitud' || data.tipo === 'conductor_aprobacion') {
     navigationRef.navigate('Conductor');
+    return;
+  }
+  // Consultas a droguerías: a quien preguntó le llegan ofertas; a la droguería,
+  // una consulta cerca (o que eligieron otra); y si la eligieron, el pedido.
+  if (data.tipo === 'solicitud_cliente') {
+    const id = Number(data.solicitud_id);
+    if (Number.isInteger(id) && id > 0) navigationRef.navigate('Consulta', { id });
+    return;
+  }
+  if (data.tipo === 'solicitud_negocio') {
+    const id = Number(data.solicitud_id);
+    const negocioId = Number(data.negocio_id);
+    if (Number.isInteger(id) && id > 0 && Number.isInteger(negocioId) && negocioId > 0) navigationRef.navigate('ResponderConsulta', { id, negocioId });
+    return;
+  }
+  if (data.tipo === 'solicitud_elegida') {
+    const pedidoId = Number(data.pedido_id);
+    const negocioId = Number(data.negocio_id);
+    if (Number.isFinite(pedidoId)) navigationRef.navigate('ComercioPedidoDetalle', { pedidoId, negocioId: Number.isFinite(negocioId) ? negocioId : undefined });
     return;
   }
   // La pregunta del cierre es un modal encima de cualquier pantalla: no se navega.

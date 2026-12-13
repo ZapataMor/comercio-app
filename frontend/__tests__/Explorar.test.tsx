@@ -15,6 +15,7 @@ const mockSesion = { auth: { token: 't', user: { id: 7, name: 'Ana María', role
 // El atajo al pedido en curso tiene su propia prueba (PedidoEnCurso).
 jest.mock('../src/components/AvisoPedidoEnCurso', () => () => null);
 jest.mock('../src/components/AvisoCotizacion', () => () => null);
+jest.mock('../src/components/AvisoConsulta', () => () => null);
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 // La barra de catálogos (Productos / Servicios / «Más») tiene su propia prueba.
 jest.mock('../src/components/BarraCatalogo', () => ({
