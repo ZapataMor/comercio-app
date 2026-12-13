@@ -12,6 +12,9 @@ Invoke-Compose exec -T -u root app chown -R www-data:www-data /var/www/html/stor
 # Permite usar el seeder actualizado sin reconstruir la imagen para copiar fotos.
 # Se carga desde /tmp; no se modifica el codigo del contenedor en ejecucion.
 Invoke-Compose cp "$Root\backend\database\seeders\ImagenesDemoSeeder.php" app:/tmp/vitrina-imagenes-demo.php
+# Fotos reales del catalogo demo (database/seeders/imagenes/catalogo).
+Invoke-Compose exec -T app sh -c 'rm -rf /tmp/vitrina-catalogo'
+Invoke-Compose cp "$Root\backend\database\seeders\imagenes\catalogo" app:/tmp/vitrina-catalogo
 Invoke-Compose cp "$Root\backend\database\seeders\PropiedadesDemoSeeder.php" app:/tmp/vitrina-propiedades-demo.php
 $phpCode = @'
 require "vendor/autoload.php";
@@ -33,6 +36,6 @@ echo json_encode([
     "propiedades_con_fotos" => App\Models\Propiedad::get()->filter(fn ($p) => count($p->galeria ?? []) > 0)->count(),
 ]).PHP_EOL;
 '@
-("<?php`n" + $phpCode) | & $Docker @ComposeArgs exec -T -e IMAGENES_DEMO_SOLO_LOCALES=1 app php
+("<?php`n" + $phpCode) | & $Docker @ComposeArgs exec -T -e IMAGENES_DEMO_ORIGEN=/tmp/vitrina-catalogo app php
 if ($LASTEXITCODE -ne 0) { throw 'No se pudieron asignar las imagenes demo.' }
 Write-Host 'Imagenes demo preparadas en Docker. Actualiza el catalogo o vuelve a abrir la app.'

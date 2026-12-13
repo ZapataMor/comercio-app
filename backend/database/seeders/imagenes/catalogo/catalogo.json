@@ -1,0 +1,189 @@
+{
+  "productos": {
+    "Agua en bolsa x6": "agua-en-bolsa-x6.webp",
+    "Aguacate": "aguacate.webp",
+    "Alitas BBQ x8": "alitas-bbq-x8.webp",
+    "Almojábana": "almojabana.webp",
+    "Arepa de huevo": "arepa-de-huevo.webp",
+    "Arepa de queso": "arepa-de-queso.webp",
+    "Arepa mixta": "arepa-mixta.webp",
+    "Arepa reina pepiada": "arepa-reina-pepiada.webp",
+    "Arroz Diana 1 kg": "arroz-diana-1-kg.webp",
+    "Arroz con almendras y pollo": "arroz-con-almendras-y-pollo.webp",
+    "Arroz con coco": "arroz-con-coco.webp",
+    "Audífonos inalámbricos": "audifonos-inalambricos.webp",
+    "Avena fría": "avena-fria.webp",
+    "Balón de fútbol N.º 5": "balon-de-futbol-n-o-5.webp",
+    "Banana": "banana.webp",
+    "Banano": "banano.webp",
+    "Bandeja paisa": "bandeja-paisa.webp",
+    "Batido de fresa": "batido-de-fresa.webp",
+    "Batido proteico": "batido-proteico.webp",
+    "Batido verde": "batido-verde.webp",
+    "Cable Lightning 1 m": "cable-lightning-1-m.webp",
+    "Camiseta Selección Colombia": "camiseta-seleccion-colombia.webp",
+    "Camiseta deportiva básica": "camiseta-deportiva-basica.webp",
+    "Cargador rápido 20 W": "cargador-rapido-usb-c-20-w.webp",
+    "Cargador rápido USB-C 20 W": "cargador-rapido-usb-c-20-w.webp",
+    "Chanclas deportivas": "chanclas-deportivas.webp",
+    "Chocolate caliente": "chocolate-caliente.webp",
+    "Combo familiar": "combo-familiar.webp",
+    "Combo personal": "combo-personal.webp",
+    "Costillas al carbón": "costillas-al-carbon.webp",
+    "Cuarto de pollo": "cuarto-de-pollo.webp",
+    "Detergente en polvo 1 kg": "detergente-en-polvo-1-kg.webp",
+    "Ensalada César": "ensalada-cesar.webp",
+    "Ensalada de frutas": "ensalada-de-frutas.webp",
+    "Espagueti boloñesa": "espagueti-bolonesa.webp",
+    "Esqueleto de gimnasio": "esqueleto-de-gimnasio.webp",
+    "Falafel x6": "falafel-x6.webp",
+    "Fettuccini Alfredo": "fettuccini-alfredo.webp",
+    "Forro antigolpes": "forro-antigolpes.webp",
+    "Fríjol cargamanto": "frijol-cargamanto.webp",
+    "Funda antigolpes": "forro-antigolpes.webp",
+    "Gaseosa 400 ml": "gaseosa-400-ml.webp",
+    "Guayos para grama sintética": "guayos-para-grama-sintetica.webp",
+    "Hamburguesa doble carne": "hamburguesa-doble-carne.webp",
+    "Hamburguesa sencilla": "hamburguesa-sencilla.webp",
+    "Helado artesanal por litro": "helado-artesanal-por-litro.webp",
+    "Huevos AA x30": "huevos-aa-x30.webp",
+    "Hummus con pan árabe": "hummus-con-pan-arabe.webp",
+    "Jabón en barra x3": "jabon-en-barra-x3.webp",
+    "Jugo de mango": "jugo-de-mango.webp",
+    "Jugo de maracuyá": "jugo-de-maracuya.webp",
+    "Jugo de mora": "jugo-de-mora.webp",
+    "Jugo de mora en leche": "jugo-de-mora-en-leche.webp",
+    "Kibbe frito x3": "kibbe-frito-x3.webp",
+    "Lasaña de carne": "lasana-de-carne.webp",
+    "Lenteja 500 g": "lenteja-500-g.webp",
+    "Limonada de hierbabuena": "limonada-de-hierbabuena.webp",
+    "Limonada de panela": "limonada-de-panela.webp",
+    "Limón tahití": "limon-tahiti.webp",
+    "Malteada de fresa": "malteada-de-fresa.webp",
+    "Malteada de oreo": "malteada-de-oreo.webp",
+    "Mango de azúcar": "mango-de-azucar.webp",
+    "Medias de fútbol": "medias-de-futbol.webp",
+    "Medio pollo asado": "medio-pollo-asado.webp",
+    "Memoria USB 64 GB": "memoria-usb-64-gb.webp",
+    "Mouse inalámbrico": "mouse-inalambrico.webp",
+    "Paleta de maracuyá": "paleta-de-maracuya.webp",
+    "Pan de ajo": "pan-de-ajo.webp",
+    "Pan de coco": "pan-de-coco.webp",
+    "Pan francés": "pan-frances.webp",
+    "Pandebono": "pandebono.webp",
+    "Pantaloneta de fútbol": "pantaloneta-de-futbol.webp",
+    "Papaya": "papaya.webp",
+    "Papel higiénico x12": "papel-higienico-x4.webp",
+    "Papel higiénico x4": "papel-higienico-x4.webp",
+    "Parlante portátil": "parlante-portatil.webp",
+    "Pastel de pollo": "pastel-de-pollo.webp",
+    "Pastel gloria": "pastel-gloria.webp",
+    "Patacón con hogao": "patacon-con-hogao.webp",
+    "Patacón con todo": "patacon-con-todo.webp",
+    "Perro especial": "perro-especial.webp",
+    "Perro sencillo": "perro-sencillo.webp",
+    "Pizza de la casa grande": "pizza-de-la-casa-grande.webp",
+    "Pizza de pepperoni personal": "pizza-de-pepperoni-personal.webp",
+    "Pizza hawaiana personal": "pizza-hawaiana-personal.webp",
+    "Pizza mexicana mediana": "pizza-mexicana-mediana.webp",
+    "Plato mixto árabe": "plato-mixto-arabe.webp",
+    "Pliego de cartulina": "pliego-de-cartulina.webp",
+    "Plátano maduro con queso": "platano-maduro-con-queso.webp",
+    "Pollo entero asado": "pollo-entero-asado.webp",
+    "Power bank 10.000 mAh": "power-bank-10-000-mah.webp",
+    "Queso costeño": "queso-costeno.webp",
+    "Roscón de arequipe": "roscon-de-arequipe.webp",
+    "Salchipapa especial": "salchipapa-especial.webp",
+    "Salchipapa para compartir": "salchipapa-especial.webp",
+    "Salchipapa sencilla": "salchipapa-especial.webp",
+    "Salpicón": "salpicon.webp",
+    "Sambusak x3": "sambusak-x3.webp",
+    "Sancocho de gallina": "sancocho-de-gallina.webp",
+    "Sudadera jogger": "sudadera-jogger.webp",
+    "Sándwich de pollo": "sandwich-de-pollo.webp",
+    "Tabule": "tabule.webp",
+    "Teclado USB": "teclado-usb.webp",
+    "Tenis de lona": "tenis-de-lona.webp",
+    "Tenis deportivos running": "tenis-deportivos-running.webp",
+    "Tenis para correr": "tenis-para-correr.webp",
+    "Torta de chocolate por libra": "torta-de-chocolate-por-libra.webp",
+    "Torta negra": "torta-negra.webp",
+    "Té helado de durazno": "te-helado-de-durazno.webp",
+    "Vidrio templado": "vidrio-templado.webp",
+    "Yuca frita": "yuca-frita.webp"
+  },
+  "negocios": {
+    "bar": [
+      "bar-1.webp"
+    ],
+    "barberia": [
+      "barberia-1.webp"
+    ],
+    "belleza": [
+      "belleza-1.webp"
+    ],
+    "cafe": [
+      "cafe-1.webp",
+      "cafe-2.webp"
+    ],
+    "calzado": [
+      "calzado-1.webp"
+    ],
+    "carniceria": [
+      "carniceria-1.webp"
+    ],
+    "comidas-rapidas": [
+      "comidas-rapidas-1.webp"
+    ],
+    "construccion": [
+      "ferreteria-1.webp"
+    ],
+    "drogueria": [
+      "drogueria-1.webp",
+      "drogueria-2.webp"
+    ],
+    "ferreteria": [
+      "ferreteria-1.webp"
+    ],
+    "fruteria": [
+      "fruteria-1.webp"
+    ],
+    "heladeria": [
+      "heladeria-1.webp"
+    ],
+    "jugos": [
+      "jugos-1.webp"
+    ],
+    "licoreria": [
+      "licoreria-1.webp"
+    ],
+    "mascotas": [
+      "mascotas-1.webp"
+    ],
+    "minimercado": [
+      "supermercado-1.webp"
+    ],
+    "motos": [
+      "motos-1.webp"
+    ],
+    "panaderia": [
+      "panaderia-1.webp"
+    ],
+    "papeleria": [
+      "papeleria-1.webp"
+    ],
+    "restaurante": [
+      "restaurante-1.webp",
+      "restaurante-2.webp"
+    ],
+    "ropa": [
+      "ropa-1.webp"
+    ],
+    "supermercado": [
+      "supermercado-1.webp"
+    ],
+    "tecnologia": [
+      "tecnologia-1.webp"
+    ]
+  }
+}
