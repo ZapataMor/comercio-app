@@ -117,6 +117,10 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Categorías:** tres conceptos: `categorias` (secciones del menú de un negocio),
   `tipos_negocio` (Restaurante, Barbería…) y `categorias_catalogo` (globales del admin).
   Productos, negocios y categorías tienen `nombres_alternos` para la búsqueda.
+- **Fotos del catálogo demo:** reales, nunca hechas con IA. Están en
+  `database/seeders/imagenes/catalogo/` (Wikimedia Commons, autor y licencia en
+  `FUENTES.md`; `catalogo.json` las asigna por nombre de producto y tipo de negocio).
+  `ImagenesDemoSeeder` / `vitrina:fotos-de-prueba` solo cambian fotos vacías o de demo.
 - **Consultas abiertas** (`Solicitudes`, `config/solicitudes.php`, tipos `drogueria` y
   `mercado`): los negocios abiertos a ≤ 3 km ofertan a ciegas entre sí, en orden de llegada
   (no por precio), máx. 8 ofertas; anónimo (solo barrio) hasta elegir; elegir crea un pedido
@@ -210,9 +214,10 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
   `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
-- **Último despliegue: 2026-12-10**, solo archivos sueltos de `4e82cbc` (y antes `01a2198`,
-  `9f438d5`, `f70fffd`, el pre-registro `cd4c79b`) encima de `8a0d219`. El APK del VPS sigue
-  en `8a0d219`. Hay archivos subidos con CRLF: comparar con `diff --strip-trailing-cr`.
+- **Último despliegue: 2026-12-13**, `develop` completo (`8872b2e`) con el guion
+  `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
+  prueba en seco). APK del VPS desde `46f0785`. Los negocios de prueba 3 a 7 tienen fotos
+  reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
 - En el VPS: WhatsApp en modo `log` con el código en pantalla
   (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
   negocio 11 y el panel de Gestión está encendido en Arepas El Fogón (negocio 3). El
@@ -222,9 +227,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   (renombrar antes el anterior con su fecha; es el único APK versionado).
 - **Login web cerrado** desde 2026-12-09 (`VITRINA_LOGIN_WEB=false`); la API de la app sigue
   abierta. Reabrir: `VITRINA_LOGIN_WEB=true` + `artisan optimize`.
-- **Desfase:** el VPS no tiene todo `develop` (muchos commits y migraciones sin subir:
-  Empleos, Propiedades, Transporte, Lugares…). La tabla `pre_registros` del VPS puede tener
-  datos reales de probadores.
+- La tabla `pre_registros` del VPS puede tener datos reales de probadores.
 - Un proveedor de internet colombiano bloquea la IP del VPS: si alguien no puede entrar,
   preguntar qué red usa y probar `/up` desde ella. Cloudflare queda para el dominio propio.
 - **Producción (decidido 2026-11-22):** VPS propio solo para Vitrina (Hostinger KVM 2) +
