@@ -94,11 +94,64 @@ class PropiedadesDemoSeeder extends Seeder
             'caracteristicas' => ['Aire acondicionado', 'Mesas y sillas', 'Sonido', 'Baños'],
             'condiciones' => null,
         ],
+        [
+            'tipo' => 'venta', 'titulo' => 'Casa con local comercial en Majupay',
+            'descripcion' => "Primer piso con local de 30 m² sobre la calle y vivienda atrás.\nBuena zona para tienda o droguería.",
+            'precio' => 230000000, 'negociable' => true, 'direccion' => 'Calle 16 # 28-07', 'barrio' => 'Majupay',
+            'lat' => 11.3858, 'lng' => -72.2541, 'habitaciones' => 3, 'banos' => 2, 'area_m2' => 180, 'estrato' => 2,
+            'caracteristicas' => ['Patio', 'Tanque de agua', 'Rejas de seguridad', 'Gas natural'],
+            'condiciones' => 'Se aceptan permutas por casa de menor valor.',
+        ],
+        [
+            'tipo' => 'venta', 'titulo' => 'Casa en conjunto cerrado Los Olivos',
+            'descripcion' => 'Casa de dos pisos en conjunto con portería, zonas verdes y parque infantil.',
+            'precio' => 320000000, 'negociable' => false, 'direccion' => 'Carrera 25 # 3-60', 'barrio' => 'Los Olivos',
+            'lat' => 11.3748, 'lng' => -72.2555, 'habitaciones' => 4, 'banos' => 3, 'area_m2' => 150, 'estrato' => 4,
+            'caracteristicas' => ['Conjunto cerrado', 'Parqueadero', 'Balcón', 'Cocina integral', 'Cuarto de servicio', 'Aire acondicionado'],
+            'condiciones' => 'Administración mensual de $120.000.',
+        ],
+        [
+            'tipo' => 'alquiler', 'titulo' => 'Casa de un piso en La Floresta',
+            'descripcion' => 'Casa sencilla y fresca, con patio de ropas y antejardín. A dos cuadras de la avenida.',
+            'precio' => 700000, 'negociable' => true, 'direccion' => 'Calle 7 # 14-33', 'barrio' => 'La Floresta',
+            'lat' => 11.3762, 'lng' => -72.2432, 'habitaciones' => 2, 'banos' => 1, 'area_m2' => 90, 'estrato' => 2,
+            'caracteristicas' => ['Patio', 'Tanque de agua', 'Mascotas permitidas'],
+            'condiciones' => 'Depósito de un mes. Agua incluida.',
+        ],
+        [
+            'tipo' => 'alquiler', 'titulo' => 'Segundo piso en San Francisco',
+            'descripcion' => 'Apartamento independiente con entrada propia, sala, cocina abierta y balcón a la calle.',
+            'precio' => 950000, 'negociable' => false, 'direccion' => 'Carrera 9 # 19-21', 'barrio' => 'San Francisco',
+            'lat' => 11.3895, 'lng' => -72.2397, 'habitaciones' => 2, 'banos' => 2, 'area_m2' => 75, 'estrato' => 3,
+            'caracteristicas' => ['Balcón', 'Aire acondicionado', 'Internet', 'Cocina integral'],
+            'condiciones' => 'Contrato de seis meses en adelante. Sin mascotas.',
+        ],
+        [
+            'tipo' => 'eventos', 'titulo' => 'Kiosco El Cañaguate',
+            'descripcion' => 'Kiosco grande con zona verde y parque infantil, para cumpleaños de niños y reuniones de día.',
+            'precio' => 350000, 'negociable' => true, 'direccion' => 'Calle 21 # 10-45', 'barrio' => 'La Flor del Cañaguate',
+            'lat' => 11.3921, 'lng' => -72.2462, 'capacidad' => 60, 'area_m2' => 250,
+            'caracteristicas' => ['Kiosco o techo', 'Zona infantil', 'Zona verde', 'Mesas y sillas', 'Baños'],
+            'condiciones' => 'Horario de 9 a. m. a 7 p. m. Sin pólvora.',
+        ],
+        [
+            'tipo' => 'eventos', 'titulo' => 'Salón de eventos Boscán',
+            'descripcion' => "Salón climatizado con tarima, luces y cocina para el catering.\nSe ofrece decoración y meseros aparte.",
+            'precio' => 900000, 'negociable' => false, 'direccion' => 'Carrera 6 # 15-02', 'barrio' => 'Boscán',
+            'lat' => 11.3852, 'lng' => -72.2355, 'capacidad' => 150, 'area_m2' => 400,
+            'caracteristicas' => ['Aire acondicionado', 'Sonido', 'Iluminación', 'Cocina', 'Decoración', 'Meseros', 'Parqueadero'],
+            'condiciones' => 'Se separa con $300.000. Hasta las 2 a. m.',
+        ],
     ];
 
     public function run(): void
     {
         $duenos = User::whereIn('email', ['cliente@demo.co', 'comerciante@demo.co'])->orderBy('email')->get()->values();
+        // En el VPS no hay cuentas demo por correo: se usan las cuentas
+        // «Prueba» de vitrina:cuentas-de-prueba (nunca las de probadores).
+        if ($duenos->isEmpty()) {
+            $duenos = User::where('name', 'Prueba')->whereNotNull('telefono')->orderBy('telefono')->get()->values();
+        }
         if ($duenos->isEmpty()) {
             return;
         }
