@@ -33,7 +33,7 @@ import { VitrinaHeaderLogo } from './src/components/Logo';
 import SplashVitrina from './src/components/SplashVitrina';
 import { NegocioProvider, useNegocio } from './src/NegocioContext';
 import { configurarMensajesForeground } from './src/pushNotifications';
-import { abrirDestinoTrasEntrar, navigationRef, procesarNotificacionPendiente, rutaInicio } from './src/RootNavigation';
+import { abrirDestinoTrasEntrar, abrirNotificacion, navigationRef, procesarNotificacionPendiente, rutaInicio } from './src/RootNavigation';
 import { ToastProvider } from './src/Toast';
 import BotonAyuda from './src/tutorial/BotonAyuda';
 import { RaizTutorial } from './src/tutorial/Objetivo';
@@ -428,17 +428,44 @@ function Navegacion({ listo }: { listo: boolean }) {
   );
 }
 
+/**
+ * Un aviso del proceso de su pedido le llega al cliente que mira la app como
+ * mensaje emergente sin sonido (la notificación con sonido es para cuando no
+ * la mira: ver configurarMensajesForeground). Al tocarlo abre el pedido, salvo
+ * que ya lo tenga abierto.
+ */
+function avisoDePedido(
+  toast: ReturnType<typeof useToast>,
+  data: Record<string, unknown>,
+  titulo: string,
+  cuerpo: string | undefined,
+  user: Usuario | undefined,
+) {
+  const pedidoId = Number(data.pedido_id);
+  const actual = navigationRef.isReady() ? navigationRef.getCurrentRoute() : undefined;
+  const yaLoMira = actual?.name === 'PedidoDetalle' && (actual.params as { id?: number } | undefined)?.id === pedidoId;
+  const tipo = data.estado === 'entregado' ? 'exito' : data.estado === 'cancelado' ? 'error' : 'info';
+  const plano = Object.fromEntries(Object.entries(data).map(([k, v]) => [k, String(v)]));
+  toast.avisar(tipo, titulo, cuerpo, yaLoMira ? undefined : () => abrirNotificacion(plano, user));
+}
+
 function PushBridge() {
   const { auth } = useAuth();
   const toast = useToast();
 
   React.useEffect(() => {
-    return configurarMensajesForeground(auth?.user, message => {
+    return configurarMensajesForeground(auth?.user, (message, viendo) => {
       // Los avisos de datos traen su texto aparte, y los silenciosos no traen.
       const titulo = message.notification?.title ?? message.data?.titulo;
       const cuerpo = message.notification?.body ?? message.data?.cuerpo;
-      if (typeof titulo === 'string' && message.data?.tipo !== 'confirmar_cierre') {
-        toast.info(titulo, typeof cuerpo === 'string' ? cuerpo : undefined);
+      // Sin mirar la app ya le sonó la notificación: no hace falta el mensaje.
+      if (viendo && typeof titulo === 'string' && message.data?.tipo !== 'confirmar_cierre') {
+        const texto = typeof cuerpo === 'string' ? cuerpo : undefined;
+        if (message.data?.tipo === 'estado_pedido') {
+          avisoDePedido(toast, message.data, titulo, texto, auth?.user);
+        } else {
+          toast.info(titulo, texto);
+        }
       }
       // Algo cambió: las pantallas en vivo se refrescan ya, sin esperar.
       avisarCambioDesdePush();

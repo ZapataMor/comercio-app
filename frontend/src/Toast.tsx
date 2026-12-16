@@ -41,6 +41,11 @@ type ToastApi = {
   exito: (titulo: string, mensaje?: string) => void;
   error: (titulo: string, mensaje?: string) => void;
   info: (titulo: string, mensaje?: string) => void;
+  /**
+   * Algo que pasó mientras la persona mira la app (un push): sin sonido, y si
+   * trae `alTocar`, al tocarlo abre lo suyo (por ejemplo, el pedido).
+   */
+  avisar: (tipo: Exclude<Tipo, 'ayuda'>, titulo: string, mensaje?: string, alTocar?: () => void) => void;
   /** Aviso que se toca (arriba a la derecha, con los demás). Devuelve su id. */
   ayuda: (titulo: string, mensaje: string, opciones: OpcionesAccion) => number;
   /** Quita un aviso sin avisar a su `alCerrar`. */
@@ -53,6 +58,7 @@ const ToastContext = createContext<ToastApi>({
   exito: noop,
   error: noop,
   info: noop,
+  avisar: noop,
   ayuda: () => 0,
   quitar: noop,
 });
@@ -91,16 +97,23 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     return id;
   }, []);
 
+  // No cuenta como tropiezo: un pedido cancelado no es un error de quien usa la app.
+  const avisar = useCallback((tipo: Exclude<Tipo, 'ayuda'>, titulo: string, mensaje?: string, alTocar?: () => void) => {
+    const id = ++idRef.current;
+    setItems(prev => [...prev, { id, tipo, titulo, mensaje, alTocar }]);
+  }, []);
+
   const api = useMemo<ToastApi>(
     () => ({
       mostrar,
       exito: (t, m) => mostrar('exito', t, m),
       error: (t, m) => mostrar('error', t, m),
       info: (t, m) => mostrar('info', t, m),
+      avisar,
       ayuda,
       quitar,
     }),
-    [mostrar, ayuda, quitar],
+    [mostrar, avisar, ayuda, quitar],
   );
 
   return (

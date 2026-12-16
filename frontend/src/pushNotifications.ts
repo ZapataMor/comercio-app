@@ -11,7 +11,7 @@ import {
   requestPermission,
   setBackgroundMessageHandler,
 } from '@react-native-firebase/messaging';
-import { PermissionsAndroid, Platform } from 'react-native';
+import { AppState, PermissionsAndroid, Platform } from 'react-native';
 import { detenerAlarma, sonarAlarma } from './alarmaPedidos';
 import { eliminarDeviceToken, registrarDeviceToken, Usuario } from './api';
 import {
@@ -171,6 +171,10 @@ async function atenderToque({ type, detail }: Event, user?: Usuario) {
   }
 }
 
+/**
+ * La notificación del sistema, con sonido, para cuando la app sigue abierta
+ * pero la persona no la está mirando (FCM no la muestra sola en ese caso).
+ */
 async function mostrarNotificacionForeground(message: FirebaseMessagingTypes.RemoteMessage) {
   const title = message.notification?.title ?? 'Nueva notificación';
   const body = message.notification?.body ?? 'Toca para ver el detalle.';
@@ -242,19 +246,35 @@ export function escucharRotacionToken(tokenAuth: string) {
   });
 }
 
+/**
+ * ¿La persona está mirando la app en este momento? Solo con la app al frente
+ * ('active'). Con el proceso vivo pero en segundo plano, con la pantalla
+ * apagada o bloqueada, AppState ya no está en 'active' (y con la pantalla
+ * bloqueada FCM ni siquiera llama a onMessage: muestra él la notificación).
+ */
+export function viendoLaApp() {
+  return AppState.currentState === 'active';
+}
+
+/**
+ * `onMensaje` recibe `viendo`: si la persona mira la app, el aviso se muestra
+ * solo como mensaje emergente, sin sonido; si no, sale la notificación del
+ * sistema con sonido (canal «pedidos») y no hace falta el mensaje emergente.
+ */
 export function configurarMensajesForeground(
   user: Usuario | undefined,
-  onMensaje: (message: FirebaseMessagingTypes.RemoteMessage) => void,
+  onMensaje: (message: FirebaseMessagingTypes.RemoteMessage, viendo: boolean) => void,
 ) {
   const unsubscribeMessage = !fcm ? () => {} : onMessage(fcm, message => {
     atenderAlarma(dataPlano(message.data));
     retirarOferta(dataPlano(message.data));
+    const viendo = viendoLaApp();
     // Los de datos (la alarma) no traen notificación que mostrar, y la pregunta
     // del cierre ya se ve en su modal.
-    if (message.notification && message.data?.tipo !== 'confirmar_cierre') {
+    if (!viendo && message.notification && message.data?.tipo !== 'confirmar_cierre') {
       mostrarNotificacionForeground(message);
     }
-    onMensaje(message);
+    onMensaje(message, viendo);
   });
 
   const unsubscribeOpened = !fcm ? () => {} : onNotificationOpenedApp(fcm, message => {
