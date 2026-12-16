@@ -15,6 +15,7 @@ actualizado: 2026-12-06
 | Frente | Nota | Estado | Próximo paso |
 |---|---|---|---|
 | 🛡️ Proteger | [[Proteger la propiedad de Vitrina]] | pendiente | Registrar el software a mi nombre en la DNDA (es gratis) antes de cualquier reunión |
+| ⚖️ Legal y datos | [[Políticas legales y datos personales]] | en-progreso | Confirmar las decisiones del borrador, constituir la S.A.S. y pasarlo por un abogado |
 | 🎓 Rector | [[Reunión con el rector]] | pendiente | Leer el reglamento de propiedad intelectual de la universidad y pedir la cita |
 | 🏛️ Alcalde | [[Reunión con el alcalde]] | pendiente | Preparar la hoja de una página y radicar la carta pidiendo la cita |
 | 📣 Publicidad | [[Plan de publicidad]] | idea | Elegir la zona piloto y conseguir 20 negocios antes de anunciar a los clientes |
@@ -50,6 +51,7 @@ actualizado: 2026-12-06
 - 2026-11-25 — Grumar (latonería, 3 sedes, 25 a 30 empleados) quiere controlar todo su negocio; extender Vitrina con módulos y plantillas por tipo de negocio en vez de hacerle una web aparte → [[Reunión con Grumar]] · [[Idea - Vitrina Gestión]]
 - 2026-11-25 — Transportistas en Vitrina para carga grande y viajes a otros municipios → [[Idea - Vitrina Gestión#Ideas que salen de Grumar y sirven a muchos]]
 - 2026-11-25 — Energía eólica con el señor Ismael y el profesor Andrés Vides, ensayo en enero → [[Reunión con Grumar#🌬️ Energía renovable (aparte)]]
+- 2026-12-16 — Políticas de privacidad y términos comparados con Rappi, DiDi y elempleo; Vitrina como portal de contacto (Ley 1480) y Gestión como encargado de datos → [[Políticas legales y datos personales]]
 - 2026-12-06 — Qué depende de Google para publicar (verificación, prueba cerrada de 12 × 14 días, acceso a producción, declaraciones) y por qué a veces tarda meses → [[Publicar en Play Store]]
 
 ## Conecta con

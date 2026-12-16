@@ -37,6 +37,7 @@ $paginas = [
     '/aviso-de-privacidad' => 'aviso-de-privacidad.html',
     '/terminos' => 'terminos.html',
     '/condiciones-de-membresia' => 'condiciones-de-membresia.html',
+    '/condiciones-de-gestion' => 'condiciones-de-gestion.html',
     '/cookies' => 'cookies.html',
     '/cancelaciones' => 'cancelaciones.html',
     '/eliminar-cuenta' => 'eliminar-cuenta.html',

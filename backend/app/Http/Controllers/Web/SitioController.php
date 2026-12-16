@@ -43,7 +43,7 @@ class SitioController extends Controller
     /** Páginas que se ofrecen a los buscadores (sitemap.xml). */
     public const PAGINAS = [
         'sitio.inicio', 'sitio.como-funciona', 'sitio.planes', 'sitio.preguntas', 'sitio.contacto',
-        'privacidad', 'aviso-privacidad', 'terminos', 'membresia', 'cookies', 'cancelaciones', 'eliminar-cuenta',
+        'privacidad', 'aviso-privacidad', 'terminos', 'membresia', 'gestion', 'cookies', 'cancelaciones', 'eliminar-cuenta',
     ];
 
     public function robots(): Response

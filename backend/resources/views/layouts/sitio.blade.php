@@ -74,6 +74,7 @@
                 <h2>Legal</h2>
                 <a href="{{ route('terminos') }}">Términos y condiciones</a>
                 <a href="{{ route('membresia') }}">Condiciones de la membresía</a>
+                <a href="{{ route('gestion') }}">Condiciones de Vitrina Gestión</a>
                 <a href="{{ route('privacidad') }}">Política de privacidad</a>
                 <a href="{{ route('aviso-privacidad') }}">Aviso de privacidad</a>
                 <a href="{{ route('cookies') }}">Política de cookies</a>

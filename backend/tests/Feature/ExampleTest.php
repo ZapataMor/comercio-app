@@ -24,10 +24,13 @@ test('las páginas legales son públicas y están enlazadas en el pie', function
     $this->get('/terminos')->assertOk()->assertSee('no crea una relación laboral')->assertSee('Ley 1480 de 2011');
     $this->get('/condiciones-de-membresia')->assertOk()->assertSee('5 días hábiles')->assertSee('no es automática');
     $this->get('/aviso-de-privacidad')->assertOk()->assertSee('Decreto 1377 de 2013');
+    $this->get('/condiciones-de-gestion')->assertOk()->assertSee('encargado del tratamiento');
+    $this->get('/terminos')->assertOk()->assertSee('portal de contacto');
+    $this->get('/privacidad')->assertOk()->assertSee('Datos sensibles');
     $this->get('/cookies')->assertOk()->assertSee('XSRF-TOKEN');
 
     $pie = $this->get('/')->assertOk();
-    foreach (['/terminos', '/condiciones-de-membresia', '/privacidad', '/aviso-de-privacidad', '/cookies', '/cancelaciones', '/eliminar-cuenta', '/contacto'] as $ruta) {
+    foreach (['/terminos', '/condiciones-de-membresia', '/condiciones-de-gestion', '/privacidad', '/aviso-de-privacidad', '/cookies', '/cancelaciones', '/eliminar-cuenta', '/contacto'] as $ruta) {
         $pie->assertSee(url($ruta), false);
     }
 });

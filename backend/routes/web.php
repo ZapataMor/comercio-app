@@ -44,6 +44,7 @@ Route::get('/privacidad', [PublicoController::class, 'privacidad'])->name('priva
 Route::get('/aviso-de-privacidad', [PublicoController::class, 'avisoPrivacidad'])->name('aviso-privacidad');
 Route::get('/terminos', [PublicoController::class, 'terminos'])->name('terminos');
 Route::get('/condiciones-de-membresia', [PublicoController::class, 'membresia'])->name('membresia');
+Route::get('/condiciones-de-gestion', [PublicoController::class, 'gestion'])->name('gestion');
 Route::get('/cookies', [PublicoController::class, 'cookies'])->name('cookies');
 Route::get('/cancelaciones', [PublicoController::class, 'cancelaciones'])->name('cancelaciones');
 Route::get('/eliminar-cuenta', [PublicoController::class, 'eliminarCuentaForm'])->name('eliminar-cuenta');

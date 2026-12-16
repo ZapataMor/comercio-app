@@ -43,6 +43,16 @@ class PublicoController extends Controller
         return view('publico.membresia');
     }
 
+    /**
+     * Condiciones de Vitrina Gestión: el negocio es responsable de los datos de
+     * sus clientes y trabajadores y Vitrina, el encargado (contrato de
+     * transmisión, art. 25 del Decreto 1377 de 2013).
+     */
+    public function gestion(): View
+    {
+        return view('publico.gestion');
+    }
+
     public function cookies(): View
     {
         return view('publico.cookies');
