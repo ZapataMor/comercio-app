@@ -8,6 +8,7 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComercioPedido, getProductosParecidos, imagenUrl, MAX_OFRECIDOS, ProductoOfrecido } from '../api';
 import { textoCantidad } from '../cantidades';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -45,6 +46,8 @@ function Casilla({ marcada }: { marcada: boolean }) {
 export default function InformarFaltante({ visible, pedido, token, negocioId, enviando, onCerrar, onConfirmar }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
+  // El Modal ocupa toda la pantalla (borde a borde): el título va bajo la barra de estado.
+  const insets = useSafeAreaInsets();
   const [faltan, setFaltan] = useState<number[]>([]);
   const [ofrecidos, setOfrecidos] = useState<number[]>([]);
   const [nota, setNota] = useState('');
@@ -108,7 +111,7 @@ export default function InformarFaltante({ visible, pedido, token, negocioId, en
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={() => !enviando && onCerrar()}>
       <EspacioTecladoModal style={styles.fondo}>
-        <ScrollView style={styles.fondo} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
+        <ScrollView style={styles.fondo} contentContainerStyle={[styles.contenido, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 48 }]} keyboardShouldPersistTaps="handled">
           <Text style={styles.titulo}>¿Qué producto no tienes?</Text>
           <Text style={styles.texto}>
             Márcalo y, si quieres, ofrécele al cliente algo parecido. Él elige el cambio o cancela el pedido.

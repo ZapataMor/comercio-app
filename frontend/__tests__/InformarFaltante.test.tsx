@@ -10,6 +10,8 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import { ComercioPedido, getProductosParecidos } from '../src/api';
 import InformarFaltante from '../src/components/InformarFaltante';
 
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+
 jest.mock('../src/components/EspacioTeclado', () => {
   const { View } = require('react-native');
   return { EspacioTecladoModal: View };
