@@ -216,7 +216,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
 - **Último despliegue: 2026-12-16**, `develop` completo (`1699294`) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
-  prueba en seco). APK del VPS desde `46f0785`. Los negocios de prueba 3 a 7 tienen fotos
+  prueba en seco). APK del VPS desde `2b525c7` (16 dic). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
 - En el VPS: WhatsApp en modo `log` con el código en pantalla
   (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
