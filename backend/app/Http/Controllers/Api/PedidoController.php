@@ -515,6 +515,9 @@ class PedidoController extends Controller
             'faltante_motivo' => $pedido->faltante_motivo,
             'faltante_version' => $pedido->faltante_version,
             'cliente_no_encontrado_at' => $pedido->cliente_no_encontrado_at?->toIso8601String(),
+            // El negocio avisó que no consiguió domiciliario (mientras siga sin uno).
+            'sin_domiciliario' => $pedido->estado === 'listo' && ! $pedido->domiciliario_id
+                && $pedido->sin_domiciliario_avisado_at !== null && $pedido->oferta_vencida_at !== null,
             // Para llamar o escribir por WhatsApp al negocio.
             'negocio_telefono' => $pedido->negocio?->telefono,
             'negocio_reputacion' => $pedido->negocio

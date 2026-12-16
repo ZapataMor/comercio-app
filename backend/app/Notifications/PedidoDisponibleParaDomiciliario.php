@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Models\Pedido;
+use App\Support\OfrecerPedido;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -42,6 +43,8 @@ class PedidoDisponibleParaDomiciliario extends Notification implements ShouldQue
                 'cuerpo' => "{$negocio} tiene un pedido listo. ¡Tómalo antes que otro!",
                 'pedido_id' => (string) $this->pedido->id,
                 'estado' => 'listo',
+                // Lo que le queda a la oferta: la app no la deja a la vista más tiempo.
+                'segundos' => (string) (OfrecerPedido::segundosRestantes($this->pedido) ?? OfrecerPedido::minutos() * 60),
             ]);
     }
 }

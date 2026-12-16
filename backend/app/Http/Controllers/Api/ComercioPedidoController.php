@@ -226,6 +226,11 @@ class ComercioPedidoController extends Controller
                 ? UbicacionDomiciliario::de($p->domiciliario, aunqueSeaVieja: true)
                 : null,
             'minutos_preparacion' => $p->minutos_preparacion,
+            // Domicilio listo: segundos que le quedan a la oferta a los domiciliarios,
+            // si ya venció sin que nadie lo tomara y si ya se le avisó al cliente.
+            'segundos_oferta' => OfrecerPedido::segundosRestantes($p),
+            'oferta_vencida' => $p->estado === 'listo' && ! $p->domiciliario_id && $p->oferta_vencida_at !== null,
+            'sin_domiciliario_avisado' => $p->sin_domiciliario_avisado_at !== null,
             // Sin aceptar: segundos que quedan antes de que venza.
             'segundos_para_aceptar' => $p->estado === 'pendiente' ? $p->segundosParaAceptar() : null,
             'novedad' => $p->novedad,
@@ -345,6 +350,63 @@ class ComercioPedidoController extends Controller
                 : 'Pedido listo. Avisamos a '.$domiciliarios->count().' domiciliario(s) en turno.',
             'domiciliarios_en_turno' => $domiciliarios->count(),
         ]);
+    }
+
+    /**
+     * Nadie tomó el domicilio en los minutos de la oferta: el negocio vuelve a
+     * avisarles a los domiciliarios en turno y la oferta corre de nuevo.
+     */
+    public function volverAOfrecer(Request $request, Negocio $negocio, int $id): JsonResponse
+    {
+        if (! $negocio->puede($request->user(), 'gestionar_pedidos')) {
+            return $this->sinAcceso();
+        }
+        $pedido = $this->ofertaVencida($negocio, $id);
+        if (! $pedido) {
+            return response()->json(['message' => 'Este pedido ya no está esperando domiciliario.'], 409);
+        }
+
+        $domiciliarios = OfrecerPedido::aDomiciliarios($pedido);
+
+        return response()->json([
+            'message' => $domiciliarios->isEmpty()
+                ? 'Ahora no hay domiciliarios en turno. Lo verán si entra alguno en los próximos '.OfrecerPedido::minutos().' minutos.'
+                : 'Volvimos a avisar a '.$domiciliarios->count().' domiciliario(s) en turno.',
+            'domiciliarios_en_turno' => $domiciliarios->count(),
+        ]);
+    }
+
+    /**
+     * Nadie tomó el domicilio: el negocio le cuenta al cliente que no hay
+     * domiciliario disponible. El pedido sigue listo: el negocio puede volver a
+     * ofrecerlo y el cliente puede cancelarlo.
+     */
+    public function avisarSinDomiciliario(Request $request, Negocio $negocio, int $id): JsonResponse
+    {
+        if (! $negocio->puede($request->user(), 'gestionar_pedidos')) {
+            return $this->sinAcceso();
+        }
+        $pedido = $this->ofertaVencida($negocio, $id);
+        if (! $pedido) {
+            return response()->json(['message' => 'Este pedido ya no está esperando domiciliario.'], 409);
+        }
+
+        $pedido->forceFill(['sin_domiciliario_avisado_at' => now()])->save();
+        if ($pedido->cliente) {
+            Push::enviar($pedido->cliente, new EstadoPedidoActualizado($pedido, [
+                'No hay domiciliario disponible',
+                $negocio->nombre.' tiene tu pedido listo, pero ningún domiciliario está disponible ahora. Puedes esperar a que lo intente de nuevo o cancelarlo desde la app.',
+            ]));
+        }
+
+        return response()->json(['message' => 'Le avisamos al cliente que no hay domiciliario disponible.']);
+    }
+
+    /** El domicilio listo de este negocio cuya oferta venció sin que nadie lo tomara. */
+    private function ofertaVencida(Negocio $negocio, int $id): ?Pedido
+    {
+        return $negocio->pedidos()->whereKey($id)->where('estado', 'listo')->where('tipo_entrega', 'domicilio')
+            ->whereNull('domiciliario_id')->whereNotNull('oferta_vencida_at')->first();
     }
 
     /**

@@ -1214,6 +1214,12 @@ export type ComercioPedido = {
   cancelar_penaliza?: boolean;
   motivos_cancelacion?: string[];
   minutos_preparacion?: number | null;
+  /** Domicilio listo: segundos que les quedan a los domiciliarios para tomarlo. */
+  segundos_oferta?: number | null;
+  /** Nadie lo tomó a tiempo: el negocio vuelve a avisar o le cuenta al cliente. */
+  oferta_vencida?: boolean;
+  /** Ya se le avisó al cliente que no hay domiciliario. */
+  sin_domiciliario_avisado?: boolean;
   /** Dónde va el domiciliario mientras viene a recoger (estado "tomado"). */
   domiciliario_ubicacion?: UbicacionEnVivo | null;
   /** Justificación del domiciliario si se está demorando. */
@@ -1295,6 +1301,18 @@ export async function aceptarPedido(token: string, negocioId: number, id: number
 
 export async function marcarPedidoListo(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/listo`, token);
+}
+
+/** Nadie tomó el domicilio a tiempo: volver a avisar a los domiciliarios en turno. */
+export async function volverAOfrecerPedido(token: string, negocioId: number, id: number): Promise<string> {
+  const d = await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/volver-a-ofrecer`, token);
+  return d.message as string;
+}
+
+/** Nadie tomó el domicilio a tiempo: avisarle al cliente que no hay domiciliario. */
+export async function avisarSinDomiciliario(token: string, negocioId: number, id: number): Promise<string> {
+  const d = await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/sin-domiciliario`, token);
+  return d.message as string;
 }
 
 /** Pedido para recoger: el cliente pasó por él y dictó su código. */
@@ -2314,6 +2332,8 @@ export type SeguimientoPedido = {
   faltante_motivo?: string | null;
   faltante_version?: string | null;
   cliente_no_encontrado_at?: string | null;
+  /** El negocio avisó que no consiguió domiciliario para el pedido listo. */
+  sin_domiciliario?: boolean;
   id: number;
   /** Lo que ven las personas; el id solo sirve para las rutas. */
   codigo: string;

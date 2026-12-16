@@ -40,8 +40,19 @@ const ultimoAviso = new Map<number, number>();
 
 const idOferta = (pedidoId: number) => `${PREFIJO}${pedidoId}`;
 
-/** `repique`: ya existe y hay que hacerla sonar de nuevo a propósito. */
-export async function mostrarOferta(pedidoId: number, titulo: string, cuerpo: string, repique = false): Promise<void> {
+/**
+ * `repique`: ya existe y hay que hacerla sonar de nuevo a propósito.
+ * `segundosOferta`: lo que le queda a la oferta en el servidor (10 minutos desde
+ * que el negocio avisó); si el push llega tarde, la notificación no dura más.
+ */
+export async function mostrarOferta(
+  pedidoId: number,
+  titulo: string,
+  cuerpo: string,
+  repique = false,
+  segundosOferta?: number,
+): Promise<void> {
+  if (segundosOferta !== undefined && segundosOferta <= 0) return;
   const ahora = Date.now();
   const anterior = ultimoAviso.get(pedidoId);
   if (!repique && anterior && ahora - anterior < ESPERA_MISMA_OFERTA_MS) return;
@@ -70,7 +81,7 @@ export async function mostrarOferta(pedidoId: number, titulo: string, cuerpo: st
       loopSound: true,
       ongoing: true,
       autoCancel: false,
-      timeoutAfter: SEGUNDOS_SONANDO * 1000,
+      timeoutAfter: Math.min(SEGUNDOS_SONANDO, segundosOferta ?? SEGUNDOS_SONANDO) * 1000,
       visibility: AndroidVisibility.PUBLIC,
       pressAction: { id: 'default' },
       actions: [

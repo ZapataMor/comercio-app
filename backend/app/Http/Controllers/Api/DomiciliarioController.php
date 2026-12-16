@@ -52,6 +52,8 @@ class DomiciliarioController extends Controller
             // Los de recoger en la tienda no se reparten.
             ->where('tipo_entrega', 'domicilio')
             ->whereNull('domiciliario_id')
+            // Nadie lo tomó a tiempo: espera a que el negocio vuelva a ofrecerlo.
+            ->whereNull('oferta_vencida_at')
             // También es cliente: su propio pedido no lo reparte él.
             ->where('user_id', '!=', $yo->id)
             // Los clientes que me bloquearon no existen para mí.
@@ -205,6 +207,7 @@ class DomiciliarioController extends Controller
                 ->where('estado', 'listo')
                 ->where('tipo_entrega', 'domicilio')
                 ->whereNull('domiciliario_id')
+                ->whereNull('oferta_vencida_at')
                 ->where('user_id', '!=', $request->user()->id)
                 ->sinClientesQueBloquean($request->user()->id)
                 ->update([

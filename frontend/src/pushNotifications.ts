@@ -136,7 +136,14 @@ async function ofrecerPedido(data: Record<string, string>) {
   }
 
   try {
-    await mostrarOferta(pedidoId, data.titulo ?? 'Pedido listo para recoger 🛵', data.cuerpo ?? '');
+    const segundos = data.segundos ? Number(data.segundos) : undefined;
+    await mostrarOferta(
+      pedidoId,
+      data.titulo ?? 'Pedido listo para recoger 🛵',
+      data.cuerpo ?? '',
+      false,
+      Number.isFinite(segundos) ? segundos : undefined,
+    );
   } catch (error) {
     console.warn('No se pudo mostrar el pedido disponible.', error);
   }

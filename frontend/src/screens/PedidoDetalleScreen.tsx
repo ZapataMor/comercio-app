@@ -367,6 +367,13 @@ export default function PedidoDetalleScreen({ route }: Props) {
         <TouchableOpacity onPress={() => setAjustando(true)}><Text style={styles.cancelarTxt}>Cambiar productos o ingredientes</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setCancelando(true)}><Text style={styles.cancelarTxt}>Cancelar pedido</Text></TouchableOpacity>
       </View>}
+      {!!pedido.sin_domiciliario && pedido.estado === 'listo' && <View style={styles.card}>
+        <Text style={styles.cardTitulo}>No hay domiciliario disponible</Text>
+        <Text style={styles.lineaTxt}>
+          Tu pedido está listo, pero ningún domiciliario lo ha tomado. {pedido.negocio} puede volver a intentarlo; si prefieres, cancélalo.
+        </Text>
+        <TouchableOpacity onPress={() => setCancelando(true)}><Text style={styles.cancelarTxt}>Cancelar pedido</Text></TouchableOpacity>
+      </View>}
       <AjustarPedido pedido={pedido} visible={ajustando} onCerrar={() => setAjustando(false)} onGuardado={() => cargarPedido()} />
       <View style={[styles.sub, styles.fila]}>
         <Icon name="tienda" size={14} color={c.muted} />

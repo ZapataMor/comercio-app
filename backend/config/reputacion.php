@@ -31,6 +31,12 @@ return [
     // cancela solo y se le avisa al cliente (ver `pedidos:vencer`).
     'minutos_para_aceptar' => 5,
 
+    // Minutos que dura la oferta de un domicilio listo para los domiciliarios:
+    // si nadie lo toma, se retira y se le avisa al negocio para que vuelva a
+    // ofrecerlo o le cuente al cliente que no hay domiciliario (ver
+    // `pedidos:vencer-ofertas`).
+    'minutos_oferta_domiciliarios' => 10,
+
     // Minutos después de aceptar en los que el negocio puede cancelar sin
     // consecuencias; pasados, cancelar le baja la confiabilidad.
     'minutos_cancelacion_libre' => 5,

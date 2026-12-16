@@ -18,6 +18,8 @@ import {
   getPedidoNegocio,
   marcarPedidoListo,
   textoCancelacion,
+  volverAOfrecerPedido,
+  avisarSinDomiciliario,
 } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
@@ -187,6 +189,26 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         : 'Cuando llegue el domiciliario, pídele su código y escríbelo aquí.');
     } catch (e) {
       toast.error('No se pudo marcar listo', e instanceof Error ? e.message : 'Error');
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  /** Nadie tomó el domicilio a tiempo: volver a avisar o contarle al cliente. */
+  async function onSinDomiciliario(accion: 'volver' | 'cliente') {
+    if (!pedido || !negocioId) {
+      return;
+    }
+    setEnviando(true);
+    try {
+      const msg = accion === 'volver'
+        ? await volverAOfrecerPedido(token, negocioId, pedido.id)
+        : await avisarSinDomiciliario(token, negocioId, pedido.id);
+      await recargar();
+      toast.exito(accion === 'volver' ? 'Avisamos de nuevo' : 'Le avisamos al cliente', msg);
+    } catch (e) {
+      toast.error('No se pudo enviar el aviso', e instanceof Error ? e.message : 'Error');
+      recargar().catch(() => {});
     } finally {
       setEnviando(false);
     }
@@ -527,10 +549,36 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
             <Text style={styles.btnTxt}>{paraRecoger ? 'Marcar listo: avisar al cliente' : 'Marcar listo para recoger'}</Text>
           )}
         </PressableScale>
+      ) : pedido.estado === 'listo' && !paraRecoger && pedido.oferta_vencida ? (
+        <FadeInView delay={60} style={[styles.card, styles.dineroCard]}>
+          <View style={styles.filaInfo}>
+            <Icon name="moto" size={18} color={c.accent} />
+            <Text style={styles.dineroTitulo}>Ningún domiciliario tomó el pedido</Text>
+          </View>
+          <Text style={styles.dineroSub}>
+            {pedido.sin_domiciliario_avisado
+              ? 'Ya le avisaste al cliente que no hay domiciliario. Puedes volver a avisar a los domiciliarios cuando quieras.'
+              : 'Pasaron 10 minutos y nadie lo tomó. Vuelve a avisar a los domiciliarios o cuéntale al cliente que ahora no hay domiciliario disponible.'}
+          </Text>
+          <PressableScale style={styles.btn} onPress={() => onSinDomiciliario('volver')} disabled={enviando}>
+            {enviando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.btnTxt}>Volver a avisar a domiciliarios</Text>}
+          </PressableScale>
+          <PressableScale style={[styles.dineroBtn, styles.dineroBtnBorde, styles.btnSecundario]} onPress={() => onSinDomiciliario('cliente')} disabled={enviando}>
+            <Text style={[styles.dineroBtnTxt, { color: c.textStrong }]}>
+              {pedido.sin_domiciliario_avisado ? 'Avisar al cliente otra vez' : 'Avisar al cliente que no hay domiciliario'}
+            </Text>
+          </PressableScale>
+        </FadeInView>
       ) : pedido.estado === 'listo' ? (
         <View style={styles.filaNota}>
           <Icon name="reloj" size={16} color={c.muted} />
-          <Text style={[styles.nota, styles.notaInline]}>{paraRecoger ? 'Esperando que el cliente pase por él…' : 'Esperando que un domiciliario lo tome…'}</Text>
+          <Text style={[styles.nota, styles.notaInline]}>
+            {paraRecoger
+              ? 'Esperando que el cliente pase por él…'
+              : pedido.segundos_oferta
+                ? `Esperando que un domiciliario lo tome (el aviso dura ${Math.max(1, Math.ceil(pedido.segundos_oferta / 60))} min más)…`
+                : 'Esperando que un domiciliario lo tome…'}
+          </Text>
         </View>
       ) : pedido.estado === 'tomado' ? null : pedido.estado === 'entregado' ? (
         <View style={styles.filaNota}>
@@ -628,5 +676,6 @@ const useStyles = makeStyles((c, shadow) => ({
   dineroFila: { flexDirection: 'row', gap: 8, marginTop: 10 },
   dineroBtn: { flex: 1, borderRadius: radius.sm, paddingVertical: 12, alignItems: 'center' },
   dineroBtnBorde: { borderWidth: 1, borderColor: c.borderStrong },
+  btnSecundario: { flex: 0, marginTop: 10, paddingVertical: 14 },
   dineroBtnTxt: { color: c.onBrand, fontFamily: font.bold },
 }));

@@ -79,12 +79,18 @@ Artisan::command('pedidos:vencer', function () {
     $this->info("Pedidos vencidos: {$vencidos->count()}");
 })->purpose('Cancela los pedidos que el negocio no aceptó a tiempo');
 
+// Retira los domicilios listos que ningún domiciliario tomó a tiempo y le avisa al negocio.
+Artisan::command('pedidos:vencer-ofertas', function () {
+    $this->info('Ofertas a domiciliarios vencidas: '.\App\Support\OfrecerPedido::vencer());
+})->purpose('Retira los domicilios que nadie tomó en 10 minutos y le avisa al negocio');
+
 // En desarrollo corre con `php artisan schedule:work`; en el servidor, con el
 // cron de `schedule:run` cada minuto (ver DESPLIEGUE.md).
 Schedule::command('negocios:aplicar-horario')->everyMinute()->withoutOverlapping();
 Schedule::command('negocios:preguntar-cierre')->everyMinute()->withoutOverlapping();
 Schedule::command('personal:avisar-llegadas')->everyMinute()->withoutOverlapping();
 Schedule::command('pedidos:vencer')->everyThirtySeconds()->withoutOverlapping();
+Schedule::command('pedidos:vencer-ofertas')->everyThirtySeconds()->withoutOverlapping();
 
 Artisan::command('citas:vencer', function () {
     $this->info('Solicitudes de cita vencidas: '.AgendaCitas::vencer());
