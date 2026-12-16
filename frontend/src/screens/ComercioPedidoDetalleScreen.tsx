@@ -1,7 +1,7 @@
 import { useLectura } from '../useLectura';
 import { textoCantidad } from '../cantidades';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { detenerAlarma } from '../alarmaPedidos';
 import {
@@ -17,6 +17,7 @@ import {
   DineroEstado,
   getPedidoNegocio,
   marcarPedidoListo,
+  pedirMasTiempo,
   textoCancelacion,
   volverAOfrecerPedido,
   avisarSinDomiciliario,
@@ -29,6 +30,7 @@ import { useConfirmar } from '../components/Confirmacion';
 import Icon from '../components/Icon';
 import { haceCuanto, MapaSeguimiento, NotaEnVivo } from '../components/Mapa';
 import MotivoCancelacion from '../components/MotivoCancelacion';
+import MinutosPreparacion, { horaListo, minutosHasta } from '../components/MinutosPreparacion';
 import { RevisarPago } from '../components/PagoTransferencia';
 import { DevolucionNegocio } from '../components/Devolucion';
 import ReportarPedido from '../components/ReportarPedido';
@@ -100,6 +102,19 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
   const [cancelando, setCancelando] = useState(false);
   const [enviandoCancelacion, setEnviandoCancelacion] = useState(false);
   const [faltante, setFaltante] = useState(false);
+  // Al aceptar se dice en cuántos minutos estará listo; si se pasa, cuántos más.
+  const [minutosModo, setMinutosModo] = useState<'aceptar' | 'mas' | null>(null);
+  const [errorMinutos, setErrorMinutos] = useState<string | null>(null);
+
+  // Desde el aviso de atraso: se abre directo la pregunta de cuánto más tardará.
+  const pidioMasTiempo = useRef(false);
+  useEffect(() => {
+    if (route.params.masTiempo && !pidioMasTiempo.current && pedido?.preparacion_atrasada) {
+      pidioMasTiempo.current = true;
+      setErrorMinutos(null);
+      setMinutosModo('mas');
+    }
+  }, [route.params.masTiempo, pedido?.preparacion_atrasada]);
 
   async function enviarFaltante(motivo: string) {
     if (!pedido || !negocioId) return;
@@ -136,18 +151,30 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
     }
   }
 
-  async function onAceptar() {
-    if (!pedido || !negocioId) {
+  function pedirMinutos(pregunta: 'aceptar' | 'mas') {
+    setErrorMinutos(null);
+    setMinutosModo(pregunta);
+  }
+
+  /** Aceptar con los minutos de preparación, o pedir más minutos si se atrasó. */
+  async function onMinutos(minutos: number) {
+    if (!pedido || !negocioId || !minutosModo) {
       return;
     }
     setEnviando(true);
+    setErrorMinutos(null);
     try {
-      await aceptarPedido(token, negocioId, pedido.id);
-      await detenerAlarma(pedido.id);
+      if (minutosModo === 'aceptar') {
+        await aceptarPedido(token, negocioId, pedido.id, minutos);
+        await detenerAlarma(pedido.id);
+        toast.exito('Pedido aceptado', `Le dijimos al cliente que estará listo en ${minutos} min.`);
+      } else {
+        toast.exito('Le avisamos al cliente', await pedirMasTiempo(token, negocioId, pedido.id, minutos));
+      }
+      setMinutosModo(null);
       await recargar();
-      toast.exito('Pedido aceptado', 'Ya le avisamos al cliente.');
     } catch (e) {
-      toast.error('No se pudo aceptar', e instanceof Error ? e.message : 'Error');
+      setErrorMinutos(e instanceof Error ? e.message : 'Inténtalo de nuevo.');
       recargar().catch(() => {});
     } finally {
       setEnviando(false);
@@ -478,6 +505,21 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         onConfirmar={confirmarCancelacion}
       />
 
+      <MinutosPreparacion
+        pedido={minutosModo ? {
+          id: pedido.id,
+          codigo: pedido.codigo,
+          minutos: minutosModo === 'aceptar'
+            ? pedido.minutos_preparacion
+            : (pedido.minutos_preparacion ?? 0) + (pedido.minutos_extra ?? 0),
+        } : null}
+        modo={minutosModo ?? 'aceptar'}
+        enviando={enviando}
+        error={errorMinutos}
+        onCerrar={() => setMinutosModo(null)}
+        onConfirmar={onMinutos}
+      />
+
       <MotivoCancelacion visible={faltante} obligatorio titulo="Producto o ingrediente agotado"
         explicacion="Escribe exactamente qué se agotó y qué alternativas puedes ofrecer. El cliente podrá cambiar su elección o cancelar. No marques listo hasta que responda."
         motivos={[]} textoBoton="Avisar al cliente" enviando={enviando} onCerrar={() => setFaltante(false)} onConfirmar={enviarFaltante} />
@@ -529,7 +571,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
       ) : null}
 
       {pedido.estado === 'pendiente' ? (
-        <PressableScale style={styles.btn} onPress={onAceptar} disabled={enviando}>
+        <PressableScale style={styles.btn} onPress={() => pedirMinutos('aceptar')} disabled={enviando}>
           {enviando ? (
             <ActivityIndicator color={c.onBrand} />
           ) : (
@@ -542,13 +584,43 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
           <Text style={[styles.nota, styles.notaInline]}>Podrás marcarlo listo cuando confirmes el pago.</Text>
         </View>
       ) : pedido.estado === 'aceptado' ? (
-        <PressableScale style={styles.btn} onPress={onListo} disabled={enviando || !!pedido.faltante_motivo}>
-          {enviando ? (
-            <ActivityIndicator color={c.onBrand} />
-          ) : (
-            <Text style={styles.btnTxt}>{paraRecoger ? 'Marcar listo: avisar al cliente' : 'Marcar listo para recoger'}</Text>
+        <>
+          {/* Lo que prometió al aceptar; si se pasó, confirma y pide más minutos. */}
+          {pedido.preparacion_atrasada ? (
+            <FadeInView style={[styles.card, styles.atrasoCard]}>
+              <View style={styles.filaInfo}>
+                <Icon name="reloj" size={18} color={c.warning} />
+                <Text style={styles.dineroTitulo}>Pasó el tiempo que dijiste</Text>
+              </View>
+              <Text style={styles.dineroSub}>
+                Dijiste que estaría listo en {(pedido.minutos_preparacion ?? 0) + (pedido.minutos_extra ?? 0)} min.
+                Si lo sigues preparando, dinos cuánto más tardarás: se lo contamos al cliente.
+              </Text>
+              <PressableScale style={styles.btn} onPress={() => pedirMinutos('mas')} disabled={enviando}>
+                <Text style={styles.btnTxt}>Sí, lo estoy preparando</Text>
+              </PressableScale>
+            </FadeInView>
+          ) : pedido.listo_prometido_at ? (
+            <View style={styles.filaNota}>
+              <Icon name="reloj" size={16} color={c.muted} />
+              <Text style={[styles.nota, styles.notaInline]}>
+                Dijiste que estaría listo a las {horaListo(pedido.listo_prometido_at)} (faltan {minutosHasta(pedido.listo_prometido_at)} min).
+              </Text>
+            </View>
+          ) : null}
+          <PressableScale style={styles.btn} onPress={onListo} disabled={enviando || !!pedido.faltante_motivo}>
+            {enviando ? (
+              <ActivityIndicator color={c.onBrand} />
+            ) : (
+              <Text style={styles.btnTxt}>{paraRecoger ? 'Marcar listo: avisar al cliente' : 'Marcar listo para recoger'}</Text>
+            )}
+          </PressableScale>
+          {!!pedido.listo_prometido_at && !pedido.preparacion_atrasada && (
+            <PressableScale style={styles.masTiempo} onPress={() => pedirMinutos('mas')} disabled={enviando}>
+              <Text style={styles.masTiempoTxt}>Necesito más tiempo</Text>
+            </PressableScale>
           )}
-        </PressableScale>
+        </>
       ) : pedido.estado === 'listo' && !paraRecoger && pedido.oferta_vencida ? (
         <FadeInView delay={60} style={[styles.card, styles.dineroCard]}>
           <View style={styles.filaInfo}>
@@ -671,6 +743,9 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   novedadTxt: { flex: 1, color: c.warning, fontSize: 13, fontFamily: font.medium },
   dineroCard: { marginTop: 14, borderWidth: 1, borderColor: c.accentSoft },
+  atrasoCard: { marginTop: 14, borderWidth: 1, borderColor: c.warning, backgroundColor: c.warningSoft },
+  masTiempo: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 16, marginTop: 4 },
+  masTiempoTxt: { color: c.goldText, fontFamily: font.bold, fontSize: 14 },
   dineroTitulo: { flex: 1, fontFamily: font.bold, color: c.textStrong, fontSize: 15 },
   dineroSub: { color: c.muted, fontSize: 13, marginTop: 6, fontFamily: font.regular },
   dineroFila: { flexDirection: 'row', gap: 8, marginTop: 10 },

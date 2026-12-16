@@ -63,7 +63,8 @@ export type RootStackParamList = {
   MiEspacio: undefined;
   AgendaNegocio: { negocioId?: number } | undefined;
   // `negocioId`: desde un push, el pedido puede ser de otro negocio que no es el activo.
-  ComercioPedidoDetalle: { pedido?: ComercioPedido; pedidoId?: number; negocioId?: number };
+  /** masTiempo: desde el aviso de atraso, abre la pregunta de cuánto más tardará. */
+  ComercioPedidoDetalle: { pedido?: ComercioPedido; pedidoId?: number; negocioId?: number; masTiempo?: boolean };
   // Historial de pedidos del negocio activo (pestañas) y ventas de hoy.
   PedidosNegocio: undefined;
   // Cliente

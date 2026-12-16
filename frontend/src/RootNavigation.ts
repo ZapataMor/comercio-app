@@ -123,6 +123,17 @@ function navigateFromData(data: PushData, user: Usuario) {
     return;
   }
 
+  // Un pedido de mi negocio pasó el tiempo que dije: confirmar y pedir más minutos.
+  if (data.tipo === 'preparacion_atrasada' && Number.isFinite(pedidoId)) {
+    const negocioId = Number(data.negocio_id);
+    navigationRef.navigate('ComercioPedidoDetalle', {
+      pedidoId,
+      negocioId: Number.isFinite(negocioId) ? negocioId : undefined,
+      masTiempo: true,
+    });
+    return;
+  }
+
   // El cliente canceló un pedido de uno de mis negocios.
   if (['pedido_cancelado', 'pedido_negocio_actualizado', 'reembolso_solicitado'].includes(data.tipo ?? '') && Number.isFinite(pedidoId)) {
     const negocioId = Number(data.negocio_id);

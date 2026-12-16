@@ -507,6 +507,10 @@ class PedidoController extends Controller
             'direccion_entrega' => $pedido->direccion_entrega,
             'entrega_indicaciones' => $pedido->entrega_indicaciones,
             'minutos_recogida' => $pedido->minutos_recogida,
+            // Para cuándo dijo la tienda que lo tendría listo (con los minutos que
+            // pidió de más) y cuántos pidió: solo mientras lo prepara.
+            'listo_prometido_at' => $pedido->listoPrometidoAt()?->toIso8601String(),
+            'minutos_extra' => $pedido->listoPrometidoAt() ? (int) $pedido->minutos_extra : 0,
             // El domiciliario avisó que está en la puerta (solo mientras sigue en camino).
             'llegada_at' => $pedido->estado === 'en_camino' ? $pedido->llegada_at?->toIso8601String() : null,
             'fecha' => $pedido->created_at->format('d/m/Y H:i'),

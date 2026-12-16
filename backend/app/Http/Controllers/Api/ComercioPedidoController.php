@@ -8,7 +8,9 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\ReputacionEvento;
 use App\Notifications\EstadoPedidoActualizado;
+use App\Models\Producto;
 use App\Notifications\PedidoYaAtendido;
+use App\Support\AtrasoPreparacion;
 use App\Support\CancelarPedido;
 use App\Support\OfrecerPedido;
 use App\Support\PagoTransferencia;
@@ -60,6 +62,8 @@ class ComercioPedidoController extends Controller
                 'negocio' => $p->negocio?->nombre,
                 'total' => (float) $p->total,
                 'segundos' => $p->segundosParaAceptar(),
+                // Lo que suelen tardar sus productos: la app lo sugiere al aceptar.
+                'minutos_preparacion' => $p->minutos_preparacion,
             ]);
 
         return response()->json(['pedidos' => $pedidos]);
@@ -225,7 +229,14 @@ class ComercioPedidoController extends Controller
             'domiciliario_ubicacion' => $p->negocioVeDomiciliario()
                 ? UbicacionDomiciliario::de($p->domiciliario, aunqueSeaVieja: true)
                 : null,
+            // Sin aceptar: lo que suelen tardar sus productos (la app lo sugiere).
+            // Aceptado: los minutos que el negocio dijo al aceptarlo.
             'minutos_preparacion' => $p->minutos_preparacion,
+            // Minutos que pidió de más y para cuándo queda listo con ellos.
+            'minutos_extra' => (int) $p->minutos_extra,
+            'listo_prometido_at' => $p->listoPrometidoAt()?->toIso8601String(),
+            // Se pasó del tiempo: la app pide confirmar y cuántos minutos más.
+            'preparacion_atrasada' => $p->preparacionAtrasada(),
             // Domicilio listo: segundos que le quedan a la oferta a los domiciliarios,
             // si ya venció sin que nadie lo tomara y si ya se le avisó al cliente.
             'segundos_oferta' => OfrecerPedido::segundosRestantes($p),
@@ -266,10 +277,18 @@ class ComercioPedidoController extends Controller
             return $this->sinAcceso();
         }
 
+        // En cuántos minutos lo tendrá listo: la app lo pide siempre. Sin él
+        // (una versión vieja de la app) queda lo que suelen tardar sus productos.
+        $datos = $request->validate([
+            'minutos_preparacion' => ['sometimes', 'required', 'integer', 'min:'.Producto::MINUTOS_MIN, 'max:'.Producto::MINUTOS_MAX],
+        ], [
+            'minutos_preparacion.*' => 'Elige en cuántos minutos lo tendrás listo, entre '.Producto::MINUTOS_MIN.' y '.Producto::MINUTOS_MAX.'.',
+        ]);
+
         $afectados = $negocio->pedidos()
             ->where('id', $id)
             ->where('estado', 'pendiente')
-            ->update(['estado' => 'aceptado', 'aceptado_at' => now()]);
+            ->update(['estado' => 'aceptado', 'aceptado_at' => now()] + $datos);
 
         if (! $afectados) {
             return response()->json(['message' => 'Ese pedido ya no está en espera.'], 409);
@@ -289,6 +308,31 @@ class ComercioPedidoController extends Controller
         return response()->json(['message' => $pedido->esperaPago()
             ? 'Pedido aceptado. El cliente ya ve tus cuentas para pagarte.'
             : 'Pedido aceptado. El cliente ya lo sabe.']);
+    }
+
+    /**
+     * El negocio se pasó (o va a pasarse) del tiempo que dijo: confirma que
+     * lo sigue preparando y cuántos minutos más necesita. Se suman al plazo y
+     * se le cuenta al cliente.
+     */
+    public function masTiempo(Request $request, Negocio $negocio, int $id): JsonResponse
+    {
+        if (! $negocio->puede($request->user(), 'gestionar_pedidos')) {
+            return $this->sinAcceso();
+        }
+
+        $datos = $request->validate([
+            'minutos' => ['required', 'integer', 'min:'.AtrasoPreparacion::MINUTOS_EXTRA_MIN, 'max:'.AtrasoPreparacion::MINUTOS_EXTRA_MAX],
+        ], [
+            'minutos.*' => 'Elige cuántos minutos más necesitas, entre '.AtrasoPreparacion::MINUTOS_EXTRA_MIN.' y '.AtrasoPreparacion::MINUTOS_EXTRA_MAX.'.',
+        ]);
+
+        $pedido = $negocio->pedidos()->whereKey($id)->where('estado', 'aceptado')->first();
+        if (! $pedido || ! $pedido->listoPrometidoAt() || ! AtrasoPreparacion::pedirMasTiempo($pedido, $datos['minutos'])) {
+            return response()->json(['message' => 'Este pedido ya no se está preparando.'], 409);
+        }
+
+        return response()->json(['message' => 'Listo: le contamos al cliente que estará en unos '.$datos['minutos'].' min más.']);
     }
 
     /** Marcar un pedido aceptado como "listo" (lo verán los domiciliarios). */

@@ -108,6 +108,9 @@ class Pedido extends Model
         'telefono_contacto',
         'minutos_recogida',
         'minutos_preparacion',
+        'minutos_extra',
+        'prorrogas',
+        'atraso_avisado_at',
         'aceptado_at',
         'codigo_confirmacion',
         'listo_at',
@@ -230,6 +233,9 @@ class Pedido extends Model
             'entrega_fotos' => 'array',
             'minutos_recogida' => 'integer',
             'minutos_preparacion' => 'integer',
+            'minutos_extra' => 'integer',
+            'prorrogas' => 'integer',
+            'atraso_avisado_at' => 'datetime',
             'aceptado_at' => 'datetime',
             'listo_at' => 'datetime',
             'ofrecido_at' => 'datetime',
@@ -380,6 +386,29 @@ class Pedido extends Model
         return $this->metodo_pago === 'transferencia'
             ? ($this->pago_confirmado_at ?? $this->aceptado_at)
             : $this->aceptado_at;
+    }
+
+    /**
+     * Para cuándo dijo el negocio que lo tendría listo: lo que prometió al
+     * aceptar más los minutos que pidió de más. Null si no se está preparando
+     * (por transferencia, hasta que confirme el pago; o falta que el cliente
+     * resuelva un producto agotado).
+     */
+    public function listoPrometidoAt(): ?\Illuminate\Support\Carbon
+    {
+        if ($this->estado !== 'aceptado' || ! $this->minutos_preparacion || $this->esperaPago() || $this->faltante_motivo) {
+            return null;
+        }
+
+        return $this->inicioPreparacion()?->copy()->addMinutes($this->minutos_preparacion + (int) $this->minutos_extra);
+    }
+
+    /** ¿Se pasó del tiempo que dijo para tenerlo listo? */
+    public function preparacionAtrasada(): bool
+    {
+        $limite = $this->listoPrometidoAt();
+
+        return $limite !== null && now()->gte($limite);
     }
 
     /**

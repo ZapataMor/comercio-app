@@ -1213,7 +1213,14 @@ export type ComercioPedido = {
   /** Ya pasó el tiempo libre: cancelarlo le baja la confiabilidad al negocio. */
   cancelar_penaliza?: boolean;
   motivos_cancelacion?: string[];
+  /** Sin aceptar: lo que suelen tardar sus productos. Aceptado: lo que dijo el negocio al aceptarlo. */
   minutos_preparacion?: number | null;
+  /** Minutos que el negocio pidió de más sobre lo que prometió. */
+  minutos_extra?: number;
+  /** Para cuándo queda listo con lo prometido y lo pedido de más (solo mientras se prepara). */
+  listo_prometido_at?: string | null;
+  /** Se pasó del tiempo: hay que confirmar que se prepara y cuántos minutos más. */
+  preparacion_atrasada?: boolean;
   /** Domicilio listo: segundos que les quedan a los domiciliarios para tomarlo. */
   segundos_oferta?: number | null;
   /** Nadie lo tomó a tiempo: el negocio vuelve a avisar o le cuenta al cliente. */
@@ -1258,6 +1265,8 @@ export type PedidoPorAceptar = {
   total: number;
   /** Lo que le queda antes de vencer. */
   segundos: number;
+  /** Lo que suelen tardar sus productos: se sugiere al aceptar. */
+  minutos_preparacion?: number | null;
 };
 
 /** Cierre del horario automático que el dueño debe confirmar. */
@@ -1295,8 +1304,15 @@ export async function getPedidosComercio(token: string, negocioId: number): Prom
 }
 
 /** Aceptar un pedido en espera: el negocio se compromete a prepararlo. */
-export async function aceptarPedido(token: string, negocioId: number, id: number): Promise<void> {
-  await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/aceptar`, token);
+/** Acepta el pedido diciendo en cuántos minutos estará listo. */
+export async function aceptarPedido(token: string, negocioId: number, id: number, minutosPreparacion: number): Promise<void> {
+  await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/aceptar`, token, { minutos_preparacion: minutosPreparacion });
+}
+
+/** Se pasó del tiempo: confirma que lo sigue preparando y cuántos minutos más necesita. */
+export async function pedirMasTiempo(token: string, negocioId: number, id: number, minutos: number): Promise<string> {
+  const d = await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/mas-tiempo`, token, { minutos });
+  return d.message as string;
 }
 
 export async function marcarPedidoListo(token: string, negocioId: number, id: number): Promise<void> {
@@ -2361,6 +2377,10 @@ export type SeguimientoPedido = {
   direccion_entrega: string;
   entrega_indicaciones?: string | null;
   minutos_recogida: number | null;
+  /** Para cuándo dijo la tienda que lo tendría listo (solo mientras lo prepara). */
+  listo_prometido_at?: string | null;
+  /** Minutos que la tienda pidió de más. */
+  minutos_extra?: number;
   fecha?: string;
   negocio: string | null;
   negocio_telefono?: string | null;

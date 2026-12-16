@@ -22,6 +22,7 @@ import { useToast } from '../Toast';
 import { avisarCambioDesdePush } from '../usePolling';
 import { PressableScale } from './anim';
 import Icon from './Icon';
+import MinutosPreparacion from './MinutosPreparacion';
 import MotivoCancelacion from './MotivoCancelacion';
 
 function cop(n: number) {
@@ -50,6 +51,8 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
   const [enviandoRechazo, setEnviandoRechazo] = useState(false);
   // Lo que pidieron y a dónde va: se trae al aparecer cada pedido.
   const [detalle, setDetalle] = useState<ComercioPedido | null>(null);
+  // Al aceptar se pregunta en cuántos minutos estará listo.
+  const [preguntandoMinutos, setPreguntandoMinutos] = useState(false);
 
   const vigentes = pedidos.filter(p => p.vence > ahora && !atendidos.includes(p.id));
   const pedido = vigentes[0] ?? null;
@@ -71,6 +74,8 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
   }, [pedidoId, negocioDelPedido, token]);
 
   useEffect(() => {
+    // Otro pedido (o ninguno): la pregunta de los minutos era del anterior.
+    setPreguntandoMinutos(false);
     if (pedidoId == null) return;
     setError(null);
     setAhora(Date.now());
@@ -85,12 +90,13 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
     avisarCambioDesdePush();
   }
 
-  async function aceptar() {
+  async function aceptar(minutos: number) {
     if (!pedido || !auth) return;
     setOcupado('aceptar');
     setError(null);
     try {
-      await aceptarPedido(auth.token, pedido.negocio_id, pedido.id);
+      await aceptarPedido(auth.token, pedido.negocio_id, pedido.id, minutos);
+      setPreguntandoMinutos(false);
       await terminar(pedido.id);
       if (navigationRef.isReady()) {
         // `push`: si ya hay otro pedido abierto, este se abre encima de él.
@@ -98,7 +104,7 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
           StackActions.push('ComercioPedidoDetalle', { pedidoId: pedido.id, negocioId: pedido.negocio_id }),
         );
       }
-      toast.exito('Pedido aceptado', 'Ya le avisamos al cliente.');
+      toast.exito('Pedido aceptado', `Le dijimos al cliente que estará listo en ${minutos} min.`);
     } catch (e) {
       setError(mensaje(e));
       avisarCambioDesdePush();
@@ -201,7 +207,13 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
             )}
             {!!error && <Text style={styles.error}>{error}</Text>}
 
-            <PressableScale style={styles.aceptar} disabled={!!ocupado} onPress={aceptar}>
+            <PressableScale
+              style={styles.aceptar}
+              disabled={!!ocupado}
+              onPress={() => {
+                setError(null);
+                setPreguntandoMinutos(true);
+              }}>
               {ocupado === 'aceptar' ? (
                 <ActivityIndicator color={c.onAccent} />
               ) : (
@@ -218,6 +230,17 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
           </View>
         </View>
       )}
+
+      <MinutosPreparacion
+        pedido={preguntandoMinutos && pedido
+          ? { id: pedido.id, codigo: pedido.codigo, minutos: detalle?.minutos_preparacion ?? pedido.minutos_preparacion }
+          : null}
+        modo="aceptar"
+        enviando={ocupado === 'aceptar'}
+        error={preguntandoMinutos ? error : null}
+        onCerrar={() => setPreguntandoMinutos(false)}
+        onConfirmar={aceptar}
+      />
 
       <MotivoCancelacion
         visible={!!rechazo && rechazo.id === pedidoId}

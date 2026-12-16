@@ -71,6 +71,12 @@ async function tocar(texto: string) {
   });
 }
 
+/** Aceptar pide en cuántos minutos estará listo: se confirma lo que propone la rueda. */
+async function aceptarCon(minutos: number) {
+  await tocar('Aceptar pedido');
+  await tocar(`Aceptar · listo en ${minutos} min`);
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockAceptar.mockResolvedValue(undefined);
@@ -107,9 +113,9 @@ test('el botón atrás de Android no lo cierra', async () => {
 test('al aceptar sale, calla la alarma y abre la información del pedido', async () => {
   await montar([pedido(12)]);
 
-  await tocar('Aceptar pedido');
+  await aceptarCon(20);
 
-  expect(mockAceptar).toHaveBeenCalledWith('t', 3, 12);
+  expect(mockAceptar).toHaveBeenCalledWith('t', 3, 12, 20);
   expect(detenerAlarma).toHaveBeenCalledWith(12);
   expect(avisoVisible()).toBe(false);
   expect(irA).toHaveBeenCalledWith(
@@ -124,7 +130,7 @@ test('si no se pudo aceptar sigue en pantalla, dice por qué y no navega', async
   mockAceptar.mockRejectedValue(new Error('Ese pedido ya no está en espera.'));
   await montar([pedido(12)]);
 
-  await tocar('Aceptar pedido');
+  await aceptarCon(20);
 
   expect(avisoVisible()).toBe(true);
   expect(textos()).toContain('Ese pedido ya no está en espera.');
@@ -161,7 +167,7 @@ test('al atender uno aparece el siguiente, y dice cuántos esperan', async () =>
   await montar([pedido(12), pedido(13)]);
   expect(textos()).toContain('Hay 1 pedido más esperando');
 
-  await tocar('Aceptar pedido');
+  await aceptarCon(20);
 
   expect(avisoVisible()).toBe(true);
   expect(textos()).toContain('Pedido #K7M2X913 · Arepas Ana');
@@ -171,7 +177,7 @@ test('al atender uno aparece el siguiente, y dice cuántos esperan', async () =>
 test('una consulta que llega tarde no devuelve lo que ya se atendió', async () => {
   const p = pedido(12);
   await montar([p]);
-  await tocar('Aceptar pedido');
+  await aceptarCon(20);
 
   await actualizar([p]);
 
@@ -224,4 +230,20 @@ test('antes de aceptar muestra qué pidieron, a dónde va y cómo paga', async (
       'Efectivo, paga con $50.000',
     ]),
   );
+});
+
+test('al aceptar propone lo que suelen tardar sus productos y se puede volver sin aceptar', async () => {
+  mockPedido.mockResolvedValue({ minutos_preparacion: 25, items: [] });
+  await montar([pedido(12)]);
+
+  await tocar('Aceptar pedido');
+  expect(textos()).toContain('¿En cuántos minutos lo tienes listo?');
+  expect(textos()).toContain('Pedido #K7M2X912 · Tus productos suelen tardar 25 min');
+
+  await tocar('Cancelar');
+  expect(mockAceptar).not.toHaveBeenCalled();
+  expect(avisoVisible()).toBe(true);
+
+  await aceptarCon(25);
+  expect(mockAceptar).toHaveBeenCalledWith('t', 3, 12, 25);
 });

@@ -84,6 +84,11 @@ Artisan::command('pedidos:vencer-ofertas', function () {
     $this->info('Ofertas a domiciliarios vencidas: '.\App\Support\OfrecerPedido::vencer());
 })->purpose('Retira los domicilios que nadie tomó en 10 minutos y le avisa al negocio');
 
+// Le pide al negocio confirmar los pedidos que pasaron el tiempo que dijo al aceptarlos.
+Artisan::command('pedidos:avisar-atrasos', function () {
+    $this->info('Pedidos atrasados avisados: '.\App\Support\AtrasoPreparacion::avisar());
+})->purpose('Avisa al negocio de los pedidos que pasaron el tiempo de preparación que prometió');
+
 // En desarrollo corre con `php artisan schedule:work`; en el servidor, con el
 // cron de `schedule:run` cada minuto (ver DESPLIEGUE.md).
 Schedule::command('negocios:aplicar-horario')->everyMinute()->withoutOverlapping();
@@ -91,6 +96,7 @@ Schedule::command('negocios:preguntar-cierre')->everyMinute()->withoutOverlappin
 Schedule::command('personal:avisar-llegadas')->everyMinute()->withoutOverlapping();
 Schedule::command('pedidos:vencer')->everyThirtySeconds()->withoutOverlapping();
 Schedule::command('pedidos:vencer-ofertas')->everyThirtySeconds()->withoutOverlapping();
+Schedule::command('pedidos:avisar-atrasos')->everyThirtySeconds()->withoutOverlapping();
 
 Artisan::command('citas:vencer', function () {
     $this->info('Solicitudes de cita vencidas: '.AgendaCitas::vencer());

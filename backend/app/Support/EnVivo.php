@@ -727,6 +727,7 @@ class EnVivo
             Api\ComercioPedidoController::class.'@aceptar' => $pedido,
             Api\ComercioPedidoController::class.'@marcarListo' => $pedido,
             Api\ComercioPedidoController::class.'@volverAOfrecer' => $pedido,
+            Api\ComercioPedidoController::class.'@masTiempo' => $pedido,
             Api\ComercioPedidoController::class.'@avisarSinDomiciliario' => $pedido,
             Api\ComercioPedidoController::class.'@recogido' => $pedido,
             Api\ComercioPedidoController::class.'@entregarEnTienda' => $pedido,

@@ -22,6 +22,7 @@ import { temasDelNegocio, usePolling } from '../usePolling';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 import { DesplazableTutorial, Objetivo, useDesplazableTutorial } from '../tutorial/Objetivo';
 import MiLlegada from '../components/MiLlegada';
+import MinutosPreparacion, { horaListo } from '../components/MinutosPreparacion';
 import MisTareas from '../components/MisTareas';
 import AvisoRevisionNegocio from '../components/AvisoRevisionNegocio';
 
@@ -283,6 +284,9 @@ export default function HomeScreen({ navigation, route }: Props) {
   const tieneServicios = catalogoServicios?.negocioId === negocioId && catalogoServicios?.tieneServicios === true;
   // Pedido que se está aceptando: su botón muestra que va en curso.
   const [aceptando, setAceptando] = useState<number | null>(null);
+  // Pedido por aceptar: se pregunta en cuántos minutos estará listo.
+  const [porAceptar, setPorAceptar] = useState<ComercioPedido | null>(null);
+  const [errorAceptar, setErrorAceptar] = useState<string | null>(null);
 
   // Topbar: con negocio, el switch Abierto/Cerrado va junto a "Mi perfil".
   // (Sin negocio no se muestra.) Cambiar de negocio: cuadro "Mis negocios".
@@ -370,15 +374,18 @@ export default function HomeScreen({ navigation, route }: Props) {
   }
 
   /** Al aceptarlo se calla la alarma y pasa a "En preparación". */
-  async function aceptar(pedido: ComercioPedido) {
-    if (!negocioId) return;
+  async function aceptar(minutos: number) {
+    const pedido = porAceptar;
+    if (!negocioId || !pedido) return;
     setAceptando(pedido.id);
+    setErrorAceptar(null);
     try {
-      await aceptarPedido(token, negocioId, pedido.id);
+      await aceptarPedido(token, negocioId, pedido.id, minutos);
       await detenerAlarma(pedido.id);
-      toast.exito('Pedido aceptado', 'Ya le avisamos al cliente.');
+      setPorAceptar(null);
+      toast.exito('Pedido aceptado', `Le dijimos al cliente que estará listo en ${minutos} min.`);
     } catch (e) {
-      toast.error('No se pudo aceptar', messageFromError(e));
+      setErrorAceptar(messageFromError(e));
     } finally {
       setAceptando(null);
       cargarPedidos();
@@ -505,7 +512,10 @@ export default function HomeScreen({ navigation, route }: Props) {
                       <PressableScale
                         style={styles.aceptarBtn}
                         disabled={aceptando === p.id}
-                        onPress={() => aceptar(p)}>
+                        onPress={() => {
+                          setErrorAceptar(null);
+                          setPorAceptar(p);
+                        }}>
                         {aceptando === p.id ? (
                           <ActivityIndicator color={c.onBrand} />
                         ) : (
@@ -530,8 +540,12 @@ export default function HomeScreen({ navigation, route }: Props) {
                           ? p.pago?.estado === 'informado'
                             ? 'El cliente dice que ya pagó: revisa y confirma ›'
                             : 'Esperando el pago por transferencia ›'
-                          : 'Ver y marcar listo ›'}
-                        onPress={() => navigation.navigate('ComercioPedidoDetalle', { pedido: p })}
+                          : p.preparacion_atrasada
+                            ? 'Pasó el tiempo que dijiste: confirma cuánto más tardarás ›'
+                            : p.listo_prometido_at
+                              ? `Listo a las ${horaListo(p.listo_prometido_at)} · Ver y marcar listo ›`
+                              : 'Ver y marcar listo ›'}
+                        onPress={() => navigation.navigate('ComercioPedidoDetalle', { pedido: p, masTiempo: !!p.preparacion_atrasada })}
                       />
                     </FadeInView>
                   ))}
@@ -640,6 +654,14 @@ export default function HomeScreen({ navigation, route }: Props) {
         </FadeInView>
       )}
       {/* "Cerrar sesión" vive solo en el menú de Mi perfil (ícono de la topbar). */}
+      <MinutosPreparacion
+        pedido={porAceptar ? { id: porAceptar.id, codigo: porAceptar.codigo, minutos: porAceptar.minutos_preparacion } : null}
+        modo="aceptar"
+        enviando={aceptando !== null}
+        error={errorAceptar}
+        onCerrar={() => setPorAceptar(null)}
+        onConfirmar={aceptar}
+      />
     </ScrollTeclado>
     </DesplazableTutorial>
   );

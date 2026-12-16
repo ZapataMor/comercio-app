@@ -1,39 +1,21 @@
 /**
  * Modal para tomar un pedido: el domiciliario elige en una rueda en cuántos
- * minutos (1 a 20) lo recoge y confirma con "Aceptar".
- *
- * La rueda es la lista de números de arriba hacia abajo (1, 2, 3…); al
- * deslizarla cada número encaja en el cuadro del centro, y el que queda
- * dentro del cuadro es el elegido. Tocar un número también lo lleva al cuadro.
+ * minutos (1 a 20) lo recoge y confirma con "Aceptar". La rueda está en
+ * RuedaMinutos.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  Modal,
-  NativeScrollEvent,
-  NativeSyntheticEvent,
-  Pressable,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-native';
 import { Pedido } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon from './Icon';
+import RuedaMinutos, { rango } from './RuedaMinutos';
 
 /** Rango permitido (coincide con la validación del backend). */
 export const MIN_MINUTOS = 1;
 export const MAX_MINUTOS = 20;
-const MINUTOS = Array.from({ length: MAX_MINUTOS - MIN_MINUTOS + 1 }, (_, i) => MIN_MINUTOS + i);
+const MINUTOS = rango(MIN_MINUTOS, MAX_MINUTOS);
 /** Con cuántos minutos abre la rueda. */
 const POR_DEFECTO = 10;
-
-/** Alto de cada número y cuántos se ven a la vez (el del centro es el elegido). */
-const ALTO_ITEM = 52;
-const VISIBLES = 5;
-const RELLENO = ALTO_ITEM * Math.floor(VISIBLES / 2);
 
 type Props = {
   /** Pedido que se va a tomar; null = modal cerrado. */
@@ -75,7 +57,13 @@ export default function MinutosRecogida({ pedido, enviando, onCerrar, onAceptar 
             </Text>
           )}
 
-          <Rueda key={pedido?.id ?? 0} inicial={POR_DEFECTO} onCambio={setMinutos} />
+          <RuedaMinutos
+            key={pedido?.id ?? 0}
+            valores={MINUTOS}
+            inicial={POR_DEFECTO}
+            onCambio={setMinutos}
+            etiqueta="Minutos para recoger el pedido"
+          />
 
           <Text style={styles.nota}>
             Desliza hasta dejar en el cuadro los minutos que tardarás (máximo {MAX_MINUTOS}). Si tardas más de lo que
@@ -98,104 +86,12 @@ export default function MinutosRecogida({ pedido, enviando, onCerrar, onAceptar 
   );
 }
 
-/** Rueda vertical de minutos que encaja cada número en el cuadro central. */
-function Rueda({ inicial, onCambio }: { inicial: number; onCambio: (minutos: number) => void }) {
-  const styles = useStyles();
-  const lista = useRef<ScrollView>(null);
-  const indiceInicial = MINUTOS.indexOf(inicial);
-  const y = useRef(new Animated.Value(indiceInicial * ALTO_ITEM)).current;
-  const indiceRef = useRef(indiceInicial);
-  const [indice, setIndice] = useState(indiceInicial);
-
-  // El número elegido se decide en vivo con la posición: el que está en el centro.
-  const onScroll = useMemo(
-    () =>
-      Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
-        useNativeDriver: true,
-        listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-          const i = Math.max(0, Math.min(MINUTOS.length - 1, Math.round(e.nativeEvent.contentOffset.y / ALTO_ITEM)));
-          if (i !== indiceRef.current) {
-            indiceRef.current = i;
-            setIndice(i);
-            onCambio(MINUTOS[i]);
-          }
-        },
-      }),
-    [y, onCambio],
-  );
-
-  const irA = (i: number, animado = true) => lista.current?.scrollTo({ y: i * ALTO_ITEM, animated: animado });
-
-  return (
-    <View
-      style={styles.rueda}
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel="Minutos para recoger el pedido"
-      accessibilityValue={{ min: MIN_MINUTOS, max: MAX_MINUTOS, now: MINUTOS[indice], text: `${MINUTOS[indice]} minutos` }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-      onAccessibilityAction={e => {
-        const i = indiceRef.current + (e.nativeEvent.actionName === 'increment' ? 1 : -1);
-        if (i >= 0 && i < MINUTOS.length) irA(i);
-      }}>
-      {/* Cuadro del centro: el número que queda aquí es el elegido. */}
-      <View pointerEvents="none" style={styles.cuadro}>
-        <Text style={styles.cuadroUnidad}>min</Text>
-      </View>
-
-      <Animated.ScrollView
-        ref={lista}
-        showsVerticalScrollIndicator={false}
-        snapToInterval={ALTO_ITEM}
-        decelerationRate="fast"
-        scrollEventThrottle={16}
-        onScroll={onScroll}
-        contentOffset={{ x: 0, y: indiceInicial * ALTO_ITEM }}
-        onLayout={() => irA(indiceInicial, false)}
-        contentContainerStyle={{ paddingVertical: RELLENO }}>
-        {MINUTOS.map((m, i) => {
-          // Cuanto más lejos del centro, más pequeño y tenue.
-          const rango = [-2, -1, 0, 1, 2].map(d => (i + d) * ALTO_ITEM);
-          const opacity = y.interpolate({
-            inputRange: rango,
-            outputRange: [0.2, 0.5, 1, 0.5, 0.2],
-            extrapolate: 'clamp',
-          });
-          const scale = y.interpolate({
-            inputRange: rango,
-            outputRange: [0.75, 0.88, 1.15, 0.88, 0.75],
-            extrapolate: 'clamp',
-          });
-          return (
-            <Pressable key={m} style={styles.item} onPress={() => irA(i)}>
-              <Animated.Text
-                style={[styles.numero, i === indice && styles.numeroElegido, { opacity, transform: [{ scale }] }]}>
-                {m}
-              </Animated.Text>
-            </Pressable>
-          );
-        })}
-      </Animated.ScrollView>
-    </View>
-  );
-}
-
 const useStyles = makeStyles((c, shadow) => ({
   fondo: { flex: 1, backgroundColor: c.scrim, justifyContent: 'center', padding: 24 },
   caja: { backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, ...shadow.card },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titulo: { flex: 1, fontSize: 18, fontFamily: font.display, color: c.textStrong },
   sub: { fontSize: 13, fontFamily: font.regular, color: c.muted, lineHeight: 19, marginTop: 6 },
-  rueda: { height: ALTO_ITEM * VISIBLES, marginTop: 12, marginBottom: 4 },
-  cuadro: {
-    position: 'absolute', top: RELLENO, left: 36, right: 36, height: ALTO_ITEM,
-    borderRadius: radius.md, borderWidth: 2, borderColor: c.accent, backgroundColor: c.accentSoft,
-    justifyContent: 'center', alignItems: 'flex-end', paddingRight: 14,
-  },
-  cuadroUnidad: { fontSize: 13, fontFamily: font.semibold, color: c.goldText },
-  item: { height: ALTO_ITEM, alignItems: 'center', justifyContent: 'center' },
-  numero: { fontSize: 24, fontFamily: font.display, color: c.textStrong },
-  numeroElegido: { color: c.goldText },
   nota: { fontSize: 12, fontFamily: font.regular, color: c.muted, lineHeight: 17, textAlign: 'center' },
   boton: {
     backgroundColor: c.accent, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', marginTop: 16,
