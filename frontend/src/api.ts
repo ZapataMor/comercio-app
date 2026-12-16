@@ -2101,6 +2101,8 @@ export type Pedido = {
     nombre: string;
     direccion: string | null;
     telefono?: string | null;
+    /** Foto del negocio, para su pin en el mapa. */
+    imagen?: string | null;
     /** Pin del negocio, para "Cómo llegar". */
     lat?: number | null;
     lng?: number | null;

@@ -69,7 +69,7 @@ function destinoEntrega(p: Pedido, haciaNegocio: boolean): DestinoRuta | string 
   if (haciaNegocio) {
     const n = p.negocio;
     return n?.lat != null && n?.lng != null
-      ? { punto: { lat: n.lat, lng: n.lng }, nombre: n.nombre, tipo: 'negocio', detalle: n.direccion }
+      ? { punto: { lat: n.lat, lng: n.lng }, nombre: n.nombre, tipo: 'negocio', detalle: n.direccion, imagen: n.imagen }
       : `${n?.direccion ?? n?.nombre ?? ''}, Maicao, La Guajira`;
   }
   return p.entrega_ubicacion
@@ -541,7 +541,7 @@ function MapaEntrega({ pedido: p, haciaNegocio }: { pedido: Pedido; haciaNegocio
   const styles = useStyles();
   const posicion = useMiPosicion();
   const n = p.negocio;
-  const negocio = n?.lat != null && n?.lng != null ? { punto: { lat: n.lat, lng: n.lng }, nombre: n.nombre } : null;
+  const negocio = n?.lat != null && n?.lng != null ? { punto: { lat: n.lat, lng: n.lng }, nombre: n.nombre, imagen: n.imagen } : null;
   const entrega = p.entrega_ubicacion ?? null;
   const yo = posicion ? { lat: posicion.lat, lng: posicion.lng, hace_segundos: Math.round((Date.now() - posicion.at) / 1000) } : null;
 

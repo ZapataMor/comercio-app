@@ -507,6 +507,8 @@ class DomiciliarioController extends Controller
                 'nombre' => $p->negocio->nombre,
                 'direccion' => $p->negocio->direccion,
                 'telefono' => $p->negocio->telefono,
+                // Su foto, para el pin del mapa de la entrega.
+                'imagen' => $p->negocio->imagen ? '/storage/'.$p->negocio->imagen : null,
                 // Para abrir "Cómo llegar" en Google Maps.
                 'lat' => $p->negocio->lat,
                 'lng' => $p->negocio->lng,
