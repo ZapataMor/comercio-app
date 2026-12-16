@@ -37,6 +37,8 @@ class ProductoResource extends JsonResource
             'disponible' => $this->disponible,
             // false = solo se pide para recoger en la tienda.
             'domicilio' => $this->domicilio ?? true,
+            // Minutos que tarda en estar listo (preparar o empacar).
+            'minutos_preparacion' => $this->minutos_preparacion,
             'resenas' => Resenas::resumen($this->resource),
             // Ingredientes, usos, tallas... según el tipo de producto.
             'atributos' => $this->atributos ?? [],

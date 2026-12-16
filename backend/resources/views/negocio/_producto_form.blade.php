@@ -13,6 +13,7 @@
     $fijos = $listaOld('fijos_lista', $p?->ingredientes_fijos);
     $colores = $listaOld('colores_lista', $p?->colores);
     $otrosNombres = $listaOld('otros_nombres_lista', $p?->nombres_alternos);
+    $esComida = ($p?->tipoProducto?->slug ?? 'comida') === \App\Models\TipoProducto::SLUG_COMIDA;
 @endphp
 <form method="POST" enctype="multipart/form-data" class="formulario producto-form"
       action="{{ $p ? route('negocio.productos.guardar', $p->id) : route('negocio.productos.crear') }}">
@@ -51,6 +52,11 @@
                 <option value="{{ $t->id }}" data-slug="{{ $t->slug }}" data-etiqueta="{{ $t->atributo_label }}" @selected($tipoActual === (string) $t->id)>{{ $t->nombre }}</option>
             @endforeach
         </select>
+    </label>
+    <label class="campo-panel"><span><span data-etiqueta-tiempo>{{ $esComida ? 'Tiempo de preparación' : 'Tiempo de empaque' }}</span> <span class="ayuda">minutos</span></span>
+        <input name="minutos_preparacion" type="number" required min="{{ \App\Models\Producto::MINUTOS_MIN }}" max="{{ \App\Models\Producto::MINUTOS_MAX }}" inputmode="numeric"
+               value="{{ $v('minutos_preparacion', $p?->minutos_preparacion) }}" placeholder="15">
+        <span class="ayuda" data-ayuda-tiempo>{{ $esComida ? 'Lo que tardas normalmente en prepararlo.' : 'Lo que tardas normalmente en empacarlo.' }}</span>
     </label>
     <label class="campo-panel">Sección del negocio
         <select name="categoria_id">

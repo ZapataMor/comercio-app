@@ -192,9 +192,11 @@ test('un propietario crea un producto en su negocio', function () {
         'nombre' => 'Empanada',
         'precio' => 2500,
         'tipo_producto_id' => $comida->id,
+        'minutos_preparacion' => 15,
         'atributos' => ['Carne', 'Papa', '  Carne ', ''],
     ])
         ->assertStatus(201)
+        ->assertJsonPath('producto.minutos_preparacion', 15)
         ->assertJsonPath('producto.nombre', 'Empanada')
         ->assertJsonPath('producto.precio', 2500)
         ->assertJsonPath('producto.tipo_producto.nombre', 'Comida')
@@ -211,6 +213,7 @@ test('la foto del producto se guarda achicada aunque llegue sin comprimir', func
         'nombre' => 'Arepa',
         'precio' => 3000,
         'tipo_producto_id' => $comida->id,
+        'minutos_preparacion' => 10,
         'imagen' => \Illuminate\Http\UploadedFile::fake()->image('arepa.png', 3000, 2000),
     ], ['Accept' => 'application/json'])->assertStatus(201)->json('producto.id');
 
@@ -218,6 +221,41 @@ test('la foto del producto se guarda achicada aunque llegue sin comprimir', func
     $bytes = \Illuminate\Support\Facades\Storage::disk('public')->get($ruta);
     expect($ruta)->toStartWith('productos/')->toEndWith('.'.\App\Support\FotoOptimizada::extension())
         ->and(array_slice(getimagesizefromstring($bytes), 0, 2))->toBe([1600, 1067]);
+});
+
+test('crear un producto exige cuánto tarda en prepararse o empacarse', function () {
+    [, $negocio] = comercianteConNegocio();
+    $comida = TipoProducto::where('slug', 'comida')->firstOrFail();
+    $base = ['nombre' => 'Arepa', 'precio' => 3000, 'tipo_producto_id' => $comida->id];
+
+    $this->postJson(urlNegocio($negocio, '/productos'), $base)
+        ->assertStatus(422)->assertJsonValidationErrorFor('minutos_preparacion');
+    $this->postJson(urlNegocio($negocio, '/productos'), $base + ['minutos_preparacion' => 0])
+        ->assertStatus(422)->assertJsonValidationErrorFor('minutos_preparacion');
+    $this->postJson(urlNegocio($negocio, '/productos'), $base + ['minutos_preparacion' => 241])
+        ->assertStatus(422)->assertJsonValidationErrorFor('minutos_preparacion');
+
+    $id = $this->postJson(urlNegocio($negocio, '/productos'), $base + ['minutos_preparacion' => 8])
+        ->assertCreated()->assertJsonPath('producto.minutos_preparacion', 8)->json('producto.id');
+
+    // Al editar se puede cambiar, pero no dejarlo vacío.
+    $this->putJson(urlNegocio($negocio, "/productos/{$id}"), ['minutos_preparacion' => 25])
+        ->assertOk()->assertJsonPath('producto.minutos_preparacion', 25);
+    $this->putJson(urlNegocio($negocio, "/productos/{$id}"), ['minutos_preparacion' => null])
+        ->assertStatus(422)->assertJsonValidationErrorFor('minutos_preparacion');
+    $this->putJson(urlNegocio($negocio, "/productos/{$id}"), ['disponible' => false])->assertOk()
+        ->assertJsonPath('producto.minutos_preparacion', 25);
+});
+
+test('los productos creados sin formulario toman un tiempo razonable', function () {
+    [, $negocio] = comercianteConNegocio();
+    $negocio->update(['tiempo_preparacion' => 35]);
+    $comida = TipoProducto::where('slug', 'comida')->firstOrFail();
+    $otro = TipoProducto::where('slug', '!=', 'comida')->firstOrFail();
+
+    expect($negocio->productos()->create(['nombre' => 'Sopa', 'precio' => 9000, 'tipo_producto_id' => $comida->id])->minutos_preparacion)->toBe(35)
+        ->and($negocio->productos()->create(['nombre' => 'Cuaderno', 'precio' => 4000, 'tipo_producto_id' => $otro->id])->minutos_preparacion)->toBe(5)
+        ->and($negocio->productos()->create(['nombre' => 'Pan', 'precio' => 500])->minutos_preparacion)->toBe(35);
 });
 
 test('crear un producto exige el tipo de producto', function () {

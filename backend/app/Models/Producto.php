@@ -24,7 +24,29 @@ class Producto extends Model
                     'precio' => 'El precio del producto debe ser mayor que 0 pesos.',
                 ]);
             }
+            // Los productos que no pasan por el formulario (datos de prueba,
+            // producción de Gestión) toman un tiempo razonable.
+            $producto->minutos_preparacion ??= self::minutosSugeridos($producto);
         });
+    }
+
+    /** Límites del tiempo de preparación o empaque de un producto, en minutos. */
+    public const MINUTOS_MIN = 1;
+
+    public const MINUTOS_MAX = 240;
+
+    /**
+     * Tiempo sugerido cuando nadie lo dijo: la comida (o sin tipo) tarda lo
+     * que el negocio promete; lo demás, 5 minutos para empacar.
+     */
+    public static function minutosSugeridos(Producto $producto): int
+    {
+        $tipo = $producto->tipo_producto_id ? TipoProducto::find($producto->tipo_producto_id) : null;
+        if ($tipo && $tipo->slug !== TipoProducto::SLUG_COMIDA) {
+            return 5;
+        }
+
+        return (int) (Negocio::whereKey($producto->negocio_id)->value('tiempo_preparacion') ?? 20);
     }
 
     /** Valores por defecto a nivel de modelo (coinciden con la migración). */
@@ -45,6 +67,9 @@ class Producto extends Model
         'disponible',
         // ¿Se puede llevar a domicilio? Si no, solo se pide para recoger en la tienda.
         'domicilio',
+        // Minutos que tarda normalmente en estar listo: prepararlo si es
+        // comida, empacarlo si es otra cosa.
+        'minutos_preparacion',
         'categoria_id',
         'tipo_producto_id',
         'atributos',
@@ -62,6 +87,7 @@ class Producto extends Model
             'precio' => 'decimal:2',
             'disponible' => 'boolean',
             'domicilio' => 'boolean',
+            'minutos_preparacion' => 'integer',
             'nombres_alternos' => 'array',
             'atributos' => 'array',
             'colores' => 'array',

@@ -314,7 +314,7 @@ test('el dueño crea, edita, agota y elimina productos desde el catálogo web', 
 
     $this->from('/negocio/catalogo')->post('/negocio/catalogo/productos', [
         '_producto' => 'nuevo', 'nombre' => 'Arepa rellena', 'descripcion' => 'Con queso', 'precio' => '3.500',
-        'venta' => 'kilos', 'tipo_producto_id' => $comida->id, 'categoria_id' => $seccion->id,
+        'venta' => 'kilos', 'tipo_producto_id' => $comida->id, 'categoria_id' => $seccion->id, 'minutos_preparacion' => '12',
         'atributos_lista' => ['Queso', ' Maíz ', 'Mantequilla', 'Queso', ''], 'fijos_lista' => ['Maíz', 'Pollo'],
         'extras_lista' => [['nombre' => 'Huevo', 'precio' => '1.000'], ['nombre' => '', 'precio' => '']],
         'otros_nombres_lista' => ['arepita'], 'categorias_marcadas' => [$global->id], 'disponible' => '1',
@@ -323,6 +323,7 @@ test('el dueño crea, edita, agota y elimina productos desde el catálogo web', 
 
     $p = $this->negocio->productos()->where('nombre', 'Arepa rellena')->firstOrFail();
     expect((int) $p->precio)->toBe(3500)
+        ->and($p->minutos_preparacion)->toBe(12)
         ->and($p->unidad_medida)->toBe('kg')->and($p->tipo_venta)->toBe('peso')
         ->and($p->atributos)->toBe(['Queso', 'Maíz', 'Mantequilla'])
         ->and($p->ingredientes_fijos)->toBe(['Maíz'])

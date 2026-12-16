@@ -64,6 +64,10 @@ const UNIDADES = [
 ] as const;
 type UnidadKey = (typeof UNIDADES)[number]['value'];
 
+/** Límites del tiempo de preparación o empaque (los mismos del servidor). */
+const MINUTOS_MIN = 1;
+const MINUTOS_MAX = 240;
+
 function unidadDesdeProducto(p: Producto | null): UnidadKey {
   if (p?.unidad_medida === 'kg') return 'kilos';
   if (p?.unidad_medida === 'libra') return 'libras';
@@ -147,6 +151,8 @@ export default function MisProductosScreen({ navigation }: Props) {
   const [disponible, setDisponible] = useState(true);
   // false = solo se pide para recoger en la tienda.
   const [domicilio, setDomicilio] = useState(true);
+  // Minutos que tarda normalmente: prepararlo (comida) o empacarlo (lo demás).
+  const [minutos, setMinutos] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<FieldErrors>({});
   // Productos que se están marcando agotados / disponibles desde la lista.
@@ -157,7 +163,7 @@ export default function MisProductosScreen({ navigation }: Props) {
   const hayCambios = useHayCambios(
     JSON.stringify([
       nombre, descripcion, precio, unidad, tipoId, categoriasIds, nombresAlternos, atributos, colores, comida,
-      imagenUri, disponible, domicilio,
+      imagenUri, disponible, domicilio, minutos,
     ]),
     modal,
   );
@@ -293,6 +299,7 @@ export default function MisProductosScreen({ navigation }: Props) {
     setImagenUri(null);
     setDisponible(true);
     setDomicilio(true);
+    setMinutos('');
     setErrores({});
     setModal(true);
   }
@@ -316,6 +323,7 @@ export default function MisProductosScreen({ navigation }: Props) {
     setImagenUri(null);
     setDisponible(p.disponible);
     setDomicilio(p.domicilio ?? true);
+    setMinutos(p.minutos_preparacion ? String(p.minutos_preparacion) : '');
     setErrores({});
     setModal(true);
   }
@@ -344,6 +352,13 @@ export default function MisProductosScreen({ navigation }: Props) {
     }
     const u = UNIDADES.find(x => x.value === unidad)!;
     const esComida = tipos.find(t => t.id === tipoId)?.slug === 'comida';
+    const minutosNum = Number(minutos);
+    if (!/^\d+$/.test(minutos) || minutosNum < MINUTOS_MIN || minutosNum > MINUTOS_MAX) {
+      setErrores({
+        minutos_preparacion: `Escribe cuántos minutos tardas en ${esComida ? 'prepararlo' : 'empacarlo'}, entre ${MINUTOS_MIN} y ${MINUTOS_MAX}.`,
+      });
+      return;
+    }
     if (esComida && comida.extras.some(e => e.precio == null)) {
       setErrores({ extras: 'Escribe el precio de cada extra, sin puntos ni comas (0 si es gratis).' });
       return;
@@ -376,6 +391,7 @@ export default function MisProductosScreen({ navigation }: Props) {
         categorias_catalogo: categoriasIds.length ? categoriasIds.map(Number) : null,
         disponible,
         domicilio,
+        minutos_preparacion: minutosNum,
       };
       if (editando) {
         await actualizarProducto(token, negocioId, editando.id, body, imagenUri ?? undefined);
@@ -710,6 +726,30 @@ export default function MisProductosScreen({ navigation }: Props) {
                 editable={!guardando}
               />
               <FieldError mensaje={errores.precio} />
+
+              <Text style={styles.label}>
+                {tipoSeleccionado && tipoSeleccionado.slug !== 'comida' ? 'Tiempo de empaque (minutos) *' : 'Tiempo de preparación (minutos) *'}
+              </Text>
+              <Text style={styles.ayudaCampo}>
+                {tipoSeleccionado && tipoSeleccionado.slug !== 'comida'
+                  ? 'Lo que tardas normalmente en empacarlo para entregarlo.'
+                  : 'Lo que tardas normalmente en prepararlo.'}
+              </Text>
+              <TextInput
+                style={styles.input}
+                value={minutos}
+                onChangeText={valor => {
+                  setMinutos(valor.replace(/[^0-9]/g, ''));
+                  limpiarError('minutos_preparacion');
+                }}
+                placeholder={tipoSeleccionado && tipoSeleccionado.slug !== 'comida' ? '5' : '15'}
+                placeholderTextColor={c.mutedSoft}
+                keyboardType="number-pad"
+                maxLength={3}
+                editable={!guardando}
+                accessibilityLabel="Minutos de preparación o empaque"
+              />
+              <FieldError mensaje={errores.minutos_preparacion} />
 
               <Text style={styles.label}>Unidad de venta</Text>
               <Dropdown<UnidadKey>

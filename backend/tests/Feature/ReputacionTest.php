@@ -408,6 +408,23 @@ test('el pedido guarda el tiempo de preparación que prometía el negocio', func
     expect(Pedido::find($id)->minutos_preparacion)->toBe(35);
 });
 
+test('el pedido promete el tiempo del producto que más tarda', function () {
+    $negocio = repNegocio(20);
+    $jugo = $negocio->productos()->create(['nombre' => 'Jugo', 'precio' => 3000, 'minutos_preparacion' => 5]);
+    $sancocho = $negocio->productos()->create(['nombre' => 'Sancocho', 'precio' => 15000, 'minutos_preparacion' => 40]);
+    Sanctum::actingAs(repUsuario());
+
+    $id = $this->postJson('/api/pedidos', [
+        'negocio_id' => $negocio->id,
+        'items' => [['producto_id' => $jugo->id, 'cantidad' => 2], ['producto_id' => $sancocho->id, 'cantidad' => 1]],
+        'metodo_pago' => 'efectivo',
+        ...direccionPedidoPrueba(),
+        'telefono_contacto' => '3000000000',
+    ])->assertCreated()->json('id');
+
+    expect(Pedido::find($id)->minutos_preparacion)->toBe(40);
+});
+
 test('el negocio que se pasa de su tiempo de preparación baja; el puntual sube', function () {
     $negocio = repNegocio(20);
     $tarde = repPedido($negocio, repUsuario(), 'aceptado', null, ['aceptado_at' => now()]);

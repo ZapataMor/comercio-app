@@ -58,6 +58,9 @@ class EditorProducto
             'disponible' => ['sometimes', 'boolean'],
             // false = solo para recoger en la tienda.
             'domicilio' => ['sometimes', 'boolean'],
+            // Cuánto tarda normalmente en estar listo (prepararlo si es comida,
+            // empacarlo si no): obligatorio al crear, en minutos.
+            'minutos_preparacion' => [$requerido, 'required', 'integer', 'min:'.Producto::MINUTOS_MIN, 'max:'.Producto::MINUTOS_MAX],
             // Categorías globales (Comida, Bebidas...): opcionales y varias.
             // Las crea el administrador; aquí solo se eligen.
             'categorias_catalogo' => ['sometimes', 'nullable', 'array', 'max:8'],

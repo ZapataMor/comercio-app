@@ -69,7 +69,7 @@ test('la tienda y el producto guardan si hacen domicilios', function () {
 
     $comida = TipoProducto::where('slug', 'comida')->firstOrFail();
     $this->postJson("/api/negocios/{$tienda->id}/productos", [
-        'nombre' => 'Torta', 'precio' => 20000, 'tipo_producto_id' => $comida->id, 'domicilio' => false,
+        'nombre' => 'Torta', 'precio' => 20000, 'tipo_producto_id' => $comida->id, 'domicilio' => false, 'minutos_preparacion' => 30,
     ])->assertCreated()->assertJsonPath('producto.domicilio', false);
     expect(Producto::where('nombre', 'Torta')->first()->domicilio)->toBeFalse();
     $this->getJson("/api/negocios/{$tienda->id}")->assertOk()->assertJsonPath('negocio.hace_domicilios', false);

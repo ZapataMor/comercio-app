@@ -232,6 +232,8 @@ export type Producto = {
   disponible: boolean;
   /** ¿Se lleva a domicilio? false = solo para recoger en la tienda. */
   domicilio?: boolean;
+  /** Minutos que tarda normalmente en estar listo: prepararlo si es comida, empacarlo si no. */
+  minutos_preparacion?: number | null;
   resenas?: ResumenResenas;
   categoria: Categoria | null;
   /** Otros nombres con que lo buscan («bolígrafo» para un lapicero). */
@@ -995,6 +997,8 @@ export type ProductoInput = {
   disponible?: boolean;
   /** false = solo para recoger en la tienda. */
   domicilio?: boolean;
+  /** Minutos que tarda en estar listo (prepararlo o empacarlo): obligatorio al crear. */
+  minutos_preparacion?: number;
   /** Tipo global (Comida, Medicamento...): obligatorio al crear. */
   tipo_producto_id?: number;
   /** Ingredientes, usos, tallas... `null` los borra (lista vacía). */

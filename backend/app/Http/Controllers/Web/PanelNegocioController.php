@@ -312,6 +312,7 @@ class PanelNegocioController extends Controller
         $data = $request->validate(EditorProducto::reglas($negocio, creando: $modelo === null), [], [
             'nombre' => 'nombre', 'precio' => 'precio', 'tipo_producto_id' => 'tipo de producto',
             'categoria_id' => 'sección', 'imagen' => 'imagen', 'descripcion' => 'descripción',
+            'minutos_preparacion' => 'tiempo de preparación o empaque',
         ]);
 
         // Unidades en stock: vacío = no se lleva la cuenta.
@@ -436,8 +437,12 @@ class PanelNegocioController extends Controller
         )));
         $venta = ['cantidad' => ['cantidad', 'unidad'], 'kilos' => ['peso', 'kg'], 'libras' => ['peso', 'libra']][$request->input('venta')] ?? ['cantidad', 'unidad'];
         $precio = preg_replace('/\D/', '', (string) $request->input('precio', ''));
+        // Minutos de preparación o empaque: solo si vinieron (al crear son obligatorios).
+        $minutos = $request->has('minutos_preparacion')
+            ? ['minutos_preparacion' => ($m = preg_replace('/\D/', '', (string) $request->input('minutos_preparacion'))) === '' ? null : (int) $m]
+            : [];
 
-        return [
+        return $minutos + [
             'precio' => $precio === '' ? null : (int) $precio,
             'categoria_id' => $request->input('categoria_id') ?: null,
             'atributos' => $lista('atributos_lista'),

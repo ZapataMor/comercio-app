@@ -320,8 +320,11 @@ class PedidoController extends Controller
                 'entrega_lat' => $direccion?->lat,
                 'entrega_lng' => $direccion?->lng,
                 'telefono_contacto' => $datos['telefono_contacto'],
-                // Lo que el negocio promete tardar HOY: con esto se mide si cumplió.
-                'minutos_preparacion' => $negocio->tiempo_preparacion,
+                // Lo que el negocio promete tardar: lo del producto que más tarda
+                // (se preparan a la vez). Con esto se mide si cumplió.
+                'minutos_preparacion' => collect($datos['items'])
+                    ->map(fn ($item) => $productos[$item['producto_id']]->minutos_preparacion)
+                    ->filter()->max() ?? $negocio->tiempo_preparacion,
                 'clave_intento' => $datos['clave_intento'] ?? null,
             ]);
 

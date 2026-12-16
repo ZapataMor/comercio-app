@@ -50,6 +50,7 @@ test('el comerciante guarda varias categorias y otros nombres en un producto', f
         'nombre' => 'Lapicero',
         'precio' => 1500,
         'tipo_producto_id' => $otro,
+        'minutos_preparacion' => 2,
         'categorias_catalogo' => [$papeleria->id, $hogar->id],
         'nombres_alternos' => [' Bolígrafo ', 'boligrafo', 'Esfero', 'lapicero', ''],
     ])->assertCreated();

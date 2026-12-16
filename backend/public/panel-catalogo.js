@@ -181,6 +181,12 @@
         form.querySelectorAll('.lista-item-obligatorio input').forEach((c) => { c.disabled = slug !== 'comida'; });
         const etiqueta = form.querySelector('[data-etiqueta-atributos]');
         if (etiqueta) etiqueta.textContent = (opcion && opcion.dataset.etiqueta) || 'Características';
+        // Comida: lo que tarda en prepararse; lo demás: en empacarse.
+        const cocina = slug === '' || slug === 'comida';
+        const tiempo = form.querySelector('[data-etiqueta-tiempo]');
+        if (tiempo) tiempo.textContent = cocina ? 'Tiempo de preparación' : 'Tiempo de empaque';
+        const ayudaTiempo = form.querySelector('[data-ayuda-tiempo]');
+        if (ayudaTiempo) ayudaTiempo.textContent = cocina ? 'Lo que tardas normalmente en prepararlo.' : 'Lo que tardas normalmente en empacarlo.';
     };
     const iniciar = (raiz) => raiz.querySelectorAll('[data-tipo-producto]').forEach(ajustarTipo);
     iniciar(document);
