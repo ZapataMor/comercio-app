@@ -30,6 +30,7 @@ import { useConfirmar } from '../components/Confirmacion';
 import Icon from '../components/Icon';
 import { haceCuanto, MapaSeguimiento, NotaEnVivo } from '../components/Mapa';
 import MotivoCancelacion from '../components/MotivoCancelacion';
+import InformarFaltante from '../components/InformarFaltante';
 import MinutosPreparacion, { horaListo, minutosHasta } from '../components/MinutosPreparacion';
 import { RevisarPago } from '../components/PagoTransferencia';
 import { DevolucionNegocio } from '../components/Devolucion';
@@ -40,7 +41,7 @@ import { useNegocio } from '../NegocioContext';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
-import { usePolling } from '../usePolling';
+import { avisarCambioDesdePush, usePolling } from '../usePolling';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ComercioPedidoDetalle'>;
@@ -116,12 +117,23 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
     }
   }, [route.params.masTiempo, pedido?.preparacion_atrasada]);
 
-  async function enviarFaltante(motivo: string) {
+  /** No hay un producto: se marca cuál y, si quiere, qué le ofrece en su lugar. */
+  async function enviarFaltante(datos: { items: number[]; ofrecidos: number[]; motivo?: string }) {
     if (!pedido || !negocioId) return;
     setEnviando(true);
-    try { await informarFaltante(token, negocioId, pedido.id, motivo); setFaltante(false); await detenerAlarma(pedido.id); await recargar(); toast.info('Cliente avisado', 'Espera su nueva elección o cancelación.'); }
-    catch (e) { toast.error('No se pudo avisar', e instanceof Error ? e.message : 'Error'); }
-    finally { setEnviando(false); }
+    try {
+      await informarFaltante(token, negocioId, pedido.id, datos);
+      setFaltante(false);
+      await detenerAlarma(pedido.id);
+      // El mensaje de pedido nuevo se quita ya, sin esperar la próxima consulta.
+      avisarCambioDesdePush();
+      await recargar();
+      toast.info('Cliente avisado', datos.ofrecidos.length ? 'Le mostramos lo que le ofreces. Espera su elección.' : 'Espera su nueva elección o cancelación.');
+    } catch (e) {
+      toast.error('No se pudo avisar', e instanceof Error ? e.message : 'Error');
+    } finally {
+      setEnviando(false);
+    }
   }
 
   function onDevolucion() {
@@ -140,6 +152,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
     try {
       await cancelarPedidoNegocio(token, negocioId, pedido.id, motivo);
       await detenerAlarma(pedido.id);
+      avisarCambioDesdePush();
       setCancelando(false);
       toast.exito('Pedido cancelado', 'Le avisamos al cliente.');
       navigation.goBack();
@@ -167,6 +180,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
       if (minutosModo === 'aceptar') {
         await aceptarPedido(token, negocioId, pedido.id, minutos);
         await detenerAlarma(pedido.id);
+        avisarCambioDesdePush();
         toast.exito('Pedido aceptado', `Le dijimos al cliente que estará listo en ${minutos} min.`);
       } else {
         toast.exito('Le avisamos al cliente', await pedirMasTiempo(token, negocioId, pedido.id, minutos));
@@ -520,11 +534,33 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         onConfirmar={onMinutos}
       />
 
-      <MotivoCancelacion visible={faltante} obligatorio titulo="Producto o ingrediente agotado"
-        explicacion="Escribe exactamente qué se agotó y qué alternativas puedes ofrecer. El cliente podrá cambiar su elección o cancelar. No marques listo hasta que responda."
-        motivos={[]} textoBoton="Avisar al cliente" enviando={enviando} onCerrar={() => setFaltante(false)} onConfirmar={enviarFaltante} />
-      {!!pedido.faltante_motivo && <View style={styles.card}><Text style={styles.novedadTxt}>Esperando la elección del cliente: {pedido.faltante_motivo}</Text></View>}
-      {['pendiente', 'aceptado'].includes(pedido.estado) && !clienteYaPago && <PressableScale style={styles.btnRechazar} onPress={() => setFaltante(true)}><Text style={styles.btnRechazarTxt}>Informar producto o ingrediente agotado</Text></PressableScale>}
+      {!!negocioId && (
+        <InformarFaltante
+          visible={faltante}
+          pedido={pedido}
+          token={token}
+          negocioId={negocioId}
+          enviando={enviando}
+          onCerrar={() => setFaltante(false)}
+          onConfirmar={enviarFaltante}
+        />
+      )}
+      {!!pedido.faltante_motivo && (
+        <View style={styles.card}>
+          <Text style={styles.novedadTxt}>Esperando la elección del cliente: {pedido.faltante_motivo}</Text>
+          {!!pedido.faltante_ofrecidos?.length && (
+            <Text style={styles.nota}>
+              Le ofreciste: {pedido.faltante_ofrecidos.map(p => `${p.nombre} (${cop(p.precio)})`).join(', ')}.
+            </Text>
+          )}
+        </View>
+      )}
+      {/* Antes de aceptar o rechazar (o ya aceptado), puede decir qué no tiene y ofrecer otra cosa. */}
+      {['pendiente', 'aceptado'].includes(pedido.estado) && !clienteYaPago && (
+        <PressableScale style={styles.btnRechazar} onPress={() => setFaltante(true)}>
+          <Text style={styles.btnRechazarTxt}>{pedido.faltante_motivo ? 'Cambiar lo que le avisaste' : 'No tengo un producto'}</Text>
+        </PressableScale>
+      )}
       {pedido.puede_confirmar_devolucion && <PressableScale style={styles.btn} onPress={onDevolucion}><Text style={styles.btnTxt}>Confirmar devolución al comercio</Text></PressableScale>}
 
       {/* Efectivo: el negocio dice si el domiciliario le entregó el dinero

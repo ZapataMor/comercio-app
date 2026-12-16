@@ -302,6 +302,20 @@ class Negocio extends Model
     }
 
     /**
+     * ¿Vende comida? Por sus tipos (Restaurante, Comidas rápidas…); si no
+     * eligió ninguno, porque tiene platos de comida en su catálogo.
+     */
+    public function vendeComida(): bool
+    {
+        $slugs = $this->tiposNegocio()->pluck('slug');
+        if ($slugs->isNotEmpty()) {
+            return $slugs->intersect(TipoNegocio::SLUGS_COMIDA)->isNotEmpty();
+        }
+
+        return $this->productos()->whereHas('tipoProducto', fn ($q) => $q->where('slug', TipoProducto::SLUG_COMIDA))->exists();
+    }
+
+    /**
      * Lo que ve el público: aprobado por el administrador, sin veto, sin
      * archivar y sin desactivar. `$tabla` sirve cuando la consulta une tablas.
      */

@@ -16,6 +16,7 @@ import { PedidoPendienteProvider } from './src/PedidoPendienteContext';
 import VigilarCarrito from './src/components/VigilarCarrito';
 import EnvioPedidoAviso from './src/components/EnvioPedidoAviso';
 import AvisoPedidoNuevo from './src/components/AvisoPedidoNuevo';
+import AvisoPedidoTienda from './src/components/AvisoPedidoTienda';
 import AvisoCompletarInfo from './src/components/AvisoCompletarInfo';
 import BarraCliente from './src/components/BarraCliente';
 import { ConfirmacionProvider } from './src/components/Confirmacion';
@@ -512,12 +513,24 @@ function EnVivoBridge() {
 /**
  * La alarma de pedidos y su aviso siguen vivos en toda la app, no solo en el
  * Inicio. `mostrarAviso`: el aviso espera a que termine el splash.
+ *
+ * Donde venden comida el pedido sale en un aviso grande para aceptarlo ya; en
+ * las demás tiendas, en un mensaje arriba a la derecha que abre el pedido para
+ * revisar primero si tienen los productos.
  */
 function AlarmaBridge({ mostrarAviso }: { mostrarAviso: boolean }) {
   const { auth } = useAuth();
-  const { negocios } = useNegocio();
+  const { negocio, negocios } = useNegocio();
   const enEspera = useAlarmaPedidos(auth?.token ?? null, negocios.length > 0);
-  return mostrarAviso ? <AvisoPedidoNuevo pedidos={enEspera} /> : null;
+  const deComida = React.useMemo(() => enEspera.filter(p => p.de_comida !== false), [enEspera]);
+  const deTienda = React.useMemo(() => enEspera.filter(p => p.de_comida === false), [enEspera]);
+  if (!mostrarAviso) return null;
+  return (
+    <>
+      <AvisoPedidoNuevo pedidos={deComida} />
+      <AvisoPedidoTienda pedidos={deTienda} negocioActual={negocio?.id ?? null} />
+    </>
+  );
 }
 
 /** Antes del cierre automático se le pregunta al dueño, en cualquier pantalla. */
@@ -577,13 +590,14 @@ function AppContenido() {
                 <StatusBar barStyle="light-content" backgroundColor={c.header} />
                 <PushBridge />
                 <EnVivoBridge />
-                <AlarmaBridge mostrarAviso={!splashVisible} />
                 {!splashVisible && <OfertaBridge />}
                 {!splashVisible && <ConductorBridge />}
                 {!splashVisible && <CierreBridge />}
                 {/* Cada toque cuenta para notar si alguien toca sin rumbo (no lo captura). */}
                 <RaizTutorial style={styles.raiz} onStartShouldSetResponderCapture={contarToque}>
                   <Navegacion listo={!splashVisible} />
+                  {/* Después de la navegación: el mensaje de pedido nuevo de las tiendas va encima. */}
+                  <AlarmaBridge mostrarAviso={!splashVisible} />
                   {!splashVisible && <EnvioPedidoAviso />}
                   {!splashVisible && <VigilarCarrito />}
                   <BotonAyuda />

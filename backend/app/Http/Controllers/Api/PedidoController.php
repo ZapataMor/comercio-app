@@ -518,6 +518,9 @@ class PedidoController extends Controller
             'negocio_id' => $pedido->negocio_id,
             'faltante_motivo' => $pedido->faltante_motivo,
             'faltante_version' => $pedido->faltante_version,
+            // Lo que no hay y lo que el negocio ofrece en su lugar.
+            'faltante_items' => $pedido->faltante_motivo ? $pedido->faltante_items : null,
+            'faltante_ofrecidos' => $pedido->faltante_motivo ? \App\Support\ProductosParecidos::ofrecidos($pedido) : null,
             'cliente_no_encontrado_at' => $pedido->cliente_no_encontrado_at?->toIso8601String(),
             // El negocio avisó que no consiguió domiciliario (mientras siga sin uno).
             'sin_domiciliario' => $pedido->estado === 'listo' && ! $pedido->domiciliario_id
@@ -557,6 +560,8 @@ class PedidoController extends Controller
                 ? TiempoEntrega::minutos(UbicacionDomiciliario::de($pedido->domiciliario), $pedido->puntoEntrega())
                 : null,
             'items' => $pedido->items->map(fn ($i) => [
+                // Para saber cuál línea no tiene el negocio (faltante_items).
+                'id' => $i->id,
                 'producto_id' => $i->producto_id,
                 'opciones' => $i->opciones,
                 'nombre' => $i->nombre,

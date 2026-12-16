@@ -2,8 +2,8 @@ import { useLectura } from '../useLectura';
 import CantidadPeso from './CantidadPeso';
 import { esPorPeso } from '../cantidades';
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { ajustarMiPedido, getCatalogo, Producto, rebajaCliente, SeguimientoPedido } from '../api';
+import { ActivityIndicator, Image, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { ajustarMiPedido, getCatalogo, imagenUrl, Producto, ProductoOfrecido, rebajaCliente, SeguimientoPedido } from '../api';
 import { useAuth } from '../AuthContext';
 import { CartItem } from '../CartContext';
 import { messageFromError } from '../formErrors';
@@ -13,6 +13,20 @@ import PersonalizarLinea from './PersonalizarLinea';
 import { EspacioTecladoModal } from './EspacioTeclado';
 
 const cop = (n: number) => '$' + n.toLocaleString('es-CO');
+
+/** Lo que el negocio ofrece en lugar de lo que no tiene, con foto y precio. */
+export function ListaOfrecidos({ productos }: { productos: ProductoOfrecido[] }) {
+  const styles = useStyles();
+  return <View style={styles.ofrecidos}>
+    {productos.map(p => <View key={p.id} style={styles.ofrecido}>
+      <View style={styles.foto}>
+        {!!p.imagen && <Image source={{ uri: imagenUrl(p.imagen) }} style={styles.foto} resizeMode="cover" resizeMethod="resize" />}
+      </View>
+      <Text style={styles.ofrecidoNombre} numberOfLines={2}>{p.nombre}</Text>
+      <Text style={styles.ofrecidoPrecio}>{cop(p.precio)}</Text>
+    </View>)}
+  </View>;
+}
 export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }: {
   pedido: SeguimientoPedido; visible: boolean; onCerrar: () => void; onGuardado: () => void;
 }) {
@@ -27,6 +41,9 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [personalizar, setPersonalizar] = useState<string | null>(null);
+  // Líneas que el negocio dijo que no tiene: hay que quitarlas o cambiarlas.
+  const [sinExistencia, setSinExistencia] = useState<string[]>([]);
+  const ofrecidos = pedido.faltante_ofrecidos ?? [];
   const borrador = useRef('');
   if (!visible) borrador.current = '';
   useLectura(() => {
@@ -39,7 +56,10 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
       setProductos(d.productos);
       if (borrador.current === claveBorrador) return;
       borrador.current = claveBorrador;
-      setLineas(referencia.current.items.filter(i => i.producto_id).map((i, idx) => {
+      const faltan = (referencia.current.faltante_items ?? []).map(f => f.item_id);
+      const originales = referencia.current.items.filter(i => i.producto_id);
+      setSinExistencia(originales.map((i, idx) => (i.id != null && faltan.includes(i.id) ? `original-${idx}` : null)).filter((v): v is string => !!v));
+      setLineas(originales.map((i, idx) => {
         const p = d.productos.find(v => v.id === i.producto_id);
         // El precio guardado incluye los extras de la línea: aquí va sin ellos.
         return { linea: `original-${idx}`, producto_id: i.producto_id!, nombre: i.nombre,
@@ -62,6 +82,21 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
       ingredientesFijos: ingredientesFijosDe(p), extrasDisponibles: extrasDe(p), tallas, colores }]);
     if (sePersonaliza(p)) setPersonalizar(linea);
   }
+  /** Cambia una línea que no hay por uno de los que ofrece el negocio, con la misma cantidad si se vende igual. */
+  function cambiarPor(linea: string, p: Producto) {
+    const anterior = lineas.find(i => i.linea === linea);
+    const mismaVenta = !!anterior && (anterior.tipo_venta ?? 'cantidad') === (p.tipo_venta ?? 'cantidad') && !esPorPeso(anterior);
+    const cantidad = mismaVenta ? anterior!.cantidad : 1;
+    const opciones: OpcionesLinea = {};
+    const tallas = tallasDe(p); const colores = coloresDe(p);
+    if (tallas.length) opciones.talla = tallas[0];
+    if (colores.length) opciones.color = colores[0];
+    const nueva = `cambio-${Date.now()}-${p.id}`;
+    setLineas(prev => prev.map(i => i.linea !== linea ? i : { linea: nueva, producto_id: p.id, nombre: p.nombre, precio: precioBase(p.id) ?? p.precio,
+      cantidad, tipo_venta: p.tipo_venta, unidad_medida: p.unidad_medida, opciones, ingredientes: ingredientesDe(p),
+      ingredientesFijos: ingredientesFijosDe(p), extrasDisponibles: extrasDe(p), tallas, colores }));
+    if (sePersonaliza(p)) setPersonalizar(nueva);
+  }
   /** Precio con el que se pidió el producto, sin los extras de esa línea. */
   function precioBase(productoId: number) {
     const anterior = pedido.items.find(i => i.producto_id === productoId);
@@ -70,7 +105,8 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
   // Cliente preferencial: el mismo porcentaje con el que pidió.
   const sumaProductos = lineas.reduce((s, i) => s + precioLinea(i), 0);
   const total = sumaProductos - rebajaCliente(sumaProductos, pedido.descuento?.porcentaje) + pedido.costo_domicilio;
-  const noDisponibles = lineas.some(i => !productos.some(p => p.id === i.producto_id && p.disponible));
+  const noDisponibles = lineas.some(i => sinExistencia.includes(i.linea) || !productos.some(p => p.id === i.producto_id && p.disponible));
+  const ofrecidosEnCatalogo = ofrecidos.map(o => productos.find(p => p.id === o.id && p.disponible)).filter((p): p is Producto => !!p);
   async function guardar() {
     if (!auth || enviando || !pedido.faltante_version) return;
     setEnviando(true); setError('');
@@ -84,11 +120,16 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
     <EspacioTecladoModal style={styles.fondo}><ScrollView style={styles.fondo} contentContainerStyle={styles.contenido}>
       <Text style={styles.titulo}>Elige de nuevo</Text>
       <Text style={styles.aviso}>{pedido.faltante_motivo}</Text>
-      <Text style={styles.texto}>Quita los productos agotados, elige alternativas o ajusta los ingredientes. Revisa el total antes de confirmar.</Text>
+      <Text style={styles.texto}>{ofrecidosEnCatalogo.length ? 'Cambia lo que no hay por lo que te ofrece el negocio, quítalo o elige otra cosa.' : 'Quita los productos agotados, elige alternativas o ajusta los ingredientes.'} Revisa el total antes de confirmar.</Text>
       {cargando && <ActivityIndicator />}
       {lineas.map(i => <View key={i.linea} style={styles.card}>
         <Text style={styles.nombre}>{i.nombre} · {cop(precioUnitario(i))}</Text>
-        {!productos.some(p => p.id === i.producto_id && p.disponible) && <Text style={styles.error}>Agotado. Quita este producto o elige otro.</Text>}
+        {sinExistencia.includes(i.linea)
+          ? <Text style={styles.error}>El negocio no lo tiene. {ofrecidosEnCatalogo.length ? 'Cámbialo por uno de estos o quítalo.' : 'Quítalo o elige otro.'}</Text>
+          : !productos.some(p => p.id === i.producto_id && p.disponible) && <Text style={styles.error}>Agotado. Quita este producto o elige otro.</Text>}
+        {sinExistencia.includes(i.linea) && ofrecidosEnCatalogo.map(p => <TouchableOpacity key={p.id} disabled={enviando} style={styles.cambio} onPress={() => cambiarPor(i.linea, p)}>
+          <Text style={styles.cambioTxt}>Cambiar por {p.nombre} · {cop(precioBase(p.id) ?? p.precio)}</Text>
+        </TouchableOpacity>)}
         {!!detalleOpciones(i.opciones) && <Text style={styles.texto}>{detalleOpciones(i.opciones)}</Text>}
         <View style={styles.fila}>
           {esPorPeso(i) ? <CantidadPeso cantidad={i.cantidad} unidad={i.unidad_medida ?? 'kg'} disabled={enviando} onChange={n => setLineas(prev => prev.map(v => v.linea === i.linea ? { ...v, cantidad: n } : v))} /> : <>
@@ -122,4 +163,11 @@ const useStyles = makeStyles(c => ({
   error: { color: c.danger, marginVertical: 8 },
   boton: { backgroundColor: c.accent, padding: 16, borderRadius: radius.md, marginTop: 16 },
   botonTexto: { color: c.onAccent, fontFamily: font.bold, textAlign: 'center' },
+  cambio: { borderWidth: 1.5, borderColor: c.accent, borderRadius: radius.md, paddingVertical: 10, paddingHorizontal: 12, marginTop: 8 },
+  cambioTxt: { color: c.goldText, fontFamily: font.semibold },
+  ofrecidos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginVertical: 10 },
+  ofrecido: { width: 96 },
+  foto: { width: 96, height: 72, borderRadius: radius.sm, backgroundColor: c.bg, overflow: 'hidden' },
+  ofrecidoNombre: { color: c.textStrong, fontFamily: font.medium, fontSize: 12.5, lineHeight: 16, marginTop: 4 },
+  ofrecidoPrecio: { color: c.goldText, fontFamily: font.bold, fontSize: 12.5 },
 }));

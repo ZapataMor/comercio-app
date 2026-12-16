@@ -321,6 +321,8 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         // Rechazar (pendiente), cancelar lo aceptado o lo listo sin domiciliario, con motivo.
         Route::put('/pedidos/{id}/cancelar', [ComercioPedidoController::class, 'cancelar']);
         Route::put('/pedidos/{id}/faltante', [PedidoIncidenciaController::class, 'faltante']);
+        // Productos para ofrecer en lugar de los que no hay (los parecidos primero).
+        Route::get('/pedidos/{id}/parecidos', [PedidoIncidenciaController::class, 'parecidos'])->whereNumber('id');
         Route::put('/pedidos/{id}/devolucion', [PedidoIncidenciaController::class, 'devolucion']);
         // Efectivo: ¿el domiciliario entregó el dinero? (afecta su confiabilidad).
         Route::put('/pedidos/{id}/dinero', [ComercioPedidoController::class, 'confirmarDinero']);

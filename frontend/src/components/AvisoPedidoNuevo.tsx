@@ -1,6 +1,7 @@
 /**
- * Aviso de pedido nuevo, encima de cualquier pantalla mientras la app está
- * abierta. No se cierra con el botón atrás ni tocando afuera: sale al aceptar o
+ * Aviso de pedido nuevo de los negocios que venden comida (las demás tiendas
+ * lo ven en AvisoPedidoTienda), encima de cualquier pantalla mientras la app
+ * está abierta. No se cierra con el botón atrás ni tocando afuera: sale al aceptar o
  * rechazar el pedido, o cuando el servidor deja de traerlo porque ya no hay nada
  * que decidir (otro del equipo lo atendió, el cliente lo canceló o venció).
  *

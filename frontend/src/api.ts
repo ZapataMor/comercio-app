@@ -1172,6 +1172,9 @@ export async function revisarPago(token: string, negocioId: number, pedidoId: nu
 export type ComercioPedido = {
   reembolso_solicitado?: boolean;
   faltante_motivo?: string | null;
+  /** Lo que no hay y lo que se le ofreció al cliente en su lugar. */
+  faltante_items?: FaltanteItem[] | null;
+  faltante_ofrecidos?: ProductoOfrecido[] | null;
   puede_confirmar_devolucion?: boolean;
   id: number;
   /** Lo que ven las personas; el id solo sirve para las rutas. */
@@ -1267,6 +1270,11 @@ export type PedidoPorAceptar = {
   segundos: number;
   /** Lo que suelen tardar sus productos: se sugiere al aceptar. */
   minutos_preparacion?: number | null;
+  /**
+   * Vende comida: el pedido sale en un aviso grande para aceptarlo ya. Las
+   * demás tiendas lo ven en un mensaje arriba que abre el pedido.
+   */
+  de_comida?: boolean;
 };
 
 /** Cierre del horario automático que el dueño debe confirmar. */
@@ -2036,6 +2044,9 @@ export async function eliminarDeviceToken(token: string, fcmToken: string): Prom
 // ---------- Domiciliario (pedidos) ----------
 
 export type PedidoItem = {
+  /** Línea del pedido: con ella el negocio marca cuál no tiene. */
+  id?: number;
+  producto_id?: number | null;
   nombre: string;
   cantidad: number;
   unidad_medida?: string;
@@ -2347,6 +2358,9 @@ export type SeguimientoPedido = {
   negocio_id?: number;
   faltante_motivo?: string | null;
   faltante_version?: string | null;
+  /** Lo que el negocio no tiene y lo que te ofrece en su lugar. */
+  faltante_items?: FaltanteItem[] | null;
+  faltante_ofrecidos?: ProductoOfrecido[] | null;
   cliente_no_encontrado_at?: string | null;
   /** El negocio avisó que no consiguió domiciliario para el pedido listo. */
   sin_domiciliario?: boolean;
@@ -2476,8 +2490,41 @@ export async function clienteNoEncontrado(token: string, id: number): Promise<vo
 export async function confirmarDevolucion(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/devolucion`, token);
 }
-export async function informarFaltante(token: string, negocioId: number, id: number, motivo: string): Promise<void> {
-  await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/faltante`, token, { motivo });
+/** Línea del pedido que el negocio no tiene. */
+export type FaltanteItem = { item_id: number; nombre: string };
+
+/** Producto que el negocio ofrece en lugar de uno que no tiene. */
+export type ProductoOfrecido = {
+  id: number;
+  nombre: string;
+  precio: number;
+  imagen: string | null;
+  unidad_medida?: string | null;
+  /** Misma sección o nombre parecido a lo que falta (solo en la lista para elegir). */
+  parecido?: boolean;
+};
+
+/** Cuántos productos se pueden ofrecer en un aviso. */
+export const MAX_OFRECIDOS = 8;
+
+/**
+ * Avisa al cliente que no hay algo. Con `items` (líneas del pedido) el motivo
+ * es opcional; `ofrecidos` son productos para ofrecer en su lugar.
+ */
+export async function informarFaltante(
+  token: string,
+  negocioId: number,
+  id: number,
+  datos: { motivo?: string; items?: number[]; ofrecidos?: number[] },
+): Promise<void> {
+  await authSend('PUT', `/api/negocios/${negocioId}/pedidos/${id}/faltante`, token, datos);
+}
+
+/** Productos para ofrecer en lugar de las líneas que faltan: los parecidos primero. */
+export async function getProductosParecidos(token: string, negocioId: number, id: number, items: number[]): Promise<ProductoOfrecido[]> {
+  const q = items.map(i => `items[]=${i}`).join('&');
+  const d = await authGet(`/api/negocios/${negocioId}/pedidos/${id}/parecidos${q ? `?${q}` : ''}`, token);
+  return (d.productos ?? []) as ProductoOfrecido[];
 }
 export async function ajustarMiPedido(token: string, id: number, items: NuevoPedido['items'], total: number, version: string): Promise<void> {
   await authSend('PUT', `/api/pedidos/${id}/ajuste`, token, { items, total_esperado: total, faltante_version: version });

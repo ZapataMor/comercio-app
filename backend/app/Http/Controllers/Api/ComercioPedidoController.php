@@ -50,6 +50,8 @@ class ComercioPedidoController extends Controller
     {
         $negocios = $request->user()->negociosActivos()->get()->filter(fn (Negocio $n) => $n->puede($request->user(), 'gestionar_pedidos'))->pluck('id');
 
+        // Por negocio: ¿vende comida? (decide cómo se avisa el pedido nuevo).
+        $comida = Negocio::whereIn('id', $negocios)->get()->mapWithKeys(fn (Negocio $n) => [$n->id => $n->vendeComida()]);
         $pedidos = Pedido::whereIn('negocio_id', $negocios)
             ->where('estado', 'pendiente')
             ->with('negocio:id,nombre')
@@ -64,6 +66,9 @@ class ComercioPedidoController extends Controller
                 'segundos' => $p->segundosParaAceptar(),
                 // Lo que suelen tardar sus productos: la app lo sugiere al aceptar.
                 'minutos_preparacion' => $p->minutos_preparacion,
+                // Comida: aviso grande para aceptarlo ya. Otras tiendas: mensaje
+                // arriba que abre el pedido para revisar si tienen los productos.
+                'de_comida' => $comida[$p->negocio_id] ?? true,
             ]);
 
         return response()->json(['pedidos' => $pedidos]);
@@ -246,6 +251,9 @@ class ComercioPedidoController extends Controller
             'segundos_para_aceptar' => $p->estado === 'pendiente' ? $p->segundosParaAceptar() : null,
             'novedad' => $p->novedad,
             'faltante_motivo' => $p->faltante_motivo,
+            // Las líneas que no hay y lo que se le ofreció al cliente en su lugar.
+            'faltante_items' => $p->faltante_motivo ? $p->faltante_items : null,
+            'faltante_ofrecidos' => $p->faltante_motivo ? \App\Support\ProductosParecidos::ofrecidos($p) : null,
             'puede_confirmar_devolucion' => $p->estado === 'devolviendo',
             'cliente_no_encontrado_at' => $p->cliente_no_encontrado_at?->toIso8601String(),
             'dinero_estado' => $p->dinero_estado,
@@ -258,6 +266,9 @@ class ComercioPedidoController extends Controller
             'cancelar_penaliza' => CancelarPedido::penaliza($p),
             'motivos_cancelacion' => CancelarPedido::motivosNegocio($p),
             'items' => $p->items->map(fn ($i) => [
+                // Para marcar cuál no hay al avisarle al cliente.
+                'id' => $i->id,
+                'producto_id' => $i->producto_id,
                 'nombre' => $i->nombre,
                 'unidad_medida' => $i->unidad_medida, 'cantidad' => $i->cantidad,
                 // Talla, color o ingredientes: lo que el negocio debe preparar.

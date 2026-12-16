@@ -17,7 +17,7 @@ import { haceCuanto, MapaSeguimiento, NotaEnVivo } from '../components/Mapa';
 import MotivoCancelacion from '../components/MotivoCancelacion';
 import { horaListo } from '../components/MinutosPreparacion';
 import ResenarPedido from '../components/ResenarPedido';
-import AjustarPedido from '../components/AjustarPedido';
+import AjustarPedido, { ListaOfrecidos } from '../components/AjustarPedido';
 import { PagarTransferencia } from '../components/PagoTransferencia';
 import ReportarPedido from '../components/ReportarPedido';
 import BotonSoporte from '../components/BotonSoporte';
@@ -372,7 +372,11 @@ export default function PedidoDetalleScreen({ route }: Props) {
       {!!pedido.faltante_motivo && pedido.estado === 'aceptado' && <View style={styles.card}>
         <Text style={styles.cardTitulo}>Hay un producto o ingrediente agotado</Text>
         <Text style={styles.lineaTxt}>{pedido.faltante_motivo}</Text>
-        <TouchableOpacity onPress={() => setAjustando(true)}><Text style={styles.cancelarTxt}>Cambiar productos o ingredientes</Text></TouchableOpacity>
+        {!!pedido.faltante_ofrecidos?.length && <>
+          <Text style={styles.lineaTxt}>{pedido.negocio ?? 'El negocio'} te ofrece:</Text>
+          <ListaOfrecidos productos={pedido.faltante_ofrecidos} />
+        </>}
+        <TouchableOpacity onPress={() => setAjustando(true)}><Text style={styles.cancelarTxt}>{pedido.faltante_ofrecidos?.length ? 'Elegir un cambio' : 'Cambiar productos o ingredientes'}</Text></TouchableOpacity>
         <TouchableOpacity onPress={() => setCancelando(true)}><Text style={styles.cancelarTxt}>Cancelar pedido</Text></TouchableOpacity>
       </View>}
       {!!pedido.sin_domiciliario && pedido.estado === 'listo' && <View style={styles.card}>
