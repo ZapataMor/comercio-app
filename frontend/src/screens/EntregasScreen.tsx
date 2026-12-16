@@ -49,7 +49,6 @@ export default function EntregasScreen({ navigation }: Props) {
         <RefreshControl refreshing={refrescando} onRefresh={refrescar} colors={[c.accent]} tintColor={c.accent} />
       }>
       <Saludo />
-      <IrAExplorar />
       <View onLayout={e => (panelY.current = e.nativeEvent.layout.y)}>
         <PanelDomiciliario
           ref={panel}
@@ -57,6 +56,8 @@ export default function EntregasScreen({ navigation }: Props) {
           onTomado={() => scroll.current?.scrollTo({ y: panelY.current, animated: true })}
         />
       </View>
+      {/* Explorar va al final: lo primero es el trabajo del domiciliario. */}
+      <IrAExplorar />
     </ScrollView>
   );
 }
