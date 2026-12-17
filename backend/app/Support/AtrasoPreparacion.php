@@ -62,8 +62,14 @@ class AtrasoPreparacion
      */
     public static function pedirMasTiempo(Pedido $pedido, int $minutos): bool
     {
+        // Los minutos cuentan desde ahora: si confirma 20 min tarde y pide 10
+        // más, queda para dentro de 10 min y no para hace 10. Por eso el plazo
+        // también se corre lo que ya iba de atraso.
+        $limite = $pedido->listoPrometidoAt();
+        $atraso = $limite && now()->gt($limite) ? (int) ceil($limite->diffInSeconds(now(), true) / 60) : 0;
+
         $cambio = Pedido::whereKey($pedido->id)->where('estado', 'aceptado')->update([
-            'minutos_extra' => DB::raw('minutos_extra + '.(int) $minutos),
+            'minutos_extra' => DB::raw('minutos_extra + '.((int) $minutos + $atraso)),
             'prorrogas' => DB::raw('prorrogas + 1'),
             'atraso_avisado_at' => null,
         ]);

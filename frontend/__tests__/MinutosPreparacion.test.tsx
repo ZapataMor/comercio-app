@@ -72,6 +72,38 @@ test('si se pasó, pide confirmar que lo prepara y cuántos minutos más', async
   expect(onConfirmar).toHaveBeenCalledWith(10);
 });
 
+test('al pedir más tiempo muestra la hora que dijo, no la suma de minutos', async () => {
+  const listoA = new Date(2026, 11, 16, 8, 52).toISOString();
+  await act(async () => {
+    raiz = ReactTestRenderer.create(
+      <MinutosPreparacion
+        pedido={{ id: 1, codigo: 'ABC', minutos: 66, atrasado: true, listoA }}
+        modo="mas"
+        enviando={false}
+        onCerrar={() => {}}
+        onConfirmar={() => {}}
+      />,
+    );
+  });
+  const todo = textos().join(' ');
+  expect(todo).toContain(`Dijiste que estaría listo a las ${horaListo(listoA)} y ya pasó la hora`);
+  expect(todo).not.toContain('66 min');
+  expect(todo).not.toContain('..');
+
+  await act(async () => {
+    raiz.update(
+      <MinutosPreparacion
+        pedido={{ id: 1, codigo: 'ABC', minutos: 35, atrasado: false, listoA }}
+        modo="mas"
+        enviando={false}
+        onCerrar={() => {}}
+        onConfirmar={() => {}}
+      />,
+    );
+  });
+  expect(textos().join(' ')).toContain(`Dijiste que estaría listo a las ${horaListo(listoA)} ¿Cuántos minutos más necesitas?`);
+});
+
 test('los rangos coinciden con el servidor', () => {
   expect(MINUTOS_ACEPTAR[0]).toBe(1);
   expect(MINUTOS_ACEPTAR[MINUTOS_ACEPTAR.length - 1]).toBe(240);

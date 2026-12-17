@@ -27,6 +27,13 @@ export type PedidoPorPreparar = {
   codigo: string;
   /** Al aceptar: lo que suelen tardar sus productos. Al pedir más: lo que ya había dicho. */
   minutos?: number | null;
+  /** Al pedir más: ¿ya se pasó del tiempo? Si no, lo pide antes de que se cumpla. */
+  atrasado?: boolean;
+  /**
+   * Al pedir más: la hora a la que dijo que estaría listo. Se muestra la hora y no
+   * los minutos porque, si pidió más tiempo tarde, la suma ya no es lo que dijo.
+   */
+  listoA?: string | null;
 };
 
 type Props = {
@@ -81,7 +88,10 @@ export default function MinutosPreparacion({ pedido, modo, enviando, error, onCe
                 ? p.minutos
                   ? ` · Tus productos suelen tardar ${p.minutos} min`
                   : ''
-                : `\nPasaron los ${p.minutos ?? 0} min que dijiste. Confirma que lo estás preparando y cuántos minutos más necesitas.`}
+                : p.atrasado === false
+                  ? // La hora ya termina en «a. m.» o «p. m.»: no lleva otro punto.
+                    `\nDijiste que estaría listo ${p.listoA ? `a las ${horaListo(p.listoA)}` : `en ${p.minutos ?? 0} min.`} ¿Cuántos minutos más necesitas?`
+                  : `\n${p.listoA ? `Dijiste que estaría listo a las ${horaListo(p.listoA)} y ya pasó la hora` : `Pasaron los ${p.minutos ?? 0} min que dijiste`}. Confirma que lo estás preparando y cuántos minutos más necesitas.`}
             </Text>
           )}
 

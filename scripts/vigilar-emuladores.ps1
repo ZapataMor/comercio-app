@@ -119,7 +119,10 @@ function Revisar-PantallaRoja([string]$d) {
     $edad = Edad-Proceso $d $appPid
     if ($edad -lt 0 -or $edad -gt 180) { $vista.Lista = $true; return }
 
-    $log = @(& $Adb -s $d logcat -d --pid=$appPid -e 'Unable to load script|Running "ComercioApp"' 2>$null) -join "`n"
+    # Se filtra aqui y no con `logcat -e`: PowerShell 5.1 rompe las comillas de
+    # 'Running "ComercioApp"' al pasarlas a adb, el filtro nunca encontraba nada
+    # y la app se relanzaba cada minuto aunque hubiera cargado bien.
+    $log = @(& $Adb -s $d logcat -d --pid=$appPid 2>$null | Select-String -Pattern 'Unable to load script|Running "ComercioApp"') -join "`n"
     if ($log -match 'Running "ComercioApp"') { $vista.Lista = $true; $vista.Relanzos = 0; return }
     $fallo = if ($log -match 'Unable to load script') { 'pantalla roja "Unable to load script"' }
              elseif ($edad -gt 60) { 'mas de 1 minuto cargando el JS' }

@@ -54,9 +54,10 @@ export function fraseDelEstado(p: SeguimientoPedido): { titulo: string; detalle:
         ? { titulo: 'La tienda aceptó: falta tu pago', detalle: 'Transfiere y avísale aquí abajo. Prepara tu pedido cuando le llegue el dinero.', icono: 'banco' }
         : {
             titulo: 'La tienda está preparando tu pedido',
-            // Lo que dijo la tienda al aceptarlo (y los minutos que pidió de más).
+            // Lo que dijo la tienda al aceptarlo, con el tiempo que pidió de más
+            // (los minutos exactos ya le llegaron en el aviso; la hora los incluye).
             detalle: (p.listo_prometido_at
-              ? `Estará listo hacia las ${horaListo(p.listo_prometido_at)}${p.minutos_extra ? `: la tienda confirmó que sigue preparándolo y pidió ${p.minutos_extra} min más` : ''}. `
+              ? `Estará listo hacia las ${horaListo(p.listo_prometido_at)}${p.minutos_extra ? ': la tienda confirmó que sigue preparándolo' : ''}. `
               : '') + (p.tipo_entrega === 'recoger' ? 'Te avisamos cuando esté listo para que pases por él.' : 'Cuando esté listo, un domiciliario lo recoge y te lo lleva.'),
             icono: 'tienda',
           };

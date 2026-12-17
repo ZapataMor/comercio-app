@@ -526,6 +526,8 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
           minutos: minutosModo === 'aceptar'
             ? pedido.minutos_preparacion
             : (pedido.minutos_preparacion ?? 0) + (pedido.minutos_extra ?? 0),
+          atrasado: !!pedido.preparacion_atrasada,
+          listoA: pedido.listo_prometido_at,
         } : null}
         modo={minutosModo ?? 'aceptar'}
         enviando={enviando}
@@ -629,8 +631,11 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
                 <Text style={styles.dineroTitulo}>Pasó el tiempo que dijiste</Text>
               </View>
               <Text style={styles.dineroSub}>
-                Dijiste que estaría listo en {(pedido.minutos_preparacion ?? 0) + (pedido.minutos_extra ?? 0)} min.
-                Si lo sigues preparando, dinos cuánto más tardarás: se lo contamos al cliente.
+                {pedido.listo_prometido_at
+                  ? // La hora ya termina en «a. m.» o «p. m.»: no lleva otro punto.
+                    `Dijiste que estaría listo a las ${horaListo(pedido.listo_prometido_at)}`
+                  : `Dijiste que estaría listo en ${(pedido.minutos_preparacion ?? 0) + (pedido.minutos_extra ?? 0)} min.`}
+                {' '}Si lo sigues preparando, dinos cuánto más tardarás: se lo contamos al cliente.
               </Text>
               <PressableScale style={styles.btn} onPress={() => pedirMinutos('mas')} disabled={enviando}>
                 <Text style={styles.btnTxt}>Sí, lo estoy preparando</Text>
