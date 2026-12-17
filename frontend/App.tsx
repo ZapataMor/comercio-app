@@ -74,6 +74,7 @@ import ResponderConsultaScreen from './src/screens/ResponderConsultaScreen';
 import ExplorarScreen from './src/screens/ExplorarScreen';
 import EscaparateScreen from './src/screens/EscaparateScreen';
 import BuscarScreen from './src/screens/BuscarScreen';
+import MasServiciosScreen from './src/screens/MasServiciosScreen';
 import NegocioScreen from './src/screens/NegocioScreen';
 import AdminTableroScreen from './src/screens/AdminTableroScreen';
 import AdminUsuariosScreen from './src/screens/AdminUsuariosScreen';
@@ -239,6 +240,7 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={{ title: 'Vitrina', headerTitle: tituloVitrina, freezeOnBlur: true, animation: 'none', ...bordeABorde }}
             />
             <Stack.Screen name="Buscar" component={BuscarScreen} options={{ title: 'Buscar', headerShown: false, animation: 'none' }} />
+            <Stack.Screen name="MasServicios" component={MasServiciosScreen} options={{ title: 'Más servicios' }} />
             <Stack.Screen
               name="Negocio"
               component={NegocioScreen}
@@ -289,6 +291,7 @@ function Navegacion({ listo }: { listo: boolean }) {
                   component={BuscarScreen}
                   options={{ title: 'Buscar', headerShown: false, animation: 'none' }}
                 />
+                <Stack.Screen name="MasServicios" component={MasServiciosScreen} options={{ title: 'Más servicios' }} />
                 <Stack.Screen
                   name="Negocio"
                   component={NegocioScreen}

@@ -73,7 +73,20 @@ export type IconName =
   | 'ayuda'
   | 'cuadricula'
   | 'correr'
-  | 'bicicleta';
+  | 'bicicleta'
+  | 'rayo'
+  | 'grifo'
+  | 'aire'
+  | 'lavadora'
+  | 'nevera'
+  | 'tijeras'
+  | 'brocha'
+  | 'celular'
+  | 'computador'
+  | 'televisor'
+  | 'escoba'
+  | 'llanta'
+  | 'gota';
 
 const GLYPHS: Record<IconName, React.ReactNode> = {
   'sin-internet': <><Path d="M2 2l20 20M3 8a16 16 0 0 1 18 0M6 12a10 10 0 0 1 12 0M9 16a5 5 0 0 1 6 0" /><Circle cx="12" cy="20" r="1" /></>,
@@ -505,6 +518,94 @@ const GLYPHS: Record<IconName, React.ReactNode> = {
       <Circle cx="18.5" cy="17.5" r="3.5" />
       <Path d="M12 19v-4l-3-3 5-4 2 3h3" />
       <Circle cx="17" cy="4.5" r="1.4" />
+    </>
+  ),
+  // Servicios generales («Servicios más pedidos» y «Más servicios»).
+  rayo: <Path d="M13 2 4.5 13.5H12L11 22l8.5-11.5H12z" />,
+  grifo: (
+    <>
+      <Path d="M3.5 7v6" />
+      <Path d="M3.5 10H13a4 4 0 0 1 4 4v1" />
+      <Path d="M8 10V6.5M5.5 4.5h5" />
+      <Path d="M15 15h4" />
+      <Path d="M17 18.2c-.6.8-.9 1.3-.9 1.8a.9.9 0 0 0 1.8 0c0-.5-.3-1-.9-1.8z" />
+    </>
+  ),
+  aire: (
+    <>
+      <Rect x="2.5" y="5" width="19" height="8" rx="2" />
+      <Path d="M6 10h12" />
+      <Path d="M8 16c0 1 .8 1.5.8 2.5M12 16c0 1 .8 1.5.8 2.5M16 16c0 1 .8 1.5.8 2.5" />
+    </>
+  ),
+  lavadora: (
+    <>
+      <Rect x="4" y="2.5" width="16" height="19" rx="2.5" />
+      <Path d="M4 7h16" />
+      <Circle cx="12" cy="14" r="4.5" />
+      <Path d="M7 4.8h.01M10 4.8h.01" />
+      <Path d="M9.5 14.5c1-.8 2-.8 3 0s2 .8 3 0" />
+    </>
+  ),
+  nevera: (
+    <>
+      <Rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+      <Path d="M5 10h14" />
+      <Path d="M8.5 5.5v2M8.5 13v3" />
+    </>
+  ),
+  tijeras: (
+    <>
+      <Circle cx="6" cy="6" r="3" />
+      <Circle cx="6" cy="18" r="3" />
+      <Path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+    </>
+  ),
+  // Rodillo de pintar.
+  brocha: (
+    <>
+      <Rect x="3" y="3" width="14" height="5" rx="1.5" />
+      <Path d="M17 5.5h2.5a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H11v3" />
+      <Rect x="9.5" y="14" width="3" height="7" rx="1" />
+    </>
+  ),
+  celular: (
+    <>
+      <Rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
+      <Path d="M11 18.5h2" />
+    </>
+  ),
+  computador: (
+    <>
+      <Rect x="4" y="4.5" width="16" height="11" rx="1.8" />
+      <Path d="M2 19.5h20" />
+    </>
+  ),
+  televisor: (
+    <>
+      <Rect x="2.5" y="6.5" width="19" height="13" rx="2" />
+      <Path d="M8 2.5l4 4 4-4" />
+    </>
+  ),
+  escoba: (
+    <>
+      <Path d="M20.5 3.5 13 11" />
+      <Path d="M10.5 8.5l5 5" />
+      <Path d="M10.5 8.5 4 15l5 5 6.5-6.5" />
+      <Path d="M6.5 17.5l2.5-2.5M9 20l2.5-2.5" />
+    </>
+  ),
+  llanta: (
+    <>
+      <Circle cx="12" cy="12" r="9" />
+      <Circle cx="12" cy="12" r="3.5" />
+      <Path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21" />
+    </>
+  ),
+  gota: (
+    <>
+      <Path d="M12 2.8s-6.5 7-6.5 11.7a6.5 6.5 0 0 0 13 0C18.5 9.8 12 2.8 12 2.8z" />
+      <Path d="M9 15a3 3 0 0 0 3 3" />
     </>
   ),
 };

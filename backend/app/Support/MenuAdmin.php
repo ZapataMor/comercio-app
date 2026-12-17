@@ -32,6 +32,7 @@ class MenuAdmin
         ['titulo' => 'Negocios', 'pestanas' => [
             ['ruta' => 'admin.negocios', 'texto' => 'Negocios', 'activa' => ['admin.negocios', 'admin.negocio', 'admin.negocio.*'], 'cuenta' => 'negocios'],
             ['ruta' => 'admin.categorias', 'texto' => 'Categorías', 'activa' => ['admin.categorias']],
+            ['ruta' => 'admin.servicios', 'texto' => 'Servicios de la app', 'activa' => ['admin.servicios*']],
             ['ruta' => 'admin.gestion', 'texto' => 'Vitrina Gestión', 'activa' => ['admin.gestion*']],
         ]],
         ['titulo' => 'Pedidos y domicilios', 'pestanas' => [

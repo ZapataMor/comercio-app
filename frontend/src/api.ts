@@ -1645,6 +1645,23 @@ export type ProductoConNegocio = Producto & {
   negocio: { id: number; nombre: string; abierto: boolean; estado_texto?: string };
 };
 
+/**
+ * Servicio general de la ciudad (plomería, latonería…), no el de una tienda.
+ * `buscar` es lo que se escribe en la búsqueda al tocarlo.
+ */
+export type ServicioGeneral = { id: number; nombre: string; icono: string; buscar: string };
+export type ServiciosGenerales = {
+  /** «Servicios más pedidos»: hasta siete, en el orden del administrador. */
+  destacados: ServicioGeneral[];
+  /** «Más servicios»: todos, por grupo. */
+  grupos: { clave: string; nombre: string; servicios: ServicioGeneral[] }[];
+};
+
+export async function getServiciosGenerales(token: string): Promise<ServiciosGenerales> {
+  const data = await authGet('/api/servicios-generales', token);
+  return { destacados: data.destacados ?? [], grupos: data.grupos ?? [] };
+}
+
 export async function getTiposNegocio(token: string, seccion?: 'productos' | 'servicios'): Promise<TipoNegocio[]> {
   const data = await authGet(`/api/tipos-negocio${seccion ? `?seccion=${seccion}` : ''}`, token);
   return (data.categorias ?? []) as TipoNegocio[];

@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\RecetaPreferidaController;
 use App\Http\Controllers\Api\RecuperarClaveController;
 use App\Http\Controllers\Api\ResenaController;
 use App\Http\Controllers\Api\RutaController;
+use App\Http\Controllers\Api\ServicioGeneralController;
 use App\Http\Controllers\Api\SolicitudController;
 use App\Http\Controllers\Api\SolicitudNegocioController;
 use App\Http\Controllers\Api\TareaController;
@@ -137,6 +138,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/empleos/{id}', [EmpleoController::class, 'show'])->whereNumber('id')->middleware('modulo:empleos');
     // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
     Route::get('/ajustes', [AjusteController::class, 'publicos']);
+    // Servicios generales (plomería, latonería…): «Servicios más pedidos» y «Más servicios».
+    Route::get('/servicios-generales', [ServicioGeneralController::class, 'index'])->middleware('modulo:servicios');
     // Vitrina pública: anuncios para quien abre la app sin cuenta.
     Route::get('/escaparate', [EscaparateController::class, 'index']);
 });

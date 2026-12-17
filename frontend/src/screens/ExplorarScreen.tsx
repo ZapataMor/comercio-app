@@ -24,6 +24,7 @@ import ExplorarTransporte from '../components/ExplorarTransporte';
 import Icon from '../components/Icon';
 import { PuntajeResenas } from '../components/Resenas';
 import { SinResultados } from '../components/ResultadosBusqueda';
+import ServiciosMasPedidos from '../components/ServiciosMasPedidos';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { seccionVisible, useModulos } from '../modulos';
 import { RootStackParamList } from '../navTypes';
@@ -120,6 +121,8 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   const [cargandoMas, setCargandoMas] = useState(false);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Deslizar para refrescar también vuelve a pedir los servicios más pedidos.
+  const [recarga, setRecarga] = useState(0);
   // Paginación del listado de negocios (50 por página).
   const [pagina, setPagina] = useState(1);
   const [ultimaPagina, setUltimaPagina] = useState(1);
@@ -256,7 +259,15 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
       onScroll={alDesplazar}
       scrollEventThrottle={16}
       refreshControl={
-        <RefreshControl refreshing={refrescando} onRefresh={() => cargar(true)} colors={[c.accent]} tintColor={c.accent} />
+        <RefreshControl
+          refreshing={refrescando}
+          onRefresh={() => {
+            setRecarga(v => v + 1);
+            cargar(true);
+          }}
+          colors={[c.accent]}
+          tintColor={c.accent}
+        />
       }
       ListHeaderComponent={
         <View>
@@ -289,6 +300,15 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
               </PressableScale>
               </Objetivo>
             </View>
+
+            {/* Servicios: los más pedidos en Maicao (los elige el administrador en la web). */}
+            {seccion === 'servicios' && (
+              <ServiciosMasPedidos
+                onBuscar={s => navigation.navigate('Buscar', { seccion, consulta: s.buscar })}
+                onMas={() => navigation.navigate('MasServicios')}
+                recarga={recarga}
+              />
+            )}
 
             {/* Si tiene un pedido que aún no llega, lo ve aquí y vuelve a él de un toque. */}
             <View style={styles.pedidoEnCurso}>

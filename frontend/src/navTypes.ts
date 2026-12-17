@@ -71,7 +71,10 @@ export type RootStackParamList = {
   Explorar: { seccion?: SeccionCatalogo } | undefined;
   // Búsqueda en pantalla aparte. `filtroId`: la categoría (Productos) o el
   // tipo de negocio (Servicios) que estaba elegido en Explorar.
-  Buscar: { seccion: 'productos' | 'servicios'; filtroId?: number | null };
+  // consulta: texto que llega ya escrito (p. ej. al tocar un servicio de «Servicios más pedidos»).
+  Buscar: { seccion: 'productos' | 'servicios'; filtroId?: number | null; consulta?: string };
+  // Todos los servicios generales de la ciudad, por grupo.
+  MasServicios: undefined;
   // Mapa de negocios; `admin` suma a los domiciliarios en vivo.
   Mapa: { admin?: boolean } | undefined;
   // Propiedades: mapa con sus propios filtros, detalle, y las que publico.

@@ -302,3 +302,21 @@ test('en Servicios lista todos los negocios hallados, también por un servicio',
   expect(mockNegocios).toHaveBeenLastCalledWith('t', 'corte', 1, null, 'servicios', SIN_FILTROS);
   expect(pantalla.textos()).toContain('Salón Bella');
 });
+
+test('un servicio de «Servicios más pedidos» llega ya escrito y se busca de una', async () => {
+  mockNegocios.mockResolvedValue(pagina([negocio(1, 'Plomería Don Ramón')]));
+  const navigation = { navigate: jest.fn(), goBack: jest.fn(), addListener: jest.fn(() => () => {}) };
+  let raiz: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(
+      <BuscarScreen
+        navigation={navigation as any}
+        route={{ key: 'b', name: 'Buscar', params: { seccion: 'servicios', consulta: 'plomeria' } } as any}
+      />,
+    );
+  });
+  desmontar = () => act(() => raiz.unmount());
+  await esperar(50);
+  expect(mockNegocios).toHaveBeenCalledWith('t', 'plomeria', 1, null, 'servicios', expect.anything());
+  expect(raiz!.root.findByProps({ placeholder: 'Busca negocios o servicios' }).props.value).toBe('plomeria');
+});

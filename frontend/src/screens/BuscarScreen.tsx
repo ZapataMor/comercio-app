@@ -110,7 +110,9 @@ export default function BuscarScreen({ navigation, route }: Props) {
   const token = auth?.token ?? '';
   const seccion = route.params?.seccion ?? 'productos';
 
-  const [busqueda, setBusqueda] = useState('');
+  // Al tocar un servicio de «Servicios más pedidos» llega ya escrito.
+  const consultaInicial = route.params?.consulta ?? '';
+  const [busqueda, setBusqueda] = useState(consultaInicial);
   const [negocios, setNegocios] = useState<NegocioLista[]>([]);
   const [productos, setProductos] = useState<ProductoConNegocio[]>([]);
   // Lo que está en pantalla: con qué texto y plan se pidió. Va aparte de
@@ -139,7 +141,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
   // Solo vale la respuesta de la última petición: una búsqueda vieja que llegue
   // tarde no puede pisar los resultados de la nueva.
   const ultimaPeticion = useRef(0);
-  const ultimaBusqueda = useRef('');
+  const ultimaBusqueda = useRef(consultaInicial);
 
   const filas = useMemo(
     () =>
@@ -158,11 +160,13 @@ export default function BuscarScreen({ navigation, route }: Props) {
   }, [token, seccion]);
 
   // El teclado sale cuando la pantalla ya está puesta: abrirlo mientras se
-  // monta cambia el alto de toda la app a la vez y se trababa.
+  // monta cambia el alto de toda la app a la vez y se trababa. Si llegó un
+  // servicio ya escrito, no: lo primero es ver los resultados.
   useEffect(() => {
+    if (consultaInicial) return;
     const t = setTimeout(() => buscadorRef.current?.focus(), 80);
     return () => clearTimeout(t);
-  }, []);
+  }, [consultaInicial]);
 
   /** Salir: primero baja el teclado y luego vuelve, para no hacer las dos cosas a la vez. */
   const salir = useCallback(() => {

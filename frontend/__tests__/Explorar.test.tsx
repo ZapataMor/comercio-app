@@ -31,6 +31,13 @@ jest.mock('../src/api', () => ({
   buscarProductos: jest.fn(),
   getTiposNegocio: jest.fn(async () => []),
   getCategoriasCatalogo: jest.fn(async () => []),
+  getServiciosGenerales: jest.fn(async () => ({
+    destacados: [
+      { id: 1, nombre: 'Aires acondicionados', icono: 'aire', buscar: 'aire' },
+      { id: 2, nombre: 'Plomería', icono: 'grifo', buscar: 'plomeria' },
+    ],
+    grupos: [],
+  })),
 }));
 
 // Sin navegador no hay foco: la prueba dispara el refresco cuando le conviene.
@@ -211,6 +218,23 @@ test('Servicios mantiene las tarjetas de negocios y abre su catálogo de servici
   expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'servicios', SIN_FILTROS);
   await tocar('Taller mixto');
   expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'Taller mixto', seccion: 'servicios' });
+});
+
+test('Servicios muestra los más pedidos: uno busca sus negocios y la última casilla abre Más servicios', async () => {
+  mockNegocios.mockResolvedValue(pagina([negocio(1, 'Taller mixto')]));
+  const { textos, tocar, navigation } = await montar('servicios');
+  expect(textos()).toEqual(expect.arrayContaining(['Servicios más pedidos', 'Aires acondicionados', 'Plomería', 'Más servicios']));
+
+  await tocar('Plomería');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Buscar', { seccion: 'servicios', consulta: 'plomeria' });
+  await tocar('Más servicios');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('MasServicios');
+});
+
+test('Productos no muestra los servicios más pedidos', async () => {
+  mockNegocios.mockResolvedValue(pagina([negocio(1, 'El Rincón')]));
+  const { textos } = await montar();
+  expect(textos()).not.toContain('Servicios más pedidos');
 });
 
 test('la barra de búsqueda abre la pantalla Buscar con la categoría elegida', async () => {

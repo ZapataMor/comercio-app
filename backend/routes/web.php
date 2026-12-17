@@ -20,6 +20,7 @@ use App\Http\Controllers\Web\PreRegistroController;
 use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
 use App\Http\Controllers\Web\SeguimientoViajeController;
+use App\Http\Controllers\Web\ServiciosGeneralesController;
 use App\Http\Controllers\Web\SitioController;
 use App\Http\Controllers\Web\TrabajadoresController;
 use App\Http\Controllers\Web\TrabajosController;
@@ -140,6 +141,14 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::post('/', 'store')->name('.crear');
         Route::put('/{lugar}', 'update')->whereNumber('lugar')->name('.guardar');
         Route::delete('/{lugar}', 'destroy')->whereNumber('lugar')->name('.eliminar');
+    });
+
+    // Servicios generales de la app (plomería, latonería…): «Servicios más pedidos» y «Más servicios».
+    Route::controller(ServiciosGeneralesController::class)->prefix('servicios')->name('servicios')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store')->name('.crear');
+        Route::put('/{servicio}', 'update')->whereNumber('servicio')->name('.guardar');
+        Route::delete('/{servicio}', 'destroy')->whereNumber('servicio')->name('.eliminar');
     });
 
     // Pre-registros del formulario público (temporal).
