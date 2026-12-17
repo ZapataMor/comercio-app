@@ -48,6 +48,12 @@ export const ANCHO_BARRA_CLIENTE = 148;
 export const MARGEN_BARRA_CLIENTE = 14;
 /** Separación entre los dos botones y alto de la pila completa. */
 const SEPARACION_BOTONES = 10;
+
+/** Tapas de la «caja» del carrito: dos líneas sobre el borde de arriba. */
+const GROSOR_TAPA = 6;
+const RADIO_BOTON = ALTO_BARRA_CLIENTE / 2;
+const LARGO_TAPA = (ANCHO_BARRA_CLIENTE - ALTO_BARRA_CLIENTE) / 2 - 2;
+const GIRO_TAPA = 128;
 export const ALTO_PILA_CLIENTE = ALTO_BARRA_CLIENTE * 2 + SEPARACION_BOTONES;
 /** Al desplazar la lista: tamaño y opacidad de los botones. */
 const ESCALA_ENCOGIDA = 0.82;
@@ -94,7 +100,7 @@ function Barra({ ruta }: { ruta: string }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const cart = useCart();
-  const { registrarDestino, registrarAterrizaje } = useFlyToCart();
+  const { registrarDestino, registrarAterrizaje, registrarTapas } = useFlyToCart();
 
   const enSeguimiento = ruta === 'PedidoDetalle';
   const mostrarCarrito = !enSeguimiento || cart.count > 0;
@@ -107,7 +113,8 @@ function Barra({ ruta }: { ruta: string }) {
   const medirCarrito = useCallback(() => {
     carritoRef.current?.measureInWindow((x, y, w, h) => {
       if (Number.isFinite(x)) {
-        registrarDestino({ x: x + w / 2, y: y + h / 2 });
+        // Un poco arriba del centro: el producto entra por las tapas abiertas.
+        registrarDestino({ x: x + w / 2, y: y + h * 0.35 });
       }
     });
   }, [registrarDestino]);
@@ -136,6 +143,30 @@ function Barra({ ruta }: { ruta: string }) {
     });
     return () => registrarAterrizaje(null);
   }, [registrarAterrizaje, rebote]);
+
+  // --- Tapas: se abren mientras el muñequito lanza y se cierran al entrar ---
+  const tapas = useRef(new Animated.Value(0)).current;
+  const tapasVisibles = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    registrarTapas(abiertas => {
+      if (abiertas) {
+        Animated.parallel([
+          Animated.timing(tapasVisibles, { toValue: 1, duration: 120, useNativeDriver: true }),
+          Animated.spring(tapas, { toValue: 1, speed: 14, bounciness: 12, useNativeDriver: true }),
+        ]).start();
+      } else {
+        // Se cierran de golpe, quedan un momento como tapa y se desvanecen.
+        Animated.sequence([
+          Animated.spring(tapas, { toValue: 0, speed: 28, bounciness: 6, useNativeDriver: true }),
+          Animated.delay(260),
+          Animated.timing(tapasVisibles, { toValue: 0, duration: 220, useNativeDriver: true }),
+        ]).start();
+      }
+    });
+    return () => registrarTapas(null);
+  }, [registrarTapas, tapas, tapasVisibles]);
+  const giroIzquierda = tapas.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `-${GIRO_TAPA}deg`] });
+  const giroDerecha = tapas.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${GIRO_TAPA}deg`] });
 
   // --- El contador late cuando cambia la cantidad ---
   const badge = useRef(new Animated.Value(1)).current;
@@ -176,6 +207,15 @@ function Barra({ ruta }: { ruta: string }) {
                 <NombreBoton texto="Carrito" color={c.onAccent} />
               </PressableScale>
             </Objetivo>
+            {/* Siempre montadas; se ven solo mientras entra un producto. */}
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.tapa, styles.tapaIzquierda, { opacity: tapasVisibles, transform: [{ rotate: giroIzquierda }] }]}
+            />
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.tapa, styles.tapaDerecha, { opacity: tapasVisibles, transform: [{ rotate: giroDerecha }] }]}
+            />
             {cart.count > 0 && (
               <Animated.View pointerEvents="none" style={[styles.badge, { transform: [{ scale: badge }] }]}>
                 <Text style={styles.badgeTxt}>{cart.count}</Text>
@@ -254,6 +294,17 @@ const useStyles = makeStyles((c, shadow) => ({
   nombre: { flexShrink: 1, fontFamily: font.bold, fontSize: 15 },
   botonCarrito: { backgroundColor: c.accent, ...shadow.gold },
   botonPedidos: { backgroundColor: c.brand, ...shadow.card },
+  // Bisagras en los extremos del borde recto de arriba (donde termina la curva).
+  tapa: {
+    position: 'absolute',
+    top: -GROSOR_TAPA / 2,
+    width: LARGO_TAPA,
+    height: GROSOR_TAPA,
+    borderRadius: GROSOR_TAPA / 2,
+    backgroundColor: c.accentStrong,
+  },
+  tapaIzquierda: { left: RADIO_BOTON, transformOrigin: 'left center' },
+  tapaDerecha: { left: ANCHO_BARRA_CLIENTE - RADIO_BOTON - LARGO_TAPA, transformOrigin: 'right center' },
   badge: {
     position: 'absolute',
     top: -4,

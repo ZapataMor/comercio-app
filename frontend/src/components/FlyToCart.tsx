@@ -1,7 +1,12 @@
 /**
- * Animación "paquete al carrito" de Vitrina.
+ * Animación "al carrito" de Vitrina.
  *
- * Cuando el cliente toca "Pedir", un paquetito dorado nace en el botón,
+ * Cuando el cliente toca "Pedir", aparece el muñequito Vitrina con el
+ * producto en las manos y lo lanza al carrito; el esfuerzo depende de lo
+ * lejos que esté (ver `mascota/lanzamiento.ts`).
+ *
+ * Si el teléfono pide reducir el movimiento, queda la animación anterior:
+ * un paquetito dorado nace en el botón,
  * "salta" con un pop y vuela en arco (parábola) hasta el botón flotante de
  * Carrito, girando y encogiéndose en el camino. Al aterrizar, el carrito
  * rebota y el contador late. Todo con `Animated` + native driver (60 fps),
@@ -9,10 +14,16 @@
  *
  * Piezas:
  *  - <FlyToCartProvider> envuelve la app y pinta el overlay de vuelos.
- *  - useFlyToCart().volar({x, y}) lanza un paquete desde esas coordenadas
- *    de PANTALLA (pageX/pageY del toque sirven directo).
+ *  - useFlyToCart().volar({x, y}, foto, opciones) lanza el producto desde
+ *    esas coordenadas de PANTALLA (pageX/pageY del toque sirven directo); la
+ *    foto (URL) es la que el muñequito lleva en las manos. Con
+ *    `opciones.medirTarjeta` el muñequito aparece al lado de la tarjeta del
+ *    producto y lo toma de su foto; `opciones.retraso` espera (p. ej. a que
+ *    se cierre la ficha) antes de medir y lanzar.
  *  - El botón de Carrito se registra como destino con registrarDestino()
  *    y recibe el aviso de aterrizaje con registrarAterrizaje() para rebotar.
+ *    Con registrarTapas() sabe cuándo abrir las tapas de su «caja» (mientras
+ *    el muñequito lanza) y cuándo cerrarlas (cuando el producto entró).
  */
 import React, {
   createContext,
@@ -22,21 +33,42 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Dimensions, Easing, LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { makeStyles, useTheme } from '../theme';
 import Icon from './Icon';
+import LanzamientoMascota from './mascota/LanzamientoMascota';
 
 export type Punto = { x: number; y: number };
+/** Rectángulo en pantalla, como lo da measureInWindow. */
+export type Rect = { x: number; y: number; w: number; h: number };
+/** Mide la tarjeta del producto en pantalla y llama a `cb` con su rectángulo. */
+export type MedirTarjeta = (cb: (r: Rect | null) => void) => void;
+export type OpcionesVuelo = {
+  /** Para que el muñequito aparezca al lado de la tarjeta del producto. */
+  medirTarjeta?: MedirTarjeta;
+  /** Espera (ms) antes de medir y lanzar, p. ej. mientras se cierra la ficha. */
+  retraso?: number;
+};
 
-type Vuelo = { id: number; desde: Punto; hasta: Punto };
+type Vuelo = {
+  id: number;
+  desde: Punto;
+  hasta: Punto;
+  tarjeta: Rect | null;
+  foto?: string;
+  ancho: number;
+  alto: number;
+};
 
 type FlyToCartApi = {
-  /** Lanza un paquete desde estas coordenadas de pantalla hacia el carrito. */
-  volar: (desde: Punto) => void;
+  /** Lanza el producto desde estas coordenadas de pantalla hacia el carrito. */
+  volar: (desde: Punto, foto?: string, opciones?: OpcionesVuelo) => void;
   /** El botón Carrito registra aquí el CENTRO de su posición en pantalla. */
   registrarDestino: (p: Punto | null) => void;
   /** Callback que se dispara cuando un paquete aterriza (para rebotar). */
   registrarAterrizaje: (cb: (() => void) | null) => void;
+  /** Callback para abrir (true) o cerrar (false) las tapas del carrito. */
+  registrarTapas: (cb: ((abiertas: boolean) => void) | null) => void;
 };
 
 const noop = () => {};
@@ -44,7 +76,11 @@ const FlyToCartContext = createContext<FlyToCartApi>({
   volar: noop,
   registrarDestino: noop,
   registrarAterrizaje: noop,
+  registrarTapas: noop,
 });
+
+/** Si measureInWindow no responde, se lanza igual (desde el toque). */
+const ESPERA_MEDIDA = 160;
 
 export const useFlyToCart = () => useContext(FlyToCartContext);
 
@@ -53,12 +89,18 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
   const idRef = useRef(0);
   const destinoRef = useRef<Punto | null>(null);
   const aterrizajeRef = useRef<(() => void) | null>(null);
+  const tapasRef = useRef<((abiertas: boolean) => void) | null>(null);
+  // Lanzamientos con las tapas abiertas: se cierran cuando entra el último.
+  const abiertasRef = useRef(0);
   // Origen del overlay en coordenadas de ventana (en Android puede no ser 0
   // por la barra de estado); se resta para alinear toque y overlay.
   const overlayRef = useRef<View>(null);
   const origenRef = useRef<Punto>({ x: 0, y: 0 });
+  const tamanoRef = useRef(Dimensions.get('window'));
+  const menosMovimiento = useMenosMovimiento();
 
-  const medirOverlay = useCallback(() => {
+  const medirOverlay = useCallback((e?: LayoutChangeEvent) => {
+    if (e) tamanoRef.current = { ...tamanoRef.current, ...e.nativeEvent.layout };
     overlayRef.current?.measureInWindow((x, y) => {
       if (Number.isFinite(x) && Number.isFinite(y)) {
         origenRef.current = { x, y };
@@ -66,29 +108,66 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const volar = useCallback((desde: Punto) => {
-    const hasta = destinoRef.current;
-    if (!hasta) {
-      // Sin botón de carrito visible: al menos avisamos el "aterrizaje"
-      // para que cualquier contador visible reaccione.
-      aterrizajeRef.current?.();
-      return;
-    }
-    const o = origenRef.current;
-    const id = ++idRef.current;
-    setVuelos(prev => [
-      ...prev,
-      {
-        id,
-        desde: { x: desde.x - o.x, y: desde.y - o.y },
-        hasta: { x: hasta.x - o.x, y: hasta.y - o.y },
-      },
-    ]);
+  const volar = useCallback((desde: Punto, foto?: string, opciones?: OpcionesVuelo) => {
+    const lanzar = (tarjeta: Rect | null) => {
+      const hasta = destinoRef.current;
+      if (!hasta) {
+        // Sin botón de carrito visible: al menos avisamos el "aterrizaje"
+        // para que cualquier contador visible reaccione.
+        aterrizajeRef.current?.();
+        return;
+      }
+      const o = origenRef.current;
+      const id = ++idRef.current;
+      setVuelos(prev => [
+        ...prev,
+        {
+          id,
+          desde: { x: desde.x - o.x, y: desde.y - o.y },
+          hasta: { x: hasta.x - o.x, y: hasta.y - o.y },
+          tarjeta: tarjeta ? { ...tarjeta, x: tarjeta.x - o.x, y: tarjeta.y - o.y } : null,
+          foto,
+          ancho: tamanoRef.current.width,
+          alto: tamanoRef.current.height,
+        },
+      ]);
+    };
+    const medir = () => {
+      const medirTarjeta = opciones?.medirTarjeta;
+      if (!medirTarjeta) {
+        lanzar(null);
+        return;
+      }
+      let listo = false;
+      const respaldo = setTimeout(() => {
+        listo = true;
+        lanzar(null);
+      }, ESPERA_MEDIDA);
+      medirTarjeta(r => {
+        if (listo) return;
+        listo = true;
+        clearTimeout(respaldo);
+        lanzar(r && r.w > 0 && r.h > 0 ? r : null);
+      });
+    };
+    if (opciones?.retraso) setTimeout(medir, opciones.retraso);
+    else medir();
   }, []);
 
   const terminar = useCallback((id: number) => {
     aterrizajeRef.current?.();
     setVuelos(prev => prev.filter(v => v.id !== id));
+  }, []);
+
+  const aterriza = useCallback(() => aterrizajeRef.current?.(), []);
+  const quitar = useCallback((id: number) => setVuelos(prev => prev.filter(v => v.id !== id)), []);
+  const abrirTapas = useCallback(() => {
+    abiertasRef.current += 1;
+    if (abiertasRef.current === 1) tapasRef.current?.(true);
+  }, []);
+  const cerrarTapas = useCallback(() => {
+    abiertasRef.current = Math.max(0, abiertasRef.current - 1);
+    if (abiertasRef.current === 0) tapasRef.current?.(false);
   }, []);
 
   const api = useMemo<FlyToCartApi>(
@@ -99,6 +178,9 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
       },
       registrarAterrizaje: cb => {
         aterrizajeRef.current = cb;
+      },
+      registrarTapas: cb => {
+        tapasRef.current = cb;
       },
     }),
     [volar],
@@ -112,12 +194,45 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
         onLayout={medirOverlay}>
-        {vuelos.map(v => (
-          <Paquete key={v.id} vuelo={v} onFin={terminar} />
-        ))}
+        {vuelos.map(v =>
+          menosMovimiento ? (
+            <Paquete key={v.id} vuelo={v} onFin={terminar} />
+          ) : (
+            <LanzamientoMascota
+              key={v.id}
+              desde={v.desde}
+              hasta={v.hasta}
+              tarjeta={v.tarjeta}
+              foto={v.foto}
+              ancho={v.ancho}
+              alto={v.alto}
+              onAterriza={aterriza}
+              onAbreCarrito={abrirTapas}
+              onCierraCarrito={cerrarTapas}
+              onFin={() => quitar(v.id)}
+            />
+          ),
+        )}
       </View>
     </FlyToCartContext.Provider>
   );
+}
+
+/** ¿El teléfono pide reducir el movimiento? */
+function useMenosMovimiento() {
+  const [menos, setMenos] = useState(false);
+  React.useEffect(() => {
+    let vivo = true;
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then(v => vivo && setMenos(v))
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', setMenos);
+    return () => {
+      vivo = false;
+      sub?.remove();
+    };
+  }, []);
+  return menos;
 }
 
 // ---------------------------------------------------------------------------

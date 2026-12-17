@@ -19,7 +19,7 @@ jest.mock('../src/AuthContext', () => ({
 jest.mock('../src/CartContext', () => ({ useCart: () => ({ count: mockCount }) }));
 // Los botones son círculos con solo el ícono: se reconocen por su nombre accesible.
 jest.mock('../src/components/FlyToCart', () => ({
-  useFlyToCart: () => ({ registrarDestino: () => {}, registrarAterrizaje: () => {} }),
+  useFlyToCart: () => ({ registrarDestino: () => {}, registrarAterrizaje: () => {}, registrarTapas: () => {} }),
 }));
 
 async function textos(ruta: string, seccion?: SeccionCatalogo) {

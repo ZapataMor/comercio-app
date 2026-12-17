@@ -119,7 +119,7 @@ test('un toque la agrega al carrito con los mismos ajustes', async () => {
   await tocarReceta();
 
   expect(mockAgregar).toHaveBeenCalledWith(9, 'La Parrilla', hamburguesa, receta.opciones, 1);
-  expect(mockVolar).toHaveBeenCalledWith({ x: 10, y: 20 });
+  expect(mockVolar).toHaveBeenCalledWith({ x: 10, y: 20 }, undefined);
 });
 
 test('con la tienda cerrada avisa y no agrega', async () => {
@@ -164,7 +164,8 @@ test('«Agregar» de un producto sin nada que elegir lo pone directo en el carri
   await tocarEtiqueta('Agregar Gaseosa al carrito');
 
   expect(mockAgregar).toHaveBeenCalledWith(9, 'La Parrilla', gaseosa, undefined, 1);
-  expect(mockVolar).toHaveBeenCalledWith({ x: 10, y: 20 });
+  // El muñequito aparece al lado de la tarjeta (se mide al lanzar).
+  expect(mockVolar).toHaveBeenCalledWith({ x: 10, y: 20 }, undefined, { medirTarjeta: expect.any(Function) });
 });
 
 test('con la tienda cerrada, la tarjeta dice «Cerrado» y avisa cuándo abre', async () => {

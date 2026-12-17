@@ -53,7 +53,7 @@ import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from './BarraCliente';
 import CantidadPeso from './CantidadPeso';
 import ChipsEleccion from './ChipsEleccion';
 import { useConfirmar } from './Confirmacion';
-import { useFlyToCart } from './FlyToCart';
+import { MedirTarjeta, useFlyToCart } from './FlyToCart';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
 import { PuntajeResenas, ResenasDeProducto } from './Resenas';
@@ -98,6 +98,11 @@ type Props = {
   /** Se llama al terminar la animación de salida. */
   onCerrar: () => void;
   onVerResenas: () => void;
+  /**
+   * Mide la tarjeta desde la que se abrió la ficha: al agregar y cerrarse,
+   * el muñequito aparece al lado de esa tarjeta y lanza el producto.
+   */
+  medirOrigen?: MedirTarjeta;
   /** Versiones numeradas del mismo plato (por defecto, VERSIONES_ACTIVAS). */
   conVersiones?: boolean;
 };
@@ -110,6 +115,7 @@ export default function FichaProducto({
   negocioNombre,
   onCerrar,
   onVerResenas,
+  medirOrigen,
   conVersiones = VERSIONES_ACTIVAS,
 }: Props) {
   const { c } = useTheme();
@@ -272,11 +278,16 @@ export default function FichaProducto({
     // Desde el punto del toque sale el paquetito que vuela hasta Carrito.
     const desde = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
     const numero = activa.numero;
+    // Si era la última versión la ficha se cierra (190 ms): el muñequito sale
+    // después, al lado de la tarjeta de donde se abrió. Si quedan versiones,
+    // lanza desde el botón, sobre la ficha.
+    const seCierra = variantes.length <= 1;
+    const vuelo = seCierra && medirOrigen ? { medirTarjeta: medirOrigen, retraso: 210 } : undefined;
     agregar(producto, {
       opciones,
       cantidad: activa.cantidad,
       alAgregar: () => {
-        volar(desde);
+        volar(desde, uri, vuelo);
         quitarVariante(numero);
       },
     });

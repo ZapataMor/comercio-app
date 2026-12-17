@@ -54,10 +54,11 @@ const hamburguesa = {
 let raiz: ReactTestRenderer.ReactTestRenderer;
 const onCerrar = jest.fn();
 
-function abrir(producto: Producto = hamburguesa, conVersiones = true) {
+function abrir(producto: Producto = hamburguesa, conVersiones = true, medirOrigen?: jest.Mock) {
   act(() => {
     raiz = ReactTestRenderer.create(
       <FichaProducto
+        medirOrigen={medirOrigen}
         conVersiones={conVersiones}
         producto={producto}
         retirado={false}
@@ -213,7 +214,7 @@ test('agregar una versión la manda al carrito y quita su pestaña; con la últi
     { talla: undefined, color: undefined, sin: [], extras: [{ nombre: 'Porción de papas', cantidad: 1, precio: 3000 }] },
     1,
   );
-  expect(mockVolar).toHaveBeenCalledWith({ x: 100, y: 500 });
+  expect(mockVolar).toHaveBeenCalledWith({ x: 100, y: 500 }, undefined, undefined);
   expect(pestanas()).toHaveLength(1);
   expect(textos()).toContain('Versión 1 · Sin cebolla');
 
@@ -227,6 +228,22 @@ test('agregar una versión la manda al carrito y quita su pestaña; con la últi
   );
   act(() => jest.runAllTimers());
   expect(onCerrar).toHaveBeenCalled();
+});
+
+test('con la última versión el muñequito sale al lado de la tarjeta, después de cerrarse la ficha', () => {
+  const medirOrigen = jest.fn();
+  abrir(hamburguesa, true, medirOrigen);
+  tocar('Cebolla: Sin');
+  tocar('Agregar una unidad');
+  tocarTexto('No, la armo distinta');
+
+  // Quedan dos versiones: la ficha sigue abierta y lanza desde el botón.
+  tocarTexto('Agregar · ');
+  expect(mockVolar).toHaveBeenLastCalledWith({ x: 100, y: 500 }, undefined, undefined);
+
+  // La última cierra la ficha: lanza desde la tarjeta, con espera.
+  tocarTexto('Agregar · ');
+  expect(mockVolar).toHaveBeenLastCalledWith({ x: 100, y: 500 }, undefined, { medirTarjeta: medirOrigen, retraso: 210 });
 });
 
 test('cancelar una versión la descarta sin agregarla', () => {

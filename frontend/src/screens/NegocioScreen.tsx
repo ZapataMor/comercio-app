@@ -29,7 +29,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import FichaProducto from '../components/FichaProducto';
-import { useFlyToCart } from '../components/FlyToCart';
+import { MedirTarjeta, useFlyToCart } from '../components/FlyToCart';
 import Icon from '../components/Icon';
 import BotonesContacto from '../components/BotonesContacto';
 import RecetasPreferidas from '../components/RecetasPreferidas';
@@ -100,19 +100,35 @@ type TarjetaProps = {
   /** «Cerrado» o «Almorzando». */
   textoCerrado: string;
   /** Abre la ficha: ahí se ve todo y se elige lo que tenga. */
-  onVer: () => void;
-  /** «Agregar»: directo al carrito, o a la ficha si hay algo que elegir. */
-  onAgregar: (e: GestureResponderEvent) => void;
+  onVer: (medir: MedirTarjeta) => void;
+  /**
+   * «Agregar»: directo al carrito, o a la ficha si hay algo que elegir.
+   * `medir` da la posición de la tarjeta: el muñequito aparece a su lado.
+   */
+  onAgregar: (e: GestureResponderEvent, medir: MedirTarjeta) => void;
 };
 
 function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, onAgregar }: TarjetaProps) {
   const { c } = useTheme();
   const styles = useStyles();
   const uri = imagenUrl(producto.imagen);
+  const tarjetaRef = useRef<View>(null);
+  const medir = useCallback<MedirTarjeta>(cb => {
+    const vista = tarjetaRef.current;
+    if (!vista) {
+      cb(null);
+      return;
+    }
+    vista.measureInWindow((x, y, w, h) => cb(Number.isFinite(x) ? { x, y, w, h } : null));
+  }, []);
 
   return (
-    <View style={styles.tarjeta}>
-      <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`Ver ${producto.nombre}`} onPress={onVer}>
+    <View ref={tarjetaRef} style={styles.tarjeta} collapsable={false}>
+      <PressableScale
+        scaleTo={0.98}
+        accessibilityRole="button"
+        accessibilityLabel={`Ver ${producto.nombre}`}
+        onPress={() => onVer(medir)}>
         <View style={[styles.foto, destacado && styles.fotoDestacada]}>
           {uri ? (
             <Image source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
@@ -130,7 +146,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, on
         scaleTo={0.95}
         accessibilityRole="button"
         accessibilityLabel={abierto ? `Agregar ${producto.nombre} al carrito` : `${producto.nombre}: ${textoCerrado.toLowerCase()}`}
-        onPress={onAgregar}>
+        onPress={e => onAgregar(e, medir)}>
         {abierto ? (
           <>
             <Icon name="mas" size={16} color={c.onAccent} strokeWidth={2.4} />
@@ -173,6 +189,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
   // Producto abierto en la ficha (modal). La ficha sigue al catálogo en vivo:
   // si el producto ya no está, se queda con lo último que se vio y lo dice.
   const [ficha, setFicha] = useState<Producto | null>(null);
+  // Tarjeta desde la que se abrió la ficha (para lanzar desde su lado).
+  const [medirFicha, setMedirFicha] = useState<MedirTarjeta | undefined>(undefined);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const catalogo = useMemo<CatalogoFila[]>(() => seccion === 'servicios'
@@ -282,7 +300,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
     return () => clearTimeout(t);
   }, [productoId, catalogo]);
 
-  function verProducto(p: Producto) {
+  function verProducto(p: Producto, medir?: MedirTarjeta) {
+    setMedirFicha(() => medir);
     setFicha(p);
   }
 
@@ -299,17 +318,17 @@ export default function NegocioScreen({ navigation, route }: Props) {
    * directo (con el paquetito que vuela al carrito); si tiene (talla, peso,
    * ingredientes, extras), se abre su ficha para elegir.
    */
-  function agregarDesdeTarjeta(p: Producto, e: GestureResponderEvent) {
+  function agregarDesdeTarjeta(p: Producto, e: GestureResponderEvent, medir: MedirTarjeta) {
     if (!negocioAbierto) {
       avisarCerrado();
       return;
     }
     if (sePersonaliza(p)) {
-      setFicha(p);
+      verProducto(p, medir);
       return;
     }
     const desde = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-    agregar(p, { alAgregar: () => volar(desde) });
+    agregar(p, { alAgregar: () => volar(desde, imagenUrl(p.imagen), { medirTarjeta: medir }) });
   }
 
   /**
@@ -323,7 +342,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
     }
     // Desde el punto del toque salta el paquetito que vuela hasta Carrito.
     const desde = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-    agregar(receta.producto, { opciones: receta.opciones, alAgregar: () => volar(desde) });
+    agregar(receta.producto, { opciones: receta.opciones, alAgregar: () => volar(desde, imagenUrl(receta.producto.imagen)) });
   }
 
   if (cargando) {
@@ -492,8 +511,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 destacado={p.id === productoId}
                 abierto={negocioAbierto}
                 textoCerrado={negocio?.estado_texto === 'Almorzando' ? 'Almorzando' : 'Cerrado'}
-                onVer={() => verProducto(p)}
-                onAgregar={e => agregarDesdeTarjeta(p, e)}
+                onVer={medir => verProducto(p, medir)}
+                onAgregar={(e, medir) => agregarDesdeTarjeta(p, e, medir)}
               />
             ))}
             {/* Fila incompleta: el hueco conserva el ancho de la columna. */}
@@ -512,6 +531,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
         negocioId={id}
         negocioNombre={nombre}
         onCerrar={() => setFicha(null)}
+        medirOrigen={medirFicha}
         onVerResenas={() => navigation.navigate('Resenas', { negocioId: id, productoId: ficha.id, titulo: ficha.nombre })}
       />
     )}
