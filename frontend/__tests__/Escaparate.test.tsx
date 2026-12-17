@@ -8,9 +8,12 @@ import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Escaparate, getEscaparate, ProductoConNegocio } from '../src/api';
 import { ANUNCIO_BIENVENIDA, armarAnuncios, escaparateVacio, MAX_ANUNCIOS } from '../src/escaparate';
-import EscaparateScreen from '../src/screens/EscaparateScreen';
+import EscaparateScreen, { saludoPorHora } from '../src/screens/EscaparateScreen';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+// Todos los módulos encendidos (la prueba de módulos apagados va aparte).
+const mockModulos = { productos: true, servicios: true, propiedades: true, empleos: true, transporte: true, actividades: true };
+jest.mock('../src/modulos', () => ({ useModulos: () => mockModulos }));
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getEscaparate: jest.fn(),
@@ -45,6 +48,8 @@ const textos = (raiz: ReactTestRenderer.ReactTestRenderer) =>
   raiz.root.findAllByType(Text).map(t => t.props.children).flat(3).filter(x => typeof x === 'string').join('|');
 const conTexto = (raiz: ReactTestRenderer.ReactTestRenderer, texto: string) =>
   raiz.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(t => t.props.children === texto))[0];
+const pestana = (raiz: ReactTestRenderer.ReactTestRenderer, texto: string) =>
+  raiz.root.findAll(n => n.props.accessibilityRole === 'tab' && typeof n.props.onPress === 'function' && n.findAllByType(Text).some(t => t.props.children === texto))[0];
 const tocable = (raiz: ReactTestRenderer.ReactTestRenderer, etiqueta: RegExp) =>
   raiz.root.findAll(n => typeof n.props.onPress === 'function' && etiqueta.test(n.props.accessibilityLabel ?? ''))[0];
 
@@ -101,42 +106,71 @@ describe('los anuncios del carrusel', () => {
 });
 
 describe('la pantalla', () => {
-  test('muestra las secciones con frases de propaganda', async () => {
+  test('saluda según la hora', () => {
+    expect(saludoPorHora(7)).toBe('Buenos días');
+    expect(saludoPorHora(15)).toBe('Buenas tardes');
+    expect(saludoPorHora(20)).toBe('Buenas noches');
+    expect(saludoPorHora(3)).toBe('Buenas noches');
+  });
+
+  test('muestra cada parte con títulos cortos y lo más pedido con su puesto', async () => {
     jest.mocked(getEscaparate).mockResolvedValue(lleno());
     const r = await abrir();
     const t = textos(r);
-    for (const frase of [
-      'Lo que todos están pidiendo', 'Encuentra tus comidas favoritas', 'Conoce las tiendas de tu ciudad',
-      'Encuentra propiedades en venta o alquiler', '¿Estás buscando empleo?', 'Planes para compartir', 'Servicios a tu medida', 'Vende en Vitrina',
-    ]) {
-      expect(t).toContain(frase);
+    for (const titulo of ['Lo más pedido', 'Para antojarse', 'Tiendas', 'También en Vitrina', 'Así de fácil', 'Vende en Vitrina, sin comisiones']) {
+      expect(t).toContain(titulo);
     }
     expect(t).toContain('Hamburguesa doble');
+    expect(t).toContain('1 abierta ahora');
     // Solo lleva puesto lo que de verdad es de lo más vendido.
-    expect(t).toContain('#1');
-    expect(t).not.toContain('#2');
-    expect(t).toContain('Vendedor de mostrador');
+    expect(tocable(r, /^Número 1 en ventas\. Hamburguesa doble/)).toBeTruthy();
+    expect(tocable(r, /^Número 2 en ventas/)).toBeUndefined();
+    // Lo que no está en la lista ni en las comidas va a «Para descubrir».
+    expect(t).toContain('Para descubrir');
+    expect(t).toContain('Jugo de mango');
   });
 
-  test('sin ventas no muestra puestos ni «lo más vendido»', async () => {
+  test('sin ventas no muestra puestos ni «lo más pedido»', async () => {
     jest.mocked(getEscaparate).mockResolvedValue(lleno(false));
-    const t = textos(await abrir());
-    expect(t).toContain('PARA DESCUBRIR');
-    expect(t).not.toContain('#1');
+    const r = await abrir();
+    const t = textos(r);
+    expect(t).not.toContain('Lo más pedido');
+    expect(t).toContain('Para descubrir');
+    expect(tocable(r, /^Número 1 en ventas/)).toBeUndefined();
   });
 
-  test('tocar algo abre su detalle y el cierre lleva al login o al registro', async () => {
+  test('«También en Vitrina» cambia de pestaña y su «Ver todo» va a la pestaña elegida', async () => {
     jest.mocked(getEscaparate).mockResolvedValue(lleno());
     const r = await abrir();
+    expect(textos(r)).toContain('Apartamento amoblado');
+    expect(textos(r)).not.toContain('Vendedor de mostrador');
 
+    await act(async () => tocable(r, /^Ver todo: Propiedades$/).props.onPress());
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Explorar', { seccion: 'propiedades' });
+
+    await act(async () => pestana(r, 'Empleos').props.onPress());
+    expect(textos(r)).toContain('Vendedor de mostrador');
     await act(async () => tocable(r, /^Vendedor de mostrador/).props.onPress());
     expect(navigation.navigate).toHaveBeenLastCalledWith('Empleo', { id: 8, titulo: 'Vendedor de mostrador' });
+    await act(async () => tocable(r, /^Ver todo: Empleos$/).props.onPress());
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Explorar', { seccion: 'empleos' });
+  });
+
+  test('tocar algo abre su detalle; los atajos, su sección; el cierre, el login o el registro', async () => {
+    jest.mocked(getEscaparate).mockResolvedValue(lleno());
+    const r = await abrir();
 
     await act(async () => tocable(r, /^Número 1 en ventas\. Hamburguesa doble/).props.onPress());
     expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 31, nombre: 'Tienda 1', productoId: 1 });
 
-    await act(async () => tocable(r, /^Ver todo: Encuentra propiedades/).props.onPress());
-    expect(navigation.navigate).toHaveBeenLastCalledWith('Explorar', { seccion: 'propiedades' });
+    await act(async () => tocable(r, /^Panadería La Espiga/).props.onPress());
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 9, nombre: 'Panadería La Espiga' });
+
+    await act(async () => tocable(r, /^Ver Viajes$/).props.onPress());
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Explorar', { seccion: 'transporte' });
+
+    await act(async () => tocable(r, /^Buscar productos o negocios$/).props.onPress());
+    expect(navigation.navigate).toHaveBeenLastCalledWith('Buscar', { seccion: 'productos' });
 
     await act(async () => conTexto(r, 'Ya tengo cuenta: iniciar sesión').props.onPress());
     expect(navigation.navigate).toHaveBeenLastCalledWith('Login');
@@ -144,6 +178,23 @@ describe('la pantalla', () => {
     expect(navigation.navigate).toHaveBeenLastCalledWith('Register');
     // «Iniciar sesión o registrarse» va en la barra de arriba, no flotando en la pantalla.
     expect(tocable(r, /^Iniciar sesión o registrarse$/)).toBeUndefined();
+  });
+
+  test('los módulos apagados no salen en los atajos ni en las pestañas', async () => {
+    jest.mocked(getEscaparate).mockResolvedValue(lleno());
+    mockModulos.empleos = false;
+    mockModulos.transporte = false;
+    try {
+      const r = await abrir();
+      expect(tocable(r, /^Ver Viajes$/)).toBeUndefined();
+      expect(tocable(r, /^Ver Empleos$/)).toBeUndefined();
+      expect(tocable(r, /^Ver Propiedades$/)).toBeTruthy();
+      expect(pestana(r, 'Empleos')).toBeUndefined();
+      expect(pestana(r, 'Planes')).toBeTruthy();
+    } finally {
+      mockModulos.empleos = true;
+      mockModulos.transporte = true;
+    }
   });
 
   test('si no carga, lo explica y deja reintentar sin quitar la invitación a entrar', async () => {
@@ -155,6 +206,6 @@ describe('la pantalla', () => {
     const reintentar = r.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(x => /intentar/i.test(String(x.props.children))))[0];
     await act(async () => reintentar.props.onPress());
     await espera();
-    expect(textos(r)).toContain('Encuentra tus comidas favoritas');
+    expect(textos(r)).toContain('Para antojarse');
   });
 });

@@ -1,8 +1,8 @@
 /**
- * Carrusel grande de la vitrina pública: un anuncio a pantalla ancha tras
- * otro, como propagandas. Cada uno muestra su foto con un acercamiento lento,
- * la frase entra deslizándose y arriba unas barras marcan cuánto falta para el
- * siguiente. Avanza solo; con el dedo se pasa al que sigue o al anterior.
+ * Destacados de la vitrina pública: tarjetas grandes con foto, una tras otra,
+ * con la siguiente asomándose por la derecha para invitar a deslizar. La foto
+ * se acerca despacio mientras está al frente y el texto es poco: qué es, quién
+ * lo ofrece y cuánto vale. Avanza solo; con el dedo se pasa a la que sigue.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -22,29 +22,41 @@ import { Anuncio } from '../../escaparate';
 import { font, radius, useTheme } from '../../theme';
 import Icon from '../Icon';
 import { marca, VitrinaMark } from '../Logo';
-import { Degradado, Flotar, useReducirMovimiento } from './movimiento';
+import { Degradado, useReducirMovimiento } from './movimiento';
 
-/** Cuánto dura cada anuncio en pantalla. */
+/** Cuánto dura cada tarjeta al frente. */
 export const DURACION_ANUNCIO = 5200;
+
+/** Margen a los lados y espacio entre tarjetas. */
+const MARGEN = 20;
+const ESPACIO = 10;
+/** Lo que se asoma la tarjeta siguiente. */
+const ASOMA = 26;
 
 // Sobre la foto el texto siempre es claro, de día y de noche.
 const TEXTO = '#FFFFFF';
-const TEXTO_SUAVE = 'rgba(255,255,255,0.82)';
-const SOMBRA = 'rgba(12,10,8,0.92)';
+const TEXTO_SUAVE = 'rgba(255,255,255,0.78)';
 
 type Props = {
   anuncios: Anuncio[];
+  /** Ancho de la pantalla. */
   ancho: number;
-  alto: number;
+  /** Alto máximo de las tarjetas. */
+  altoMax: number;
   onAbrir: (anuncio: Anuncio) => void;
 };
 
-export default function CarruselAnuncios({ anuncios, ancho, alto, onAbrir }: Props) {
+export default function CarruselAnuncios({ anuncios, ancho, altoMax, onAbrir }: Props) {
+  const { c } = useTheme();
   const reducido = useReducirMovimiento();
   const lista = useRef<FlatList<Anuncio>>(null);
   const [actual, setActual] = useState(0);
   const [arrastrando, setArrastrando] = useState(false);
-  const progreso = useRef(new Animated.Value(0)).current;
+
+  const unaSola = anuncios.length < 2;
+  const anchoTarjeta = unaSola ? ancho - MARGEN * 2 : ancho - MARGEN - ESPACIO - ASOMA;
+  const alto = Math.round(Math.min(anchoTarjeta * 1.12, altoMax));
+  const paso = anchoTarjeta + ESPACIO;
 
   // Si cambian los anuncios (recargar), vuelve al primero.
   useEffect(() => {
@@ -52,38 +64,35 @@ export default function CarruselAnuncios({ anuncios, ancho, alto, onAbrir }: Pro
     lista.current?.scrollToOffset({ offset: 0, animated: false });
   }, [anuncios]);
 
-  // La barra del anuncio actual se llena y, al llenarse, pasa al siguiente.
+  // Pasa sola a la siguiente; al llegar al final, vuelve al principio.
   useEffect(() => {
-    progreso.setValue(0);
-    if (reducido || arrastrando || anuncios.length < 2) return;
-    const anim = Animated.timing(progreso, { toValue: 1, duration: DURACION_ANUNCIO, easing: Easing.linear, useNativeDriver: true });
-    anim.start(({ finished }) => {
-      if (!finished) return;
+    if (reducido || arrastrando || unaSola) return;
+    const t = setTimeout(() => {
       const siguiente = (actual + 1) % anuncios.length;
-      lista.current?.scrollToOffset({ offset: siguiente * ancho, animated: siguiente !== 0 });
+      lista.current?.scrollToOffset({ offset: siguiente * paso, animated: true });
       setActual(siguiente);
-    });
-    return () => anim.stop();
-  }, [actual, arrastrando, reducido, anuncios.length, ancho, progreso]);
+    }, DURACION_ANUNCIO);
+    return () => clearTimeout(t);
+  }, [actual, arrastrando, reducido, unaSola, anuncios.length, paso]);
 
   const alSoltar = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-      const i = Math.round(e.nativeEvent.contentOffset.x / ancho);
+      const i = Math.round(e.nativeEvent.contentOffset.x / paso);
       setActual(Math.max(0, Math.min(anuncios.length - 1, i)));
       setArrastrando(false);
     },
-    [ancho, anuncios.length],
+    [paso, anuncios.length],
   );
 
   const pintar = useCallback(
     ({ item, index }: ListRenderItemInfo<Anuncio>) => (
-      <Diapositiva anuncio={item} activo={index === actual} ancho={ancho} alto={alto} onAbrir={onAbrir} />
+      <Tarjeta anuncio={item} activo={index === actual} ancho={anchoTarjeta} alto={alto} onAbrir={onAbrir} />
     ),
-    [actual, ancho, alto, onAbrir],
+    [actual, anchoTarjeta, alto, onAbrir],
   );
 
   return (
-    <View style={{ width: ancho, height: alto }}>
+    <View>
       <FlatList
         ref={lista}
         data={anuncios}
@@ -91,43 +100,38 @@ export default function CarruselAnuncios({ anuncios, ancho, alto, onAbrir }: Pro
         renderItem={pintar}
         extraData={actual}
         horizontal
-        pagingEnabled
+        snapToInterval={paso}
+        decelerationRate="fast"
+        disableIntervalMomentum
         showsHorizontalScrollIndicator={false}
-        getItemLayout={(_, i) => ({ length: ancho, offset: ancho * i, index: i })}
+        contentContainerStyle={estilos.contenido}
+        ItemSeparatorComponent={Separador}
+        getItemLayout={(_, i) => ({ length: paso, offset: paso * i, index: i })}
         onScrollBeginDrag={() => setArrastrando(true)}
         onMomentumScrollEnd={alSoltar}
         initialNumToRender={2}
         windowSize={3}
-        accessibilityLabel="Anuncios"
+        accessibilityLabel="Destacados"
       />
-      {/* Barras de progreso, como en las historias. */}
-      <View pointerEvents="none" style={estilos.barras}>
-        {anuncios.map((a, i) => {
-          const estado = i < actual ? 'pasada' : i === actual ? 'actual' : 'futura';
-          return (
-            <View key={a.clave} style={estilos.barra}>
-              {/* La key cambia con el estado: así el relleno animado no se
-                  quita de una vista viva (eso cierra la app en Android). */}
-              <Animated.View
-                key={`${a.clave}-${estado}-${reducido}`}
-                style={[
-                  estilos.relleno,
-                  {
-                    transform: [
-                      { scaleX: estado === 'actual' && !reducido ? progreso : estado === 'futura' ? 0 : 1 },
-                    ],
-                  },
-                ]}
-              />
-            </View>
-          );
-        })}
-      </View>
+      {!unaSola && (
+        <View style={estilos.puntos} pointerEvents="none">
+          {anuncios.map((a, i) => (
+            // La key cambia con el estado: el punto se vuelve a montar en vez
+            // de cambiarle el ancho y el color a una vista viva.
+            <View
+              key={`${a.clave}-${i === actual}`}
+              style={[estilos.punto, i === actual ? [estilos.puntoActual, { backgroundColor: c.textStrong }] : { backgroundColor: c.border }]}
+            />
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
-type DiapositivaProps = {
+const Separador = () => <View style={{ width: ESPACIO }} />;
+
+type TarjetaProps = {
   anuncio: Anuncio;
   activo: boolean;
   ancho: number;
@@ -135,135 +139,119 @@ type DiapositivaProps = {
   onAbrir: (anuncio: Anuncio) => void;
 };
 
-function Diapositiva({ anuncio, activo, ancho, alto, onAbrir }: DiapositivaProps) {
+function Tarjeta({ anuncio, activo, ancho, alto, onAbrir }: TarjetaProps) {
   const { c } = useTheme();
   const reducido = useReducirMovimiento();
-  // Acercamiento lento de la foto y entrada del texto, cada vez que le toca.
   const acercar = useRef(new Animated.Value(0)).current;
-  const entrada = useRef(new Animated.Value(0)).current;
+  const presion = useRef(new Animated.Value(1)).current;
   const [fallo, setFallo] = useState(false);
   const uri = fallo ? undefined : imagenUrl(anuncio.imagen);
+  const bienvenida = anuncio.clave === 'bienvenida';
 
+  // La foto de la tarjeta del frente se acerca despacio.
   useEffect(() => {
-    if (!activo) return;
-    if (reducido) {
+    if (!activo || reducido) {
       acercar.setValue(0);
-      entrada.setValue(1);
       return;
     }
     acercar.setValue(0);
-    entrada.setValue(0);
-    const anim = Animated.parallel([
-      Animated.timing(acercar, { toValue: 1, duration: DURACION_ANUNCIO + 800, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-      Animated.timing(entrada, { toValue: 1, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-    ]);
+    const anim = Animated.timing(acercar, { toValue: 1, duration: DURACION_ANUNCIO + 1200, easing: Easing.out(Easing.quad), useNativeDriver: true });
     anim.start();
     return () => anim.stop();
-  }, [activo, reducido, acercar, entrada]);
+  }, [activo, reducido, acercar]);
 
-  const escala = acercar.interpolate({ inputRange: [0, 1], outputRange: [1.02, 1.16] });
-  const corrimiento = acercar.interpolate({ inputRange: [0, 1], outputRange: [0, -ancho * 0.04] });
-  const aparecer = (desde: number, hasta: number, distancia = 22) => ({
-    opacity: entrada.interpolate({ inputRange: [0, desde, hasta, 1], outputRange: [0, 0, 1, 1] }),
-    transform: [{ translateY: entrada.interpolate({ inputRange: [0, desde, hasta, 1], outputRange: [distancia, distancia, 0, 0] }) }],
-  });
+  const escala = acercar.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
+  const apretar = (a: number) => Animated.spring(presion, { toValue: a, useNativeDriver: true, speed: 40, bounciness: 4 }).start();
 
-  const etiqueta = [anuncio.rotulo, anuncio.frase, anuncio.titulo, anuncio.detalle, anuncio.precio].filter(Boolean).join('. ');
+  const etiqueta = [anuncio.rotulo, anuncio.titulo, anuncio.detalle, anuncio.precio].filter(Boolean).join('. ');
 
   return (
     <Pressable
-      style={[estilos.diapositiva, { width: ancho, height: alto }]}
       onPress={() => onAbrir(anuncio)}
+      onPressIn={() => apretar(0.97)}
+      onPressOut={() => apretar(1)}
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
       accessibilityHint={anuncio.destino.name === 'Login' ? 'Abre la pantalla para entrar' : 'Abre el detalle'}>
-      {uri ? (
-        <Animated.Image
-          source={{ uri }}
-          onError={() => setFallo(true)}
-          resizeMode="cover"
-          // Decodificada al tamaño de la diapositiva, no completa (ver Foto en EscaparateScreen).
-          resizeMethod="resize"
-          style={[StyleSheet.absoluteFill, { transform: [{ scale: escala }, { translateX: corrimiento }] }]}
-        />
-      ) : (
-        // Sin foto: fondo de marca con el ícono grande flotando.
-        <View style={[StyleSheet.absoluteFill, estilos.sinFoto, { backgroundColor: c.header }]}>
-          <View style={[estilos.halo, { backgroundColor: c.accent }]} />
-          <Flotar altura={10} duracion={2200}>
-            {anuncio.clave === 'bienvenida' ? (
-              <VitrinaMark size={104} />
+      <Animated.View style={[estilos.tarjeta, { width: ancho, height: alto, backgroundColor: c.header, transform: [{ scale: presion }] }]}>
+        {uri ? (
+          <Animated.Image
+            source={{ uri }}
+            onError={() => setFallo(true)}
+            resizeMode="cover"
+            // Decodificada al tamaño de la tarjeta, no completa (ver Foto en EscaparateScreen).
+            resizeMethod="resize"
+            style={[StyleSheet.absoluteFill, { transform: [{ scale: escala }] }]}
+          />
+        ) : (
+          // Sin foto: el ícono grande y tenue, como una marca de agua.
+          <View style={[StyleSheet.absoluteFill, estilos.sinFoto]}>
+            {bienvenida ? (
+              <VitrinaMark size={112} />
             ) : (
-              <View style={[estilos.iconoGrande, { borderColor: c.accent }]}>
-                <Icon name={anuncio.icono} size={54} color={c.accent} strokeWidth={1.4} />
-              </View>
+              <Icon name={anuncio.icono} size={120} color={c.accent} strokeWidth={0.9} />
             )}
-          </Flotar>
-        </View>
-      )}
-      <Degradado arriba="rgba(12,10,8,0.55)" abajo={SOMBRA} medio={0.32} />
+          </View>
+        )}
+        <Degradado arriba="rgba(10,8,6,0.28)" abajo="rgba(10,8,6,0.9)" medio={0.3} />
 
-      <View style={estilos.texto}>
-        <Animated.View style={[estilos.rotulo, { backgroundColor: c.accent }, aparecer(0, 0.4, 12)]}>
-          <Text style={[estilos.rotuloTexto, { color: c.onAccent }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-            {anuncio.rotulo.toUpperCase()}
+        <View style={estilos.rotulo}>
+          <Text style={estilos.rotuloTexto} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {anuncio.rotulo}
           </Text>
-        </Animated.View>
-        <Animated.Text style={[estilos.frase, aparecer(0.08, 0.55)]} numberOfLines={3} maxFontSizeMultiplier={1.25}>
-          {anuncio.frase}
-        </Animated.Text>
-        <Animated.View style={aparecer(0.25, 0.75)}>
-          <Text style={estilos.titulo} numberOfLines={2} maxFontSizeMultiplier={1.3}>
-            {anuncio.titulo}
+        </View>
+
+        <View style={estilos.texto}>
+          <Text style={estilos.titulo} numberOfLines={2} maxFontSizeMultiplier={1.25}>
+            {bienvenida ? anuncio.frase : anuncio.titulo}
           </Text>
           {!!anuncio.detalle && (
             <Text style={estilos.detalle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
               {anuncio.detalle}
             </Text>
           )}
-        </Animated.View>
-        <Animated.View style={[estilos.pie, aparecer(0.45, 1)]}>
-          {!!anuncio.precio && (
-            <View style={estilos.precio}>
-              <Text style={[estilos.precioTexto, { color: marca.indigo }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-                {anuncio.precio}
-              </Text>
-            </View>
-          )}
-          <View style={estilos.ver}>
-            <Text style={estilos.verTexto} maxFontSizeMultiplier={1.2}>
-              {anuncio.destino.name === 'Login' ? 'Entrar o crear cuenta' : 'Ver'}
+          <View style={estilos.pie}>
+            <Text style={estilos.precio} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              {anuncio.precio ?? (bienvenida ? 'Entrar o crear cuenta' : 'Ver detalle')}
             </Text>
-            <Icon name="chevron" size={16} color={TEXTO} strokeWidth={2.2} />
+            <View style={estilos.flecha}>
+              <Icon name="chevron" size={18} color={marca.indigo} strokeWidth={2.4} />
+            </View>
           </View>
-        </Animated.View>
-      </View>
+        </View>
+      </Animated.View>
     </Pressable>
   );
 }
 
-// Radios = mitad del alto en las píldoras (con radius.pill algunos teléfonos las dibujan rectas).
-const ALTO_ROTULO = 26;
-const ALTO_PRECIO = 38;
+const ALTO_ROTULO = 28;
+const FLECHA = 40;
 
 const estilos = StyleSheet.create({
-  diapositiva: { overflow: 'hidden', backgroundColor: marca.indigo },
-  barras: { position: 'absolute', top: 12, left: 16, right: 16, flexDirection: 'row', gap: 5 },
-  barra: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: 'rgba(255,255,255,0.32)', overflow: 'hidden' },
-  relleno: { flex: 1, backgroundColor: '#FFFFFF', transformOrigin: 'left' },
-  // El ícono va arriba: abajo queda el texto del anuncio.
-  sinFoto: { alignItems: 'center', justifyContent: 'flex-start', paddingTop: 44 },
-  halo: { position: 'absolute', width: 220, height: 220, borderRadius: 110, opacity: 0.14, top: 14 },
-  iconoGrande: { width: 112, height: 112, borderRadius: 56, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  texto: { position: 'absolute', left: 20, right: 20, bottom: 26 },
-  rotulo: { alignSelf: 'flex-start', height: ALTO_ROTULO, borderRadius: ALTO_ROTULO / 2, paddingHorizontal: 12, justifyContent: 'center', marginBottom: 12 },
-  rotuloTexto: { fontFamily: font.bold, fontSize: 11, letterSpacing: 1.1 },
-  frase: { color: TEXTO, fontFamily: font.display, fontSize: 30, lineHeight: 36, marginBottom: 10 },
-  titulo: { color: TEXTO, fontFamily: font.semibold, fontSize: 17, lineHeight: 22 },
-  detalle: { color: TEXTO_SUAVE, fontFamily: font.regular, fontSize: 14, marginTop: 3 },
-  pie: { flexDirection: 'row', alignItems: 'center', marginTop: 16, gap: 12 },
-  precio: { height: ALTO_PRECIO, borderRadius: ALTO_PRECIO / 2, paddingHorizontal: 16, backgroundColor: marca.arena, justifyContent: 'center', maxWidth: '62%' },
-  precioTexto: { fontFamily: font.extra, fontSize: 15 },
-  ver: { flexDirection: 'row', alignItems: 'center', gap: 2, height: ALTO_PRECIO, paddingHorizontal: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' },
-  verTexto: { color: TEXTO, fontFamily: font.semibold, fontSize: 14 },
+  contenido: { paddingHorizontal: MARGEN },
+  tarjeta: { borderRadius: radius.xl, overflow: 'hidden' },
+  sinFoto: { alignItems: 'center', justifyContent: 'center', paddingBottom: 90, opacity: 0.9 },
+  rotulo: {
+    position: 'absolute',
+    top: 14,
+    left: 14,
+    height: ALTO_ROTULO,
+    borderRadius: ALTO_ROTULO / 2,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(10,8,6,0.42)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255,255,255,0.28)',
+    maxWidth: '80%',
+  },
+  rotuloTexto: { color: TEXTO, fontFamily: font.semibold, fontSize: 12, letterSpacing: 0.3 },
+  texto: { position: 'absolute', left: 18, right: 18, bottom: 18 },
+  titulo: { color: TEXTO, fontFamily: font.display, fontSize: 25, lineHeight: 31, letterSpacing: -0.4 },
+  detalle: { color: TEXTO_SUAVE, fontFamily: font.regular, fontSize: 14, marginTop: 4 },
+  pie: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 12 },
+  precio: { flex: 1, color: marca.arena, fontFamily: font.bold, fontSize: 17 },
+  flecha: { width: FLECHA, height: FLECHA, borderRadius: FLECHA / 2, backgroundColor: marca.arena, alignItems: 'center', justifyContent: 'center' },
+  puntos: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: 14 },
+  punto: { width: 6, height: 6, borderRadius: 3 },
+  puntoActual: { width: 18 },
 });
