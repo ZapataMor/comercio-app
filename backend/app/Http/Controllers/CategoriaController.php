@@ -10,9 +10,9 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Validation\Rule;
 
 /**
- * Categorías del catálogo de UN negocio. Puede gestionarlas cualquier
- * miembro activo (propietario o trabajador): organizar el catálogo es
- * parte del trabajo del equipo del negocio.
+ * Categorías (secciones del menú) de UN negocio. Las gestiona quien tiene el
+ * permiso de inventario (modificar_inventario): el propietario, los
+ * administradores y los trabajadores a quienes se lo dieron.
  */
 class CategoriaController extends Controller
 {

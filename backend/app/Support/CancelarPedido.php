@@ -155,7 +155,7 @@ class CancelarPedido
             Push::enviar($pedido->cliente, new PedidoCancelado($pedido));
         }
 
-        $equipo = $pedido->negocio?->miembrosActivos()->get();
+        $equipo = $pedido->negocio?->equipoConPermiso('gestionar_pedidos');
         if ($equipo && $equipo->isNotEmpty()) {
             Push::enviar($equipo, $quien === self::POR_NEGOCIO ? new PedidoYaAtendido($pedido) : new PedidoCancelado($pedido));
         }

@@ -107,7 +107,7 @@ class AdminPedidoController extends Controller
             Push::enviar($pedido->cliente, $entregado ? new EstadoPedidoActualizado($pedido) : new PedidoCancelado($pedido));
         }
         if (! $entregado) {
-            $equipo = $pedido->negocio?->miembrosActivos()->get();
+            $equipo = $pedido->negocio?->equipoConPermiso('gestionar_pedidos');
             if ($equipo && $equipo->isNotEmpty()) {
                 Push::enviar($equipo, new PedidoCancelado($pedido));
             }
@@ -148,7 +148,7 @@ class AdminPedidoController extends Controller
 
         $aviso = new EstadoPedidoActualizado($pedido, ['Devolución cerrada', 'Vitrina cerró la devolución del pedido. El pedido quedó cerrado.']);
         $destinatarios = collect([$pedido->cliente, $pedido->domiciliario])
-            ->merge($pedido->negocio?->miembrosActivos()->get() ?? [])
+            ->merge($pedido->negocio?->equipoConPermiso('gestionar_pedidos') ?? [])
             ->filter()->unique('id')->values();
         if ($destinatarios->isNotEmpty()) {
             Push::enviar($destinatarios, $aviso);

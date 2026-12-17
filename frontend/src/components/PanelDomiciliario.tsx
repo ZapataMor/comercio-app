@@ -1,7 +1,7 @@
 import { useLectura } from '../useLectura';
 import { Image } from 'react-native';
 import { API_URL } from '../config';
-import React, { Ref, useCallback, useImperativeHandle, useRef, useState } from 'react';
+import React, { Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   LayoutAnimation,
@@ -37,7 +37,7 @@ import BotonesContacto from './BotonesContacto';
 import { PedirCodigo, VerCodigo } from './CodigoPedido';
 import { useConfirmar } from './Confirmacion';
 import { publicarMiReputacion } from './HeaderConfiabilidad';
-import { publicarTurno } from './HeaderTurno';
+import { publicarTurno, useTurno } from './HeaderTurno';
 import Icon, { IconName } from './Icon';
 import type { DestinoRuta } from '../navTypes';
 import { comoLlegar } from '../comoLlegar';
@@ -139,6 +139,14 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
     cargar();
   }, [cargar]);
   usePolling(() => cargar(), 15000, ['disponibles', 'pedidos', 'reputacion', 'perfil']);
+  // Solo en turno se ven los pedidos disponibles: al cambiarlo con la moto se recarga.
+  const { enTurno, cambiando: cambiandoTurno } = useTurno();
+  const turnoVisto = useRef(enTurno);
+  useEffect(() => {
+    if (cambiandoTurno || turnoVisto.current === enTurno) return;
+    turnoVisto.current = enTurno;
+    cargar();
+  }, [enTurno, cambiandoTurno, cargar]);
   useImperativeHandle(ref, () => ({ recargar: cargar }), [cargar]);
 
   /**
@@ -499,6 +507,8 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
         </View>
       ) : bloqueadoEfectivo ? (
         <Text style={styles.vetadoTxt}>Entrega el efectivo pendiente en los negocios y espera su confirmación para tomar otro domicilio. Tu confiabilidad es menor de 70 puntos.</Text>
+      ) : !enTurno ? (
+        <Text style={styles.vacio}>Entra en turno con la moto de arriba para ver y tomar los pedidos disponibles.</Text>
       ) : disponibles.length === 0 ? (
         <Text style={styles.vacio}>No hay pedidos disponibles ahora.</Text>
       ) : (

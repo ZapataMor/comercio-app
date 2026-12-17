@@ -79,10 +79,12 @@ Artisan::command('pedidos:vencer', function () {
     $this->info("Pedidos vencidos: {$vencidos->count()}");
 })->purpose('Cancela los pedidos que el negocio no aceptó a tiempo');
 
-// Retira los domicilios listos que ningún domiciliario tomó a tiempo y le avisa al negocio.
+// Abre a todos los domiciliarios en turno los domicilios que los cercanos no
+// tomaron en sus minutos, y retira los que nadie tomó a tiempo (avisa al negocio).
 Artisan::command('pedidos:vencer-ofertas', function () {
+    $this->info('Ofertas abiertas a los demás domiciliarios: '.\App\Support\OfrecerPedido::abrirAlResto());
     $this->info('Ofertas a domiciliarios vencidas: '.\App\Support\OfrecerPedido::vencer());
-})->purpose('Retira los domicilios que nadie tomó en 10 minutos y le avisa al negocio');
+})->purpose('Abre a todos los domicilios que los cercanos no tomaron y retira los que nadie tomó en 10 minutos');
 
 // Le pide al negocio confirmar los pedidos que pasaron el tiempo que dijo al aceptarlos.
 Artisan::command('pedidos:avisar-atrasos', function () {

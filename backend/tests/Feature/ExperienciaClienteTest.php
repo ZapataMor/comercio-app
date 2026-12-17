@@ -167,7 +167,7 @@ test('antes de tomar un pedido el domiciliario ve el barrio, no la dirección ex
     $id = pedirArepa(['paga_con' => 50000])->assertCreated()->json('id');
     $this->negocio->pedidos()->findOrFail($id)->update(['estado' => 'listo', 'listo_at' => now()]);
 
-    $domiciliario = User::factory()->create();
+    $domiciliario = User::factory()->create(['en_turno' => true]);
     $domiciliario->assignRole('domiciliario');
     Sanctum::actingAs($domiciliario);
     $this->getJson('/api/domiciliario/disponibles')->assertOk()

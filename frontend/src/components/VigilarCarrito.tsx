@@ -20,6 +20,8 @@ export default function VigilarCarrito() {
   if (suscripcion.current.token !== token) suscripcion.current = { token, teniaProductos: false };
   const firma = JSON.stringify(cart.items.filter(i => i.precio_token).map(i => ({ producto_id: i.producto_id, precio_token: i.precio_token }))
     .filter((i, idx, lista) => lista.findIndex(j => j.producto_id === i.producto_id) === idx));
+  // Solo se revisan los productos del carrito, no la tienda entera.
+  const idsCarrito = [...new Set(cart.items.map(i => i.producto_id))].sort((a, b) => a - b).join(',');
   useEffect(() => {
     if (!token) return;
     if (firma === '[]' && !suscripcion.current.teniaProductos) return;
@@ -32,15 +34,15 @@ export default function VigilarCarrito() {
     if (!token || !cart.negocioId) return;
     let activo = true;
     let consultando = false;
-    // Trae el catálogo entero: con el WebSocket conectado los avisos de
-    // 'catalogo' ya avisan de los cambios y el respaldo se espacia.
+    // Trae del catálogo lo que hay en el carrito: con el WebSocket conectado
+    // los avisos de 'catalogo' ya avisan de los cambios y el respaldo se espacia.
     const respaldo = respaldoEnVivo();
     const consultar = async () => {
       if (consultando || AppState.currentState !== 'active') return;
       consultando = true;
       respaldo.marcar();
       try {
-        const d = await getCatalogo(token, cart.negocioId!);
+        const d = await getCatalogo(token, cart.negocioId!, { ids: idsCarrito ? idsCarrito.split(',').map(Number) : [] });
         if (activo) ultimo.current.revisarPrecios(d.productos);
         if (activo) await sincronizarCarrito(token, JSON.parse(firma)).catch(() => {});
       } catch {} finally { consultando = false; }
@@ -56,7 +58,7 @@ export default function VigilarCarrito() {
       if (a.tema === '*' || (a.tema === 'catalogo' && a.negocio_id === cart.negocioId)) consultar();
     });
     return () => { activo = false; clearInterval(timer); sub.remove(); quitarPush(); quitarVivo(); };
-  }, [token, cart.negocioId, firma]);
+  }, [token, cart.negocioId, firma, idsCarrito]);
   const cambio = cart.cambiosPrecio[0];
   if (!cambio) return null;
   return (

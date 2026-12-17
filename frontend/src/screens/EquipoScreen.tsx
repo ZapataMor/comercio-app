@@ -58,6 +58,9 @@ export default function EquipoScreen({ navigation }: Props) {
   const administra = tienePermiso(negocio, 'administrador');
   const [permisosInvitacion, setPermisosInvitacion] = useState<PermisosNegocio>({ ...SIN_PERMISOS });
   const [seleccionado, setSeleccionado] = useState<MiembroNegocio | null>(null);
+  // El dueño no se toca, y nadie se cambia sus propios permisos (como en la web y el servidor).
+  const esYo = seleccionado?.id === auth!.user.id;
+  const editaPermisos = administra && seleccionado?.rol !== 'propietario' && !esYo;
   const [permisos, setPermisos] = useState<PermisosNegocio>({ ...SIN_PERMISOS });
   const [guardando, setGuardando] = useState(false);
 
@@ -369,8 +372,9 @@ export default function EquipoScreen({ navigation }: Props) {
           <Text style={styles.ayuda}>{seleccionado?.rol === 'propietario' ? 'Propietario' : seleccionado?.permisos?.administrador ? 'Administrador' : 'Trabajador'} · {seleccionado?.activo ? 'Activo' : 'Suspendido'}</Text>
           {!!seleccionado?.codigo_publico && <Text style={styles.ayuda}>Código: #{seleccionado.codigo_publico}</Text>}
           <Text style={styles.seccion}>Permisos</Text>
-          {selectorPermisos(permisos, setPermisos, administra && seleccionado?.rol !== 'propietario' && !guardando)}
-          {administra && seleccionado?.rol !== 'propietario' && <TouchableOpacity disabled={guardando} style={styles.invitarBtn} onPress={guardarPermisos}>
+          {administra && esYo && <Text style={styles.ayuda}>Tus propios permisos solo los cambia el propietario.</Text>}
+          {selectorPermisos(permisos, setPermisos, editaPermisos && !guardando)}
+          {editaPermisos && <TouchableOpacity disabled={guardando} style={styles.invitarBtn} onPress={guardarPermisos}>
             {guardando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.invitarTxt}>Guardar permisos</Text>}
           </TouchableOpacity>}
           <TouchableOpacity disabled={guardando} style={styles.salir} onPress={() => setSeleccionado(null)}><Text style={styles.vacioTxt}>Cerrar</Text></TouchableOpacity>

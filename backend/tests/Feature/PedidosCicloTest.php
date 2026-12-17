@@ -246,6 +246,7 @@ test('ciclo completo: pedir, aceptar, listo, tomar, recoger con código, en cami
     [$dueno, $negocio, $producto] = negocioConProducto();
     $cliente = conRol('usuario');
     $domi = conRol('domiciliario');
+    $domi->forceFill(['en_turno' => true])->save();
     $id = pedirComo($cliente, $negocio, $producto)->json('id');
 
     Sanctum::actingAs($dueno);
@@ -287,7 +288,7 @@ test('el domiciliario promete recoger en 1 a 20 minutos', function () {
     $id = pedirComo(conRol('usuario'), $negocio, $producto)->json('id');
     Pedido::whereKey($id)->update(['estado' => 'listo']);
 
-    Sanctum::actingAs(conRol('domiciliario'));
+    Sanctum::actingAs(tap(conRol('domiciliario'), fn ($u) => $u->forceFill(['en_turno' => true])->save()));
     $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 21])->assertUnprocessable();
     $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 0])->assertUnprocessable();
     $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 20])->assertOk();
@@ -301,7 +302,7 @@ test('la entrega que acabo de tomar va primero en mis entregas', function () {
     Pedido::whereKey([$viejo, $nuevo])->update(['estado' => 'listo']);
 
     // Tomo primero el pedido más reciente y luego el más antiguo.
-    Sanctum::actingAs(conRol('domiciliario'));
+    Sanctum::actingAs(tap(conRol('domiciliario'), fn ($u) => $u->forceFill(['en_turno' => true])->save()));
     $this->putJson("/api/domiciliario/pedidos/{$nuevo}/tomar", ['minutos_recogida' => 10])->assertOk();
     $this->travel(1)->minutes();
     $this->putJson("/api/domiciliario/pedidos/{$viejo}/tomar", ['minutos_recogida' => 10])->assertOk();

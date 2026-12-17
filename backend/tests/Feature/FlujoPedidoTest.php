@@ -332,7 +332,7 @@ test('después de recogido no se puede soltar, ni se puede soltar el pedido de o
 
 test('el domiciliario ve su código de recogida al tomar el pedido, y nadie más', function () {
     $negocio = flujoNegocio();
-    $domi = flujoUsuario('domiciliario');
+    $domi = flujoUsuario('domiciliario', ['en_turno' => true]);
     $pedido = flujoPedido($negocio, 'listo');
 
     Sanctum::actingAs($domi);

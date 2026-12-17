@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Buscable;
 use App\Support\Busqueda;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -176,6 +177,23 @@ class Negocio extends Model
         return collect(self::PERMISOS)->mapWithKeys(fn ($permiso) => [
             $permiso => (bool) ($miembro && ($admin || $miembro->pivot->$permiso)),
         ])->all();
+    }
+
+    /**
+     * Los del equipo con un permiso (el dueño y los administradores lo tienen
+     * todo). Para avisar solo a quien le toca: los pedidos a quien los atiende.
+     *
+     * @return Collection<int, User>
+     */
+    public function equipoConPermiso(string $permiso): Collection
+    {
+        if ($this->archivado_at) {
+            return new Collection;
+        }
+
+        return $this->miembrosActivos()->get()
+            ->filter(fn (User $m) => $m->pivot->rol === self::ROL_PROPIETARIO || $m->pivot->administrador || $m->pivot->$permiso)
+            ->values();
     }
 
     public function puede(User $user, string $permiso): bool

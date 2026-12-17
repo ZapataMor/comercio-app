@@ -139,7 +139,7 @@ class PedidoIncidenciaController extends Controller
 
             return $pedido;
         });
-        Push::enviar($pedido->negocio->miembrosActivos()->get(), new EstadoPedidoActualizado($pedido, ['El cliente ajustó su pedido', 'Revisa los productos y los ingredientes elegidos antes de prepararlo.']));
+        Push::enviar($pedido->negocio->equipoConPermiso('gestionar_pedidos'), new EstadoPedidoActualizado($pedido, ['El cliente ajustó su pedido', 'Revisa los productos y los ingredientes elegidos antes de prepararlo.']));
 
         return response()->json(['message' => 'Cambios confirmados. El comercio recibió tu nueva elección.']);
     }

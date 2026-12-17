@@ -156,7 +156,8 @@ export default function CheckoutScreen({ navigation }: Props) {
   const negocioEntrega = cart.negocioId;
   useLectura(() => {
     if (!auth?.token || !negocioEntrega) return;
-    getCatalogo(auth.token, negocioEntrega)
+    // Solo se necesita el negocio: sin productos (ids vacío) la respuesta es liviana.
+    getCatalogo(auth.token, negocioEntrega, { ids: [] })
       .then(r => setTienda({ haceDomicilios: r.negocio.hace_domicilios !== false, direccion: r.negocio.direccion ?? null, descuento: r.negocio.mi_descuento ?? null }))
       .catch(() => {});
   }, [auth?.token, negocioEntrega]);
@@ -275,7 +276,7 @@ export default function CheckoutScreen({ navigation }: Props) {
     // Se pregunta en este momento: la pantalla pudo llevar un rato abierta. Sin
     // red no se detiene el pedido: el servidor decide al crearlo.
     setEnviando(true);
-    const negocio = await getCatalogo(auth!.token, cart.negocioId!)
+    const negocio = await getCatalogo(auth!.token, cart.negocioId!, { ids: [] })
       .then(r => r.negocio)
       .catch(() => null);
     setEnviando(false);

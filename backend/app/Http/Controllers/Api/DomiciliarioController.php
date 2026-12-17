@@ -48,19 +48,9 @@ class DomiciliarioController extends Controller
         }
 
         $bloqueado = EfectivoDomiciliario::bloqueado($yo);
-        $pedidos = Pedido::whereRaw($bloqueado ? '1 = 0' : '1 = 1')->where('estado', 'listo')
-            // Los de recoger en la tienda no se reparten.
-            ->where('tipo_entrega', 'domicilio')
-            ->whereNull('domiciliario_id')
-            // Nadie lo tomó a tiempo: espera a que el negocio vuelva a ofrecerlo.
-            ->whereNull('oferta_vencida_at')
-            // También es cliente: su propio pedido no lo reparte él.
-            ->where('user_id', '!=', $yo->id)
-            // Los clientes que me bloquearon no existen para mí.
-            ->sinClientesQueBloquean($yo->id)
-            ->with(['negocio', 'items'])
-            ->latest()
-            ->get();
+        // Solo en turno se ven y se toman pedidos; los primeros minutos de cada
+        // oferta, solo los domiciliarios cerca del negocio (ver OfrecerPedido).
+        $pedidos = $bloqueado || ! $yo->en_turno ? collect() : OfrecerPedido::ofertasPara($yo);
 
         return response()->json([
             'pedidos' => $pedidos->map(fn ($p) => $this->map($p)),
@@ -88,6 +78,12 @@ class DomiciliarioController extends Controller
 
             return $yo;
         });
+
+        // Le llegan las ofertas vigentes que ya puede ver: no se pierde lo que
+        // quedó listo un momento antes de entrar en turno.
+        if ($datos['en_turno']) {
+            OfrecerPedido::alEntrarEnTurno($yo);
+        }
 
         // Fuera de turno y sin entregas, nadie debe verlo en el mapa.
         if (! UbicacionDomiciliario::debeCompartir($yo)) {
@@ -202,6 +198,11 @@ class DomiciliarioController extends Controller
             abort_unless($yo->hasRole('domiciliario') && ! $yo->suspendido_at && ! $yo->domiciliarioVetado(), 403, 'Tu cuenta no está habilitada para tomar pedidos.');
 
             abort_if(EfectivoDomiciliario::bloqueado($yo), 409, 'Tu confiabilidad es menor de 70 puntos. Entrega el efectivo pendiente y espera la confirmación del negocio antes de tomar otro domicilio.');
+            abort_unless($yo->en_turno, 409, 'Entra en turno con la moto de arriba para tomar pedidos.');
+            // Los primeros minutos el pedido es de los domiciliarios cerca del negocio.
+            $pedido = Pedido::with('negocio')->find($id);
+            abort_if($pedido && ! OfrecerPedido::visiblePara($pedido, $yo), 409,
+                'Este pedido es por ahora para los domiciliarios más cerca del negocio. Si nadie lo toma, te llegará en unos minutos.');
 
             return Pedido::conCodigoDeConfirmacion(fn (string $codigo) => Pedido::where('id', $id)
                 ->where('estado', 'listo')
@@ -305,7 +306,7 @@ class DomiciliarioController extends Controller
             $pedido->refresh();
             $monto = '$'.number_format((float) $pedido->costo_domicilio, 0, ',', '.');
             PedidoReporte::registrar($pedido, 'negocio', 'domicilio_no_entregado', "El domiciliario salió con el pedido y dice que el negocio no le dio el domicilio ({$monto}).", $request->user()->id);
-            Push::enviar($pedido->negocio->miembrosActivos()->get(), new EstadoPedidoActualizado($pedido, [
+            Push::enviar($pedido->negocio->equipoConPermiso('gestionar_pedidos'), new EstadoPedidoActualizado($pedido, [
                 'Domicilio sin entregar',
                 "El domiciliario dice que no le diste los {$monto} del domicilio del pedido {$pedido->codigo}. Págaselo: el cliente ya te lo pagó por transferencia.",
             ]));
@@ -355,7 +356,7 @@ class DomiciliarioController extends Controller
         if ($pedido->cliente) {
             Push::enviar($pedido->cliente, $aviso);
         }
-        Push::enviar($pedido->negocio->miembrosActivos()->get(), $aviso);
+        Push::enviar($pedido->negocio->equipoConPermiso('gestionar_pedidos'), $aviso);
 
         return response()->json(['message' => 'Avisamos al cliente y al comercio. Devuelve el pedido al comercio para que confirme la devolución.']);
     }
@@ -415,7 +416,7 @@ class DomiciliarioController extends Controller
 
             return $pedido;
         });
-        Push::enviar($pedido->negocio->miembrosActivos()->get(), new EstadoPedidoActualizado($pedido, [
+        Push::enviar($pedido->negocio->equipoConPermiso('gestionar_pedidos'), new EstadoPedidoActualizado($pedido, [
             'Domiciliario ocupado',
             "El domiciliario del pedido #{$pedido->codigo} está un poco ocupado y pronto irá al negocio a entregar el efectivo.",
         ]));

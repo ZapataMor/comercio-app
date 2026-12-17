@@ -32,7 +32,7 @@ jest.mock('../src/ubicacion', () => ({
 jest.mock('../src/comoLlegar', () => ({ comoLlegar: jest.fn() }));
 jest.mock('../src/components/AvisoUbicacion', () => () => null);
 jest.mock('../src/components/HeaderConfiabilidad', () => ({ publicarMiReputacion: jest.fn() }));
-jest.mock('../src/components/HeaderTurno', () => ({ publicarTurno: jest.fn() }));
+jest.mock('../src/components/HeaderTurno', () => ({ publicarTurno: jest.fn(), useTurno: () => ({ enTurno: true, cambiando: false }) }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => ({ auth: { token: 't', user: { id: 6 } } }) }));
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),

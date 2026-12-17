@@ -171,6 +171,7 @@ test('al tomar un pedido se retira la oferta de los demás domiciliarios', funct
 
     $pedido = pedidoEnEstado(negocioAbierto(), usuarioCon('usuario'), 'listo');
     $yo = usuarioCon('domiciliario');
+    $yo->forceFill(['en_turno' => true])->save();
     $otro = usuarioCon('domiciliario');
     $fueraDeTurno = usuarioCon('domiciliario');
 
@@ -274,6 +275,7 @@ test('tomar un pedido notifica al cliente', function () {
     $negocio = negocioAbierto();
     $cliente = usuarioCon('usuario');
     $domiciliario = usuarioCon('domiciliario');
+    $domiciliario->forceFill(['en_turno' => true])->save();
     $pedido = pedidoEnEstado($negocio, $cliente, 'listo');
 
     Sanctum::actingAs($domiciliario);

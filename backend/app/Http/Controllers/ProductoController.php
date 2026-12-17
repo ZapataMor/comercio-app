@@ -60,7 +60,7 @@ class ProductoController extends Controller
             return $this->sinAcceso();
         }
 
-        $producto = EditorProducto::crear($negocio, $request->validate(EditorProducto::reglas($negocio, creando: true)), $request->file('imagen'));
+        $producto = EditorProducto::crear($negocio, $request->validate(EditorProducto::reglas($negocio, creando: true), EditorProducto::mensajes()), $request->file('imagen'));
 
         return response()->json([
             'producto' => new ProductoResource($producto->load(['categoria', 'tipoProducto', 'categoriasCatalogo'])),
@@ -102,7 +102,7 @@ class ProductoController extends Controller
             return $this->noEncontrado();
         }
 
-        EditorProducto::actualizar($producto, $request->validate(EditorProducto::reglas($negocio, creando: false)), $request->file('imagen'));
+        EditorProducto::actualizar($producto, $request->validate(EditorProducto::reglas($negocio, creando: false), EditorProducto::mensajes()), $request->file('imagen'));
 
         return response()->json([
             'producto' => new ProductoResource($producto->load(['categoria', 'tipoProducto', 'categoriasCatalogo'])),

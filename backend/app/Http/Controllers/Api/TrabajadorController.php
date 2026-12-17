@@ -184,7 +184,10 @@ class TrabajadorController extends Controller
             abort_unless($negocio->administra($request->user()), 403);
             $miembro = $negocio->miembros()->whereKey($userId)->first();
             abort_unless($miembro, 404);
+            // La administración del dueño viene de ser dueño: nadie se la quita.
             abort_if($miembro->pivot->rol === Negocio::ROL_PROPIETARIO, 422, 'No puedes modificar al propietario.');
+            // Como en la web: nadie se quita a sí mismo los permisos por error.
+            abort_if($miembro->id === $request->user()->id, 422, 'No puedes cambiar tus propios permisos. Pídeselo al propietario.');
             $negocio->miembros()->updateExistingPivot($userId, $this->datosPermisos($datos));
         });
 

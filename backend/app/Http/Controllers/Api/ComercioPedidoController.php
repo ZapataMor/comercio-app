@@ -307,7 +307,7 @@ class ComercioPedidoController extends Controller
 
         $pedido = $negocio->pedidos()->find($id);
 
-        Push::enviar($negocio->miembrosActivos()->get(), new PedidoYaAtendido($pedido));
+        Push::enviar($negocio->equipoConPermiso('gestionar_pedidos'), new PedidoYaAtendido($pedido));
         if ($pedido->cliente) {
             // Por transferencia aún no se prepara: primero tiene que pagar.
             Push::enviar($pedido->cliente, new EstadoPedidoActualizado($pedido, $pedido->esperaPago() ? [
@@ -400,9 +400,11 @@ class ComercioPedidoController extends Controller
         $domiciliarios = OfrecerPedido::aDomiciliarios($pedido);
 
         return response()->json([
-            'message' => $domiciliarios->isEmpty()
-                ? 'Pedido listo, pero ahora no hay domiciliarios en turno. Avisaremos en cuanto haya uno disponible.'
-                : 'Pedido listo. Avisamos a '.$domiciliarios->count().' domiciliario(s) en turno.',
+            'message' => match (true) {
+                $domiciliarios->isEmpty() => 'Pedido listo, pero ahora no hay domiciliarios en turno. Avisaremos en cuanto haya uno disponible.',
+                $pedido->oferta_abierta_at === null => 'Pedido listo. Avisamos a '.$domiciliarios->count().' domiciliario(s) cerca de tu negocio; si en '.OfrecerPedido::minutosSoloCercanos().' minutos no lo toman, les avisamos a los demás.',
+                default => 'Pedido listo. Avisamos a '.$domiciliarios->count().' domiciliario(s) en turno.',
+            },
             'domiciliarios_en_turno' => $domiciliarios->count(),
         ]);
     }
@@ -426,7 +428,7 @@ class ComercioPedidoController extends Controller
         return response()->json([
             'message' => $domiciliarios->isEmpty()
                 ? 'Ahora no hay domiciliarios en turno. Lo verán si entra alguno en los próximos '.OfrecerPedido::minutos().' minutos.'
-                : 'Volvimos a avisar a '.$domiciliarios->count().' domiciliario(s) en turno.',
+                : 'Volvimos a avisar a '.$domiciliarios->count().' domiciliario(s) '.($pedido->oferta_abierta_at === null ? 'cerca de tu negocio; luego, a los demás.' : 'en turno.'),
             'domiciliarios_en_turno' => $domiciliarios->count(),
         ]);
     }

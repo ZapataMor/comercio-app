@@ -24,11 +24,20 @@ class Producto extends Model
                     'precio' => 'El precio del producto debe ser mayor que 0 pesos.',
                 ]);
             }
+            // Lo que no pasa por el formulario (producción de Gestión) también tiene tope.
+            if ((float) $producto->precio > self::PRECIO_MAX) {
+                throw ValidationException::withMessages([
+                    'precio' => 'El precio no puede pasar de $'.number_format(self::PRECIO_MAX, 0, ',', '.').'.',
+                ]);
+            }
             // Los productos que no pasan por el formulario (datos de prueba,
             // producción de Gestión) toman un tiempo razonable.
             $producto->minutos_preparacion ??= self::minutosSugeridos($producto);
         });
     }
+
+    /** Precio más alto que guarda la columna decimal(10,2), en pesos. */
+    public const PRECIO_MAX = 99999999;
 
     /** Límites del tiempo de preparación o empaque de un producto, en minutos. */
     public const MINUTOS_MIN = 1;

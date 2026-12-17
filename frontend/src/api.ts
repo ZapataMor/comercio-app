@@ -1673,13 +1673,43 @@ export async function buscarProductos(
   return (data.productos ?? []) as ProductoConNegocio[];
 }
 
-/** Catálogo de un negocio (negocio + productos disponibles). */
+/** Productos por página de la tienda (igual que el servidor). */
+export const PRODUCTOS_POR_PAGINA = 30;
+
+export type PaginacionCatalogo = { pagina: number; ultima_pagina: number; por_pagina: number; total: number };
+/** Sección de la tienda con cuántos productos tiene en total (id null = sin categoría). */
+export type SeccionTienda = { id: number | null; nombre: string | null; cantidad: number };
+
+/**
+ * Catálogo de un negocio (negocio + productos disponibles), ordenado por
+ * sección y nombre. Sin opciones trae todos los productos. Con `pagina`,
+ * `paginas` o `productoId` los trae por páginas de PRODUCTOS_POR_PAGINA; con
+ * `ids`, solo esos (lo que hay en el carrito).
+ */
 export async function getCatalogo(
   token: string,
   id: number,
-): Promise<{ negocio: Negocio; productos: Producto[]; servicios: Servicio[] }> {
-  const data = await authGet(`/api/negocios/${id}`, token);
-  return { negocio: data.negocio as Negocio, productos: (data.productos ?? []) as Producto[], servicios: data.servicios ?? [] };
+  opciones: { pagina?: number; paginas?: number; productoId?: number | null; ids?: number[] } = {},
+): Promise<{ negocio: Negocio; productos: Producto[]; servicios: Servicio[]; paginacion: PaginacionCatalogo | null; secciones: SeccionTienda[] | null }> {
+  const params = new URLSearchParams();
+  if (opciones.ids) {
+    // Sin productos que revisar basta con uno que no existe: llega solo el negocio.
+    params.set('ids', opciones.ids.length ? opciones.ids.join(',') : '0');
+  } else if (opciones.pagina != null || opciones.paginas != null || opciones.productoId != null) {
+    params.set('por_pagina', String(PRODUCTOS_POR_PAGINA));
+    if (opciones.pagina != null) params.set('pagina', String(opciones.pagina));
+    if (opciones.paginas != null) params.set('paginas', String(opciones.paginas));
+    if (opciones.productoId != null) params.set('producto_id', String(opciones.productoId));
+  }
+  const qs = params.toString();
+  const data = await authGet(`/api/negocios/${id}${qs ? `?${qs}` : ''}`, token);
+  return {
+    negocio: data.negocio as Negocio,
+    productos: (data.productos ?? []) as Producto[],
+    servicios: data.servicios ?? [],
+    paginacion: (data.productos_paginacion ?? null) as PaginacionCatalogo | null,
+    secciones: (data.secciones ?? null) as SeccionTienda[] | null,
+  };
 }
 
 export type EstadoNegocio = Pick<Negocio, 'activo' | 'horario_hoy' | 'estado_texto' | 'abre_texto'> & {

@@ -309,7 +309,7 @@ class PanelNegocioController extends Controller
         $modelo = $producto ? $negocio->productos()->findOrFail($producto) : null;
 
         $request->merge($this->datosDeFormulario($request));
-        $data = $request->validate(EditorProducto::reglas($negocio, creando: $modelo === null), [], [
+        $data = $request->validate(EditorProducto::reglas($negocio, creando: $modelo === null), EditorProducto::mensajes(), [
             'nombre' => 'nombre', 'precio' => 'precio', 'tipo_producto_id' => 'tipo de producto',
             'categoria_id' => 'sección', 'imagen' => 'imagen', 'descripcion' => 'descripción',
             'minutos_preparacion' => 'tiempo de preparación o empaque',

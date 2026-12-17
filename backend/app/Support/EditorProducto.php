@@ -32,7 +32,8 @@ class EditorProducto
             'descripcion' => ['nullable', 'string'],
             // Precio en pesos colombianos, SIN puntos ni comas (entero).
             // Se entiende "por unidad_medida" (por unidad, por kg, por litro...).
-            'precio' => [$requerido, 'integer', 'min:1'],
+            // Con tope: la columna no guarda más de $99.999.999 (sin él, error 500).
+            'precio' => [$requerido, 'integer', 'min:1', 'max:'.Producto::PRECIO_MAX],
             // Tipo global del producto (Comida, Medicamento...): obligatorio
             // al crear; define qué atributos pide la app.
             'tipo_producto_id' => [$requerido, Rule::exists('tipos_producto', 'id')],
@@ -71,6 +72,20 @@ class EditorProducto
                 Rule::exists('categorias', 'id')->where('negocio_id', $negocio->id),
             ],
             'imagen' => ['sometimes', 'image', 'max:4096'], // máx 4 MB
+        ];
+    }
+
+    /**
+     * Mensajes propios de las reglas: el precio se dice en pesos con puntos.
+     *
+     * @return array<string, string>
+     */
+    public static function mensajes(): array
+    {
+        return [
+            'precio.min' => 'El precio debe ser de al menos $1.',
+            'precio.max' => 'El precio no puede pasar de $'.number_format(Producto::PRECIO_MAX, 0, ',', '.').'. Revisa que no le sobren ceros.',
+            'precio.integer' => 'Escribe el precio en pesos, sin puntos ni comas.',
         ];
     }
 

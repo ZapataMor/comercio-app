@@ -14,7 +14,7 @@ beforeEach(function () {
     $this->dueno = User::factory()->create();
     $this->dueno->assignRole('usuario');
     $this->negocio = $this->dueno->negocio()->create(['nombre' => 'Tienda', 'activo' => true]);
-    $this->domi = User::factory()->create(['reputacion_domiciliario' => 69]);
+    $this->domi = User::factory()->create(['reputacion_domiciliario' => 69, 'en_turno' => true]);
     $this->domi->assignRole('domiciliario');
     $base = ['user_id' => User::factory()->create()->id, 'metodo_pago' => 'efectivo',
         'subtotal' => 10000, 'costo_domicilio' => 4000, 'total' => 14000,

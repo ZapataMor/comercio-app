@@ -83,6 +83,9 @@ function precioCOP(n: number) {
   return '$' + Math.round(n).toLocaleString('es-CO');
 }
 
+/** Precio más alto que guarda el servidor (columna decimal(10,2)). */
+const PRECIO_MAX = 99_999_999;
+
 /** Sin tildes ni mayúsculas, para comparar nombres. */
 const sinTildes = (texto: string) =>
   texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
@@ -349,6 +352,10 @@ export default function MisProductosScreen({ navigation }: Props) {
     const precioNum = Number(precio);
     if (!Number.isSafeInteger(precioNum) || precioNum <= 0) {
       setErrores({ precio: 'El precio debe ser mayor que 0 pesos.' }); return;
+    }
+    // El mismo tope del servidor (la columna no guarda más).
+    if (precioNum > PRECIO_MAX) {
+      setErrores({ precio: `El precio no puede pasar de ${precioCOP(PRECIO_MAX)}. Revisa que no le sobren ceros.` }); return;
     }
     const u = UNIDADES.find(x => x.value === unidad)!;
     const esComida = tipos.find(t => t.id === tipoId)?.slug === 'comida';
@@ -723,6 +730,7 @@ export default function MisProductosScreen({ navigation }: Props) {
                 placeholder="12000"
                 placeholderTextColor={c.mutedSoft}
                 keyboardType="number-pad"
+                maxLength={9}
                 editable={!guardando}
               />
               <FieldError mensaje={errores.precio} />

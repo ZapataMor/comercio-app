@@ -3,7 +3,6 @@
 namespace App\Support;
 
 use App\Models\Pedido;
-use App\Models\User;
 use App\Notifications\EstadoPedidoActualizado;
 use App\Notifications\PreparacionAtrasada;
 use Illuminate\Support\Collection;
@@ -88,8 +87,6 @@ class AtrasoPreparacion
     /** Los del equipo que atienden pedidos. */
     private static function equipo(Pedido $pedido): Collection
     {
-        return $pedido->negocio->miembrosActivos()->get()
-            ->filter(fn (User $m) => $pedido->negocio->puede($m, 'gestionar_pedidos'))
-            ->values();
+        return $pedido->negocio->equipoConPermiso('gestionar_pedidos');
     }
 }

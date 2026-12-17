@@ -445,6 +445,7 @@ test('el negocio que se pasa de su tiempo de preparación baja; el puntual sube'
 test('el domiciliario que recoge después de lo que prometió baja, salvo novedad', function () {
     $negocio = repNegocio();
     $domi = repUsuario('domiciliario');
+    $domi->forceFill(['en_turno' => true])->save();
     $sinExcusa = repPedido($negocio, repUsuario(), 'listo');
     $conExcusa = repPedido($negocio, repUsuario(), 'listo');
     Sanctum::actingAs($domi);

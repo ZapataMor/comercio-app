@@ -19,9 +19,11 @@ import {
   getRecetasPreferidas,
   imagenUrl,
   Negocio,
+  PaginacionCatalogo,
   Producto,
   RecetaPreferida,
   registrarVisita,
+  SeccionTienda,
   Servicio,
 } from '../api';
 import { useAuth } from '../AuthContext';
@@ -59,19 +61,28 @@ function categoriasNegocio(negocio: Negocio) {
   return negocio.categorias?.length ? negocio.categorias : negocio.categoria ? [negocio.categoria] : [];
 }
 
-function construirCatalogo(productos: Producto[]): CatalogoFila[] {
+/**
+ * Agrupa por sección lo que ya se cargó. El servidor manda los productos
+ * ordenados por sección, así que las páginas que llegan después siguen la
+ * misma sección o empiezan la siguiente. `secciones` trae el total de cada
+ * una: el título lo dice aunque falten páginas por cargar.
+ */
+function construirCatalogo(productos: Producto[], secciones: SeccionTienda[] | null): CatalogoFila[] {
   const grupos = new Map<string, Producto[]>();
   productos.forEach(producto => {
     const categoria = producto.categoria?.nombre?.trim() || 'Sin categoría';
     grupos.set(categoria, [...(grupos.get(categoria) ?? []), producto]);
   });
+  const totales = new Map((secciones ?? []).map(sec => [sec.nombre?.trim() || 'Sin categoría', sec.cantidad]));
   // Un negocio sin categorías no necesita un título "Sin categoría".
-  const sinTitulos = grupos.size === 1 && grupos.has('Sin categoría');
+  const sinTitulos = secciones
+    ? secciones.length === 1 && !secciones[0].nombre
+    : grupos.size === 1 && grupos.has('Sin categoría');
 
   return Array.from(grupos.entries()).flatMap(([categoria, items]) => {
     const filas: CatalogoFila[] = [];
     if (!sinTitulos) {
-      filas.push({ tipo: 'categoria', key: `cat-${categoria}`, nombre: categoria, cantidad: items.length });
+      filas.push({ tipo: 'categoria', key: `cat-${categoria}`, nombre: categoria, cantidad: totales.get(categoria) ?? items.length });
     }
     for (let i = 0; i < items.length; i += COLUMNAS) {
       const fila = items.slice(i, i + COLUMNAS);
@@ -147,6 +158,15 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const domicilio = useTarifaDomicilio();
   const [negocio, setNegocio] = useState<Negocio | null>(null);
   const [productos, setProductos] = useState<Producto[]>([]);
+  // La tienda llega de PRODUCTOS_POR_PAGINA en PRODUCTOS_POR_PAGINA: se cargan más al bajar.
+  const [paginacion, setPaginacion] = useState<PaginacionCatalogo | null>(null);
+  const [secciones, setSecciones] = useState<SeccionTienda[] | null>(null);
+  const [cargandoMas, setCargandoMas] = useState(false);
+  const cargandoMasRef = useRef(false);
+  // Páginas que ya se ven: al refrescar en vivo se traen todas, para que la lista no se recorte.
+  const paginasCargadas = useRef(1);
+  // Desde la búsqueda: la primera carga llega hasta la página del producto buscado.
+  const buscarProducto = useRef(productoId ?? null);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [servicioSeleccionado, setServicioSeleccionado] = useState<Servicio | null>(null);
   const [recetas, setRecetas] = useState<RecetaPreferida[]>([]);
@@ -161,7 +181,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
         key: `servicios-${servicios[i * COLUMNAS].id}`,
         servicios: servicios.slice(i * COLUMNAS, (i + 1) * COLUMNAS),
       }))
-    : construirCatalogo(productos), [productos, servicios, seccion]);
+    : construirCatalogo(productos, secciones), [productos, servicios, seccion, secciones]);
   // El tutorial señala la primera fila del catálogo.
   const primeraFila = catalogo.findIndex(f => f.tipo !== 'categoria');
   const listaRef = useRef<FlatList<CatalogoFila>>(null);
@@ -169,14 +189,37 @@ export default function NegocioScreen({ navigation, route }: Props) {
 
   const cargarCatalogo = useCallback(
     () =>
-      getCatalogo(token, id).then(({ negocio: n, productos: p, servicios: s }) => {
-        setServicios(s ?? []);
-        setNegocio(n);
-        setProductos(p);
+      getCatalogo(token, id, { paginas: paginasCargadas.current, productoId: buscarProducto.current }).then(r => {
+        buscarProducto.current = null;
+        paginasCargadas.current = r.paginacion?.pagina ?? 1;
+        setServicios(r.servicios ?? []);
+        setNegocio(r.negocio);
+        setProductos(r.productos);
+        setPaginacion(r.paginacion);
+        setSecciones(r.secciones);
         setError(null);
       }),
     [token, id],
   );
+
+  /** Al acercarse al final de la lista: la página que sigue. */
+  const cargarMas = useCallback(() => {
+    if (seccion !== 'productos' || !paginacion || paginacion.pagina >= paginacion.ultima_pagina || cargandoMasRef.current) return;
+    cargandoMasRef.current = true;
+    setCargandoMas(true);
+    getCatalogo(token, id, { pagina: paginacion.pagina + 1 })
+      .then(r => {
+        paginasCargadas.current = r.paginacion?.pagina ?? paginasCargadas.current;
+        setProductos(prev => [...prev, ...r.productos.filter(p => !prev.some(q => q.id === p.id))]);
+        setPaginacion(r.paginacion);
+        setSecciones(r.secciones);
+      })
+      .catch(() => {})
+      .finally(() => {
+        cargandoMasRef.current = false;
+        setCargandoMas(false);
+      });
+  }, [seccion, paginacion, token, id]);
 
   // Es una recomendación: si no carga, el catálogo sigue igual.
   const cargarRecetas = useCallback(() => {
@@ -306,6 +349,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
       contentContainerStyle={styles.contenido}
       onScroll={avisarDesplazamiento}
       scrollEventThrottle={16}
+      onEndReached={cargarMas}
+      onEndReachedThreshold={0.6}
+      ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.cargandoMas} /> : null}
       // El scroll a un índice puede fallar si aún no se midió: reintentamos por
       // offset aproximado y luego al índice exacto.
       onScrollToIndexFailed={info => {
@@ -614,5 +660,6 @@ const useStyles = makeStyles(c => ({
   agregarTxt: { color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
   agregarCerradoTxt: { color: c.muted, fontFamily: font.bold, fontSize: 14 },
   vacio: { textAlign: 'center', color: c.muted, marginTop: 40, fontFamily: font.regular },
+  cargandoMas: { marginVertical: 16 },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, margin: 16, fontFamily: font.medium },
 }));

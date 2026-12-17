@@ -37,6 +37,13 @@ return [
     // `pedidos:vencer-ofertas`).
     'minutos_oferta_domiciliarios' => 10,
 
+    // Reparto por cercanía: los primeros minutos de la oferta solo la ven los
+    // domiciliarios en turno a esta distancia del negocio (con el GPS al día).
+    // Si nadie está tan cerca, va a todos de una vez; si los cercanos no la
+    // toman en esos minutos, se abre a los demás (ver `pedidos:vencer-ofertas`).
+    'metros_domiciliarios_cercanos' => 300,
+    'minutos_solo_cercanos' => 3,
+
     // Minutos después de aceptar en los que el negocio puede cancelar sin
     // consecuencias; pasados, cancelar le baja la confiabilidad.
     'minutos_cancelacion_libre' => 5,

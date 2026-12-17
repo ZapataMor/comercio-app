@@ -241,6 +241,7 @@ class Pedido extends Model
             'aceptado_at' => 'datetime',
             'listo_at' => 'datetime',
             'ofrecido_at' => 'datetime',
+            'oferta_abierta_at' => 'datetime',
             'oferta_vencida_at' => 'datetime',
             'sin_domiciliario_avisado_at' => 'datetime',
             'tomado_at' => 'datetime',
