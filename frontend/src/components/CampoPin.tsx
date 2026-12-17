@@ -125,7 +125,7 @@ const useEstilosVidrio = makeStyles((c, _sombras, l) => ({
     backgroundColor: l.campo,
     boxShadow: `inset 0px 2px 5px 0px ${l.campoHundido}, inset 0px -1px 0px 0px ${l.campoFilo}`,
     borderWidth: 1,
-    borderColor: 'transparent',
+    borderColor: l.campoBorde,
     alignItems: 'center',
     justifyContent: 'center',
   },

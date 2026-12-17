@@ -1,33 +1,37 @@
 /**
- * Tarjeta de vidrio del login: fondo totalmente transparente, sin borde, que
- * desenfoca lo que hay detrás (@react-native-community/blur).
+ * Tarjeta de vidrio líquido de las pantallas de acceso (login, registro,
+ * registro con Google y «¿Olvidaste tu clave?»): desenfoca lo que hay detrás,
+ * con un tinte muy leve, un filo de luz que corre por el borde (brillante
+ * arriba a la izquierda y abajo a la derecha) y un reflejo en la esquina de
+ * arriba a la derecha. Ver VidrioLiquido.
  *
  * Profundidad: sombra exterior suave hacia abajo y, por dentro, luz que cae
  * desde arriba y sombra que sube desde abajo (boxShadow inset).
  *
- * Se usa el componente nativo de la librería y no su `BlurView`: ese fuerza
- * pointerEvents="none" (los campos no recibirían toques). El contenido va
- * DENTRO del desenfoque, en una sola vista hija que lo ocupa entero: así el
- * desenfoque no lo captura (dejaría un halo borroso detrás del texto) y el
- * FrameLayout nativo no le mueve la posición.
- *
- * Esa vista hija lleva collapsable={false}: si Fabric la aplana, sus hijos
- * cuelgan directo del FrameLayout y este los reacomoda (los íconos de los
+ * El contenido va DENTRO del desenfoque (VidrioLiquido lo pone en una sola
+ * vista hija con collapsable={false}): si Fabric la aplana, sus hijos cuelgan
+ * directo del FrameLayout nativo y este los reacomoda (los íconos de los
  * campos salían gigantes o en la esquina de la tarjeta).
  */
 import React from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import BlurNativo from '@react-native-community/blur/src/fabric/BlurViewNativeComponentAndroid';
+import { StyleSheet, View } from 'react-native';
 import { ColoresLogin } from '../../theme';
+import VidrioLiquido from '../VidrioLiquido';
 
-const RADIO = 24;
-const DESENFOQUE = 10;
+const RADIO = 28;
+const DESENFOQUE = 12;
 
-type Props = { ancho: number; c: ColoresLogin; children: React.ReactNode };
+type Props = { ancho?: number; c: ColoresLogin; children: React.ReactNode };
 
 export default function TarjetaVidrio({ ancho, c, children }: Props) {
-  const interior = (
-    <View collapsable={false} style={styles.interior}>
+  return (
+    <VidrioLiquido
+      radio={RADIO}
+      desenfoque={DESENFOQUE}
+      tono={{ relleno: c.tarjetaRelleno, luz: c.tarjetaFilo, reflejo: c.tarjetaReflejo, sombra: c.tarjetaSombra }}
+      sombra={`0px 30px 60px 0px ${c.tarjetaSombra}`}
+      style={ancho ? { width: ancho } : styles.anchoCompleto}
+      estiloInterior={styles.interior}>
       {/* luz desde arriba y sombra desde abajo, recortadas al radio */}
       <View
         pointerEvents="none"
@@ -39,38 +43,12 @@ export default function TarjetaVidrio({ ancho, c, children }: Props) {
         ]}
       />
       {children}
-    </View>
-  );
-
-  return (
-    <View
-      style={[
-        styles.sombra,
-        { width: ancho, boxShadow: `0px 30px 60px 0px ${c.tarjetaSombra}` },
-      ]}
-    >
-      <View style={styles.recorte}>
-        {Platform.OS === 'android' ? (
-          <BlurNativo
-            style={styles.vidrio}
-            blurRadius={DESENFOQUE}
-            overlayColor="transparent"
-            pointerEvents="box-none"
-          >
-            {interior}
-          </BlurNativo>
-        ) : (
-          interior
-        )}
-      </View>
-    </View>
+    </VidrioLiquido>
   );
 }
 
 const styles = StyleSheet.create({
-  sombra: { borderRadius: RADIO },
-  recorte: { borderRadius: RADIO, overflow: 'hidden' },
-  vidrio: { backgroundColor: 'transparent' },
+  anchoCompleto: { alignSelf: 'stretch' },
   interior: {
     paddingTop: 24,
     paddingHorizontal: 22,

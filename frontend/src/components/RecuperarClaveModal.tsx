@@ -10,9 +10,13 @@
  *
  * Al guardar la clave nueva se entra directamente (`onListo` recibe la
  * sesión): el código o Google demostraron quién es.
+ *
+ * Se ve como las pantallas de acceso: tarjeta de vidrio líquido
+ * (TarjetaVidrio) sobre el login, que queda desenfocado detrás, y los mismos
+ * campos, botones y colores (`paletasLogin`).
  */
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { LoginResponse, pedirCodigoClave, restablecerClave, restablecerClaveConGoogle } from '../api';
 import { erroresClaveNueva } from '../clave';
 import { errorTelefono, telefonoValido } from '../direccion';
@@ -24,6 +28,8 @@ import CampoPin from './CampoPin';
 import FieldError from './FieldError';
 import { EspacioTecladoModal } from './EspacioTeclado';
 import Icon from './Icon';
+import { brilloVidrio } from './login/estilosAcceso';
+import TarjetaVidrio from './login/TarjetaVidrio';
 
 type Props = {
   visible: boolean;
@@ -39,8 +45,10 @@ type Props = {
 type Paso = 'telefono' | 'codigo' | 'clave';
 
 export default function RecuperarClaveModal({ visible, telefonoInicial, googleIdToken, onCerrar, onListo }: Props) {
-  const { c } = useTheme();
+  const { login: l } = useTheme();
   const styles = useStyles();
+  // Mismo ancho que la tarjeta del login.
+  const anchoTarjeta = Math.min(useWindowDimensions().width - 40, 356);
   const [paso, setPaso] = useState<Paso>('telefono');
   const [telefono, setTelefono] = useState(telefonoInicial);
   const [idToken, setIdToken] = useState<string | null>(null);
@@ -153,7 +161,7 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
     <Modal visible={visible} transparent animationType="fade" onRequestClose={atras}>
       <EspacioTecladoModal style={styles.fondo}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.caja}>
+          <TarjetaVidrio ancho={anchoTarjeta} c={l}>
             <View style={styles.cabecera}>
               <TouchableOpacity
                 style={styles.atras}
@@ -162,7 +170,7 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={paso === 'telefono' || (paso === 'clave' && !!googleIdToken) ? 'Cerrar' : 'Volver al paso anterior'}>
-                <Icon name="atras" size={20} color={c.textStrong} strokeWidth={2} />
+                <Icon name="atras" size={20} color={l.campoTexto} strokeWidth={2} />
               </TouchableOpacity>
               <Text style={styles.titulo}>{paso === 'clave' ? 'Crea tu clave nueva' : '¿Olvidaste tu clave?'}</Text>
             </View>
@@ -185,14 +193,14 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
                     keyboardType="number-pad"
                     maxLength={10}
                     placeholder="3001234567"
-                    placeholderTextColor={c.mutedSoft}
+                    placeholderTextColor={l.campoEjemplo}
                     accessibilityLabel="Celular de tu cuenta"
                     editable={!cargando}
                   />
                 </View>
                 <FieldError mensaje={errores.telefono} />
                 <TouchableOpacity style={styles.boton} onPress={enviarCodigo} disabled={cargando}>
-                  {cargando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.botonTxt}>Enviar código por WhatsApp</Text>}
+                  {cargando ? <ActivityIndicator color={l.botonTexto} /> : <Text style={styles.botonTxt}>Enviar código por WhatsApp</Text>}
                 </TouchableOpacity>
                 {googleDisponible() ? (
                   <>
@@ -216,7 +224,7 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
                   }}
                   keyboardType="number-pad"
                   placeholder="000000"
-                  placeholderTextColor={c.mutedSoft}
+                  placeholderTextColor={l.campoEjemplo}
                   editable={!cargando}
                   maxLength={6}
                   autoFocus
@@ -240,6 +248,7 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
                 </Text>
                 <Text style={styles.label}>Clave nueva</Text>
                 <CampoPin
+                  vidrio
                   value={clave}
                   onChangeText={v => {
                     setClave(v);
@@ -253,6 +262,7 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
                 <FieldError mensaje={errores.pin} />
                 <Text style={styles.label}>Escríbela otra vez</Text>
                 <CampoPin
+                  vidrio
                   value={confirmar}
                   onChangeText={v => {
                     setConfirmar(v);
@@ -264,7 +274,7 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
                 />
                 <FieldError mensaje={errores.confirmar} />
                 <TouchableOpacity style={styles.boton} onPress={guardar} disabled={cargando}>
-                  {cargando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.botonTxt}>Guardar clave y entrar</Text>}
+                  {cargando ? <ActivityIndicator color={l.botonTexto} /> : <Text style={styles.botonTxt}>Guardar clave y entrar</Text>}
                 </TouchableOpacity>
               </>
             )}
@@ -272,43 +282,51 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
             <TouchableOpacity onPress={onCerrar} disabled={cargando}>
               <Text style={styles.cancelar}>Cancelar</Text>
             </TouchableOpacity>
-          </View>
+          </TarjetaVidrio>
         </ScrollView>
       </EspacioTecladoModal>
     </Modal>
   );
 }
 
-const useStyles = makeStyles((c, shadow) => ({
-  fondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)' },
-  scroll: { flexGrow: 1, justifyContent: 'center', padding: 24 },
-  caja: { backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, ...shadow.card },
+const useStyles = makeStyles((c, _sombras, l) => ({
+  fondo: { flex: 1, backgroundColor: c.scrim },
+  scroll: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 20 },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  atras: { width: 36, height: 36, borderRadius: radius.pill, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center' },
-  titulo: { flex: 1, fontSize: 19, fontFamily: font.display, color: c.textStrong },
-  texto: { fontSize: 13, fontFamily: font.regular, color: c.text, lineHeight: 19, marginBottom: 14 },
-  label: { fontSize: 13, fontFamily: font.semibold, color: c.text, marginTop: 6, marginBottom: 8 },
+  atras: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: l.campo, borderWidth: 1, borderColor: l.campoBorde,
+    boxShadow: `inset 0px 1px 1px 0px ${l.tarjetaFilo}`, alignItems: 'center', justifyContent: 'center',
+  },
+  titulo: { flex: 1, fontSize: 19, fontFamily: font.display, color: l.rotulo },
+  texto: { fontSize: 13, fontFamily: font.regular, color: l.rotulo, lineHeight: 19, marginBottom: 14 },
+  label: { fontSize: 13, fontFamily: font.semibold, color: l.rotulo, marginTop: 6, marginBottom: 8 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  // Campos de vidrio hundido, como los del login (CampoAcceso).
   prefijo: {
-    fontSize: 16, fontFamily: font.semibold, color: c.text, paddingHorizontal: 12, paddingVertical: 12,
-    borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, backgroundColor: c.bg,
+    fontSize: 16, fontFamily: font.semibold, color: l.campoTexto, paddingHorizontal: 12, paddingVertical: 12,
+    borderWidth: 1, borderColor: l.campoBorde, borderRadius: radius.md, backgroundColor: l.campo,
+    boxShadow: `inset 0px 2px 5px 0px ${l.campoHundido}, inset 0px -1px 0px 0px ${l.campoFilo}`,
   },
   input: {
-    borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingHorizontal: 14,
-    paddingVertical: 12, fontSize: 16, fontFamily: font.regular, color: c.textStrong, marginBottom: 6,
+    borderWidth: 1, borderColor: l.campoBorde, borderRadius: radius.md, backgroundColor: l.campo,
+    boxShadow: `inset 0px 2px 5px 0px ${l.campoHundido}, inset 0px -1px 0px 0px ${l.campoFilo}`,
+    paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, fontFamily: font.regular, color: l.campoTexto,
+    marginBottom: 6,
   },
   inputTelefono: { flex: 1, marginBottom: 0 },
   prueba: {
-    fontSize: 12.5, fontFamily: font.semibold, color: c.text, backgroundColor: c.accentSoft,
-    borderRadius: radius.sm, padding: 10, marginBottom: 12,
+    fontSize: 12.5, fontFamily: font.semibold, color: l.campoTexto, backgroundColor: l.campo,
+    borderWidth: 1, borderColor: l.campoBorde, borderRadius: radius.sm, padding: 10, marginBottom: 12,
   },
   inputCodigo: { fontSize: 24, letterSpacing: 8, textAlign: 'center', fontFamily: font.bold },
+  // Botón principal de vidrio, como «Entrar» (useEstilosAcceso).
   boton: {
-    backgroundColor: c.brand, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center',
-    marginTop: 14, ...shadow.soft,
+    backgroundColor: l.boton, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', marginTop: 14,
+    experimental_backgroundImage: brilloVidrio(l.botonBrillo),
+    boxShadow: `inset 0px 1px 1px 0px ${l.botonBrillo}, inset 0px -2px 3px 0px rgba(0,0,0,0.18), 0px 10px 20px -10px ${l.tarjetaSombra}`,
   },
-  botonTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 15 },
-  o: { textAlign: 'center', color: c.muted, fontFamily: font.medium, fontSize: 12.5, marginTop: 16, marginBottom: 10 },
-  enlace: { textAlign: 'center', color: c.goldText, fontFamily: font.semibold, fontSize: 13, marginTop: 14 },
-  cancelar: { textAlign: 'center', color: c.muted, fontFamily: font.semibold, marginTop: 14 },
+  botonTxt: { color: l.botonTexto, fontFamily: font.bold, fontSize: 15 },
+  o: { textAlign: 'center', color: l.rotulo, opacity: 0.8, fontFamily: font.medium, fontSize: 12.5, marginTop: 16, marginBottom: 10 },
+  enlace: { textAlign: 'center', color: l.rotulo, fontFamily: font.bold, fontSize: 13, marginTop: 14, textDecorationLine: 'underline' },
+  cancelar: { textAlign: 'center', color: l.rotulo, opacity: 0.85, fontFamily: font.semibold, marginTop: 14, paddingBottom: 6 },
 }));

@@ -13,6 +13,14 @@ import { PressableScale } from '../anim';
 import Icon from '../Icon';
 import { marca, VitrinaLogo } from '../Logo';
 
+/**
+ * Vidrio líquido para piezas chicas (botones, campos): brillo que cae desde
+ * arriba y un filo de luz en el borde de arriba, sobre su propio color.
+ */
+export function brilloVidrio(brillo: string) {
+  return `linear-gradient(180deg, ${brillo} 0%, rgba(255,255,255,0) 58%)`;
+}
+
 export const useEstilosAcceso = makeStyles((c, _sombras, l) => ({
   logo: { alignSelf: 'center', marginBottom: 20 },
   // «Volver»: círculo arriba a la izquierda, a la altura del logo (40 de
@@ -24,8 +32,12 @@ export const useEstilosAcceso = makeStyles((c, _sombras, l) => ({
     zIndex: 1,
     width: 40,
     height: 40,
-    borderRadius: radius.pill,
+    borderRadius: 20,
     backgroundColor: l.campo,
+    borderWidth: 1,
+    borderColor: l.campoBorde,
+    boxShadow: `inset 0px 1px 1px 0px ${l.tarjetaFilo}`,
+    experimental_backgroundImage: brilloVidrio(l.tarjetaReflejo),
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -48,10 +60,13 @@ export const useEstilosAcceso = makeStyles((c, _sombras, l) => ({
   texto: { color: l.rotulo, fontFamily: font.regular, fontSize: 13, lineHeight: 19 },
   ayuda: { color: l.rotulo, opacity: 0.8, fontFamily: font.regular, fontSize: 12, marginTop: -4, marginBottom: 12 },
   bloqueCampo: { marginBottom: 12 },
+  // Botón principal: color sólido con brillo de vidrio y filo de luz arriba.
   boton: {
     height: 51,
     borderRadius: radius.md,
     backgroundColor: l.boton,
+    experimental_backgroundImage: brilloVidrio(l.botonBrillo),
+    boxShadow: `inset 0px 1px 1px 0px ${l.botonBrillo}, inset 0px -2px 3px 0px rgba(0,0,0,0.18), 0px 10px 20px -10px ${l.tarjetaSombra}`,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
@@ -82,6 +97,8 @@ export const useEstilosAcceso = makeStyles((c, _sombras, l) => ({
     gap: 12,
     borderRadius: radius.md,
     backgroundColor: l.campo,
+    borderWidth: 1,
+    borderColor: l.campoBorde,
     boxShadow: `inset 0px 2px 5px 0px ${l.campoHundido}, inset 0px -1px 0px 0px ${l.campoFilo}`,
     paddingHorizontal: 12,
     paddingVertical: 10,

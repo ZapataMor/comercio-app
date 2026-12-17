@@ -9,6 +9,8 @@ import { font, makeStyles, radius, useTheme } from '../../theme';
 import Icon, { IconName } from '../Icon';
 
 const ALTO_CAMPO = 48;
+/** Alto por dentro del borde de vidrio (1 px arriba y abajo). */
+const ALTO_INTERIOR = ALTO_CAMPO - 2;
 const FOCO_EASE = Easing.bezier(0.25, 0.1, 0.25, 1);
 
 type Props = Omit<TextInputProps, 'style' | 'secureTextEntry'> & {
@@ -76,18 +78,21 @@ export default function CampoAcceso({ rotulo, icono, clave, onFocus, onBlur, ...
 
 const useStyles = makeStyles((_c, _sombras, l) => ({
   rotulo: { color: l.rotulo, fontFamily: font.semibold, fontSize: 14, letterSpacing: 0.2, marginBottom: 6 },
-  // Campo hundido: sombra interior arriba y filo de luz abajo.
+  // Campo de vidrio hundido: sombra interior arriba, filo de luz abajo y
+  // borde de vidrio (siempre puesto: agregarlo después deja esquinas rectas).
   campo: {
     height: ALTO_CAMPO,
     borderRadius: radius.md,
     backgroundColor: l.campo,
+    borderWidth: 1,
+    borderColor: l.campoBorde,
     boxShadow: `inset 0px 2px 5px 0px ${l.campoHundido}, inset 0px -1px 0px 0px ${l.campoFilo}`,
     justifyContent: 'center',
   },
-  campoIcono: { position: 'absolute', left: 12, top: (ALTO_CAMPO - 20) / 2, width: 20, height: 20 },
+  campoIcono: { position: 'absolute', left: 11, top: (ALTO_INTERIOR - 20) / 2, width: 20, height: 20 },
   campoTexto: {
-    height: ALTO_CAMPO,
-    paddingLeft: 44,
+    height: ALTO_INTERIOR,
+    paddingLeft: 43,
     paddingRight: 14,
     paddingVertical: 0,
     color: l.campoTexto,
@@ -111,8 +116,8 @@ const useStyles = makeStyles((_c, _sombras, l) => ({
     position: 'absolute',
     top: 0,
     right: 0,
-    width: ALTO_CAMPO,
-    height: ALTO_CAMPO,
+    width: ALTO_INTERIOR,
+    height: ALTO_INTERIOR,
     alignItems: 'center',
     justifyContent: 'center',
   },

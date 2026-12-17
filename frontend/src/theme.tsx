@@ -68,6 +68,16 @@ const dia = {
 
   // Overlays
   scrim: 'rgba(31,27,22,0.45)',
+
+  // Vidrio líquido (barra de Explorar): relleno esmerilado (la barra no usa
+  // desenfoque nativo: ver BarraCatalogo), filo de luz del borde, reflejo,
+  // sombra y la lente del catálogo activo (ver VidrioLiquido).
+  vidrio: 'rgba(252,250,246,0.8)',
+  vidrioLuz: 'rgba(255,255,255,0.98)',
+  vidrioReflejo: 'rgba(255,255,255,0.55)',
+  vidrioSombra: 'rgba(31,27,22,0.22)',
+  vidrioLente: 'rgba(232,160,25,0.16)', // accent al 16 %
+  vidrioLenteViaje: 'rgba(255,255,255,0.06)',
 };
 
 export type Colores = typeof dia;
@@ -113,6 +123,13 @@ const noche: Colores = {
   infoSoft: '#233256',
 
   scrim: 'rgba(5,7,20,0.6)',
+
+  vidrio: 'rgba(30,36,72,0.84)',
+  vidrioLuz: 'rgba(230,235,244,0.7)', // marca.luna
+  vidrioReflejo: 'rgba(230,235,244,0.2)',
+  vidrioSombra: 'rgba(5,7,20,0.55)',
+  vidrioLente: 'rgba(226,87,43,0.22)', // accent al 22 %
+  vidrioLenteViaje: 'rgba(230,235,244,0.04)',
 };
 
 export const paletas: Record<ModoVitrina, Colores> = { dia, noche };
@@ -141,6 +158,14 @@ export type ColoresLogin = {
   tarjetaLuz: string;
   /** Sombra interior que sube desde abajo en la tarjeta. */
   tarjetaSombraInterior: string;
+  /** Vidrio líquido de la tarjeta: tinte, filo de luz del borde y reflejo. */
+  tarjetaRelleno: string;
+  tarjetaFilo: string;
+  tarjetaReflejo: string;
+  /** Borde de vidrio de los campos y del botón «volver». */
+  campoBorde: string;
+  /** Brillo de arriba del botón principal (vidrio sobre color). */
+  botonBrillo: string;
   /** Rótulos y enlaces de la tarjeta. */
   rotulo: string;
   /** Fondo del campo hundido. */
@@ -177,6 +202,11 @@ export const paletasLogin: Record<ModoVitrina, ColoresLogin> = {
     tarjetaSombra: 'rgba(31,27,22,0.45)',
     tarjetaLuz: 'rgba(255,255,255,0.55)',
     tarjetaSombraInterior: 'rgba(31,27,22,0.34)',
+    tarjetaRelleno: 'rgba(255,255,255,0.12)',
+    tarjetaFilo: 'rgba(255,255,255,0.95)',
+    tarjetaReflejo: 'rgba(255,255,255,0.42)',
+    campoBorde: 'rgba(255,255,255,0.5)',
+    botonBrillo: 'rgba(255,255,255,0.22)',
     rotulo: dia.textStrong,
     campo: 'rgba(247,235,216,0.6)',
     campoHundido: 'rgba(31,27,22,0.22)',
@@ -200,6 +230,11 @@ export const paletasLogin: Record<ModoVitrina, ColoresLogin> = {
     tarjetaSombra: 'rgba(5,7,20,0.7)',
     tarjetaLuz: 'rgba(230,235,244,0.2)', // marca.luna al 20 %
     tarjetaSombraInterior: 'rgba(5,7,20,0.55)',
+    tarjetaRelleno: 'rgba(26,31,61,0.16)', // marca.indigo
+    tarjetaFilo: 'rgba(230,235,244,0.7)', // marca.luna
+    tarjetaReflejo: 'rgba(230,235,244,0.2)',
+    campoBorde: 'rgba(230,235,244,0.18)',
+    botonBrillo: 'rgba(255,255,255,0.5)',
     rotulo: noche.textStrong, // #F7EBD8
     campo: 'rgba(26,31,61,0.5)',
     campoHundido: 'rgba(5,7,20,0.45)',
