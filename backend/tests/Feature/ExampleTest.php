@@ -10,9 +10,10 @@ beforeEach(function () {
 });
 
 test('el sitio público se ve sin iniciar sesión', function () {
-    $this->get('/')->assertOk()->assertSee('Descargar en Google Play');
+    // La app aún no está en Play: el sitio lo anuncia sin enlazar a una ficha que no existe.
+    $this->get('/')->assertOk()->assertSee('Muy pronto en Google Play')->assertDontSee('play.google.com');
     $this->get('/como-funciona')->assertOk()->assertSee('Domiciliarios');
-    $this->get('/planes')->assertOk()->assertSee('Elegir plan mensual');
+    $this->get('/planes')->assertOk()->assertSee('Avísame cuando abra');
     $this->get('/cuenta/entrar')->assertRedirect('/login');
     $this->get('/login')->assertOk()->assertSee('Iniciar sesión')->assertSee('Código QR')->assertSee('WhatsApp')->assertSee('Google');
     $this->get('/')->assertSee('href="'.route('login').'"', false);

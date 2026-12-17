@@ -4,19 +4,22 @@
 @section('descripcion', 'Planes de membresía de Vitrina para negocios: una cuota fija, sin comisión por pedido.')
 
 @section('contenido')
-<section class="portada">
-    <div class="sitio-ancho portada-sola">
-        <span class="etiqueta">Planes para negocios</span>
-        <h1>Paga por tu vitrina, no por tus ventas.</h1>
-        <p class="portada-texto">
-            Una membresía fija para tener tu negocio en Vitrina. Vendas lo que vendas, no cobramos comisión por pedido.
-        </p>
+<header class="portada portada-pagina">
+    <div class="sitio-ancho reticula">
+        <p class="folio rotulo">Planes para negocios</p>
+        <div class="cuerpo">
+            <h1>Paga por tu vitrina, no por tus ventas.</h1>
+            <p class="portada-texto">
+                Una membresía fija para tener tu negocio en Vitrina. Vendas lo que vendas, no cobramos comisión por pedido.
+            </p>
+        </div>
     </div>
-</section>
+</header>
 
-<section class="seccion">
+<section class="seccion" aria-label="Planes">
     <div class="sitio-ancho">
-        {{-- Precios aún sin definir: se muestran como «por anunciar». --}}
+        {{-- Precios aún sin definir: se muestran como «por anunciar». Mientras la app no
+             esté publicada, cada plan lleva al pre-registro. --}}
         <div class="planes">
             <article class="plan">
                 <h3>Piloto</h3>
@@ -29,7 +32,7 @@
                     <li>Domiciliarios y mapa</li>
                     <li>Acompañamiento para empezar</li>
                 </ul>
-                <button type="button" class="boton boton-claro boton-ancho">Quiero unirme</button>
+                <a href="{{ route('pre-registro') }}" class="boton boton-oscuro boton-ancho">Quiero unirme</a>
             </article>
 
             <article class="plan destacado">
@@ -44,7 +47,7 @@
                     <li>Reseñas y visitas a tu tienda</li>
                     <li>Soporte por WhatsApp</li>
                 </ul>
-                <button type="button" class="boton boton-acento boton-ancho">Elegir plan mensual</button>
+                <a href="{{ route('pre-registro') }}" class="boton boton-claro boton-ancho">Avísame cuando abra</a>
             </article>
 
             <article class="plan">
@@ -57,7 +60,7 @@
                     <li>Precio fijo por 12 meses</li>
                     <li>Prioridad en el soporte</li>
                 </ul>
-                <button type="button" class="boton boton-oscuro boton-ancho">Elegir plan anual</button>
+                <a href="{{ route('pre-registro') }}" class="boton boton-claro boton-ancho">Avísame cuando abra</a>
             </article>
         </div>
 
@@ -73,29 +76,31 @@
     </div>
 </section>
 
-<section class="seccion seccion-suave">
-    <div class="sitio-ancho">
-        <div class="seccion-cabeza centro">
-            <span class="sobre">Preguntas frecuentes</span>
-            <h2>Lo que más nos preguntan los negocios.</h2>
-        </div>
-        <div class="preguntas">
-            <details>
-                <summary>¿Vitrina cobra comisión por cada pedido?</summary>
-                <p>No. Solo pagas tu membresía. Todo lo que pagan tus clientes llega directo a ti, en efectivo o por transferencia.</p>
-            </details>
-            <details>
-                <summary>¿Dónde pago la membresía?</summary>
-                <p>Aquí, en la web de Vitrina. Inicias sesión con el celular de tu cuenta y tu clave de 4 números, y pagas tu plan desde el apartado de pagos.</p>
-            </details>
-            <details>
-                <summary>¿Qué pasa si no renuevo?</summary>
-                <p>Tu negocio deja de mostrarse a los clientes hasta que renueves. Tu catálogo y tu historial se conservan.</p>
-            </details>
-            <details>
-                <summary>¿Puedo cambiar de plan?</summary>
-                <p>Sí. Puedes pasar del mensual al anual cuando quieras desde el apartado de pagos.</p>
-            </details>
+<section class="seccion" aria-labelledby="t-preguntas">
+    <div class="sitio-ancho reticula">
+        <header class="folio">
+            <p class="rotulo">Preguntas frecuentes</p>
+        </header>
+        <div class="cuerpo">
+            <h2 class="titulo-seccion" id="t-preguntas">Lo que más nos preguntan los negocios.</h2>
+            <div class="preguntas">
+                <details>
+                    <summary>¿Vitrina cobra comisión por cada pedido?</summary>
+                    <p>No. Solo pagas tu membresía. Todo lo que pagan tus clientes llega directo a ti, en efectivo o por transferencia.</p>
+                </details>
+                <details>
+                    <summary>¿Dónde pago la membresía?</summary>
+                    <p>Aquí, en la web de Vitrina. Inicias sesión con el celular de tu cuenta y tu clave de 4 números, y pagas tu plan desde el apartado de pagos.</p>
+                </details>
+                <details>
+                    <summary>¿Qué pasa si no renuevo?</summary>
+                    <p>Tu negocio deja de mostrarse a los clientes hasta que renueves. Tu catálogo y tu historial se conservan.</p>
+                </details>
+                <details>
+                    <summary>¿Puedo cambiar de plan?</summary>
+                    <p>Sí. Puedes pasar del mensual al anual cuando quieras desde el apartado de pagos.</p>
+                </details>
+            </div>
         </div>
     </div>
 </section>

@@ -37,41 +37,50 @@
 @endphp
 
 @section('contenido')
-<section class="portada">
-    <div class="sitio-ancho portada-sola">
-        <span class="etiqueta">Ayuda</span>
-        <h1>Preguntas frecuentes</h1>
-        <p class="portada-texto">Lo que más nos preguntan clientes, negocios y domiciliarios.</p>
+<header class="portada portada-pagina">
+    <div class="sitio-ancho reticula">
+        <p class="folio rotulo">Ayuda</p>
+        <div class="cuerpo">
+            <h1>Preguntas frecuentes</h1>
+            <p class="portada-texto">Lo que más nos preguntan clientes, negocios y domiciliarios.</p>
+        </div>
+    </div>
+</header>
+
+<section class="seccion">
+    <div class="sitio-ancho reticula">
+        <nav class="folio grupos-indice" aria-label="Grupos de preguntas">
+            @foreach (array_keys($grupos) as $grupo)
+                <a href="#{{ \Illuminate\Support\Str::slug($grupo) }}"><span>{{ sprintf('%02d', $loop->iteration) }}</span>{{ $grupo }}</a>
+            @endforeach
+        </nav>
+        <div class="cuerpo">
+            @foreach ($grupos as $grupo => $preguntas)
+                <section class="grupo" id="{{ \Illuminate\Support\Str::slug($grupo) }}" aria-labelledby="t-{{ \Illuminate\Support\Str::slug($grupo) }}">
+                    <h2 id="t-{{ \Illuminate\Support\Str::slug($grupo) }}">{{ $grupo }}</h2>
+                    <div class="preguntas">
+                        @foreach ($preguntas as [$pregunta, $respuesta])
+                            <details>
+                                <summary>{{ $pregunta }}</summary>
+                                <p>{{ $respuesta }}</p>
+                            </details>
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
+        </div>
     </div>
 </section>
 
-@foreach ($grupos as $grupo => $preguntas)
-    <section @class(['seccion', 'seccion-suave' => $loop->even])>
-        <div class="sitio-ancho">
-            <div class="seccion-cabeza centro">
-                <h2>{{ $grupo }}</h2>
-            </div>
-            <div class="preguntas">
-                @foreach ($preguntas as [$pregunta, $respuesta])
-                    <details>
-                        <summary>{{ $pregunta }}</summary>
-                        <p>{{ $respuesta }}</p>
-                    </details>
-                @endforeach
-            </div>
-        </div>
-    </section>
-@endforeach
-
-<section class="seccion">
-    <div class="sitio-ancho">
-        <div class="seccion-cabeza centro sin-margen">
-            <h2>¿No encontraste tu respuesta?</h2>
+<section class="cierre" aria-labelledby="t-cierre">
+    <div class="sitio-ancho reticula">
+        <div class="cuerpo">
+            <h2 id="t-cierre">¿No encontraste tu respuesta?</h2>
             <p>Escríbenos y te ayudamos, o lee las reglas completas.</p>
-            <div class="acciones" style="justify-content:center">
-                <a href="{{ route('sitio.contacto') }}" class="boton boton-oscuro">Contacto y PQR</a>
-                <a href="{{ route('cancelaciones') }}" class="boton boton-claro">Cancelaciones y devoluciones</a>
-                <a href="{{ route('terminos') }}" class="boton boton-claro">Términos y condiciones</a>
+            <div class="acciones">
+                <a href="{{ route('sitio.contacto') }}" class="boton boton-oscuro">Contacto y PQR <span class="flecha" aria-hidden="true">→</span></a>
+                <a href="{{ route('cancelaciones') }}" class="enlace">Cancelaciones y devoluciones</a>
+                <a href="{{ route('terminos') }}" class="enlace">Términos y condiciones</a>
             </div>
         </div>
     </div>

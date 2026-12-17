@@ -6,24 +6,28 @@
 @extends('layouts.sitio')
 
 @section('contenido')
-<section class="portada doc-portada">
-    <div class="sitio-ancho portada-sola">
-        <span class="etiqueta">@yield('etiqueta', 'Legal')</span>
-        <h1>@yield('encabezado')</h1>
-        @hasSection('vigencia')
-            <p class="doc-vigencia">@yield('vigencia')</p>
-        @endif
+<header class="portada portada-pagina doc-portada">
+    <div class="sitio-ancho reticula">
+        <p class="folio rotulo">@yield('etiqueta', 'Legal')</p>
+        <div class="cuerpo">
+            <h1>@yield('encabezado')</h1>
+            @hasSection('vigencia')
+                <p class="doc-vigencia">@yield('vigencia')</p>
+            @endif
+        </div>
     </div>
-</section>
+</header>
 
-<div @class(['sitio-ancho', 'doc-cuerpo', 'sin-indice' => empty($indice)])>
+<div @class(['sitio-ancho', 'reticula', 'doc-cuerpo', 'sin-indice' => empty($indice)])>
     @if (! empty($indice))
-        <nav class="doc-indice" aria-label="En esta página">
-            <h2>En esta página</h2>
-            @foreach ($indice as $ancla => $titulo)
-                <a href="#{{ $ancla }}">{{ $titulo }}</a>
-            @endforeach
-        </nav>
+        <details class="doc-indice" open>
+            <summary>En esta página</summary>
+            <nav aria-label="En esta página">
+                @foreach ($indice as $ancla => $titulo)
+                    <a href="#{{ $ancla }}">{{ $titulo }}</a>
+                @endforeach
+            </nav>
+        </details>
     @endif
 
     <article class="doc">
