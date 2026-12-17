@@ -42,6 +42,24 @@ jest.mock('@shopify/react-native-skia', () => ({
   ImageShader: () => null,
   Skia: { RuntimeEffect: { Make: () => ({}) } },
   makeImageFromView: jest.fn().mockResolvedValue(null),
+  TileMode: { Clamp: 0 },
+}));
+
+// Reanimated y worklets (el reloj de la onda, en el hilo de la interfaz): sin
+// ese hilo en los tests, los valores se leen y las animaciones terminan al toque.
+jest.mock('react-native-reanimated', () => ({
+  __esModule: true,
+  useSharedValue: valor => ({ value: valor }),
+  useDerivedValue: calcular => ({ value: calcular() }),
+  withTiming: (valor, _config, alTerminar) => {
+    alTerminar?.(true);
+    return valor;
+  },
+  cancelAnimation: () => {},
+  Easing: { linear: x => x },
+}));
+jest.mock('react-native-worklets', () => ({
+  scheduleOnRN: (fn, ...args) => fn(...args),
 }));
 
 // Cámara del escáner de QR (EscanerQR): en los tests, una vista común que guarda

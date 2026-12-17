@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState } from 'react-native';
 import { useAuth } from '../AuthContext';
 import { navigationRef } from '../RootNavigation';
+import { useOndaVisible } from '../components/OndaAgua';
 import { GUIAS, TUTORIALES } from './guias';
 import { DetectorTropiezos, suscribirTropiezos } from './tropiezos';
 import { Guia, Tutorial } from './tipos';
@@ -151,8 +152,12 @@ export function TutorialProvider({ children, listo }: { children: React.ReactNod
     if (activo && pantalla?.nombre !== activo.tutorial.pantalla) setActivo(null);
   }, [pantalla?.nombre, activo]);
 
+  // Con «¡Pedido enviado!» encima, la pantalla de atrás (el seguimiento) aún no
+  // se ve: su tutorial espera a que esa capa se cierre.
+  const tapada = useOndaVisible();
+
   const candidato = useMemo((): { tutorial: Tutorial; enGuia: boolean } | null => {
-    if (!listo || !user || !pantalla || !vistos) return null;
+    if (!listo || tapada || !user || !pantalla || !vistos) return null;
     const ctx = { user, params: pantalla.params };
     const aplica = (t: Tutorial) => t.pantalla === pantalla.nombre && (t.cuando?.(ctx) ?? true);
     if (guia) {
@@ -161,7 +166,7 @@ export function TutorialProvider({ children, listo }: { children: React.ReactNod
     }
     const t = TUTORIALES.find(x => x.auto !== false && !vistos.has(x.id) && aplica(x));
     return t ? { tutorial: t, enGuia: false } : null;
-  }, [listo, user, pantalla, vistos, guia]);
+  }, [listo, tapada, user, pantalla, vistos, guia]);
 
   // La pantalla al momento de cada intento (no la del cierre del efecto).
   const pantallaRef = useRef(pantalla);
@@ -296,12 +301,12 @@ export function TutorialProvider({ children, listo }: { children: React.ReactNod
         setAyudaAbierta(true);
       },
       cerrarAyuda: () => setAyudaAbierta(false),
-      botonAyuda: botonAyuda && !activo && !ayudaAbierta,
+      botonAyuda: botonAyuda && !activo && !ayudaAbierta && !tapada,
       cerrarBotonAyuda: () => setBotonAyuda(false),
       guias,
       buscarObjetivo,
     }),
-    [activo, esperando, candidato, guia, avanzar, saltar, iniciarGuia, ayudaAbierta, botonAyuda, guias, buscarObjetivo],
+    [activo, esperando, candidato, guia, avanzar, saltar, iniciarGuia, ayudaAbierta, botonAyuda, tapada, guias, buscarObjetivo],
   );
 
   return (

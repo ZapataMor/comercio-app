@@ -16,6 +16,14 @@
  * pantalla de atrás ya cambió (el carrito se vacía). El lienzo queda montado e
  * invisible desde que existe la foto: así aparece en el mismo cuadro en que se
  * lanza la onda, sin un parpadeo de la pantalla vacía.
+ *
+ * Para que ande fluida en teléfonos de gama baja:
+ * - El reloj corre en el hilo de la interfaz (Reanimated): ni React ni el hilo
+ *   de JavaScript intervienen cuadro a cuadro, aunque estén ocupados.
+ * - El desenfoque sale de una copia chica y ya desenfocada de la foto, hecha una
+ *   sola vez: cada píxel lee la foto 1 a 4 veces (antes, hasta 24).
+ * - Lo que pesa (abrir la pantalla nueva de atrás) espera a que pase la onda:
+ *   `trasLaOnda`.
  */
 import {
   Canvas,
@@ -25,18 +33,23 @@ import {
   Shader,
   Skia,
   SkImage,
+  TileMode,
 } from '@shopify/react-native-skia';
 import React, { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Animated, BackHandler, Easing, StyleSheet, View } from 'react-native';
+import { cancelAnimation, Easing as Curva, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 import { marca } from './Logo';
 import { useTheme } from '../theme';
 
 /** Lo que dura la onda de abajo arriba (ms). */
 const DURACION = 1700;
-const PASO_MAXIMO = 1000 / 30;
+/** La copia desenfocada mide esta fracción de la foto (y se agranda al dibujarla). */
+const ESCALA_SUAVE = 1 / 6;
 
 const SKSL = `
 uniform shader imagen;
+uniform shader suave;
 uniform float2 tam;
 uniform float2 origen;
 uniform float t;
@@ -64,12 +77,6 @@ float sdCaja(float2 p, float2 b, float r) {
 
 float azar(float2 p) {
   return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453);
-}
-
-// Muestra la foto separando un poco los canales (aberración, como un prisma).
-float3 muestra(float2 q, float2 ca) {
-  float2 g = imagen.eval(q).ga;
-  return float3(imagen.eval(q + ca).r, g.x, imagen.eval(q - ca).b);
 }
 
 half4 main(float2 p) {
@@ -108,19 +115,20 @@ half4 main(float2 p) {
   // La pantalla se encoge un poco, como una tarjeta que flota.
   float2 q = centro + (p - centro) * (1.0 + 0.05 * env) - desp;
 
-  float desenfoque = anillo * 9.0 + (1.0 - visible) * 18.0;
-  float2 ca = dir * (anillo * 7.0 + 1.5 * env);
-  float3 col;
-  if (desenfoque < 0.6) {
-    col = muestra(q, ca);
-  } else {
-    col = muestra(q, ca) * 2.0;
-    for (int i = 0; i < 6; i++) {
-      float a = float(i) * (PI / 3.0) + t * 4.0;
-      col += muestra(q + float2(cos(a), sin(a)) * desenfoque, ca);
+  // Desenfoque: se mezcla la foto con su copia desenfocada (ya lista, barata).
+  float mezcla = clamp((anillo * 9.0 + (1.0 - visible) * 18.0) / 14.0, 0.0, 1.0);
+  float3 col = float3(0.0);
+  if (mezcla < 0.98) {
+    if (anillo > 0.03) {
+      // En el anillo los canales se separan un poco (aberración, como un prisma).
+      float2 ca = dir * (anillo * 7.0 + 1.5 * env);
+      col = float3(imagen.eval(q + ca).r, imagen.eval(q).g, imagen.eval(q - ca).b);
+    } else {
+      col = imagen.eval(q).rgb;
     }
-    col /= 8.0;
   }
+  if (mezcla >= 0.98) col = suave.eval(q).rgb;
+  else if (mezcla > 0.02) col = mix(col, suave.eval(q).rgb, mezcla);
 
   // Brillo de la onda con los colores de la marca, y chispas sueltas.
   float3 tinte = iris(ang / (2.0 * PI) + x * 0.12 + t * 0.35);
@@ -148,27 +156,69 @@ type Lanzamiento = {
   origen?: Punto | null;
   /** Lo que queda debajo cuando pasa la onda; se quita con `useCerrarOnda()`. */
   contenido: React.ReactNode;
+  /**
+   * Cuando la onda ya pasó (o enseguida, si no hay onda): para lo pesado que
+   * debe quedar listo detrás, como abrir otra pantalla. Corre una sola vez.
+   */
+  trasLaOnda?: () => void;
   /** Al quitarse la capa (por el botón, «atrás» o el tiempo). */
   alCerrar?: () => void;
 };
 
+type Activa = Lanzamiento & { n: number };
+
 type Estado = {
   foto: SkImage | null;
-  activa: (Lanzamiento & { n: number }) | null;
+  /** La foto en chico y desenfocada. */
+  suave: SkImage | null;
+  activa: Activa | null;
 };
 
-let estado: Estado = { foto: null, activa: null };
+let estado: Estado = { foto: null, suave: null, activa: null };
 const oyentes = new Set<() => void>();
 let raiz: React.RefObject<View | null> | null = null;
 let fotoPendiente = 0;
 let lanzamientos = 0;
+let ultimaAvisada = 0;
 
 function cambiar(nuevo: Partial<Estado>) {
-  const vieja = estado.foto;
-  // Se libera después: el lienzo pudo dibujar con ella el último cuadro.
-  if (nuevo.foto !== undefined && vieja && vieja !== nuevo.foto) setTimeout(() => vieja.dispose(), 1000);
+  for (const clave of ['foto', 'suave'] as const) {
+    const vieja = estado[clave];
+    // Se libera después: el lienzo pudo dibujar con ella el último cuadro.
+    if (nuevo[clave] !== undefined && vieja && vieja !== nuevo[clave]) setTimeout(() => vieja.dispose(), 1000);
+  }
   estado = { ...estado, ...nuevo };
   oyentes.forEach(o => o());
+}
+
+function avisarTrasLaOnda(activa: Activa) {
+  if (ultimaAvisada >= activa.n) return;
+  ultimaAvisada = activa.n;
+  activa.trasLaOnda?.();
+}
+
+/** Copia chica y desenfocada de la foto, hecha una vez con la CPU. */
+function suavizar(foto: SkImage): SkImage | null {
+  try {
+    const w = Math.max(1, Math.round(foto.width() * ESCALA_SUAVE));
+    const h = Math.max(1, Math.round(foto.height() * ESCALA_SUAVE));
+    const superficie = Skia.Surface.Make(w, h);
+    if (!superficie) return null;
+    const pintura = Skia.Paint();
+    pintura.setImageFilter(Skia.ImageFilter.MakeBlur(2.5, 2.5, TileMode.Clamp, null));
+    superficie.getCanvas().drawImageRect(
+      foto,
+      Skia.XYWHRect(0, 0, foto.width(), foto.height()),
+      Skia.XYWHRect(0, 0, w, h),
+      pintura,
+    );
+    superficie.flush();
+    const suave = superficie.makeImageSnapshot();
+    superficie.dispose();
+    return suave;
+  } catch {
+    return null;
+  }
 }
 
 /** Toma la foto de la app para la próxima onda (reemplaza la anterior). */
@@ -177,11 +227,12 @@ export async function prepararOnda() {
   const n = ++fotoPendiente;
   try {
     const foto = await makeImageFromView(raiz as React.RefObject<View>);
+    if (!foto) return;
     if (n !== fotoPendiente || estado.activa) {
-      foto?.dispose();
+      foto.dispose();
       return;
     }
-    cambiar({ foto });
+    cambiar({ foto, suave: suavizar(foto) });
   } catch {
     // Sin foto no hay onda: lo nuevo aparece con un fundido.
   }
@@ -191,18 +242,26 @@ export async function prepararOnda() {
 export function descartarOnda() {
   if (estado.activa) return;
   fotoPendiente++;
-  cambiar({ foto: null });
+  cambiar({ foto: null, suave: null });
 }
 
 /** Lanza la onda sobre la foto ya tomada y deja `contenido` debajo. */
 export function lanzarOnda(l: Lanzamiento) {
   fotoPendiente++;
-  cambiar({ activa: { ...l, n: ++lanzamientos } });
+  const activa = { ...l, n: ++lanzamientos };
+  cambiar({ activa });
+  // Sin la capa montada no hay onda que esperar.
+  if (!raiz?.current) avisarTrasLaOnda(activa);
 }
 
 /** Si la capa de la onda está a la vista (para no repetir el aviso del pedido). */
 export function ondaVisible() {
   return estado.activa != null;
+}
+
+/** Lo mismo, como hook: lo que no debe salir encima (los tutoriales) espera. */
+export function useOndaVisible() {
+  return useSyncExternalStore(suscribir, ondaVisible);
 }
 
 const CerrarOnda = createContext<() => void>(() => {});
@@ -238,51 +297,49 @@ export function CapaOndaAgua({ children }: { children: React.ReactNode }) {
       </View>
       {(actual.foto || actual.activa) && tam.w > 0 && (
         // Sin key: la capa que espera invisible es la misma que se enciende.
-        <Capa foto={actual.foto} activa={actual.activa} w={tam.w} h={tam.h} />
+        <Capa foto={actual.foto} suave={actual.suave} activa={actual.activa} w={tam.w} h={tam.h} />
       )}
     </View>
   );
 }
 
-function Capa({ foto, activa, w, h }: { foto: SkImage | null; activa: Estado['activa']; w: number; h: number }) {
-  const { c, modo } = useTheme();
-  const [t, setT] = useState(0);
-  const terminada = t >= 1 || !foto;
+type PropsCapa = { foto: SkImage | null; suave: SkImage | null; activa: Activa | null; w: number; h: number };
 
-  // La onda avanza cuadro a cuadro solo mientras está activa. Cada cuadro suma
-  // a lo sumo 1/30 s: si el teléfono se ocupa (la navegación de atrás monta
-  // pantallas), la onda espera en vez de saltar media pantalla de golpe.
+function Capa({ foto, suave, activa, w, h }: PropsCapa) {
+  const { c, modo } = useTheme();
+  // Avance de la onda (0 a 1), en el hilo de la interfaz.
+  const progreso = useSharedValue(0);
+  const [terminadaN, setTerminadaN] = useState(0);
+  const terminada = !foto || (!!activa && terminadaN === activa.n);
+
   useEffect(() => {
     if (!activa || !foto) return;
-    let marco = 0;
-    let avance = 0;
-    let antes = Date.now();
-    setT(0);
-    const paso = () => {
-      const ahora = Date.now();
-      avance = Math.min(1, avance + Math.min(ahora - antes, PASO_MAXIMO) / DURACION);
-      antes = ahora;
-      setT(avance);
-      if (avance < 1) marco = requestAnimationFrame(paso);
-    };
-    marco = requestAnimationFrame(paso);
-    return () => cancelAnimationFrame(marco);
-  }, [activa, foto]);
+    const n = activa.n;
+    progreso.value = 0;
+    progreso.value = withTiming(1, { duration: DURACION, easing: Curva.linear }, fin => {
+      if (fin) scheduleOnRN(setTerminadaN, n);
+    });
+    return () => cancelAnimation(progreso);
+  }, [activa, foto, progreso]);
 
-  // Ya pasó la onda: la foto sobra.
+  // Ya pasó la onda: se abre lo de atrás y la foto sobra.
   useEffect(() => {
-    if (activa && terminada && estado.foto) cambiar({ foto: null });
+    if (!activa || !terminada) return;
+    avisarTrasLaOnda(activa);
+    if (estado.foto || estado.suave) cambiar({ foto: null, suave: null });
   }, [activa, terminada]);
 
   // Al cerrar, lo de encima se desvanece y deja ver la pantalla de atrás.
   const salida = useRef(new Animated.Value(1)).current;
   const cerrando = useRef(false);
   const cerrar = React.useCallback(() => {
-    if (cerrando.current || !estado.activa || estado.activa.n !== activa?.n) return;
+    if (cerrando.current || !activa || estado.activa?.n !== activa.n) return;
     cerrando.current = true;
+    // Si se cierra antes de que pase la onda, lo de atrás se abre ya.
+    avisarTrasLaOnda(activa);
     Animated.timing(salida, { toValue: 0, duration: 320, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(() => {
-      cambiar({ activa: null, foto: null });
-      activa?.alCerrar?.();
+      cambiar({ activa: null, foto: null, suave: null });
+      activa.alCerrar?.();
     });
   }, [activa, salida]);
 
@@ -304,9 +361,24 @@ function Capa({ foto, activa, w, h }: { foto: SkImage | null; activa: Estado['ac
     Math.hypot(w - origen.x, h - origen.y),
   ) + 150 * 3.4;
   const noche = modo === 'noche';
-  const [c1, c2, c3] = noche
+  const [c1, c2, c3] = (noche
     ? [marca.terracota, marca.sol, '#B9C6F5']
-    : [marca.sol, marca.terracota, '#4A54B0'];
+    : [marca.sol, marca.terracota, '#4A54B0']).map(rgb);
+  const fondo = rgb(noche ? '#0E1129' : '#E9E1D3');
+  const tam = [w, h];
+  const centro = [origen.x, origen.y];
+  // Lo único que cambia cuadro a cuadro es `t`, y se lee en el hilo de la interfaz.
+  const uniforms = useDerivedValue(() => ({
+    tam,
+    origen: centro,
+    t: progreso.value,
+    alcance,
+    c1,
+    c2,
+    c3,
+    fondo,
+    noche: noche ? 1 : 0,
+  }));
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={activa ? 'auto' : 'none'}>
@@ -318,20 +390,9 @@ function Capa({ foto, activa, w, h }: { foto: SkImage | null; activa: Estado['ac
       {foto && efecto && !terminada && (
         <Canvas style={[StyleSheet.absoluteFill, activa ? estilos.visible : estilos.oculta]} pointerEvents="none">
           <Fill>
-            <Shader
-              source={efecto}
-              uniforms={{
-                tam: [w, h],
-                origen: [origen.x, origen.y],
-                t,
-                alcance,
-                c1: rgb(c1),
-                c2: rgb(c2),
-                c3: rgb(c3),
-                fondo: rgb(noche ? '#0E1129' : '#E9E1D3'),
-                noche: noche ? 1 : 0,
-              }}>
+            <Shader source={efecto} uniforms={uniforms}>
               <ImageShader image={foto} fit="fill" rect={{ x: 0, y: 0, width: w, height: h }} />
+              <ImageShader image={suave ?? foto} fit="fill" rect={{ x: 0, y: 0, width: w, height: h }} />
             </Shader>
           </Fill>
         </Canvas>

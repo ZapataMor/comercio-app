@@ -138,7 +138,9 @@ export default function CheckoutScreen({ navigation }: Props) {
   const origenOnda = useRef<{ x: number; y: number } | null>(null);
 
   // Antes de pintar: la onda tapa la pantalla en el mismo cuadro en que el
-  // carrito queda vacío. El detalle del pedido se abre detrás de ella.
+  // carrito queda vacío. El detalle del pedido se abre detrás de «¡Pedido
+  // enviado!» cuando la onda ya pasó: montar esas pantallas mientras cruza la
+  // trababa en los teléfonos más lentos.
   useLayoutEffect(() => {
     const p = envio.confirmado;
     if (!p || navegando.current === p.id) return;
@@ -149,12 +151,12 @@ export default function CheckoutScreen({ navigation }: Props) {
     lanzarOnda({
       origen: origenOnda.current,
       contenido: <PedidoEnviado negocio={p.negocioNombre} total={resumen?.total} entrega={resumen?.entrega} pago={resumen?.pago} />,
+      trasLaOnda: () => navigation.dispatch(CommonActions.reset({ index: 2, routes: [
+        { name: 'Explorar' },
+        { name: 'MisPedidos' },
+        { name: 'PedidoDetalle', params: { id: p.id } },
+      ] })),
     });
-    navigation.dispatch(CommonActions.reset({ index: 2, routes: [
-      { name: 'Explorar' },
-      { name: 'MisPedidos' },
-      { name: 'PedidoDetalle', params: { id: p.id } },
-    ] }));
   }, [envio.confirmado, navigation, consumirConfirmado]);
 
   const rechazado = !!envio.pendiente?.error;
