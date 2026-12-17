@@ -84,7 +84,15 @@ const dia = {
   vidrioTinte: 'rgba(255,255,255,0.42)',
   vidrioCasilla: 'rgba(255,255,255,0.34)',
   vidrioBotonActivo: 'rgba(255,255,255,0.7)',
-  vidrioHalo: 'rgba(255,255,255,0.85)', // halo de los nombres sobre el vidrio
+  // Tinta de íconos y nombres sobre el vidrio: la oscura cuando lo de atrás
+  // se ve claro y la clara cuando se ve oscuro (la elige VidrioNativo
+  // midiendo el fondo), cada una con su versión activa y su halo.
+  vidrioTinta: '#1F1B16',
+  vidrioTintaActiva: '#684300',
+  vidrioTintaHalo: 'rgba(255,255,255,0.85)',
+  vidrioTintaClara: '#FFFFFF',
+  vidrioTintaClaraActiva: '#FFE4A0', // ámbar aclarado: legible sobre oscuro
+  vidrioTintaClaraHalo: 'rgba(20,16,10,0.55)',
 };
 
 export type Colores = typeof dia;
@@ -140,7 +148,12 @@ const noche: Colores = {
   vidrioTinte: 'rgba(26,31,61,0.55)', // índigo de la marca
   vidrioCasilla: 'rgba(230,235,244,0.08)',
   vidrioBotonActivo: 'rgba(230,235,244,0.22)',
-  vidrioHalo: 'rgba(10,12,32,0.75)',
+  vidrioTinta: '#1A1F3D', // índigo de la marca
+  vidrioTintaActiva: '#78270A', // terracota oscurecido: legible sobre claro
+  vidrioTintaHalo: 'rgba(247,235,216,0.75)',
+  vidrioTintaClara: '#FFFFFF',
+  vidrioTintaClaraActiva: '#FFD6C5',
+  vidrioTintaClaraHalo: 'rgba(10,12,32,0.75)',
 };
 
 export const paletas: Record<ModoVitrina, Colores> = { dia, noche };

@@ -37,6 +37,15 @@ class VidrioNativoManager : SimpleViewManager<VidrioNativoView>() {
   @ReactProp(name = "margen", defaultFloat = 0f)
   fun setMargen(v: VidrioNativoView, valor: Float) { v.margen = valor; v.invalidate() }
 
+  @ReactProp(name = "zonasColumnas", defaultInt = 0)
+  fun setZonasColumnas(v: VidrioNativoView, valor: Int) { v.zonasColumnas = valor }
+
+  @ReactProp(name = "zonasFilas", defaultInt = 1)
+  fun setZonasFilas(v: VidrioNativoView, valor: Int) { v.zonasFilas = valor }
+
+  @ReactProp(name = "insetZonas", defaultFloat = 10f)
+  fun setInsetZonas(v: VidrioNativoView, valor: Float) { v.insetZonas = valor }
+
   @ReactProp(name = "abierto", defaultBoolean = false)
   fun setAbierto(v: VidrioNativoView, valor: Boolean) { v.abierto = valor }
 
@@ -72,6 +81,9 @@ class VidrioNativoManager : SimpleViewManager<VidrioNativoView>() {
 
   @ReactProp(name = "lupa", defaultFloat = 0.04f)
   fun setLupa(v: VidrioNativoView, valor: Float) { v.lupa = valor; v.invalidate() }
+
+  override fun getExportedCustomDirectEventTypeConstants(): Map<String, Any> =
+    mapOf(TonoFondoEvento.NOMBRE to mapOf("registrationName" to "onTonoFondo"))
 
   // processColor da el ARGB como número (en Android, con signo de 32 bits).
   private fun color(valor: Double): Int = valor.toLong().toInt()

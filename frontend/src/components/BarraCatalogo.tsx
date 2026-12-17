@@ -124,6 +124,23 @@ function coloresVidrio(c: Colores, tinte = c.vidrioTinte): ColoresVidrio {
   return { tinte, luz: c.vidrioLuz, base: c.bg, sombra: c.vidrioSombra };
 }
 
+// En luz lineal la tinta blanca y la oscura se cruzan cerca de 0.20.
+// Un margen a cada lado evita parpadeos al desplazar una foto bajo el vidrio.
+function useTintas(cantidad: number, noche: boolean) {
+  const [claras, setClaras] = useState<boolean[]>(() => Array(cantidad).fill(noche));
+  const alMedir = useCallback((luminancias: number[]) => {
+    setClaras(antes => {
+      const nuevas = antes.map((clara, i) => {
+        const l = luminancias[i];
+        if (l == null) return clara;
+        return clara ? l <= 0.22 : l < 0.18;
+      });
+      return nuevas.some((valor, i) => valor !== antes[i]) ? nuevas : antes;
+    });
+  }, []);
+  return { claras: vidrioNativoDisponible ? claras : Array<boolean>(cantidad).fill(noche), alMedir };
+}
+
 /** Posición de la lente (en casillas) y cuánto está viajando (0 quieta, 1 viajando). */
 type Lente = { posicion: Animated.Value; movimiento: Animated.Value };
 const LenteContexto = createContext<Lente>({ posicion: new Animated.Value(0), movimiento: new Animated.Value(0) });
@@ -148,6 +165,7 @@ export default function BarraCatalogo({
   abajo: number;
 }) {
   const styles = useStyles();
+  const { modo } = useTheme();
   const teclado = useTecladoAbierto();
   const modulos = useModulos();
   // El tercer lugar: el último elegido de los que no caben en la píldora.
@@ -186,6 +204,17 @@ export default function BarraCatalogo({
     avisarPanelCatalogos(false);
     aperturaPanel.setValue(0);
   }, []);
+
+  // Tinta clara u oscura de cada casilla de la píldora y del panel, según lo
+  // que mide el vidrio (de noche arranca clara, de día oscura).
+  const tintaPildora = useTintas(MAX_CASILLAS, modo === 'noche');
+  const tintaPanel = useTintas(SECCIONES.length, modo === 'noche');
+  const filasPanel = Math.ceil(todas.length / COLUMNAS);
+  const zonas = abierto ? { columnas: COLUMNAS, filas: filasPanel } : { columnas: casillas, filas: 1 };
+  const alMedir = (luminancias: number[]) => {
+    if (abierto && luminancias.length === COLUMNAS * filasPanel) tintaPanel.alMedir(luminancias);
+    else if (!abierto && luminancias.length === casillas) tintaPildora.alMedir(luminancias);
+  };
 
   // Ancho de la píldora (medido) y la lente: va de un ícono al otro.
   const [ancho, setAncho] = useState(0);
@@ -258,7 +287,7 @@ export default function BarraCatalogo({
           <View pointerEvents="box-none" style={[styles.columna, !hayMas && styles.columnaSola]}>
             {/* El vidrio crece desde la píldora hasta el panel, hacia arriba. */}
             <View pointerEvents="box-none" style={[styles.panel, { height: alto }]}>
-              <VidrioBarra abierto={abierto} conPanel={hayMas} />
+              <VidrioBarra abierto={abierto} conPanel={hayMas} zonas={zonas} onTonoFondo={alMedir} />
               <Animated.View
                 pointerEvents={abierto ? 'none' : 'box-none'}
                 style={[styles.capaPildora, { opacity: pildoraOpacidad, transform: [{ scale: pildoraEscala }] }]}>
@@ -278,7 +307,7 @@ export default function BarraCatalogo({
                         accessibilityLabel={s.titulo}
                         accessibilityState={{ selected: activa }}
                         onPress={() => !activa && onCambiar(s.valor)}>
-                        <MarcaPestana lugar={i} icono={s.icono} texto={s.titulo} />
+                        <MarcaPestana lugar={i} icono={s.icono} texto={s.titulo} clara={tintaPildora.claras[i]} />
                       </Pressable>
                     );
                   })}
@@ -290,6 +319,7 @@ export default function BarraCatalogo({
                   seccion={seccion}
                   abierto={abierto}
                   anchoCasilla={(ancho - RELLENO_PANEL * 2 - ESPACIO_CASILLAS * (COLUMNAS - 1)) / COLUMNAS}
+                  claras={tintaPanel.claras}
                   onElegir={elegir}
                 />
               )}
@@ -306,6 +336,19 @@ export default function BarraCatalogo({
   );
 }
 
+const ZONA_BOTON = { columnas: 1, filas: 1 };
+
+/** Color de ícono según si está activo y si la tinta es la clara. */
+function tinta(c: Colores, activa: boolean, clara: boolean) {
+  if (clara) return activa ? c.vidrioTintaClaraActiva : c.vidrioTintaClara;
+  return activa ? c.vidrioTintaActiva : c.vidrioTinta;
+}
+
+function estiloNombre(styles: ReturnType<typeof useStyles>, activa?: boolean, clara?: boolean) {
+  if (clara) return [styles.nombre, styles.nombreClaro, activa && styles.nombreClaroActivo];
+  return [styles.nombre, activa && styles.nombreActivo];
+}
+
 /** De los catálogos que no caben en la píldora, el activo (si es uno de ellos). */
 function ocultaElegida(modulos: EstadoModulos, seccion: SeccionCatalogo): SeccionCatalogo | null {
   const todas = SECCIONES.filter(s => modulos[s.valor]);
@@ -317,7 +360,18 @@ function ocultaElegida(modulos: EstadoModulos, seccion: SeccionCatalogo): Seccio
  * El vidrio de la barra. Nativo: una sola forma que pasa de píldora a panel.
  * Esmerilado: la píldora y el panel por separado, y se funden.
  */
-function VidrioBarra({ abierto, conPanel }: { abierto: boolean; conPanel: boolean }) {
+function VidrioBarra({
+  abierto,
+  conPanel,
+  zonas,
+  onTonoFondo,
+}: {
+  abierto: boolean;
+  conPanel: boolean;
+  /** Dónde medir el fondo: una zona por casilla (píldora o panel). */
+  zonas: { columnas: number; filas: number };
+  onTonoFondo: (luminancias: number[]) => void;
+}) {
   const { c } = useTheme();
   const styles = useStyles();
   if (vidrioNativoDisponible) {
@@ -332,6 +386,9 @@ function VidrioBarra({ abierto, conPanel }: { abierto: boolean; conPanel: boolea
         margen={MARGEN_SOMBRA}
         desenfoque={DESENFOQUE}
         abierto={abierto}
+        zonas={zonas}
+        insetZonas={abierto ? RELLENO_PANEL : RELLENO_BARRA + 4}
+        onTonoFondo={onTonoFondo}
         style={[styles.vidrioNativo, conPanel && { top: -MARGEN_SOMBRA - MARGEN_REBOTE }]}
       />
     );
@@ -364,6 +421,7 @@ function PanelCatalogos({
   seccion,
   abierto,
   anchoCasilla,
+  claras,
   onElegir,
 }: {
   secciones: Seccion[];
@@ -371,6 +429,8 @@ function PanelCatalogos({
   abierto: boolean;
   /** Ancho de cada casilla (tres por fila en el ancho de la píldora). */
   anchoCasilla: number;
+  /** Por casilla, en orden: si lo de atrás se ve oscuro (tinta clara). */
+  claras: boolean[];
   onElegir: (s: SeccionCatalogo) => void;
 }) {
   const styles = useStyles();
@@ -382,12 +442,13 @@ function PanelCatalogos({
       pointerEvents={abierto ? 'box-none' : 'none'}
       importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}
       style={[styles.rejilla, { opacity: opacidad, transform: [{ translateY: subir }, { scale: escala }] }]}>
-      {secciones.map(s => (
+      {secciones.map((s, i) => (
         <CasillaPanel
           key={s.valor}
           seccion={s}
           activa={s.valor === seccion}
           ancho={anchoCasilla}
+          clara={claras[i]}
           onPress={() => onElegir(s.valor)}
         />
       ))}
@@ -399,11 +460,13 @@ function CasillaPanel({
   seccion,
   activa,
   ancho,
+  clara,
   onPress,
 }: {
   seccion: Seccion;
   activa: boolean;
   ancho: number;
+  clara: boolean;
   onPress: () => void;
 }) {
   const { c } = useTheme();
@@ -422,9 +485,9 @@ function CasillaPanel({
         pointerEvents="none"
         style={[styles.casillaFondo, styles.casillaFondoActiva, activa ? styles.visible : styles.oculto]}
       />
-      <Icon name={seccion.icono} size={24} color={activa ? c.goldText : c.textStrong} strokeWidth={activa ? 2.4 : 1.9} />
+      <Icon name={seccion.icono} size={24} color={tinta(c, activa, clara)} strokeWidth={activa ? 2.4 : 1.9} />
       <Text
-        style={[styles.nombre, activa && styles.nombreActivo]}
+        style={estiloNombre(styles, activa, clara)}
         numberOfLines={1}
         adjustsFontSizeToFit
         minimumFontScale={0.72}
@@ -441,8 +504,9 @@ function CasillaPanel({
  * gira hasta volverse «×», el botón crece un poco y se aclara.
  */
 function BotonMas({ abierto, onPress }: { abierto: boolean; onPress: () => void }) {
-  const { c } = useTheme();
+  const { c, modo } = useTheme();
   const styles = useStyles();
+  const { claras, alMedir } = useTintas(1, modo === 'noche');
   const girar = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] });
   const crecer = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
   const aclarar = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
@@ -463,6 +527,9 @@ function BotonMas({ abierto, onPress }: { abierto: boolean; onPress: () => void 
             margen={MARGEN_SOMBRA}
             bisel={16}
             refraccion={13}
+            zonas={ZONA_BOTON}
+            insetZonas={12}
+            onTonoFondo={alMedir}
             style={styles.vidrioNativo}
           />
         ) : (
@@ -470,7 +537,7 @@ function BotonMas({ abierto, onPress }: { abierto: boolean; onPress: () => void 
         )}
         <Animated.View pointerEvents="none" style={[styles.botonActivo, { opacity: aclarar }]} />
         <Animated.View style={{ transform: [{ rotate: girar }] }}>
-          <Icon name="mas" size={26} color={c.textStrong} strokeWidth={2.2} />
+          <Icon name="mas" size={26} color={tinta(c, false, claras[0])} strokeWidth={2.2} />
         </Animated.View>
       </Animated.View>
     </Pressable>
@@ -524,7 +591,17 @@ function LenteVidrio({ ancho, x }: { ancho: number; x: Animated.AnimatedInterpol
  * se tiñen del acento: una copia teñida encima de cada uno aparece según qué
  * tan cerca está la lente (`lugar` es la casilla, contando desde 0).
  */
-function MarcaPestana({ lugar, icono, texto }: { lugar: number; icono: IconName; texto: string }) {
+function MarcaPestana({
+  lugar,
+  icono,
+  texto,
+  clara,
+}: {
+  lugar: number;
+  icono: IconName;
+  texto: string;
+  clara: boolean;
+}) {
   const { c } = useTheme();
   const styles = useStyles();
   const { posicion, movimiento } = useContext(LenteContexto);
@@ -543,15 +620,15 @@ function MarcaPestana({ lugar, icono, texto }: { lugar: number; icono: IconName;
     <View style={styles.marca}>
       <Animated.View style={[styles.marcaInterior, { transform: [{ scale: escala }] }]}>
         <View style={styles.icono}>
-          <Icon name={icono} size={24} color={c.textStrong} strokeWidth={1.9} />
+          <Icon name={icono} size={24} color={tinta(c, false, clara)} strokeWidth={1.9} />
           <Animated.View style={[styles.capa, { opacity: cerca }]}>
-            <Icon name={icono} size={24} color={c.goldText} strokeWidth={2.4} />
+            <Icon name={icono} size={24} color={tinta(c, true, clara)} strokeWidth={2.4} />
           </Animated.View>
         </View>
         <View style={styles.nombreCaja}>
-          <NombrePestana texto={texto} />
+          <NombrePestana texto={texto} clara={clara} />
           <Animated.View style={[styles.capa, { opacity: cerca }]}>
-            <NombrePestana texto={texto} activa />
+            <NombrePestana texto={texto} clara={clara} activa />
           </Animated.View>
         </View>
       </Animated.View>
@@ -563,11 +640,11 @@ function MarcaPestana({ lugar, icono, texto }: { lugar: number; icono: IconName;
  * El nombre debajo del ícono, para quien no reconoce los íconos solos. Una
  * sola línea: en un teléfono angosto la letra se achica un poco antes de cortarse.
  */
-function NombrePestana({ texto, activa }: { texto: string; activa?: boolean }) {
+function NombrePestana({ texto, activa, clara }: { texto: string; activa?: boolean; clara?: boolean }) {
   const styles = useStyles();
   return (
     <Text
-      style={[styles.nombre, activa && styles.nombreActivo]}
+      style={estiloNombre(styles, activa, clara)}
       numberOfLines={1}
       adjustsFontSizeToFit
       minimumFontScale={0.72}
@@ -702,14 +779,16 @@ const useStyles = makeStyles(c => ({
   // Misma letra quieta o teñida: la copia teñida queda justo encima.
   // Con un halo suave: el vidrio deja ver fotos oscuras o claras por detrás.
   nombre: {
-    color: c.text,
+    color: c.vidrioTinta,
     fontFamily: font.semibold,
     fontSize: 12,
     lineHeight: 15,
     textAlign: 'center',
-    textShadowColor: c.vidrioHalo,
+    textShadowColor: c.vidrioTintaHalo,
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 6,
   },
-  nombreActivo: { color: c.goldText },
+  nombreActivo: { color: c.vidrioTintaActiva },
+  nombreClaro: { color: c.vidrioTintaClara, textShadowColor: c.vidrioTintaClaraHalo },
+  nombreClaroActivo: { color: c.vidrioTintaClaraActiva },
 }));

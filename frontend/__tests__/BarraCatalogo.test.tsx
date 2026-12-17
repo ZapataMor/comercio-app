@@ -8,13 +8,24 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import BarraCatalogo from '../src/components/BarraCatalogo';
+import Icon from '../src/components/Icon';
+import VidrioNativo from '../src/components/VidrioNativo';
 import { SeccionCatalogo } from '../src/navTypes';
+import { paletas } from '../src/theme';
+
+let mockVidrio = false;
+jest.mock('../src/components/VidrioNativo', () => ({
+  __esModule: true,
+  default: () => null,
+  get vidrioNativoDisponible() { return mockVidrio; },
+}));
 
 const TODOS = { productos: true, servicios: true, propiedades: true, empleos: true, transporte: true, actividades: true };
 let mockModulos: Record<string, boolean> = TODOS;
 jest.mock('../src/modulos', () => ({ useModulos: () => mockModulos }));
 beforeEach(() => {
   mockModulos = TODOS;
+  mockVidrio = false;
 });
 
 async function montar(seccion: SeccionCatalogo, cambiar = jest.fn()) {
@@ -42,6 +53,29 @@ test('muestra tres catálogos a un toque con el actual seleccionado, y el «+» 
   expect(titulos(raiz)).toEqual(['Productos', 'Servicios', 'Propiedades']);
   expect(seleccionadas(raiz)).toEqual(['Servicios']);
   expect(botonMas(raiz)!.props.accessibilityLabel).toBe('Más catálogos');
+  act(() => raiz.unmount());
+});
+
+test('adapta cada tinta al fondo y la mantiene estable en tonos intermedios', async () => {
+  mockVidrio = true;
+  const raiz = await montar('productos');
+  const medir = (columnas: number, valores: number[]) => {
+    const vidrio = raiz.root.findAllByType(VidrioNativo).find(v => v.props.zonas?.columnas === columnas)!;
+    act(() => vidrio.props.onTonoFondo!(valores));
+  };
+  const colores = () => pestanas(raiz).map((p, i) => p.findAllByType(Icon)[i === 0 ? 1 : 0].props.color);
+  const c = paletas.dia;
+  medir(3, [0.04, 0.8, 0.15]);
+  expect(colores()).toEqual([c.vidrioTintaClaraActiva, c.vidrioTinta, c.vidrioTintaClara]);
+  medir(3, [0.2, 0.2, 0.2]);
+  expect(colores()).toEqual([c.vidrioTintaClaraActiva, c.vidrioTinta, c.vidrioTintaClara]);
+  medir(3, [0.9, 0.05, 0.7]);
+  expect(colores()).toEqual([c.vidrioTintaActiva, c.vidrioTintaClara, c.vidrioTinta]);
+  medir(1, [0.05]);
+  expect(botonMas(raiz)!.findByType(Icon).props.color).toBe(c.vidrioTintaClara);
+  act(() => botonMas(raiz)!.props.onPress());
+  medir(3, [0.05, 0.7, 0.7, 0.05, 0.7, 0.05]);
+  expect(casillas(raiz)[5].findByType(Icon).props.color).toBe(c.vidrioTintaClara);
   act(() => raiz.unmount());
 });
 

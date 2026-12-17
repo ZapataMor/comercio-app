@@ -1,24 +1,36 @@
 package com.comercioapp
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Rect
+import android.graphics.RectF
 import android.graphics.RenderEffect
 import android.graphics.RenderNode
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.Choreographer
+import android.view.PixelCopy
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.annotation.RequiresApi
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.ReactContext
+import com.facebook.react.bridge.WritableMap
+import com.facebook.react.uimanager.UIManagerHelper
+import com.facebook.react.uimanager.events.Event
 import com.facebook.react.uimanager.util.ReactFindViewUtil
 import java.lang.ref.WeakReference
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -38,6 +50,14 @@ import kotlin.math.sin
  * píldora de ese alto pegada abajo, y con `abierto` crece hasta llenar la vista
  * (el panel de todos los catálogos) con un resorte (ω 19, ζ 0,72), el mismo
  * que usa la app para el contenido.
+ *
+ * Contraste: con `zonasColumnas` > 0 mide, poco después de cada cuadro nuevo
+ * (y como mucho unas 12 veces por segundo), qué tan claro se ve el vidrio en
+ * cada zona de una rejilla sobre la forma (una por casilla) y lo avisa con
+ * `onTonoFondo` ({ luminancias: [0–1, …] }, por filas). Copia una muestra
+ * diminuta de la pantalla (PixelCopy) y toma la mediana de cada zona, así los
+ * trazos finos de los íconos de encima casi no la mueven. JS decide con eso
+ * si los íconos van claros u oscuros.
  */
 class VidrioNativoView(context: Context) : View(context) {
   private val densidad = resources.displayMetrics.density
@@ -62,6 +82,12 @@ class VidrioNativoView(context: Context) : View(context) {
   var dispersion = 0.35f
   var saturacion = 1.25f
   var lupa = 0.04f
+  var zonasColumnas = 0
+    set(v) { if (field != v) { field = v; ultimasLuminancias = null; pedirMedicion() } }
+  var zonasFilas = 1
+    set(v) { if (field != v) { field = v; ultimasLuminancias = null; pedirMedicion() } }
+  /** Cuánto se encoge la forma (dp) antes de medir: el filo de luz no cuenta. */
+  var insetZonas = 10f
   var abierto = false
     set(v) {
       if (field == v) return
@@ -91,8 +117,21 @@ class VidrioNativoView(context: Context) : View(context) {
   private var ultimoCuadro = 0L
   private var animando = false
 
+  // La forma de ahora (en px de la vista), para medir el contraste.
+  private val formaActual = RectF()
+  private val matrizMedir = Matrix()
+  private val manejador = Handler(Looper.getMainLooper())
+  private var muestra: Bitmap? = null
+  private var midiendo = false
+  private var medicionPendiente = false
+  private var ultimasLuminancias: FloatArray? = null
+  private val medirLuego = Runnable { medir() }
+
   private val antesDeDibujar = ViewTreeObserver.OnPreDrawListener {
-    if (Build.VERSION.SDK_INT >= 33) grabar()
+    if (Build.VERSION.SDK_INT >= 33) {
+      grabar()
+      pedirMedicion()
+    }
     true
   }
 
@@ -140,6 +179,8 @@ class VidrioNativoView(context: Context) : View(context) {
 
   override fun onDetachedFromWindow() {
     viewTreeObserver.removeOnPreDrawListener(antesDeDibujar)
+    manejador.removeCallbacks(medirLuego)
+    medicionPendiente = false
     Choreographer.getInstance().removeFrameCallback(cuadro)
     animando = false
     progreso = meta
@@ -225,6 +266,7 @@ class VidrioNativoView(context: Context) : View(context) {
     val ra = (if (radioAbierto > 0f) radioAbierto else radioCerrado) * d
     val radio = min(rc + (ra - rc) * pc, min(anchoForma, altoForma) / 2f)
 
+    formaActual.set(izquierda, superior, izquierda + anchoForma, abajo)
     s.setFloatUniform("forma", izquierda, superior, izquierda + anchoForma, abajo)
     s.setFloatUniform("sombraGeo", 7f * d, 16f * d)
     s.setFloatUniform("radio", radio)
@@ -250,6 +292,78 @@ class VidrioNativoView(context: Context) : View(context) {
     )
   }
 
+  /** Mide un poco después del último cuadro (cuando la pantalla ya lo mostró). */
+  private fun pedirMedicion() {
+    if (zonasColumnas <= 0 || medicionPendiente) return
+    medicionPendiente = true
+    manejador.postDelayed(medirLuego, 80)
+  }
+
+  private fun medir() {
+    medicionPendiente = false
+    if (Build.VERSION.SDK_INT < 33 || zonasColumnas <= 0 || !isAttachedToWindow || !isShown) return
+    if (midiendo) {
+      pedirMedicion()
+      return
+    }
+    val ventana = (context as? ReactContext)?.currentActivity?.window ?: return
+    val zona = RectF(formaActual)
+    if (zona.width() < 8f || zona.height() < 8f) return
+    val inset = insetZonas * densidad
+    zona.inset(min(inset, zona.width() / 4f), min(inset, zona.height() / 4f))
+    matrizMedir.reset()
+    transformMatrixToGlobal(matrizMedir)
+    matrizMedir.mapRect(zona)
+    val origen = Rect(zona.left.roundToInt(), zona.top.roundToInt(), zona.right.roundToInt(), zona.bottom.roundToInt())
+    val decor = ventana.decorView
+    if (!origen.intersect(0, 0, decor.width, decor.height) || origen.width() < 4 || origen.height() < 4) return
+    val columnas = zonasColumnas
+    val filas = zonasFilas.coerceAtLeast(1)
+    val ancho = columnas * MUESTRA_ZONA_ANCHO
+    val alto = filas * MUESTRA_ZONA_ALTO
+    val bmp = muestra?.takeIf { it.width == ancho && it.height == alto }
+      ?: Bitmap.createBitmap(ancho, alto, Bitmap.Config.ARGB_8888).also { muestra = it }
+    midiendo = true
+    try {
+      PixelCopy.request(ventana, origen, bmp, { resultado ->
+        midiendo = false
+        if (isAttachedToWindow && resultado == PixelCopy.SUCCESS && columnas == zonasColumnas && filas == zonasFilas.coerceAtLeast(1)) {
+          analizar(bmp, columnas, filas)
+        }
+      }, manejador)
+    } catch (e: RuntimeException) {
+      midiendo = false
+    }
+  }
+
+  /** Mediana de la luminancia de cada zona; avisa solo si alguna cambió. */
+  private fun analizar(bmp: Bitmap, columnas: Int, filas: Int) {
+    val pixeles = IntArray(bmp.width * bmp.height)
+    bmp.getPixels(pixeles, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+    val luminancias = FloatArray(columnas * filas)
+    val zona = FloatArray(MUESTRA_ZONA_ANCHO * MUESTRA_ZONA_ALTO)
+    for (f in 0 until filas) {
+      for (col in 0 until columnas) {
+        var i = 0
+        for (y in f * MUESTRA_ZONA_ALTO until (f + 1) * MUESTRA_ZONA_ALTO) {
+          for (x in col * MUESTRA_ZONA_ANCHO until (col + 1) * MUESTRA_ZONA_ANCHO) {
+            val p = pixeles[y * bmp.width + x]
+            // Luminancia relativa en luz lineal, incluso para fondos saturados.
+            zona[i++] = Color.luminance(p)
+          }
+        }
+        zona.sort()
+        luminancias[f * columnas + col] = zona[zona.size / 2]
+      }
+    }
+    val antes = ultimasLuminancias
+    if (antes != null && antes.size == luminancias.size && antes.indices.all { abs(antes[it] - luminancias[it]) < 0.008f }) return
+    val reactContext = context as? ReactContext ?: return
+    val dispatcher = UIManagerHelper.getEventDispatcherForReactTag(reactContext, id) ?: return
+    ultimasLuminancias = luminancias
+    dispatcher.dispatchEvent(TonoFondoEvento(UIManagerHelper.getSurfaceId(this), id, luminancias))
+  }
+
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
     if (Build.VERSION.SDK_INT < 33) return
@@ -264,6 +378,8 @@ class VidrioNativoView(context: Context) : View(context) {
     // Animated.spring({ stiffness: 361, damping: 27.4, mass: 1 }).
     const val RIGIDEZ = 361f
     const val AMORTIGUACION = 27.4f
+    private const val MUESTRA_ZONA_ANCHO = 16
+    private const val MUESTRA_ZONA_ALTO = 10
 
     /**
      * `fondo`: lo de atrás ya desenfocado (premultiplicado). Todo en píxeles,
@@ -351,5 +467,20 @@ class VidrioNativoView(context: Context) : View(context) {
         return half4(half3(clamp(rgb, 0.0, 1.0) * a), half(a)) + sombraCol * half(1.0 - a);
       }
     """
+  }
+}
+
+/** Qué tan claro se ve el vidrio en cada zona (0 negro, 1 blanco), por filas. */
+class TonoFondoEvento(surfaceId: Int, viewId: Int, private val luminancias: FloatArray) :
+  Event<TonoFondoEvento>(surfaceId, viewId) {
+  override fun getEventName() = NOMBRE
+
+  override fun getEventData(): WritableMap =
+    Arguments.createMap().apply {
+      putArray("luminancias", Arguments.createArray().apply { luminancias.forEach { pushDouble(it.toDouble()) } })
+    }
+
+  companion object {
+    const val NOMBRE = "topTonoFondo"
   }
 }

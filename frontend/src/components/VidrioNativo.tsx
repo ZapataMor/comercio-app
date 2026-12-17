@@ -13,7 +13,16 @@
  * el vidrio esmerilado de siempre (VidrioLiquido).
  */
 import React from 'react';
-import { Platform, processColor, requireNativeComponent, StyleProp, UIManager, ViewProps, ViewStyle } from 'react-native';
+import {
+  NativeSyntheticEvent,
+  Platform,
+  processColor,
+  requireNativeComponent,
+  StyleProp,
+  UIManager,
+  ViewProps,
+  ViewStyle,
+} from 'react-native';
 
 type PropsNativas = ViewProps & {
   fuente?: string;
@@ -34,6 +43,10 @@ type PropsNativas = ViewProps & {
   dispersion?: number;
   saturacion?: number;
   lupa?: number;
+  zonasColumnas?: number;
+  zonasFilas?: number;
+  insetZonas?: number;
+  onTonoFondo?: (e: NativeSyntheticEvent<{ luminancias: number[] }>) => void;
 };
 
 export const vidrioNativoDisponible =
@@ -70,6 +83,9 @@ export default function VidrioNativo({
   bisel,
   lupa,
   dispersion = 0.18,
+  zonas,
+  insetZonas,
+  onTonoFondo,
   style,
 }: {
   fuente: string;
@@ -88,6 +104,14 @@ export default function VidrioNativo({
   lupa?: number;
   /** Cuánto se separan los colores en el borde (0 nada). */
   dispersion?: number;
+  /**
+   * Rejilla sobre la forma (una zona por casilla) en la que mide qué tan claro
+   * se ve el vidrio; lo avisa en `onTonoFondo` (0 negro, 1 blanco, por filas).
+   */
+  zonas?: { columnas: number; filas: number };
+  /** Cuánto se encoge la forma antes de medir (el filo de luz no cuenta). */
+  insetZonas?: number;
+  onTonoFondo?: (luminancias: number[]) => void;
   style?: StyleProp<ViewStyle>;
 }) {
   if (!Nativo) return null;
@@ -112,6 +136,10 @@ export default function VidrioNativo({
       bisel={bisel}
       lupa={lupa}
       dispersion={dispersion}
+      zonasColumnas={onTonoFondo ? zonas?.columnas ?? 0 : 0}
+      zonasFilas={zonas?.filas ?? 1}
+      insetZonas={insetZonas}
+      onTonoFondo={onTonoFondo && (e => onTonoFondo(e.nativeEvent.luminancias))}
     />
   );
 }
