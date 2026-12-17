@@ -7,9 +7,10 @@
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
-import { getModulos } from './api';
+import { escucharModuloApagado, getModulos } from './api';
 import { useAuth } from './AuthContext';
 import { SeccionCatalogo } from './navTypes';
+import { useEnVivo } from './usePolling';
 
 export const MODULOS: SeccionCatalogo[] = ['productos', 'servicios', 'propiedades', 'empleos', 'transporte', 'actividades'];
 
@@ -29,6 +30,19 @@ function suscribir(oyente: () => void) {
   return () => oyentes.delete(oyente);
 }
 
+function publicar(nuevo: EstadoModulos) {
+  estado = nuevo;
+  oyentes.forEach(o => o());
+}
+
+// Una pantalla pidió algo de un módulo que el servidor dice apagado: se esconde ya.
+escucharModuloApagado(modulo => {
+  const clave = MODULOS.find(m => m === modulo);
+  if (!clave || !estado[clave]) return;
+  const nuevo = { ...estado, [clave]: false };
+  if (MODULOS.some(m => nuevo[m])) publicar(nuevo);
+});
+
 /** Lee del servidor y avisa si algo cambió (sin red, queda lo de antes). */
 export async function refrescarModulos(token: string): Promise<void> {
   try {
@@ -40,8 +54,7 @@ export async function refrescarModulos(token: string): Promise<void> {
     // Apagarlos todos no se puede desde el panel: si llegara así, se ignora.
     if (!MODULOS.some(clave => nuevo[clave])) return;
     if (MODULOS.every(clave => nuevo[clave] === estado[clave])) return;
-    estado = nuevo;
-    oyentes.forEach(o => o());
+    publicar(nuevo);
   } catch {
     // Sin conexión: se queda con lo último que llegó.
   }
@@ -55,6 +68,8 @@ export function useModulos(): EstadoModulos {
     const sub = AppState.addEventListener('change', e => e === 'active' && refrescarModulos(token));
     return () => sub.remove();
   }, [token]);
+  // El administrador los cambió en el panel: se ve sin cerrar la app.
+  useEnVivo(['ajustes'], () => refrescarModulos(token));
   return useSyncExternalStore(suscribir, leerModulos);
 }
 

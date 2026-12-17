@@ -40,3 +40,37 @@ it('no deja apagar todos los módulos ni inventar uno', function () {
     $this->put('/admin/modulos', ['activos' => ['casino']])->assertSessionHasErrors('activos.0');
     expect(array_filter(ModulosApp::estado()))->toHaveCount(6);
 });
+
+it('con un módulo apagado la API no deja verlo ni empezar algo nuevo', function () {
+    ModulosApp::guardar(['productos', 'servicios']);
+    $u = User::factory()->create();
+
+    foreach (['/api/propiedades', '/api/propiedades/mapa', '/api/empleos', '/api/actividades', '/api/viajes/destinos'] as $ruta) {
+        $this->getJson($ruta)->assertForbidden()->assertJsonPath('codigo', 'modulo_apagado');
+    }
+    $this->actingAs($u, 'sanctum');
+    $this->postJson('/api/propiedades', [])->assertForbidden()->assertJsonPath('modulo', 'propiedades');
+    $this->postJson('/api/empleos', [])->assertForbidden()->assertJsonPath('modulo', 'empleos');
+    $this->postJson('/api/actividades', [])->assertForbidden()->assertJsonPath('modulo', 'actividades');
+    $this->postJson('/api/viajes', [])->assertForbidden()->assertJsonPath('message', 'Transporte no está disponible por ahora en Vitrina.');
+    $this->postJson('/api/viajes/cotizar', [])->assertForbidden();
+    // Lo propio sigue a la mano (para editarlo o borrarlo).
+    $this->getJson('/api/propiedades/mias')->assertOk();
+    $this->getJson('/api/empleos/postulaciones')->assertOk();
+    // Lo encendido no cambia.
+    $this->getJson('/api/negocios')->assertOk();
+});
+
+it('apagar Productos o Servicios frena los pedidos, las consultas y las citas nuevas', function () {
+    ModulosApp::guardar(['propiedades']);
+    $u = User::factory()->create();
+    $negocio = User::factory()->create()->negocio()->create(['nombre' => 'Barbería Tito']);
+    $this->actingAs($u, 'sanctum');
+
+    $this->getJson('/api/productos?q=pan')->assertForbidden();
+    $this->postJson('/api/pedidos', [])->assertForbidden()->assertJsonPath('modulo', 'productos');
+    $this->postJson('/api/solicitudes', [])->assertForbidden();
+    $this->postJson("/api/negocios/{$negocio->id}/solicitudes-cita", [])->assertForbidden()->assertJsonPath('modulo', 'servicios');
+    // Los pedidos que ya tenía se siguen viendo.
+    $this->getJson('/api/pedidos')->assertOk();
+});

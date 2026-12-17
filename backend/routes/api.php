@@ -110,11 +110,11 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
     Route::get('/negocios', [CatalogoController::class, 'index']);
     // Transporte: destinos que se eligen con un toque o buscando por nombre.
-    Route::get('/viajes/destinos', [ViajeController::class, 'destinos']);
+    Route::get('/viajes/destinos', [ViajeController::class, 'destinos'])->middleware('modulo:transporte');
     // Negocios con su pin, para el mapa (sin paginar).
     Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
     // Búsqueda de productos (por relevancia) con el negocio que los vende.
-    Route::get('/productos', [CatalogoController::class, 'buscarProductos']);
+    Route::get('/productos', [CatalogoController::class, 'buscarProductos'])->middleware('modulo:productos');
     // Catálogo público de UN negocio.
     Route::get('/negocios/{id}', [CatalogoController::class, 'show'])->whereNumber('id');
     // Solo si está abierto: lo que la app refresca cada pocos segundos.
@@ -122,19 +122,19 @@ Route::middleware('throttle:catalogo')->group(function () {
     // Reseñas de la tienda o, con ?producto_id=, de uno de sus productos.
     Route::get('/negocios/{id}/resenas', [ResenaController::class, 'index'])->whereNumber('id');
     // Propiedades publicadas: casas en venta o alquiler y patios para eventos.
-    Route::get('/propiedades', [PropiedadController::class, 'index']);
-    Route::get('/propiedades/mapa', [PropiedadController::class, 'mapa']);
+    Route::get('/propiedades', [PropiedadController::class, 'index'])->middleware('modulo:propiedades');
+    Route::get('/propiedades/mapa', [PropiedadController::class, 'mapa'])->middleware('modulo:propiedades');
     Route::get('/propiedades/opciones', [PropiedadController::class, 'opciones']);
     // whereNumber: «/propiedades/mias» (con sesión) no se toma como un id.
-    Route::get('/propiedades/{id}', [PropiedadController::class, 'show'])->whereNumber('id');
+    Route::get('/propiedades/{id}', [PropiedadController::class, 'show'])->whereNumber('id')->middleware('modulo:propiedades');
     // Lo que hay a menos de 5 cuadras: supermercados, tiendas, gasolineras…
-    Route::get('/propiedades/{id}/cercanos', [PropiedadController::class, 'cercanos'])->whereNumber('id');
+    Route::get('/propiedades/{id}/cercanos', [PropiedadController::class, 'cercanos'])->whereNumber('id')->middleware('modulo:propiedades');
     // Actividades para reunirse: trote, bicicleta, baile, carreras…
-    Route::get('/actividades', [ActividadController::class, 'index']);
-    Route::get('/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id');
+    Route::get('/actividades', [ActividadController::class, 'index'])->middleware('modulo:actividades');
+    Route::get('/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id')->middleware('modulo:actividades');
     // Empleos: vacantes de trabajo en la ciudad.
-    Route::get('/empleos', [EmpleoController::class, 'index']);
-    Route::get('/empleos/{id}', [EmpleoController::class, 'show'])->whereNumber('id');
+    Route::get('/empleos', [EmpleoController::class, 'index'])->middleware('modulo:empleos');
+    Route::get('/empleos/{id}', [EmpleoController::class, 'show'])->whereNumber('id')->middleware('modulo:empleos');
     // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
     Route::get('/ajustes', [AjusteController::class, 'publicos']);
     // Vitrina pública: anuncios para quien abre la app sin cuenta.
@@ -192,7 +192,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // --- Propiedades: casas en venta o alquiler y patios para eventos ---
     // Cualquier persona publica las suyas; el cliente las ve en «Propiedades».
     Route::get('/propiedades/mias', [PropiedadController::class, 'mias']);
-    Route::post('/propiedades', [PropiedadController::class, 'store']);
+    Route::post('/propiedades', [PropiedadController::class, 'store'])->middleware('modulo:propiedades');
     Route::put('/propiedades/{id}', [PropiedadController::class, 'update']);
     Route::put('/propiedades/{id}/disponibilidad', [PropiedadController::class, 'disponibilidad']);
     // Las fotos se suben de a una (varias juntas pasan del límite de la petición).
@@ -201,29 +201,29 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
 
     // --- Actividades: planes para reunirse que publica cualquier persona ---
     Route::get('/actividades/mias', [ActividadController::class, 'mias']);
-    Route::post('/actividades', [ActividadController::class, 'store']);
+    Route::post('/actividades', [ActividadController::class, 'store'])->middleware('modulo:actividades');
     Route::put('/actividades/{id}', [ActividadController::class, 'update']);
     Route::put('/actividades/{id}/estado', [ActividadController::class, 'estado']);
     Route::delete('/actividades/{id}', [ActividadController::class, 'destroy']);
     // «Me uno» y «Ya no voy».
-    Route::post('/actividades/{id}/participantes', [ActividadController::class, 'unirme']);
+    Route::post('/actividades/{id}/participantes', [ActividadController::class, 'unirme'])->middleware('modulo:actividades');
     Route::delete('/actividades/{id}/participantes', [ActividadController::class, 'salir']);
 
     // --- Empleos: vacantes que publica cualquier persona o negocio ---
     Route::get('/empleos/mias', [EmpleoController::class, 'mias']);
     Route::get('/empleos/postulaciones', [EmpleoController::class, 'postulaciones']);
-    Route::post('/empleos', [EmpleoController::class, 'store']);
+    Route::post('/empleos', [EmpleoController::class, 'store'])->middleware('modulo:empleos');
     Route::put('/empleos/{id}', [EmpleoController::class, 'update']);
     Route::put('/empleos/{id}/estado', [EmpleoController::class, 'estado']);
     Route::delete('/empleos/{id}', [EmpleoController::class, 'destroy']);
     // «Me postulo» y «Retirar postulación».
-    Route::post('/empleos/{id}/postulacion', [EmpleoController::class, 'postular']);
+    Route::post('/empleos/{id}/postulacion', [EmpleoController::class, 'postular'])->middleware('modulo:empleos');
     Route::delete('/empleos/{id}/postulacion', [EmpleoController::class, 'retirar']);
 
     // --- Transporte: viajes al estilo «propón tu precio» (moto, motocarro, taxi, carro o camión) ---
     // Pasajero: cotizar, pedir, ver ofertas y elegir. Cualquiera de los dos: cancelar y calificar.
-    Route::post('/viajes/cotizar', [ViajeController::class, 'cotizar'])->middleware('throttle:60,1');
-    Route::post('/viajes', [ViajeController::class, 'store']);
+    Route::post('/viajes/cotizar', [ViajeController::class, 'cotizar'])->middleware('throttle:60,1')->middleware('modulo:transporte');
+    Route::post('/viajes', [ViajeController::class, 'store'])->middleware('modulo:transporte');
     Route::get('/viajes/actual', [ViajeController::class, 'actual']);
     Route::get('/viajes/historial', [ViajeController::class, 'historial']);
     Route::get('/viajes/{id}', [ViajeController::class, 'show'])->whereNumber('id');
@@ -271,7 +271,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
 
     Route::prefix('negocios/{negocio}')->whereNumber('negocio')->group(function () {
         Route::get('/disponibilidad', [CitaController::class, 'disponibilidad']);
-        Route::post('/solicitudes-cita', [CitaController::class, 'store']);
+        Route::post('/solicitudes-cita', [CitaController::class, 'store'])->middleware('modulo:servicios');
         Route::get('/citas', [CitaController::class, 'negocio']);
         Route::post('/citas', [CitaController::class, 'presencial']);
         Route::put('/citas/{id}', [CitaController::class, 'actualizar'])->whereNumber('id');
@@ -391,7 +391,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/mis-cotizaciones/{id}/rechazar', [CotizacionClienteController::class, 'rechazar'])->whereNumber('id')->middleware('throttle:20,1');
 
     // --- Consultas abiertas («¿Qué necesitas?»): las droguerías cercanas ofrecen y la persona elige ---
-    Route::post('/solicitudes', [SolicitudController::class, 'store'])->middleware('throttle:10,60');
+    Route::post('/solicitudes', [SolicitudController::class, 'store'])->middleware('throttle:10,60')->middleware('modulo:productos');
     Route::get('/solicitudes', [SolicitudController::class, 'index']);
     Route::get('/solicitudes/{id}', [SolicitudController::class, 'show'])->whereNumber('id');
     Route::get('/solicitudes/{id}/formula', [SolicitudController::class, 'formula'])->whereNumber('id');
@@ -410,7 +410,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::put('/cliente/direcciones/{id}', [ClienteDireccionController::class, 'update']);
     Route::put('/cliente/direcciones/{id}/principal', [ClienteDireccionController::class, 'principal']);
     Route::delete('/cliente/direcciones/{id}', [ClienteDireccionController::class, 'destroy']);
-    Route::post('/pedidos', [ApiPedidoController::class, 'store']);
+    Route::post('/pedidos', [ApiPedidoController::class, 'store'])->middleware('modulo:productos');
     Route::put('/carrito', [CarritoController::class, 'actualizar']);
     Route::get('/pedidos', [ApiPedidoController::class, 'index']);
     Route::get('/pedidos/{id}', [ApiPedidoController::class, 'show']);

@@ -825,6 +825,8 @@ class EnVivo
 
             Web\TransporteController::class.'@tarifas' => ['despues' => fn () => self::avisar([self::CATALOGO, self::ADMIN], 'ajustes')],
             Web\TransporteController::class.'@lugares' => ['despues' => fn () => self::avisar([self::CATALOGO, self::ADMIN], 'ajustes')],
+            // Módulos de la app encendidos o apagados: la barra de Explorar se rehace.
+            Web\ModulosAppController::class.'@update' => ['despues' => fn () => self::avisar([self::CATALOGO, self::ADMIN], 'ajustes')],
             // Lugares cercanos (D1, ARA…): la app los pide al abrir «¿Qué hay cerca?»; solo se refresca el panel.
             Web\LugaresController::class.'@store' => ['despues' => fn () => self::avisar(self::ADMIN, 'lugares')],
             Web\LugaresController::class.'@update' => ['despues' => fn () => self::avisar(self::ADMIN, 'lugares')],

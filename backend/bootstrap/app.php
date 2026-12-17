@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AvisarEnVivo;
 use App\Http\Middleware\CuentaActiva;
+use App\Http\Middleware\ModuloActivo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -29,6 +30,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // para poder usar ->middleware('role:comerciante') en las rutas.
         $middleware->alias([
             'role' => RoleMiddleware::class,
+            // Módulos de la app que el admin apaga: ->middleware('modulo:transporte').
+            'modulo' => ModuloActivo::class,
         ]);
 
         // Una cuenta suspendida por el admin pierde el acceso a la API al instante.

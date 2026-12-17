@@ -132,7 +132,8 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Módulos de la app:** el admin enciende o apaga los catálogos (Productos, Servicios,
   Propiedades, Empleos, Transporte, Actividades) en `/admin/modulos` (`ModulosApp`, ajuste
   `modulos_apagados`). La app los lee de `/api/ajustes` (`modulos.ts`) y solo los oculta en la
-  barra de Explorar y en «Mi espacio»: la API no los bloquea. «Mi perfil» va siempre arriba a
+  barra de Explorar y en «Mi espacio». La API (`modulo:x`, middleware `ModuloActivo`) frena
+  ver y empezar algo nuevo (403 `modulo_apagado`); lo en curso y lo propio siguen andando. «Mi perfil» va siempre arriba a
   la derecha (ya no en la barra inferior).
 - **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
   copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con

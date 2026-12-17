@@ -3,10 +3,11 @@
  * lee de /api/ajustes y, con uno apagado, Explorar cae al primero encendido.
  * @format
  */
-import { getModulos } from '../src/api';
+import { escucharModuloApagado, getModulos } from '../src/api';
 import { leerModulos, MODULOS, refrescarModulos, reiniciarModulos, seccionVisible } from '../src/modulos';
 
-jest.mock('../src/api', () => ({ getModulos: jest.fn() }));
+jest.mock('../src/api', () => ({ getModulos: jest.fn(), escucharModuloApagado: jest.fn() }));
+jest.mock('../src/usePolling', () => ({ useEnVivo: () => {} }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => ({ auth: null }) }));
 
 const todos = () => Object.fromEntries(MODULOS.map(m => [m, true])) as any;
@@ -37,4 +38,13 @@ test('si llegaran todos apagados, se ignora (la app no queda vacía)', async () 
   (getModulos as jest.Mock).mockResolvedValueOnce(Object.fromEntries(MODULOS.map(m => [m, false])));
   await refrescarModulos('');
   expect(leerModulos()).toEqual(todos());
+});
+
+test('si el servidor responde que un módulo está apagado, la app lo esconde al instante', () => {
+  // Lo que modulos.ts registró al cargarse.
+  const apagado = (escucharModuloApagado as jest.Mock).mock.calls[0][0] as (modulo: string) => void;
+  apagado('transporte');
+  expect(leerModulos()).toEqual({ ...todos(), transporte: false });
+  apagado('casino');
+  expect(leerModulos()).toEqual({ ...todos(), transporte: false });
 });

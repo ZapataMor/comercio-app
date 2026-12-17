@@ -316,7 +316,17 @@ export class ApiError extends Error {
     this.status = status;
     this.errors = errors;
     this.data = data;
+    // El administrador apagó el módulo mientras la app lo mostraba (ver modulos.ts).
+    if (status === 403 && data?.codigo === 'modulo_apagado' && typeof data.modulo === 'string') {
+      alModuloApagado?.(data.modulo);
+    }
   }
+}
+
+let alModuloApagado: ((modulo: string) => void) | null = null;
+/** Para modulos.ts: qué hacer cuando el servidor responde que un módulo está apagado. */
+export function escucharModuloApagado(fn: (modulo: string) => void) {
+  alModuloApagado = fn;
 }
 
 /**
@@ -645,7 +655,7 @@ async function authGet(path: string, token: string): Promise<any> {
   if (!res.ok) {
     if (res.status === 401 && token) onTokenRechazado?.(token);
     const errors = validationErrors(data);
-    throw new ApiError(firstValidationMessage(errors) ?? data?.message ?? 'Error en la petición.', res.status, errors);
+    throw new ApiError(firstValidationMessage(errors) ?? data?.message ?? 'Error en la petición.', res.status, errors, data);
   }
   return data;
 }
