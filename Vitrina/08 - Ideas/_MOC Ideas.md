@@ -2,7 +2,7 @@
 title: _MOC Ideas
 tags: [moc, idea]
 estado: en-progreso
-actualizado: 2026-11-25
+actualizado: 2026-12-17
 ---
 
 # 🗺️ MOC — Ideas
@@ -20,6 +20,7 @@ Backlog conceptual. No son compromisos: son semillas. Cada una con impacto y esf
 | [[Idea - Inventario y facturación DIAN]] | semilla | alto | alto |
 | [[Idea - Actividades]] | semilla | medio | medio |
 | [[Idea - Vitrina Gestión]] | semilla | alto | alto |
+| [[Idea - Domicilio compartido entre negocios]] | semilla | alto | alto |
 
 ## Decisiones (ADR)
 Cuando una idea madura a decisión razonada, pasa a un **ADR** → [[_MOC ADR]].
