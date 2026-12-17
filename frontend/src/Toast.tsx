@@ -27,6 +27,7 @@ import { Colores, font, makeStyles, radius, useTheme } from './theme';
 import AvisoTemporal from './components/AvisoTemporal';
 import { ALTO_CONTENIDO_HEADER, altoBarraEstado } from './components/HeaderVitrina';
 import { avisarTropiezo } from './tutorial/tropiezos';
+import { MENSAJE_SESION_CERRADA } from './formErrors';
 
 /** `ayuda`: «¿No sabes cómo hacer algo?» (ver tutorial/BotonAyuda); se toca para abrirla. */
 type Tipo = 'exito' | 'error' | 'info' | 'ayuda';
@@ -85,6 +86,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const mostrar = useCallback((tipo: Tipo, titulo: string, mensaje?: string) => {
+    // Sesión cerrada (401): la app ya lleva al acceso; el aviso sobra.
+    if (tipo === 'error' && mensaje === MENSAJE_SESION_CERRADA) return;
     const id = ++idRef.current;
     setItems(prev => [...prev, { id, tipo, titulo, mensaje }]);
     // Errores seguidos: quizá no sabe cómo seguir (se le ofrece la ayuda).
