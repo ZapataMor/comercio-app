@@ -28,6 +28,7 @@ import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale, Skeleton } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import Icon from './Icon';
+import { BordeDestello } from './BordeDestello';
 import { colorPropiedad } from './Mapa';
 
 /** Espera tras dejar de teclear antes de buscar (ms). */
@@ -149,7 +150,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
             <Text style={styles.saludo}>Propiedades en Maicao</Text>
             <Text style={styles.titular}>¿Buscas casa o un patio para tu evento?</Text>
             <View style={styles.buscadorFila}>
-              <View style={styles.buscador}>
+              <BordeDestello radio={24} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
                 <Icon name="lupa" size={18} color={c.muted} />
                 <TextInput
                   style={styles.buscadorTexto}
@@ -165,13 +166,16 @@ export default function ExplorarPropiedades({ navigation }: Props) {
                     <Icon name="cerrar" size={16} color={c.muted} />
                   </TouchableOpacity>
                 )}
-              </View>
+              </BordeDestello>
               <PressableScale
                 style={styles.botonMapa}
                 scaleTo={0.92}
                 onPress={() => navigation.navigate('MapaPropiedades')}
                 accessibilityLabel="Ver propiedades en el mapa">
-                <Icon name="mapa" size={20} color={c.textStrong} />
+                {/* Media vuelta corrida: las dos luces no van juntas. */}
+                <BordeDestello radio={24} desfase={0.5} style={styles.botonMapaBorde} contenidoStyle={styles.botonMapaCentro}>
+                  <Icon name="mapa" size={20} color={c.textStrong} />
+                </BordeDestello>
               </PressableScale>
             </View>
           </View>
@@ -304,15 +308,13 @@ const useStyles = makeStyles((c, shadow) => ({
   saludo: { color: c.muted, fontFamily: font.medium, fontSize: 14, marginBottom: 2 },
   titular: { color: c.textStrong, fontFamily: font.display, fontSize: 26, lineHeight: 33 },
   buscadorFila: { flexDirection: 'row', gap: 10, marginTop: 16 },
-  buscador: {
-    flex: 1, height: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16,
-    borderRadius: radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { flex: 1, height: 48 },
+  buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15 },
   buscadorTexto: { flex: 1, height: '100%', paddingVertical: 0, fontSize: 15, color: c.textStrong, fontFamily: font.regular },
-  botonMapa: {
-    width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-  },
+  botonMapa: { width: 48, height: 48 },
+  botonMapaBorde: { flex: 1 },
+  botonMapaCentro: { alignItems: 'center', justifyContent: 'center' },
   pestanas: { gap: 22, paddingHorizontal: 20, marginTop: 14 },
   pestana: { paddingTop: 8 },
   pestanaTxt: { color: c.muted, fontFamily: font.medium, fontSize: 14 },

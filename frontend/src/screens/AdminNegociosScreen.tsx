@@ -7,6 +7,7 @@ import { AdminNegocio, aprobarNegocio, getAdminNegocios, rechazarNegocio } from 
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import Icon from '../components/Icon';
+import { BordeDestello } from '../components/BordeDestello';
 import MotivoCancelacion from '../components/MotivoCancelacion';
 import { useConfirmar } from '../components/Confirmacion';
 import { messageFromError } from '../formErrors';
@@ -177,7 +178,7 @@ export default function AdminNegociosScreen({ route }: Props) {
                 Negocios nuevos que el público todavía no ve. Revisa sus datos y su catálogo antes de publicarlos.
               </Text>
             ) : null}
-            <View style={styles.buscador}>
+            <BordeDestello radio={radius.md} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
               <Icon name="lupa" size={18} color={c.muted} />
               <TextInput
                 style={styles.buscadorInput}
@@ -186,7 +187,7 @@ export default function AdminNegociosScreen({ route }: Props) {
                 placeholder="Buscar por nombre"
                 placeholderTextColor={c.mutedSoft}
               />
-            </View>
+            </BordeDestello>
           </>
         }
         ListEmptyComponent={
@@ -291,10 +292,9 @@ const useStyles = makeStyles((c, shadow) => ({
   filtroTxt: { fontFamily: font.semibold, color: c.text, fontSize: 13 },
   filtroTxtActivo: { color: c.onBrand },
   ayuda: { color: c.muted, fontSize: 13, fontFamily: font.regular, marginBottom: 10 },
-  buscador: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.surface,
-    borderRadius: radius.md, paddingHorizontal: 12, marginBottom: 12, ...shadow.low,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { marginBottom: 12 },
+  buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 11 },
   buscadorInput: { flex: 1, paddingVertical: 10, fontSize: 15, color: c.textStrong, fontFamily: font.regular },
   card: { backgroundColor: c.surface, borderRadius: radius.md, padding: 14, marginBottom: 10, ...shadow.low },
   fila: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

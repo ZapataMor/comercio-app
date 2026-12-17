@@ -25,6 +25,7 @@ import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import BotonesDestino from './BotonesDestino';
 import Icon, { IconName } from './Icon';
+import { BordeDestello } from './BordeDestello';
 
 type Props = { navigation: NativeStackNavigationProp<RootStackParamList> };
 
@@ -96,11 +97,13 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
         <Objetivo id="transporte.pedir">
           <PressableScale style={styles.buscador} scaleTo={0.98} onPress={() => pedir({ abrir: 'buscar' })} accessibilityRole="button" accessibilityLabel="Pedir un viaje: ¿A dónde vas?">
-            <View style={styles.buscadorIcono}>
-              <Icon name="lupa" size={18} color={c.onAccent} strokeWidth={2.2} />
-            </View>
-            <Text style={styles.buscadorTxt}>Escribe el sitio</Text>
-            <Icon name="chevron" size={18} color={c.chevron} />
+            <BordeDestello radio={29} style={styles.buscadorBorde} contenidoStyle={styles.buscadorContenido}>
+              <View style={styles.buscadorIcono}>
+                <Icon name="lupa" size={18} color={c.onAccent} strokeWidth={2.2} />
+              </View>
+              <Text style={styles.buscadorTxt}>Escribe el sitio</Text>
+              <Icon name="chevron" size={18} color={c.chevron} />
+            </BordeDestello>
           </PressableScale>
         </Objetivo>
       </View>
@@ -223,20 +226,10 @@ const useStyles = makeStyles((c, shadow) => ({
   cabecera: { paddingHorizontal: 20, paddingTop: 22 },
   saludo: { color: c.muted, fontFamily: font.medium, fontSize: 14, marginBottom: 2 },
   titular: { color: c.textStrong, fontFamily: font.display, fontSize: 26, lineHeight: 33 },
-  buscador: {
-    height: 58,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 10,
-    paddingRight: 16,
-    marginTop: 16,
-    borderRadius: 29,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    ...shadow.soft,
-  },
+  // El borde y el fondo los pone BordeDestello; la sombra queda en la píldora.
+  buscador: { height: 58, marginTop: 16, borderRadius: 29, backgroundColor: c.surface, ...shadow.soft },
+  buscadorBorde: { flex: 1 },
+  buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8.5, paddingRight: 14.5 },
   buscadorIcono: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
   buscadorTxt: { flex: 1, color: c.textStrong, fontFamily: font.semibold, fontSize: 17 },
   actual: {

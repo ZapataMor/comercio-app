@@ -51,6 +51,7 @@ import CarruselAnuncios from '../components/escaparate/CarruselAnuncios';
 import { Degradado, Revelar, useReducirMovimiento } from '../components/escaparate/movimiento';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon, { IconName } from '../components/Icon';
+import { BordeDestello } from '../components/BordeDestello';
 import { marca } from '../components/Logo';
 import { areaEmpleo, jornadaTexto, salarioTexto } from '../empleos';
 import { ANUNCIO_BIENVENIDA, Anuncio, armarAnuncios, DestinoAnuncio, escaparateVacio } from '../escaparate';
@@ -402,12 +403,14 @@ function Saludo({ palabras, onBuscar }: { palabras: string[]; onBuscar?: () => v
         Mira todo sin cuenta. Pides y le pagas directo al negocio, en efectivo o por transferencia.
       </Text>
       {onBuscar && (
-        <Pressable onPress={onBuscar} style={styles.buscar} accessibilityRole="search" accessibilityLabel="Buscar productos o negocios">
-          <Icon name="lupa" size={18} color={c.muted} strokeWidth={2} />
-          <Text style={styles.buscarTexto} numberOfLines={1}>
-            Busca arepas, droguerías, ropa…
-          </Text>
-        </Pressable>
+        <BordeDestello radio={25} style={styles.buscar}>
+          <Pressable onPress={onBuscar} style={styles.buscarToque} accessibilityRole="search" accessibilityLabel="Buscar productos o negocios">
+            <Icon name="lupa" size={18} color={c.muted} strokeWidth={2} />
+            <Text style={styles.buscarTexto} numberOfLines={1}>
+              Busca arepas, droguerías, ropa…
+            </Text>
+          </Pressable>
+        </BordeDestello>
       )}
     </View>
   );
@@ -747,7 +750,7 @@ const ALTO_CHIP = 36;
 const ALTO_TIPO = 24;
 const ANILLO = 74;
 
-const useStyles = makeStyles((c, shadow) => ({
+const useStyles = makeStyles(c => ({
   raiz: { flex: 1, backgroundColor: c.bg },
   bloque: { paddingHorizontal: 20, marginTop: 28 },
   bloqueGrande: { paddingHorizontal: 20, marginTop: 44 },
@@ -772,7 +775,9 @@ const useStyles = makeStyles((c, shadow) => ({
   saludoPalabraCaja: { height: 42, overflow: 'hidden', justifyContent: 'center' },
   saludoPalabra: { color: c.goldText },
   saludoTexto: { fontFamily: font.regular, fontSize: 14.5, lineHeight: 21, color: c.text, marginTop: 10, maxWidth: 340 },
-  buscar: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: 25, paddingHorizontal: 18, marginTop: 20, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, ...shadow.low },
+  // El borde y el fondo los pone BordeDestello.
+  buscar: { height: 50, marginTop: 20 },
+  buscarToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 17 },
   buscarTexto: { flex: 1, fontFamily: font.regular, fontSize: 15, color: c.mutedSoft },
 
   atajos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, marginTop: 16 },

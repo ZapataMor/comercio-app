@@ -23,6 +23,7 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import FieldError from '../components/FieldError';
 import Icon from '../components/Icon';
+import { BordeDestello } from '../components/BordeDestello';
 import MotivoCancelacion from '../components/MotivoCancelacion';
 import { problemaClave } from '../clave';
 import { errorTelefono, telefonoValido } from '../direccion';
@@ -269,7 +270,7 @@ export default function AdminUsuariosScreen() {
         )}
       />
 
-      <View style={styles.buscador}>
+      <BordeDestello radio={radius.md} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
         <Icon name="lupa" size={18} color={c.muted} />
         <TextInput
           style={styles.buscadorInput}
@@ -279,7 +280,7 @@ export default function AdminUsuariosScreen() {
           placeholderTextColor={c.mutedSoft}
           autoCapitalize="none"
         />
-      </View>
+      </BordeDestello>
 
       {/* Lista */}
       {cargando ? (
@@ -373,10 +374,9 @@ const useStyles = makeStyles((c, shadow) => ({
   chipTxt: { fontSize: 11, color: c.muted, fontFamily: font.semibold },
   chipTxtOn: { color: c.onAccent },
   vacio: { textAlign: 'center', color: c.muted, marginTop: 40, fontFamily: font.regular },
-  buscador: {
-    flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.surface, borderRadius: radius.md,
-    paddingHorizontal: 12, marginHorizontal: 16, marginTop: 4, marginBottom: 8, ...shadow.low,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { marginHorizontal: 16, marginTop: 4, marginBottom: 8 },
+  buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 11 },
   buscadorInput: { flex: 1, paddingVertical: 10, fontSize: 15, color: c.textStrong, fontFamily: font.regular },
   cardSuspendida: { borderLeftWidth: 4, borderLeftColor: c.danger },
   suspendida: { color: c.danger, fontSize: 12, fontFamily: font.semibold, marginTop: 4 },

@@ -32,6 +32,7 @@ import { ScrollTeclado } from '../components/EspacioTeclado';
 import CotizarLista, { LineaLista } from '../components/CotizarLista';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon from '../components/Icon';
+import { BordeDestello } from '../components/BordeDestello';
 import { ChipsDatosConsulta, cop, distanciaTexto, restanteTexto, useSegundosRestantes } from '../components/PiezasConsulta';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
@@ -293,13 +294,15 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
               <FilaProducto key={p.id} producto={p} elegido={elegido(p)} onPress={() => alternar(p)} />
             ))}
 
-            <TextInput
-              style={styles.campo}
-              value={buscar}
-              onChangeText={setBuscar}
-              placeholder="Buscar otro producto de tu catálogo"
-              placeholderTextColor={c.mutedSoft}
-            />
+            <BordeDestello radio={radius.md}>
+              <TextInput
+                style={styles.campoBusqueda}
+                value={buscar}
+                onChangeText={setBuscar}
+                placeholder="Buscar otro producto de tu catálogo"
+                placeholderTextColor={c.mutedSoft}
+              />
+            </BordeDestello>
             {encontrados
               .filter(p => !sugeridos.some(s => s.id === p.id))
               .map(p => (
@@ -478,6 +481,8 @@ const useStyles = makeStyles((c, shadow) => ({
     fontFamily: font.regular,
     fontSize: 14,
   },
+  // Como `campo`, pero el borde y el fondo los pone BordeDestello.
+  campoBusqueda: { paddingHorizontal: 11, paddingVertical: 9, color: c.textStrong, fontFamily: font.regular, fontSize: 14 },
   aMano: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   precioCampo: { width: 92 },
   mas: { width: 42, height: 42, borderRadius: 21, backgroundColor: c.brand, alignItems: 'center', justifyContent: 'center' },

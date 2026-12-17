@@ -14,6 +14,7 @@ import { PressableScale } from '../components/anim';
 import { useConfirmar } from '../components/Confirmacion';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 import Icon from '../components/Icon';
+import { BordeDestello } from '../components/BordeDestello';
 import { messageFromError } from '../formErrors';
 import type { RootStackParamList } from '../navTypes';
 import { useNegocio } from '../NegocioContext';
@@ -224,7 +225,9 @@ export default function ProduccionEtapaScreen() {
 
       {eligiendo ? (
         <View style={styles.elegir}>
-          <TextInput style={styles.buscar} value={buscar} onChangeText={setBuscar} placeholder="Buscar material" placeholderTextColor={c.muted} accessibilityLabel="Buscar material" autoFocus />
+          <BordeDestello radio={radius.md} style={styles.buscar}>
+            <TextInput style={styles.buscarTexto} value={buscar} onChangeText={setBuscar} placeholder="Buscar material" placeholderTextColor={c.muted} accessibilityLabel="Buscar material" autoFocus />
+          </BordeDestello>
           {disponibles.slice(0, 30).map(m => (
             <PressableScale key={m.id} style={styles.opcion} onPress={() => anadir(m)} accessibilityRole="button" accessibilityLabel={`Añadir ${m.nombre}`}>
               <View style={styles.materialNombre}>
@@ -310,10 +313,9 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   anadirTxt: { fontFamily: font.bold, fontSize: 14, color: c.goldText },
   elegir: { marginTop: 10, backgroundColor: c.surface, borderRadius: radius.md, padding: 12, gap: 4, ...shadow.low },
-  buscar: {
-    height: 44, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.bg,
-    paddingHorizontal: 12, fontFamily: font.regular, fontSize: 15, color: c.textStrong, marginBottom: 4,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscar: { height: 44, marginBottom: 4 },
+  buscarTexto: { flex: 1, paddingVertical: 0, paddingHorizontal: 11, fontFamily: font.regular, fontSize: 15, color: c.textStrong },
   opcion: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.border },
   enlace: { fontFamily: font.semibold, fontSize: 14, color: c.goldText, paddingVertical: 8, textAlign: 'center' },
   nota: {

@@ -14,6 +14,7 @@ import {
 import { Barrio, getBarrios } from '../api';
 import { messageFromError } from '../formErrors';
 import Icon from './Icon';
+import { BordeDestello } from './BordeDestello';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { EspacioTecladoModal } from './EspacioTeclado';
 
@@ -105,14 +106,16 @@ export default function BarrioSelect({
               </TouchableOpacity>
             </View>
 
-            <TextInput
-              style={styles.buscador}
-              value={busqueda}
-              onChangeText={setBusqueda}
-              placeholder="Buscar barrio..."
-              placeholderTextColor={c.mutedSoft}
-              autoCorrect={false}
-            />
+            <BordeDestello radio={radius.md} style={styles.buscador}>
+              <TextInput
+                style={styles.buscadorTexto}
+                value={busqueda}
+                onChangeText={setBusqueda}
+                placeholder="Buscar barrio..."
+                placeholderTextColor={c.mutedSoft}
+                autoCorrect={false}
+              />
+            </BordeDestello>
 
             {errorCarga ? (
               <Text style={styles.error}>{errorCarga}</Text>
@@ -182,17 +185,9 @@ const useStyles = makeStyles((c, shadow) => ({
   encabezado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   titulo: { fontSize: 18, fontFamily: font.display, color: c.textStrong },
   cerrar: { color: c.goldText, fontFamily: font.semibold, fontSize: 14 },
-  buscador: {
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    borderRadius: radius.md,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 15,
-    fontFamily: font.regular,
-    color: c.textStrong,
-    marginBottom: 10,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { marginBottom: 10 },
+  buscadorTexto: { paddingHorizontal: 13, paddingVertical: 9, fontSize: 15, fontFamily: font.regular, color: c.textStrong },
   fila: {
     flexDirection: 'row',
     alignItems: 'center',

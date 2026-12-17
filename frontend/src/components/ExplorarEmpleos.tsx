@@ -30,6 +30,7 @@ import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale, Skeleton } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import Icon from './Icon';
+import { BordeDestello } from './BordeDestello';
 
 /** Espera tras dejar de teclear antes de buscar (ms). */
 const ESPERA_BUSQUEDA = 350;
@@ -155,7 +156,7 @@ export default function ExplorarEmpleos({ navigation }: Props) {
               )}
             </View>
             <Text style={styles.titular}>Encuentra trabajo cerca</Text>
-            <View style={styles.buscador}>
+            <BordeDestello radio={24} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
               <Icon name="lupa" size={18} color={c.muted} />
               <TextInput
                 style={styles.buscadorTexto}
@@ -171,7 +172,7 @@ export default function ExplorarEmpleos({ navigation }: Props) {
                   <Icon name="cerrar" size={16} color={c.muted} />
                 </TouchableOpacity>
               )}
-            </View>
+            </BordeDestello>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pestanas}>
@@ -320,10 +321,9 @@ const useStyles = makeStyles((c, shadow) => ({
   saludo: { color: c.muted, fontFamily: font.medium, fontSize: 14 },
   enlace: { color: c.goldText, fontFamily: font.semibold, fontSize: 13.5 },
   titular: { color: c.textStrong, fontFamily: font.display, fontSize: 26, lineHeight: 33 },
-  buscador: {
-    height: 48, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, marginTop: 16,
-    borderRadius: radius.pill, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { height: 48, marginTop: 16 },
+  buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15 },
   buscadorTexto: { flex: 1, height: '100%', paddingVertical: 0, fontSize: 15, color: c.textStrong, fontFamily: font.regular },
   pestanas: { gap: 22, paddingHorizontal: 20, marginTop: 14 },
   pestana: { paddingTop: 8 },

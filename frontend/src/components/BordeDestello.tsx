@@ -1,19 +1,22 @@
 /**
- * Borde con destello: una luz que recorre el contorno de una píldora o un
- * círculo (núcleo claro y una cola que se apaga), con los colores del modo.
+ * Borde con destello: una estrella fugaz que recorre el contorno de una píldora
+ * o un círculo. Cabeza clara y corta, cola larga que se apaga rápido y un halo
+ * suave que la sigue por fuera del borde, con los colores del modo.
  *
  * Cómo funciona: la caja recorta (overflow hidden) a su radio y pinta el borde
  * normal de fondo. Detrás del contenido gira un abanico (cuñas de SVG, como un
  * degradado cónico) y el contenido tapa todo menos un anillo de `grosor` px:
- * por ese anillo se ve pasar la luz. El giro va con el driver nativo y el SVG
- * se dibuja una sola vez.
+ * por ese anillo se ve pasar la luz. El halo (detrás de la caja, así solo se ve
+ * afuera) y un chispazo pequeño (encima, sobre el anillo) viajan por el borde
+ * con el mismo reloj: su recorrido se calcula una vez por tamaño y se anima con
+ * el driver nativo, igual que el giro. Los SVG se dibujan una sola vez.
  *
- * Ojo (RN 0.86 en Android): el transform animado del abanico nunca se quita y
- * el fondo del contenido va siempre puesto (ver CLAUDE.md §5).
+ * Ojo (RN 0.86 en Android): los transforms animados nunca se quitan y el fondo
+ * del contenido va siempre puesto (ver CLAUDE.md §5).
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import Svg, { Polygon } from 'react-native-svg';
+import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
 import { useReducirMovimiento } from './escaparate/movimiento';
 import { ModoVitrina } from './Logo';
 import { Colores, useTheme } from '../theme';
@@ -27,25 +30,37 @@ type Props = {
   duracion?: number;
   /** Dónde arranca la luz, en fracción de vuelta (0 = arriba, 0,5 = abajo). */
   desfase?: number;
-  /** Caja de afuera: tamaño y márgenes. */
+  /** Caja de afuera: tamaño, márgenes y flex. */
   style?: StyleProp<ViewStyle>;
   /** El contenido: alineación y relleno (el fondo ya viene puesto). */
   contenidoStyle?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 };
 
-// Grados que abarca la luz detrás (cola) y delante (borde de avance) del punto
-// más brillante, y cuántos grados mide cada cuña.
-const COLA = 80;
-const FRENTE = 14;
-const PASO = 3;
+// Grados de cola (detrás del punto más brillante) y de frente (delante), y
+// cuántos grados mide cada cuña: más finas cerca de la cabeza, porque en los
+// lados largos de una píldora un grado ocupa mucho borde.
+const COLA = 110;
+const FRENTE = 3;
+const PASO = 2.5;
+const PASO_CABEZA = 0.75;
+const CABEZA = 24;
+// Halo de afuera y chispazo de encima (diámetros en px).
+const HALO = 30;
+const CHISPA = 12;
+// Puntos del recorrido del halo por vuelta.
+const MUESTRAS = 96;
 
-/** Colores de la luz por modo: de la cola al núcleo. */
-function coloresLuz(c: Colores, modo: ModoVitrina): string[] {
+type Luz = { paleta: string[]; halo: string; chispa: string };
+
+/** Colores de la luz por modo: de la cola a la cabeza, el halo y el chispazo. */
+function coloresLuz(c: Colores, modo: ModoVitrina): Luz {
   // De noche: terracota que se aclara hasta la arena del logo (como el blanco
   // del destello sobre índigo). De día: ámbar que se oscurece hacia el dorado,
-  // que es lo que se lee sobre el blanco.
-  return modo === 'noche' ? [c.accent, c.goldText, c.brand] : [c.accent, c.accentStrong, c.goldText];
+  // que es lo que se lee sobre el blanco; el halo ámbar le da el brillo.
+  return modo === 'noche'
+    ? { paleta: [c.accent, c.goldText, c.brand], halo: c.goldText, chispa: c.brand }
+    : { paleta: [c.accent, c.accentStrong, c.goldText], halo: c.accent, chispa: c.accent };
 }
 
 function hexARgb(hex: string): [number, number, number] {
@@ -74,24 +89,85 @@ function abanico(lado: number, paleta: string[]): Cuna[] {
     return `${(r + r * Math.sin(rad)).toFixed(2)},${(r - r * Math.cos(rad)).toFixed(2)}`;
   };
   const cunas: Cuna[] = [];
-  for (let g = -COLA; g < FRENTE; g += PASO) {
-    const medio = g + PASO / 2;
-    // Cola: sube despacio hasta el núcleo. Frente: se corta rápido.
+  for (let g = -COLA; g < FRENTE; ) {
+    const paso = g >= -CABEZA ? PASO_CABEZA : PASO;
+    const medio = g + paso / 2;
+    // Cola: se enciende despacio y casi todo es tenue; la cabeza es corta y
+    // brillante. Frente: se corta enseguida.
     const t = medio <= 0 ? 1 + medio / COLA : 1 - medio / FRENTE;
-    const intensidad = Math.max(0, t) ** 1.6;
-    // Las cuñas se pisan medio grado para que no se vean rayas entre ellas.
+    const intensidad = Math.max(0, t) ** 2.4;
+    // Las cuñas se pisan un poco para que no se vean rayas entre ellas.
+    const pisar = paso / 4;
     cunas.push({
-      puntos: `${r},${r} ${punto(g - 0.5)} ${punto(g + PASO + 0.5)}`,
-      color: colorEn(paleta, intensidad, Math.min(1, 0.15 + intensidad)),
+      puntos: `${r},${r} ${punto(g - pisar)} ${punto(g + paso + pisar)}`,
+      color: colorEn(paleta, intensidad, Math.min(1, 0.06 + intensidad * 1.1)),
     });
+    g += paso;
   }
   return cunas;
+}
+
+/**
+ * Dónde corta el borde (a media altura del anillo) un rayo que sale del centro
+ * con ese ángulo (0 = arriba, en sentido del reloj). Búsqueda binaria sobre la
+ * distancia a un rectángulo redondeado.
+ */
+function puntoDelBorde(w: number, h: number, radio: number, grosor: number, grados: number) {
+  const mw = w / 2 - grosor / 2;
+  const mh = h / 2 - grosor / 2;
+  const r = Math.max(0, Math.min(radio - grosor / 2, mw, mh));
+  const fuera = (x: number, y: number) => {
+    const qx = Math.abs(x) - (mw - r);
+    const qy = Math.abs(y) - (mh - r);
+    return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r > 0;
+  };
+  const rad = (grados * Math.PI) / 180;
+  const dx = Math.sin(rad);
+  const dy = -Math.cos(rad);
+  let lo = 0;
+  let hi = Math.hypot(w, h);
+  for (let i = 0; i < 22; i++) {
+    const m = (lo + hi) / 2;
+    if (fuera(dx * m, dy * m)) hi = m;
+    else lo = m;
+  }
+  return { x: w / 2 + dx * lo, y: h / 2 + dy * lo };
+}
+
+/** Recorrido del borde para interpolar: posiciones de la esquina de un círculo de `diametro`. */
+function recorrido(w: number, h: number, radio: number, grosor: number, desfase: number, diametro: number) {
+  const entrada: number[] = [];
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let i = 0; i <= MUESTRAS; i++) {
+    const p = puntoDelBorde(w, h, radio, grosor, desfase * 360 + (i / MUESTRAS) * 360);
+    entrada.push(i / MUESTRAS);
+    xs.push(p.x - diametro / 2);
+    ys.push(p.y - diametro / 2);
+  }
+  return { entrada, xs, ys };
+}
+
+/** Un círculo con degradado radial: de `color` en el centro a transparente. */
+function Resplandor({ id, diametro, color, opacidad }: { id: string; diametro: number; color: string; opacidad: number }) {
+  return (
+    <Svg width={diametro} height={diametro}>
+      <Defs>
+        <RadialGradient id={id} cx="50%" cy="50%" r="50%">
+          <Stop offset="0" stopColor={color} stopOpacity={opacidad} />
+          <Stop offset="0.45" stopColor={color} stopOpacity={opacidad * 0.35} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Circle cx={diametro / 2} cy={diametro / 2} r={diametro / 2} fill={`url(#${id})`} />
+    </Svg>
+  );
 }
 
 export function BordeDestello({
   radio,
   grosor = 1.5,
-  duracion = 4800,
+  duracion = 5200,
   desfase = 0,
   style,
   contenidoStyle,
@@ -99,6 +175,7 @@ export function BordeDestello({
 }: Props) {
   const { c, modo } = useTheme();
   const reducido = useReducirMovimiento();
+  const id = `destello${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [caja, setCaja] = useState<{ w: number; h: number } | null>(null);
   const giro = useRef(new Animated.Value(0)).current;
 
@@ -114,14 +191,28 @@ export function BordeDestello({
     return () => vuelta.stop();
   }, [reducido, duracion, giro]);
 
+  const luz = useMemo(() => coloresLuz(c, modo), [c, modo]);
   // El cuadrado que gira cubre la caja entera en cualquier ángulo: su lado es
   // la diagonal de la caja.
   const lado = caja ? Math.ceil(Math.hypot(caja.w, caja.h)) + 2 : 0;
-  const cunas = useMemo(() => (lado ? abanico(lado, coloresLuz(c, modo)) : []), [lado, c, modo]);
+  const cunas = useMemo(() => (lado ? abanico(lado, luz.paleta) : []), [lado, luz]);
   const rotate = giro.interpolate({
     inputRange: [0, 1],
     outputRange: [`${desfase * 360}deg`, `${desfase * 360 + 360}deg`],
   });
+
+  // Halo y chispazo siguen a la cabeza por el borde.
+  const viajes = useMemo(() => {
+    if (!caja) return null;
+    const mover = (diametro: number) => {
+      const { entrada, xs, ys } = recorrido(caja.w, caja.h, radio, grosor, desfase, diametro);
+      return [
+        { translateX: giro.interpolate({ inputRange: entrada, outputRange: xs }) },
+        { translateY: giro.interpolate({ inputRange: entrada, outputRange: ys }) },
+      ];
+    };
+    return { halo: mover(HALO), chispa: mover(CHISPA) };
+  }, [caja, radio, grosor, desfase, giro]);
 
   function medir(e: LayoutChangeEvent) {
     const { width, height } = e.nativeEvent.layout;
@@ -131,44 +222,48 @@ export function BordeDestello({
   }
 
   return (
-    <View
-      style={[styles.caja, { borderRadius: radio, backgroundColor: c.border }, style]}
-      onLayout={medir}>
-      {caja && (
-        <Animated.View
-          pointerEvents="none"
-          renderToHardwareTextureAndroid
-          style={[
-            styles.abanico,
-            {
-              width: lado,
-              height: lado,
-              left: (caja.w - lado) / 2,
-              top: (caja.h - lado) / 2,
-              transform: [{ rotate }],
-            },
-          ]}>
-          <Svg width={lado} height={lado}>
-            {cunas.map((cuna, i) => (
-              <Polygon key={i} points={cuna.puntos} fill={cuna.color} />
-            ))}
-          </Svg>
+    <View style={style} onLayout={medir}>
+      {viajes && (
+        <Animated.View pointerEvents="none" style={[styles.luz, { width: HALO, height: HALO, transform: viajes.halo }]}>
+          <Resplandor id={`${id}h`} diametro={HALO} color={luz.halo} opacidad={modo === 'noche' ? 0.55 : 0.5} />
         </Animated.View>
       )}
-      <View
-        style={[
-          styles.contenido,
-          { margin: grosor, borderRadius: Math.max(0, radio - grosor), backgroundColor: c.surface },
-          contenidoStyle,
-        ]}>
-        {children}
+      <View style={[styles.caja, { borderRadius: radio, backgroundColor: c.border }]}>
+        {caja && (
+          <Animated.View
+            pointerEvents="none"
+            renderToHardwareTextureAndroid
+            style={[
+              styles.luz,
+              { width: lado, height: lado, left: (caja.w - lado) / 2, top: (caja.h - lado) / 2, transform: [{ rotate }] },
+            ]}>
+            <Svg width={lado} height={lado}>
+              {cunas.map((cuna, i) => (
+                <Polygon key={i} points={cuna.puntos} fill={cuna.color} />
+              ))}
+            </Svg>
+          </Animated.View>
+        )}
+        <View
+          style={[
+            styles.contenido,
+            { margin: grosor, borderRadius: Math.max(0, radio - grosor), backgroundColor: c.surface },
+            contenidoStyle,
+          ]}>
+          {children}
+        </View>
       </View>
+      {viajes && (
+        <Animated.View pointerEvents="none" style={[styles.luz, { width: CHISPA, height: CHISPA, transform: viajes.chispa }]}>
+          <Resplandor id={`${id}c`} diametro={CHISPA} color={luz.chispa} opacidad={0.9} />
+        </Animated.View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  caja: { overflow: 'hidden' },
-  abanico: { position: 'absolute' },
-  contenido: { flex: 1 },
+  caja: { flexGrow: 1, overflow: 'hidden' },
+  luz: { position: 'absolute', left: 0, top: 0 },
+  contenido: { flexGrow: 1 },
 });

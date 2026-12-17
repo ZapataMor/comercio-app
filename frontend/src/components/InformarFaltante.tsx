@@ -15,6 +15,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
 import { EspacioTecladoModal } from './EspacioTeclado';
 import Icon from './Icon';
+import { BordeDestello } from './BordeDestello';
 
 const cop = (n: number) => '$' + Math.round(n).toLocaleString('es-CO');
 
@@ -148,7 +149,7 @@ export default function InformarFaltante({ visible, pedido, token, negocioId, en
                 </Text>
               </View>
               <Text style={styles.sub}>Opcional. Los parecidos salen primero; busca si quieres ofrecer otro.</Text>
-              <View style={styles.buscador}>
+              <BordeDestello radio={radius.md} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
                 <Icon name="lupa" size={16} color={c.muted} />
                 <TextInput
                   style={styles.buscadorInput}
@@ -158,7 +159,7 @@ export default function InformarFaltante({ visible, pedido, token, negocioId, en
                   placeholderTextColor={c.mutedSoft}
                   editable={!enviando}
                 />
-              </View>
+              </BordeDestello>
               {cargando && <ActivityIndicator style={styles.cargando} color={c.accent} />}
               {!cargando && mostrados.length === 0 && (
                 <Text style={styles.sub}>{busqueda.trim() ? 'Nada con ese nombre.' : 'No tienes otros productos disponibles.'}</Text>
@@ -272,17 +273,9 @@ const useStyles = makeStyles((c, shadow) => ({
   encabezado: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginTop: 18 },
   seccion: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 18, marginBottom: 4 },
   contador: { color: c.muted, fontFamily: font.medium, fontSize: 13 },
-  buscador: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    borderRadius: radius.md,
-    paddingHorizontal: 12,
-    marginVertical: 10,
-    backgroundColor: c.surface,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { marginVertical: 10 },
+  buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 11 },
   buscadorInput: { flex: 1, paddingVertical: 10, fontSize: 15, fontFamily: font.regular, color: c.textStrong },
   cargando: { marginVertical: 12 },
   input: {

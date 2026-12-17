@@ -26,6 +26,7 @@ import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import { useTecladoPropio } from '../components/EspacioTeclado';
 import Icon from '../components/Icon';
+import { BordeDestello } from '../components/BordeDestello';
 import { FilaResultado, FiltroChip, metaNegocio, normalizar, SinResultados } from '../components/ResultadosBusqueda';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
@@ -354,7 +355,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
           accessibilityLabel="Volver">
           <Icon name="atras" size={22} color={c.textStrong} />
         </PressableScale>
-        <View style={styles.buscador}>
+        <BordeDestello radio={24} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
           <Icon name="lupa" size={18} color={c.muted} />
           <TextInput
             ref={buscadorRef}
@@ -371,7 +372,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
               <Icon name="cerrar" size={16} color={c.muted} />
             </TouchableOpacity>
           )}
-        </View>
+        </BordeDestello>
       </View>
 
       <FlatList<Fila>
@@ -515,18 +516,9 @@ const useStyles = makeStyles(c => ({
   franjaEstado: { backgroundColor: c.header },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, paddingRight: 20, paddingVertical: 12 },
   atras: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  buscador: {
-    flex: 1,
-    height: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { flex: 1, height: 48 },
+  buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15 },
   buscadorTexto: {
     flex: 1,
     height: '100%',
