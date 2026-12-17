@@ -1,8 +1,8 @@
 /**
  * Pedido nuevo en una tienda que no vende comida: en vez del aviso grande
  * que tapa la pantalla, un mensaje arriba a la derecha (debajo de la barra,
- * como los Toast) para que el comerciante revise primero si tiene lo que
- * pidieron.
+ * en la misma pila que los Toast, sin taparlos ni quedar tapado) para que el
+ * comerciante revise primero si tiene lo que pidieron.
  *
  * No se cierra solo ni deslizándolo: sigue ahí hasta que alguien del negocio
  * acepta o rechaza el pedido, o vence (el servidor deja de traerlo). Al
@@ -10,14 +10,13 @@
  * sigue a la vista mientras tanto con su cuenta regresiva.
  */
 import { StackActions } from '@react-navigation/native';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PedidoEnEspera } from '../alarmaPedidos';
 import { navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { useToast } from '../Toast';
 import { PressableScale } from './anim';
-import { ALTO_CONTENIDO_HEADER, altoBarraEstado } from './HeaderVitrina';
 import Icon from './Icon';
 
 /** Cuántos mensajes se ven a la vez; los demás se cuentan en el último. */
@@ -49,11 +48,15 @@ export function abrirPedidoEnEspera(pedido: PedidoEnEspera, negocioActual: numbe
   navigationRef.dispatch(StackActions.push('ComercioPedidoDetalle', { pedidoId: pedido.id, negocioId: pedido.negocio_id }));
 }
 
+/**
+ * No pinta nada por su cuenta: cada pedido entra a la pila de avisos de la
+ * esquina (Toast) en el orden en que llega, junto con los demás avisos, y sale
+ * de ella al aceptarse, rechazarse o vencer.
+ */
 export default function AvisoPedidoTienda({ pedidos, negocioActual }: { pedidos: PedidoEnEspera[]; negocioActual: number | null }) {
-  const { c } = useTheme();
-  const styles = useStyles();
-  const insets = useSafeAreaInsets();
+  const { fijar, soltar } = useToast();
   const [ahora, setAhora] = useState(() => Date.now());
+  const puestos = useRef(new Set<string>());
 
   const hay = pedidos.length > 0;
   useEffect(() => {
@@ -64,49 +67,79 @@ export default function AvisoPedidoTienda({ pedidos, negocioActual }: { pedidos:
   }, [hay]);
 
   const vigentes = pedidos.filter(p => p.vence > ahora);
-  if (vigentes.length === 0) return null;
   const visibles = vigentes.slice(0, MAX_VISIBLES);
   const resto = vigentes.length - visibles.length;
 
+  // En cada cuadro (cada segundo, por la cuenta regresiva) se actualiza lo
+  // que muestra cada mensaje, sin moverlo de su puesto en la pila.
+  useEffect(() => {
+    const ahoraPuestos = new Set<string>();
+    visibles.forEach((p, i) => {
+      const clave = `pedido-tienda-${p.id}`;
+      ahoraPuestos.add(clave);
+      fijar(
+        clave,
+        <MensajePedido
+          pedido={p}
+          segundos={Math.ceil((p.vence - ahora) / 1000)}
+          resto={i === visibles.length - 1 ? resto : 0}
+          negocioActual={negocioActual}
+        />,
+      );
+    });
+    puestos.current.forEach(clave => {
+      if (!ahoraPuestos.has(clave)) soltar(clave);
+    });
+    puestos.current = ahoraPuestos;
+  });
+
+  // Al desmontarse (se cerró la sesión), se lleva sus mensajes.
+  useEffect(() => {
+    const actuales = puestos;
+    return () => actuales.current.forEach(clave => soltar(clave));
+  }, [soltar]);
+
+  return null;
+}
+
+function MensajePedido({
+  pedido: p,
+  segundos,
+  resto,
+  negocioActual,
+}: {
+  pedido: PedidoEnEspera;
+  segundos: number;
+  resto: number;
+  negocioActual: number | null;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
   return (
-    // box-none: fuera de los mensajes, los toques siguen llegando a la pantalla.
-    <View
-      style={[styles.capa, { top: altoBarraEstado(insets.top) + ALTO_CONTENIDO_HEADER + 8 }]}
-      pointerEvents="box-none">
-      {visibles.map((p, i) => {
-        const segundos = Math.ceil((p.vence - ahora) / 1000);
-        const ultimo = i === visibles.length - 1;
-        return (
-          <PressableScale
-            key={p.id}
-            style={styles.mensaje}
-            onPress={() => abrirPedidoEnEspera(p, negocioActual)}
-            accessibilityRole="button"
-            accessibilityLabel={`Pedido nuevo número ${p.codigo}${p.negocio ? ` en ${p.negocio}` : ''}, ${cop(p.total)}. Vence en ${tiempo(segundos)}. Toca para revisarlo.`}
-            testID={`aviso-pedido-tienda-${p.id}`}>
-            <View style={styles.barra} />
-            <View style={styles.icono}>
-              <Icon name="carrito" size={18} color={c.goldText} />
-            </View>
-            <View style={styles.texto}>
-              <Text style={styles.titulo} numberOfLines={1}>
-                Pedido nuevo · #{p.codigo}
-              </Text>
-              <Text style={styles.detalle} numberOfLines={1}>
-                {p.negocio ? `${p.negocio} · ` : ''}
-                {cop(p.total)}
-              </Text>
-              <Text style={[styles.vence, segundos <= 60 && styles.venceUrgente]} numberOfLines={1}>
-                Toca para revisarlo · vence en {tiempo(segundos)}
-              </Text>
-              {ultimo && resto > 0 && (
-                <Text style={styles.resto}>{resto === 1 ? 'y 1 pedido más' : `y ${resto} pedidos más`}</Text>
-              )}
-            </View>
-          </PressableScale>
-        );
-      })}
-    </View>
+    <PressableScale
+      style={styles.mensaje}
+      onPress={() => abrirPedidoEnEspera(p, negocioActual)}
+      accessibilityRole="button"
+      accessibilityLabel={`Pedido nuevo número ${p.codigo}${p.negocio ? ` en ${p.negocio}` : ''}, ${cop(p.total)}. Vence en ${tiempo(segundos)}. Toca para revisarlo.`}
+      testID={`aviso-pedido-tienda-${p.id}`}>
+      <View style={styles.barra} />
+      <View style={styles.icono}>
+        <Icon name="carrito" size={18} color={c.goldText} />
+      </View>
+      <View style={styles.texto}>
+        <Text style={styles.titulo} numberOfLines={1}>
+          Pedido nuevo · #{p.codigo}
+        </Text>
+        <Text style={styles.detalle} numberOfLines={1}>
+          {p.negocio ? `${p.negocio} · ` : ''}
+          {cop(p.total)}
+        </Text>
+        <Text style={[styles.vence, segundos <= 60 && styles.venceUrgente]} numberOfLines={1}>
+          Toca para revisarlo · vence en {tiempo(segundos)}
+        </Text>
+        {resto > 0 && <Text style={styles.resto}>{resto === 1 ? 'y 1 pedido más' : `y ${resto} pedidos más`}</Text>}
+      </View>
+    </PressableScale>
   );
 }
 
@@ -114,7 +147,6 @@ export default function AvisoPedidoTienda({ pedidos, negocioActual }: { pedidos:
 const ANCHO_MAXIMO = 300;
 
 const useStyles = makeStyles((c, shadow) => ({
-  capa: { position: 'absolute', right: 12, left: 12, alignItems: 'flex-end', zIndex: 900, elevation: 12 },
   mensaje: {
     flexDirection: 'row',
     alignItems: 'center',

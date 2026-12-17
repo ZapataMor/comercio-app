@@ -7,6 +7,12 @@
  * Reemplazan a los `Alert.alert` genéricos para avisos; las confirmaciones van
  * con `useConfirmar` (components/Confirmacion).
  *
+ * Todos los avisos de esa esquina van en una sola pila, uno debajo del otro en
+ * el orden en que llegan (el más nuevo abajo); cuando uno se va, los de abajo
+ * suben. Los avisos propios que no son un toast (por ejemplo, el pedido nuevo
+ * de una tienda, AvisoPedidoTienda) entran a la misma pila con `fijar` y salen
+ * con `soltar`: así nunca se tapan entre sí.
+ *
  * Uso:
  *   const toast = useToast();
  *   toast.exito('Listo', 'Negocio actualizado.');
@@ -25,6 +31,7 @@ import { Animated, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colores, font, makeStyles, radius, useTheme } from './theme';
 import AvisoTemporal from './components/AvisoTemporal';
+import { animarDespliegue } from './components/anim';
 import { ALTO_CONTENIDO_HEADER, altoBarraEstado } from './components/HeaderVitrina';
 import { avisarTropiezo } from './tutorial/tropiezos';
 import { MENSAJE_SESION_CERRADA } from './formErrors';
@@ -36,6 +43,11 @@ type Tipo = 'exito' | 'error' | 'info' | 'ayuda';
 type OpcionesAccion = { alTocar: () => void; alCerrar?: () => void; duracion?: number };
 
 type ToastItem = { id: number; tipo: Tipo; titulo: string; mensaje?: string } & Partial<OpcionesAccion>;
+
+/** Aviso propio en la pila (no se cierra solo): lo pone y lo quita quien lo fijó. */
+type FijoItem = { id: number; tipo: 'fijo'; clave: string; contenido: React.ReactNode };
+
+type ItemPila = ToastItem | FijoItem;
 
 type ToastApi = {
   mostrar: (tipo: Tipo, titulo: string, mensaje?: string) => void;
@@ -51,6 +63,12 @@ type ToastApi = {
   ayuda: (titulo: string, mensaje: string, opciones: OpcionesAccion) => number;
   /** Quita un aviso sin avisar a su `alCerrar`. */
   quitar: (id: number) => void;
+  /**
+   * Pone (o actualiza, sin cambiarlo de puesto) un aviso propio en la pila,
+   * identificado por `clave`. Sigue ahí hasta `soltar(clave)`.
+   */
+  fijar: (clave: string, contenido: React.ReactNode) => void;
+  soltar: (clave: string) => void;
 };
 
 const noop = () => {};
@@ -62,6 +80,8 @@ const ToastContext = createContext<ToastApi>({
   avisar: noop,
   ayuda: () => 0,
   quitar: noop,
+  fijar: noop,
+  soltar: noop,
 });
 
 /** ms visible antes de cerrarse solo (lo que tarda en llenarse el borde). */
@@ -78,11 +98,34 @@ export function duracionToast(titulo: string, mensaje?: string) {
 
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<ToastItem[]>([]);
+  const [items, setItems] = useState<ItemPila[]>([]);
   const idRef = useRef(0);
 
   const quitar = useCallback((id: number) => {
-    setItems(prev => prev.filter(t => t.id !== id));
+    setItems(prev => {
+      if (!prev.some(t => t.id === id)) return prev;
+      // Los de abajo suben un puesto, deslizándose.
+      animarDespliegue();
+      return prev.filter(t => t.id !== id);
+    });
+  }, []);
+
+  const fijar = useCallback((clave: string, contenido: React.ReactNode) => {
+    setItems(prev => {
+      const i = prev.findIndex(t => t.tipo === 'fijo' && t.clave === clave);
+      if (i < 0) return [...prev, { id: ++idRef.current, tipo: 'fijo', clave, contenido }];
+      const copia = prev.slice();
+      copia[i] = { ...(prev[i] as FijoItem), contenido };
+      return copia;
+    });
+  }, []);
+
+  const soltar = useCallback((clave: string) => {
+    setItems(prev => {
+      if (!prev.some(t => t.tipo === 'fijo' && t.clave === clave)) return prev;
+      animarDespliegue();
+      return prev.filter(t => !(t.tipo === 'fijo' && t.clave === clave));
+    });
   }, []);
 
   const mostrar = useCallback((tipo: Tipo, titulo: string, mensaje?: string) => {
@@ -115,8 +158,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       avisar,
       ayuda,
       quitar,
+      fijar,
+      soltar,
     }),
-    [mostrar, avisar, ayuda, quitar],
+    [mostrar, avisar, ayuda, quitar, fijar, soltar],
   );
 
   return (
@@ -131,7 +176,7 @@ export const useToast = () => useContext(ToastContext);
 
 // ---------------------------------------------------------------------------
 
-function Overlay({ items, quitar }: { items: ToastItem[]; quitar: (id: number) => void }) {
+function Overlay({ items, quitar }: { items: ItemPila[]; quitar: (id: number) => void }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   if (items.length === 0) {
@@ -141,10 +186,28 @@ function Overlay({ items, quitar }: { items: ToastItem[]; quitar: (id: number) =
     // box-none: los toques entre avisos pasan a la pantalla; sobre un aviso, lo deslizan.
     <View style={[styles.overlay, { top: altoBarraEstado(insets.top) + ALTO_CONTENIDO_HEADER + 8 }]} pointerEvents="box-none">
       {items.map(item => (
-        <Tarjeta key={item.id} item={item} onClose={quitar} />
+        // El puesto va en esta vista simple: LayoutAnimation la sube sin tocar
+        // el fundido (driver nativo) del aviso que lleva adentro.
+        <View key={item.id} style={styles.puesto} pointerEvents="box-none">
+          {item.tipo === 'fijo' ? (
+            <Entrada>{item.contenido}</Entrada>
+          ) : (
+            <Tarjeta item={item} onClose={quitar} />
+          )}
+        </View>
       ))}
     </View>
   );
+}
+
+/** Aparece como los toast: fundido y una bajada corta. */
+function Entrada({ children }: { children: React.ReactNode }) {
+  const anim = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.timing(anim, { toValue: 1, duration: 220, useNativeDriver: true }).start();
+  }, [anim]);
+  const translateY = useRef(anim.interpolate({ inputRange: [0, 1], outputRange: [-14, 0] })).current;
+  return <Animated.View style={{ opacity: anim, transform: [{ translateY }] }}>{children}</Animated.View>;
 }
 
 function estilosToast(c: Colores): Record<Tipo, { color: string; icono: string }> {
@@ -229,6 +292,7 @@ const useStyles = makeStyles((c, shadow) => ({
   // Compacto: mide lo que pide su texto, hasta ANCHO_MAXIMO, pegado a la
   // derecha bajo la barra. Sin ancho fijo: con uno pequeño el texto quedaba
   // cortado en «...»; aquí el texto largo baja de línea.
+  puesto: { alignItems: 'flex-end', alignSelf: 'stretch' },
   envoltura: { marginBottom: 8, maxWidth: ANCHO_MAXIMO },
   toast: {
     ...shadow.card,

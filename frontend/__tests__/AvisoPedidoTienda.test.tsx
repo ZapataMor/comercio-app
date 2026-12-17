@@ -4,12 +4,13 @@
  * @format
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { PedidoEnEspera } from '../src/alarmaPedidos';
 import AvisoPedidoTienda from '../src/components/AvisoPedidoTienda';
 import { navigationRef } from '../src/RootNavigation';
+import { ToastProvider, useToast } from '../src/Toast';
 
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 
@@ -34,9 +35,17 @@ const pedido = (id: number, negocio_id = 3, segundos = 272): PedidoEnEspera => (
 
 let raiz: ReactTestRenderer.ReactTestRenderer;
 
+/** El aviso vive en la pila de la esquina (Toast), con los demás avisos. */
+const enPila = (pedidos: PedidoEnEspera[], negocioActual: number | null = 3, otro?: React.ReactNode) => (
+  <ToastProvider>
+    {otro}
+    <AvisoPedidoTienda pedidos={pedidos} negocioActual={negocioActual} />
+  </ToastProvider>
+);
+
 async function montar(pedidos: PedidoEnEspera[], negocioActual: number | null = 3) {
   await act(async () => {
-    raiz = ReactTestRenderer.create(<AvisoPedidoTienda pedidos={pedidos} negocioActual={negocioActual} />);
+    raiz = ReactTestRenderer.create(enPila(pedidos, negocioActual));
   });
 }
 
@@ -89,6 +98,29 @@ test('con muchos pedidos muestra tres y cuenta los demás; sin pedidos no muestr
   expect(textos().filter(t => t.startsWith('Pedido nuevo · #'))).toHaveLength(3);
   expect(textos()).toContain('y 2 pedidos más');
 
-  await act(async () => raiz.update(<AvisoPedidoTienda pedidos={[]} negocioActual={3} />));
+  await act(async () => raiz.update(enPila([])));
   expect(raiz.toJSON()).toBeNull();
+});
+
+test('con «¿No sabes cómo hacer algo?» van uno debajo del otro, en el orden en que llegaron', async () => {
+  function Ayuda() {
+    const toast = useToast();
+    useEffect(() => {
+      toast.ayuda('¿No sabes cómo hacer algo?', 'Pulsa aquí y te guiamos paso a paso.', { alTocar: () => {} });
+    }, [toast]);
+    return null;
+  }
+  // Primero la ayuda; después llega el pedido.
+  await act(async () => {
+    raiz = ReactTestRenderer.create(enPila([], 3, <Ayuda />));
+  });
+  await act(async () => raiz.update(enPila([pedido(1)], 3, <Ayuda />)));
+
+  const titulos = textos().filter(t => t === '¿No sabes cómo hacer algo?' || t.startsWith('Pedido nuevo · #'));
+  expect(titulos).toEqual(['¿No sabes cómo hacer algo?', 'Pedido nuevo · #K7M2X1']);
+
+  // Atendido el pedido, se va de la pila y la ayuda sigue.
+  await act(async () => raiz.update(enPila([], 3, <Ayuda />)));
+  expect(textos()).toContain('¿No sabes cómo hacer algo?');
+  expect(textos().some(t => t.startsWith('Pedido nuevo · #'))).toBe(false);
 });
