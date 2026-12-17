@@ -25,6 +25,7 @@ import Icon from '../components/Icon';
 import { PuntajeResenas } from '../components/Resenas';
 import { SinResultados } from '../components/ResultadosBusqueda';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
+import { seccionVisible, useModulos } from '../modulos';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
@@ -64,7 +65,9 @@ function filasListado(negocios: NegocioLista[]): Fila[] {
 export default function ExplorarScreen({ navigation, route }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const seccion = route.params?.seccion ?? 'productos';
+  // Si el administrador apagó el catálogo pedido, se ve el primero encendido.
+  const modulos = useModulos();
+  const seccion = seccionVisible(route.params?.seccion ?? 'productos', modulos);
   const abajo = insets.bottom + MARGEN_BARRA_CATALOGO;
   const desplazamiento = useMemo(
     () => ({ alDesplazar: avisarDesplazamiento, espacioAbajo: abajo + ALTO_BARRA_CATALOGO }),

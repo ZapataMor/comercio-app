@@ -2623,6 +2623,17 @@ export async function getTarifaDomicilio(token: string): Promise<number> {
   return tarifa;
 }
 
+/**
+ * Módulos (catálogos) que el administrador dejó encendidos en el panel web.
+ * Uno que el servidor no nombra (versión vieja) se toma como encendido.
+ */
+export async function getModulos(token: string): Promise<Record<string, boolean>> {
+  const d = await authGet('/api/ajustes', token);
+  const m = d?.modulos;
+  if (!m || typeof m !== 'object') return {};
+  return Object.fromEntries(Object.entries(m).map(([clave, activo]) => [clave, activo !== false]));
+}
+
 /** Admin: cambiar la tarifa de domicilio (aplica a los pedidos nuevos). */
 export async function actualizarTarifaDomicilio(token: string, tarifa: number): Promise<number> {
   const d = await authSend('PUT', '/api/admin/ajustes', token, { tarifa_domicilio: tarifa });

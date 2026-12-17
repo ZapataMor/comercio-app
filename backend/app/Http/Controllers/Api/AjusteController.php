@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
+use App\Support\ModulosApp;
 use App\Support\Soporte;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,8 @@ class AjusteController extends Controller
         return response()->json([
             'tarifa_domicilio' => Ajuste::tarifaDomicilio(),
             'soporte' => Soporte::datos(),
+            // Los catálogos que el administrador dejó encendidos.
+            'modulos' => ModulosApp::estado(),
         ]);
     }
 

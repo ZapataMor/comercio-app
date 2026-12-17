@@ -50,6 +50,7 @@ class MenuAdmin
             ['ruta' => 'admin.reputacion', 'texto' => 'Reputación', 'activa' => ['admin.reputacion*']],
         ]],
         ['titulo' => 'Ajustes', 'pestanas' => [
+            ['ruta' => 'admin.modulos', 'texto' => 'Módulos de la app', 'activa' => ['admin.modulos*']],
             ['ruta' => 'admin.lugares', 'texto' => 'Lugares cercanos', 'activa' => ['admin.lugares*']],
             ['ruta' => 'admin.auditoria', 'texto' => 'Registro de acciones', 'activa' => ['admin.auditoria']],
         ]],

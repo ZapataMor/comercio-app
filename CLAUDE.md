@@ -129,6 +129,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   Minimercado y Supermercado, 30 min, hasta 30 productos; la tienda cotiza por producto (con
   sugerencias de su catálogo por palabra completa del nombre), el cliente ve «Tiene X de Y»,
   lo que falta y lo de «otra marca» (solo si aceptó reemplazos).
+- **Módulos de la app:** el admin enciende o apaga los catálogos (Productos, Servicios,
+  Propiedades, Empleos, Transporte, Actividades) en `/admin/modulos` (`ModulosApp`, ajuste
+  `modulos_apagados`). La app los lee de `/api/ajustes` (`modulos.ts`) y solo los oculta en la
+  barra de Explorar y en «Mi espacio»: la API no los bloquea. «Mi perfil» va siempre arriba a
+  la derecha (ya no en la barra inferior).
 - **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
   copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con
   `measureInWindow`. Modales con `<PantallaTutorial>`.

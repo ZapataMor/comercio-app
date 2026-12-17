@@ -12,6 +12,7 @@ use App\Http\Controllers\Web\HerramientasController;
 use App\Http\Controllers\Web\InventarioController;
 use App\Http\Controllers\Web\LugaresController;
 use App\Http\Controllers\Web\ModelosController;
+use App\Http\Controllers\Web\ModulosAppController;
 use App\Http\Controllers\Web\OperacionController;
 use App\Http\Controllers\Web\PanelNegocioController;
 use App\Http\Controllers\Web\PantallaSedeController;
@@ -125,6 +126,12 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/', 'index');
         Route::put('/tarifas', 'tarifas')->name('.tarifas');
         Route::put('/lugares', 'lugares')->name('.lugares');
+    });
+
+    // Módulos de la app móvil (Productos, Servicios, Transporte…): encender o apagar.
+    Route::controller(ModulosAppController::class)->prefix('modulos')->name('modulos')->group(function () {
+        Route::get('/', 'index');
+        Route::put('/', 'update')->name('.guardar');
     });
 
     // Lugares sin cuenta en Vitrina (D1, ARA, gasolineras…) para el mapa de propiedades.

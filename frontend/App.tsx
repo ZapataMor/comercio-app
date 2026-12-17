@@ -229,14 +229,14 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={{ title: 'Vitrina', headerTitle: tituloVitrina, headerRight: botonIniciarSesion, animation: 'none', ...bordeABorde }}
             />
             {/* Desde «Ver todo»: el catálogo a la vista sin cuenta, lo mismo
-                que mira el cliente sin carrito ni pedidos. Arriba, «Entrar»
-                (en Explorar va en la barra de abajo, en lugar de «Mi perfil»). */}
+                que mira el cliente sin carrito ni pedidos. Arriba a la
+                derecha, «Entrar» (el de screenOptions). */}
             <Stack.Screen
               name="Explorar"
               component={ExplorarScreen}
               // Sin fundido: desde el login llega con replace y el fundido de
               // react-native-screens deja un velo claro encima.
-              options={{ title: 'Vitrina', headerTitle: tituloVitrina, headerRight: () => null, freezeOnBlur: true, animation: 'none', ...bordeABorde }}
+              options={{ title: 'Vitrina', headerTitle: tituloVitrina, freezeOnBlur: true, animation: 'none', ...bordeABorde }}
             />
             <Stack.Screen name="Buscar" component={BuscarScreen} options={{ title: 'Buscar', headerShown: false, animation: 'none' }} />
             <Stack.Screen
@@ -268,13 +268,12 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen
                   name="Explorar"
                   component={ExplorarScreen}
-                  // Productos, Servicios, Propiedades y "Mi perfil" van en la
-                  // barra inferior de la pantalla, que llega hasta el borde:
-                  // arriba quedan solo los botones de negocio y domiciliario.
+                  // Los catálogos van en la barra inferior de la pantalla,
+                  // que llega hasta el borde; "Mi perfil", arriba a la derecha
+                  // como en todas las pantallas (el de screenOptions).
                   options={{
                     title: 'Vitrina',
                     headerTitle: tituloVitrina,
-                    headerRight: () => <HeaderPerfil menu={false} />,
                     // Tapada (p. ej. por Buscar) no se vuelve a dibujar: el
                     // teclado cambia el alto de toda la app y redibujar este
                     // catálogo con sus fotos trababa la otra pantalla.

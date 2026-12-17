@@ -1,9 +1,8 @@
 import ReembolsosPerfil from './ReembolsosPerfil';
 /**
  * Botón "Mi perfil" de la topbar (parte superior derecha), visible para
- * TODOS los roles. En Explorar va en la barra inferior (BarraCatalogo) y se
- * abre como un panel que sube: ahí la topbar lo lleva con `menu={false}`, y
- * ambos usan las mismas opciones (useOpcionesPerfil). Solo muestra el ícono de la persona; al tocarlo despliega
+ * TODOS los roles y en todas las pantallas, también en Explorar. Solo
+ * muestra el ícono de la persona; al tocarlo despliega
  * justo debajo (MenuDesplegable) el menú de la cuenta PERSONAL (la persona,
  * no el negocio). Arriba, la cabecera con la inicial, el nombre de la persona
  * (nunca el del negocio) y su contacto: al tocarla abre "Mi información".
@@ -271,19 +270,16 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
         ];
 }
 
-/** `menu={false}`: sin el ícono de usuario (en Explorar va en la barra inferior). */
-export default function HeaderPerfil({ menu = true }: { menu?: boolean }) {
+export default function HeaderPerfil() {
   const styles = useStyles();
   const opciones = useOpcionesPerfil();
   return (
     <View style={styles.fila}>
       <HeaderConfiabilidad />
       <HeaderTurno />
-      {menu && (
-        <Objetivo id="perfil.menu" enBarra>
-          <MenuDesplegable icono="usuario" etiqueta="Mi perfil" renglones={opciones} />
-        </Objetivo>
-      )}
+      <Objetivo id="perfil.menu" enBarra>
+        <MenuDesplegable icono="usuario" etiqueta="Mi perfil" renglones={opciones} />
+      </Objetivo>
     </View>
   );
 }

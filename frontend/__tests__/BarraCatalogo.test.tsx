@@ -1,6 +1,7 @@
 /**
- * La barra inferior de Explorar: dos catálogos principales, «Más» con los
- * otros (el elegido toma su lugar con una flechita) y "Mi perfil".
+ * La barra inferior de Explorar: dos catálogos principales y «Más» con los
+ * otros (el elegido toma su lugar con una flechita). Solo los módulos que el
+ * administrador dejó encendidos; "Mi perfil" ya no va aquí (va arriba).
  * @format
  */
 import React from 'react';
@@ -9,11 +10,14 @@ import BarraCatalogo from '../src/components/BarraCatalogo';
 import { SeccionCatalogo } from '../src/navTypes';
 
 const mockAbrir = jest.fn();
-const mockOpciones = () => [];
-jest.mock('../src/AuthContext', () => ({ useAuth: () => ({ auth: { user: { name: 'Ana' } } }) }));
-jest.mock('../src/components/HeaderPerfil', () => ({ useOpcionesPerfil: () => mockOpciones }));
+const TODOS = { productos: true, servicios: true, propiedades: true, empleos: true, transporte: true, actividades: true };
+let mockModulos: Record<string, boolean> = TODOS;
+jest.mock('../src/modulos', () => ({ useModulos: () => mockModulos }));
+beforeEach(() => {
+  mockModulos = TODOS;
+});
 // El menú (y su capa) tiene su propia prueba: aquí solo el botón que lo abre
-// y los renglones que recibe, por etiqueta («Más catálogos», «Mi perfil»).
+// y los renglones que recibe, por etiqueta («Más catálogos»).
 const mockMenus: Record<string, any> = {};
 jest.mock('../src/components/MenuDesplegable', () => {
   const real = jest.requireActual('../src/components/MenuDesplegable');
@@ -122,13 +126,31 @@ test('sin elegir nada de «Más», la casilla no lleva flechita', async () => {
   act(() => raiz.unmount());
 });
 
-test('al final va "Mi perfil" con la inicial, y despliega sus opciones hacia arriba', async () => {
+test('"Mi perfil" ya no va en la barra de abajo', async () => {
   const raiz = await montar('productos');
-  const perfil = raiz.root.find(n => typeof n.type !== 'string' && n.props.accessibilityLabel === 'Mi perfil' && !!n.props.onPress);
-  expect(raiz.root.findAll(n => n.props.children === 'A').length).toBeGreaterThan(0);
-  act(() => perfil.props.onPress());
-  expect(mockAbrir).toHaveBeenCalled();
-  expect(mockMenus['Mi perfil'].renglones).toBe(mockOpciones);
-  expect(mockMenus['Mi perfil'].haciaArriba).toBe(true);
+  expect(raiz.root.findAll(n => n.props.accessibilityLabel === 'Mi perfil')).toHaveLength(0);
+  act(() => raiz.unmount());
+});
+
+test('un módulo apagado no sale; con tres o menos encendidos van todos a un toque, sin «Más»', async () => {
+  mockModulos = { ...TODOS, servicios: false, propiedades: false, actividades: false };
+  const raiz = await montar('transporte');
+  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Productos', 'Empleos', 'Transporte']);
+  expect(raiz.root.findAll(n => String(n.props.accessibilityLabel ?? '').endsWith('Más catálogos'))).toHaveLength(0);
+  act(() => raiz.unmount());
+});
+
+test('sin Productos ni Servicios, los dos primeros encendidos van a un toque y el resto en «Más»', async () => {
+  mockModulos = { ...TODOS, productos: false, servicios: false };
+  const raiz = await montar('propiedades');
+  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Propiedades', 'Empleos']);
+  expect(opcionesMas().map(o => o.props.titulo)).toEqual(['Transporte', 'Actividades']);
+  act(() => raiz.unmount());
+});
+
+test('con un solo módulo encendido la barra no se muestra', async () => {
+  mockModulos = { productos: true, servicios: false, propiedades: false, empleos: false, transporte: false, actividades: false };
+  const raiz = await montar('productos');
+  expect(raiz.toJSON()).toBeNull();
   act(() => raiz.unmount());
 });
