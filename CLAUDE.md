@@ -71,7 +71,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   actualizarlo si cambian `theme.tsx`, el logo o los íconos (`Icon.tsx`).
 - **Menús:** listas de opciones con `MenuDesplegable` anclado al ícono (abajo o
   `haciaArriba`), no paneles a pantalla completa. La barra de Explorar se encoge y se aclara
-  (opacidad 0,7) al desplazar.
+  (opacidad 0,7) al desplazar; su «+» la transforma en un panel con todos los catálogos.
 
 ---
 
@@ -172,6 +172,10 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Login de vidrio:** `BlurView` nativo con una hija `collapsable={false}`; precarga de
   fotos; las pantallas de acceso usan `animation: 'none'` (el fundido de rn-screens deja un
   velo).
+- **Vidrio líquido nativo** (`VidrioNativo`, Android 13+, barra de Explorar): graba la vista con
+  `nativeID` de atrás en un RenderNode y le aplica un sombreador AGSL. `transformMatrixToGlobal`
+  compone sobre la matriz (reiniciarla); un RenderNode vacío no se dibuja. El `BlurView` no va
+  fuera del login y los modales (dejó Explorar de un color liso).
 - **Pantallas restauradas:** `MainActivity.kt` usa `RNScreensFragmentFactory` (si no, la app
   se cae al abrir desde una notificación con el proceso muerto).
 - **Probar push con la app cerrada:** HOME + `adb shell am kill com.comercioapp` (no
