@@ -53,7 +53,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'catalogo.mas',
         titulo: 'Más catálogos',
-        texto: 'Toca «Más» para ver casas en venta o alquiler, empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
+        texto: 'Toca el «+» para ver todos los catálogos: casas en venta o alquiler, empleos, transporte y actividades. El que elijas queda a la vista en la barra.',
       },
       {
         objetivo: 'barra.carrito',
@@ -162,7 +162,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'catalogo.mas',
         titulo: 'Más catálogos',
-        texto: 'Toca «Más» para ver casas en venta o alquiler, empleos, transporte y actividades. El que elijas queda en este lugar con una flechita: tócalo otra vez para cambiar.',
+        texto: 'Toca el «+» para ver todos los catálogos: casas en venta o alquiler, empleos, transporte y actividades. El que elijas queda a la vista en la barra.',
       },
     ],
   },

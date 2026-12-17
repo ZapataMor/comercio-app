@@ -78,6 +78,13 @@ const dia = {
   vidrioSombra: 'rgba(31,27,22,0.22)',
   vidrioLente: 'rgba(232,160,25,0.16)', // accent al 16 %
   vidrioLenteViaje: 'rgba(255,255,255,0.06)',
+  // Vidrio nativo (VidrioNativo, Android 13+): lo de atrás se ve curvado en
+  // el borde como por un vidrio con agua. Tinte que se le mezcla, casillas del
+  // panel de catálogos y el botón «+» abierto.
+  vidrioTinte: 'rgba(255,255,255,0.42)',
+  vidrioCasilla: 'rgba(255,255,255,0.34)',
+  vidrioBotonActivo: 'rgba(255,255,255,0.7)',
+  vidrioHalo: 'rgba(255,255,255,0.85)', // halo de los nombres sobre el vidrio
 };
 
 export type Colores = typeof dia;
@@ -130,6 +137,10 @@ const noche: Colores = {
   vidrioSombra: 'rgba(5,7,20,0.55)',
   vidrioLente: 'rgba(226,87,43,0.22)', // accent al 22 %
   vidrioLenteViaje: 'rgba(230,235,244,0.04)',
+  vidrioTinte: 'rgba(26,31,61,0.55)', // índigo de la marca
+  vidrioCasilla: 'rgba(230,235,244,0.08)',
+  vidrioBotonActivo: 'rgba(230,235,244,0.22)',
+  vidrioHalo: 'rgba(10,12,32,0.75)',
 };
 
 export const paletas: Record<ModoVitrina, Colores> = { dia, noche };

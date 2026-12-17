@@ -1,47 +1,52 @@
 /**
- * Barra de Explorar: una píldora flotante abajo con hasta tres casillas, cada
- * una con su ícono y su nombre debajo:
- *  - Los catálogos principales, a un toque: Productos y Servicios.
- *  - «Más»: despliega hacia arriba los otros catálogos (Propiedades, Empleos,
- *    Transporte y Actividades). El que se elija toma el lugar de «Más», con su
- *    ícono, su nombre y una flechita: tocarlo de nuevo abre el menú para cambiar.
- * "Mi perfil" ya no va aquí: siempre está arriba a la derecha (HeaderPerfil).
+ * Barra de Explorar: una píldora de vidrio líquido abajo con tres catálogos a
+ * un toque (ícono y nombre) y, a su lado y al mismo nivel, un botón redondo
+ * «+». Al tocar el «+» la píldora se transforma en un panel con TODOS los
+ * catálogos (Productos, Servicios, Propiedades, Empleos, Transporte y
+ * Actividades) en una rejilla de tres columnas, y el «+» gira hasta volverse
+ * «×». Elegir uno, tocar el «×», tocar afuera o el botón atrás lo cierra.
  *
- * Solo salen los módulos que el administrador dejó encendidos en el panel web
- * (ver modulos.ts). Con tres o menos, todos van a un toque y no hay «Más»; con
- * uno solo, la barra no se muestra.
+ * En la píldora van los dos primeros catálogos y el tercero; si se elige uno
+ * de los que no están, ocupa el tercer lugar (así la lente siempre lo marca).
  *
- * La barra es de vidrio líquido (VidrioLiquido): desenfoca la lista que pasa
- * por detrás y tiene un filo de luz en el borde. El catálogo activo lleva una
- * LENTE, una píldora de vidrio teñida del acento. Al tocar otro catálogo la
- * lente viaja hasta él: mientras viaja se agranda (se sale un poco de la
- * barra), se vuelve transparente con un filo de luz más fuerte, y los íconos
- * que cruza se agrandan y se tiñen del acento, como vistos a través de una
- * lupa; al llegar vuelve a su tamaño con un pequeño rebote.
+ * Solo salen los módulos que el administrador dejó encendidos (modulos.ts):
+ * con tres o menos van todos en la píldora y no hay «+»; con uno solo, la
+ * barra no se muestra.
  *
- * Todo eso corre en el hilo nativo (useNativeDriver): la posición de la lente
- * (`posicion`, en casillas) y cuánto está viajando (`movimiento`, 0–1) mueven
- * escala y opacidad de cada ícono. Las capas animadas están siempre montadas
- * (quitar una opacidad o transform animado de una vista viva cierra la app).
+ * El vidrio (VidrioNativo, Android 13+) dibuja la lista que pasa por detrás
+ * como vista a través de un vidrio con agua: curvada en el borde, apenas
+ * desenfocada, con su filo de luz y su sombra. La forma de la píldora que
+ * crece hasta el panel la anima la vista nativa con un resorte (ω 19,
+ * ζ 0,72); el contenido usa el mismo resorte aquí (RESORTE): la píldora se
+ * achica y se desvanece al empezar, y la rejilla aparece cuando el panel ya
+ * casi tiene su tamaño. Donde no hay vidrio nativo (iOS, Android viejo) va el
+ * vidrio esmerilado (VidrioLiquido) y la píldora y el panel se funden.
  *
- * Mientras la lista se desplaza la barra se encoge y se aclara un poco, y al
- * quedarse quieta vuelve a como estaba: ver encogerAlDesplazar. Las listas
- * avisan con `useDesplazarCatalogo()`.
+ * El catálogo activo lleva una LENTE, una gota de vidrio teñida del acento.
+ * Al tocar otro catálogo la lente viaja hasta él: mientras viaja se agranda,
+ * y los íconos que cruza se agrandan y se tiñen del acento, como vistos a
+ * través de una lupa; al llegar vuelve a su tamaño con un pequeño rebote.
+ *
+ * Todo corre en el hilo nativo (useNativeDriver) y las capas animadas están
+ * siempre montadas (quitar una opacidad o transform animado de una vista viva
+ * cierra la app). Mientras la lista se desplaza la barra se encoge y se aclara
+ * un poco (encogerAlDesplazar); las listas avisan con `useDesplazarCatalogo()`.
  *
  * Flota sobre el contenido (Explorar es bordeABorde en App.tsx): las listas
  * dejan abajo `espacioAbajo` para que lo último no quede tapado. Con el
  * teclado abierto (escribiendo en el buscador) se esconde.
  */
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, BackHandler, Easing, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { avisarDesplazamiento, encogida } from '../encogerAlDesplazar';
 import { EstadoModulos, useModulos } from '../modulos';
 import { SeccionCatalogo } from '../navTypes';
-import { font, makeStyles, radius, useTheme } from '../theme';
+import { aperturaPanel, avisarPanelCatalogos } from '../panelCatalogos';
+import { Colores, font, makeStyles, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import Icon, { IconName } from './Icon';
-import MenuDesplegable, { OpcionMenu } from './MenuDesplegable';
 import VidrioLiquido, { FiloDeLuz, tonoVidrioApp } from './VidrioLiquido';
+import VidrioNativo, { ColoresVidrio, vidrioNativoDisponible } from './VidrioNativo';
 
 type Seccion = { valor: SeccionCatalogo; titulo: string; icono: IconName; detalle: string };
 
@@ -55,38 +60,69 @@ export const SECCIONES: Seccion[] = [
   { valor: 'actividades', titulo: 'Actividades', icono: 'correr', detalle: 'Trote, bici, baile y más' },
 ];
 
-/** Casillas de la barra: con más catálogos encendidos, los dos primeros y «Más». */
+/** Catálogos a la vista en la píldora; el resto, en el panel del «+». */
 const MAX_CASILLAS = 3;
 
-/** Qué catálogos van a un toque y cuáles dentro de «Más», según los encendidos. */
-export function seccionesBarra(modulos: EstadoModulos): { directas: Seccion[]; mas: Seccion[] } {
-  const activas = SECCIONES.filter(s => modulos[s.valor]);
-  if (activas.length <= MAX_CASILLAS) return { directas: activas, mas: [] };
-  return { directas: activas.slice(0, MAX_CASILLAS - 1), mas: activas.slice(MAX_CASILLAS - 1) };
+/**
+ * Qué catálogos van en la píldora (`visibles`) y cuáles solo en el panel
+ * (`ocultas`), según los encendidos. `tercera` es el que ocupa el tercer
+ * lugar (el último elegido de los que no caben).
+ */
+export function seccionesBarra(
+  modulos: EstadoModulos,
+  tercera?: SeccionCatalogo | null,
+): { todas: Seccion[]; visibles: Seccion[]; ocultas: Seccion[] } {
+  const todas = SECCIONES.filter(s => modulos[s.valor]);
+  if (todas.length <= MAX_CASILLAS) return { todas, visibles: todas, ocultas: [] };
+  const fijas = todas.slice(0, MAX_CASILLAS - 1);
+  const resto = todas.slice(MAX_CASILLAS - 1);
+  const elegida = resto.find(s => s.valor === tercera) ?? resto[0];
+  return { todas, visibles: [...fijas, elegida], ocultas: resto.filter(s => s !== elegida) };
 }
 
 /** Alto de la barra y su distancia al borde de abajo (sobre el área segura). */
 export const ALTO_BARRA_CATALOGO = 68;
 export const MARGEN_BARRA_CATALOGO = 10;
+/** nativeID de lo que va detrás de la barra (la lista de Explorar): lo que se ve por el vidrio. */
+export const FONDO_VIDRIO_EXPLORAR = 'fondoVidrioExplorar';
 
 /** Tamaño y opacidad de la barra encogida (al desplazarse) respecto de lo normal. */
 const ESCALA_ENCOGIDA = 0.84;
 const OPACIDAD_ENCOGIDA = 0.7;
-/** Relleno lateral de la barra y ancho máximo y alto de la píldora. */
+/** Relleno lateral de la píldora y ancho y alto de la lente. */
 const RELLENO_BARRA = 6;
 const ANCHO_PILDORA = 88;
 const ALTO_PILDORA = 56;
-/**
- * Sin desenfoque nativo: el BlurView redibuja toda la ventana en cada cuadro
- * y, en una pantalla que entra con la animación de la navegación (Explorar),
- * dejaba la pantalla de un color liso y los toques pasaban a la de abajo. El
- * vidrio se logra con el tinte esmerilado, el brillo y el filo de luz.
- */
-const DESENFOQUE_BARRA = 0;
+/** Botón «+»: diámetro y separación de la píldora. */
+const DIAMETRO_BOTON = 60;
+const SEPARACION_BOTON = 10;
+/** Panel de todos los catálogos: rejilla de tres columnas. */
+const COLUMNAS = 3;
+const ALTO_CASILLA = 70;
+const ESPACIO_CASILLAS = 8;
+const RELLENO_PANEL = 10;
+const RADIO_PANEL = 30;
+/** Aire alrededor del vidrio nativo para su sombra, y arriba para el rebote del panel. */
+const MARGEN_SOMBRA = 18;
+const MARGEN_REBOTE = 8;
+/** Desenfoque de lo de atrás (dp): poco, para que se vea como por agua y los nombres se lean. */
+const DESENFOQUE = 6;
+/** El mismo resorte de la forma nativa (ω 19 rad/s, ζ 0,72): rápido, suave y con un rebote leve. */
+const RESORTE = { stiffness: 361, damping: 27.4, mass: 1 } as const;
 /** La lente mientras viaja: cuánto crece (ancho y alto) y cuánto agranda los íconos que cruza. */
 const LENTE_VIAJE_ANCHO = 1.18;
 const LENTE_VIAJE_ALTO = 1.3;
 const AUMENTO_ICONO = 0.22;
+
+const altoPanel = (cantidad: number) => {
+  const filas = Math.ceil(cantidad / COLUMNAS);
+  return RELLENO_PANEL * 2 + filas * ALTO_CASILLA + (filas - 1) * ESPACIO_CASILLAS;
+};
+
+/** Colores del vidrio nativo: el tinte del tema, o uno propio (la lente). */
+function coloresVidrio(c: Colores, tinte = c.vidrioTinte): ColoresVidrio {
+  return { tinte, luz: c.vidrioLuz, base: c.bg, sombra: c.vidrioSombra };
+}
 
 /** Posición de la lente (en casillas) y cuánto está viajando (0 quieta, 1 viajando). */
 type Lente = { posicion: Animated.Value; movimiento: Animated.Value };
@@ -111,15 +147,47 @@ export default function BarraCatalogo({
   /** Distancia al borde de abajo de la pantalla. */
   abajo: number;
 }) {
-  const { c } = useTheme();
   const styles = useStyles();
   const teclado = useTecladoAbierto();
-  const { directas, mas } = seccionesBarra(useModulos());
-  const casillas = directas.length + (mas.length > 0 ? 1 : 0);
-  const principal = directas.findIndex(s => s.valor === seccion);
-  const enMas = mas.some(s => s.valor === seccion);
-  const indice = principal >= 0 ? principal : enMas ? directas.length : 0;
-  // Ancho de la barra (medido) y la lente: va de un ícono al otro.
+  const modulos = useModulos();
+  // El tercer lugar: el último elegido de los que no caben en la píldora.
+  const [tercera, setTercera] = useState<SeccionCatalogo | null>(null);
+  const { todas, visibles, ocultas } = seccionesBarra(modulos, ocultaElegida(modulos, seccion) ?? tercera);
+  useEffect(() => {
+    const elegida = ocultaElegida(modulos, seccion);
+    if (elegida) setTercera(elegida);
+  }, [modulos, seccion]);
+  const hayMas = ocultas.length > 0;
+  const casillas = visibles.length;
+  const indice = Math.max(0, visibles.findIndex(s => s.valor === seccion));
+
+  // Panel de todos los catálogos.
+  const [abierto, setAbierto] = useState(false);
+  const cambiarPanel = useCallback((valor: boolean) => {
+    setAbierto(valor);
+    avisarPanelCatalogos(valor);
+    Animated.spring(aperturaPanel, { toValue: valor ? 1 : 0, ...RESORTE, useNativeDriver: true }).start();
+  }, []);
+  const cerrar = useCallback(() => cambiarPanel(false), [cambiarPanel]);
+  useEffect(() => {
+    if (!abierto) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      cerrar();
+      return true;
+    });
+    return () => sub.remove();
+  }, [abierto, cerrar]);
+  // Al salir de Explorar (o esconderse la barra) el panel queda cerrado.
+  const visible = !teclado && casillas >= 2;
+  useEffect(() => {
+    if (!visible && abierto) cerrar();
+  }, [visible, abierto, cerrar]);
+  useEffect(() => () => {
+    avisarPanelCatalogos(false);
+    aperturaPanel.setValue(0);
+  }, []);
+
+  // Ancho de la píldora (medido) y la lente: va de un ícono al otro.
   const [ancho, setAncho] = useState(0);
   const posicion = useRef(new Animated.Value(indice)).current;
   const movimiento = useRef(new Animated.Value(0)).current;
@@ -144,14 +212,14 @@ export default function BarraCatalogo({
     ]).start();
   }, [indice, posicion, movimiento]);
   // Con un solo catálogo encendido no hay a dónde cambiar.
-  if (teclado || casillas < 2) return null;
+  if (!visible) return null;
 
   const casilla = (ancho - RELLENO_BARRA * 2) / casillas;
-  // La píldora no pasa del ancho de su casilla (teléfonos angostos).
+  // La lente no pasa del ancho de su casilla (teléfonos angostos).
   const anchoPildora = Math.min(ANCHO_PILDORA, casilla);
   const xPildora = (i: number) => RELLENO_BARRA + i * casilla + (casilla - anchoPildora) / 2;
   const lugares = Array.from({ length: casillas }, (_, i) => i);
-  const deslizar = posicion.interpolate({ inputRange: lugares, outputRange: lugares.map(xPildora) });
+  const deslizar = casillas > 1 ? posicion.interpolate({ inputRange: lugares, outputRange: lugares.map(xPildora) }) : xPildora(0);
 
   const escala = encogida.interpolate({ inputRange: [0, 1], outputRange: [1, ESCALA_ENCOGIDA] });
   const opacidad = encogida.interpolate({ inputRange: [0, 1], outputRange: [1, OPACIDAD_ENCOGIDA] });
@@ -161,61 +229,260 @@ export default function BarraCatalogo({
     outputRange: [0, (ALTO_BARRA_CATALOGO * (1 - ESCALA_ENCOGIDA)) / 2],
   });
 
+  // Contenido de la píldora: se achica y se desvanece al empezar a abrir.
+  const pildoraOpacidad = aperturaPanel.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' });
+  const pildoraEscala = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9], extrapolate: 'clamp' });
+  const alto = hayMas ? altoPanel(todas.length) : ALTO_BARRA_CATALOGO;
+
+  const elegir = (s: SeccionCatalogo) => {
+    if (s !== seccion) onCambiar(s);
+    cerrar();
+  };
+
   return (
-    <Animated.View
-      pointerEvents="box-none"
-      style={[
-        styles.zona,
-        { bottom: abajo, opacity: opacidad, transform: [{ translateY: bajar }, { scale: escala }] },
-      ]}>
-      <LenteContexto.Provider value={lente}>
-        <Objetivo
-          id="catalogo.selector"
-          style={styles.barra}
-          accessibilityRole="tablist"
-          onLayout={e => setAncho(e.nativeEvent.layout.width)}>
-          {/* Las pestañas van dentro del vidrio (si quedaran encima, el
-              desenfoque las capturaría y dejaría un halo detrás del texto). */}
-          <VidrioLiquido
-            radio={ALTO_BARRA_CATALOGO / 2}
-            tono={tonoVidrioApp(c)}
-            desenfoque={DESENFOQUE_BARRA}
-            style={StyleSheet.absoluteFill}
-            estiloInterior={styles.fila}>
-            {directas.map((s, i) => {
-              const activa = s.valor === seccion;
-              return (
-                <Pressable
-                  key={s.valor}
-                  style={styles.pestana}
-                  accessibilityRole="tab"
-                  accessibilityLabel={s.titulo}
-                  accessibilityState={{ selected: activa }}
-                  onPress={() => !activa && onCambiar(s.valor)}>
-                  <MarcaPestana lugar={i} icono={s.icono} texto={s.titulo} />
-                </Pressable>
-              );
-            })}
-            {mas.length > 0 && (
-              <Objetivo id="catalogo.mas" style={styles.casillaMenu}>
-                <PestanaMas lugar={directas.length} secciones={mas} seccion={seccion} onCambiar={onCambiar} />
-              </Objetivo>
-            )}
-          </VidrioLiquido>
-          {/* La lente va encima del vidrio, fuera de él: así puede salirse
-              un poco de la barra mientras viaja. */}
-          {ancho > 0 && <LenteVidrio ancho={anchoPildora} x={deslizar} />}
-        </Objetivo>
-      </LenteContexto.Provider>
-    </Animated.View>
+    <>
+      {/* Con el panel abierto, tocar afuera lo cierra. */}
+      {hayMas && (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          pointerEvents={abierto ? 'auto' : 'none'}
+          importantForAccessibility="no"
+          accessible={false}
+          onPress={cerrar}
+        />
+      )}
+      <Animated.View
+        pointerEvents="box-none"
+        style={[styles.zona, { bottom: abajo, opacity: opacidad, transform: [{ translateY: bajar }, { scale: escala }] }]}>
+        <LenteContexto.Provider value={lente}>
+          <View pointerEvents="box-none" style={[styles.columna, !hayMas && styles.columnaSola]}>
+            {/* El vidrio crece desde la píldora hasta el panel, hacia arriba. */}
+            <View pointerEvents="box-none" style={[styles.panel, { height: alto }]}>
+              <VidrioBarra abierto={abierto} conPanel={hayMas} />
+              <Animated.View
+                pointerEvents={abierto ? 'none' : 'box-none'}
+                style={[styles.capaPildora, { opacity: pildoraOpacidad, transform: [{ scale: pildoraEscala }] }]}>
+                <Objetivo
+                  id="catalogo.selector"
+                  style={styles.pildora}
+                  accessibilityRole="tablist"
+                  onLayout={e => setAncho(e.nativeEvent.layout.width)}>
+                  {ancho > 0 && <LenteVidrio ancho={anchoPildora} x={deslizar} />}
+                  {visibles.map((s, i) => {
+                    const activa = s.valor === seccion;
+                    return (
+                      <Pressable
+                        key={s.valor}
+                        style={styles.pestana}
+                        accessibilityRole="tab"
+                        accessibilityLabel={s.titulo}
+                        accessibilityState={{ selected: activa }}
+                        onPress={() => !activa && onCambiar(s.valor)}>
+                        <MarcaPestana lugar={i} icono={s.icono} texto={s.titulo} />
+                      </Pressable>
+                    );
+                  })}
+                </Objetivo>
+              </Animated.View>
+              {hayMas && (
+                <PanelCatalogos
+                  secciones={todas}
+                  seccion={seccion}
+                  abierto={abierto}
+                  anchoCasilla={(ancho - RELLENO_PANEL * 2 - ESPACIO_CASILLAS * (COLUMNAS - 1)) / COLUMNAS}
+                  onElegir={elegir}
+                />
+              )}
+            </View>
+          </View>
+          {hayMas && (
+            <Objetivo id="catalogo.mas" style={styles.casillaBoton}>
+              <BotonMas abierto={abierto} onPress={() => cambiarPanel(!abierto)} />
+            </Objetivo>
+          )}
+        </LenteContexto.Provider>
+      </Animated.View>
+    </>
+  );
+}
+
+/** De los catálogos que no caben en la píldora, el activo (si es uno de ellos). */
+function ocultaElegida(modulos: EstadoModulos, seccion: SeccionCatalogo): SeccionCatalogo | null {
+  const todas = SECCIONES.filter(s => modulos[s.valor]);
+  if (todas.length <= MAX_CASILLAS) return null;
+  return todas.slice(MAX_CASILLAS - 1).some(s => s.valor === seccion) ? seccion : null;
+}
+
+/**
+ * El vidrio de la barra. Nativo: una sola forma que pasa de píldora a panel.
+ * Esmerilado: la píldora y el panel por separado, y se funden.
+ */
+function VidrioBarra({ abierto, conPanel }: { abierto: boolean; conPanel: boolean }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  if (vidrioNativoDisponible) {
+    return (
+      <VidrioNativo
+        fuente={FONDO_VIDRIO_EXPLORAR}
+        colores={coloresVidrio(c)}
+        radio={ALTO_BARRA_CATALOGO / 2}
+        radioAbierto={RADIO_PANEL}
+        altoCerrado={conPanel ? ALTO_BARRA_CATALOGO : undefined}
+        margenArriba={conPanel ? MARGEN_REBOTE : 0}
+        margen={MARGEN_SOMBRA}
+        desenfoque={DESENFOQUE}
+        abierto={abierto}
+        style={[styles.vidrioNativo, conPanel && { top: -MARGEN_SOMBRA - MARGEN_REBOTE }]}
+      />
+    );
+  }
+  const pildora = aperturaPanel.interpolate({ inputRange: [0, 0.5], outputRange: [1, 0], extrapolate: 'clamp' });
+  const panel = aperturaPanel.interpolate({ inputRange: [0.1, 0.6], outputRange: [0, 1], extrapolate: 'clamp' });
+  const subir = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [40, 0] });
+  return (
+    <>
+      <Animated.View pointerEvents="none" style={[styles.pildoraEsmerilada, { opacity: pildora }]}>
+        <VidrioLiquido radio={ALTO_BARRA_CATALOGO / 2} tono={tonoVidrioApp(c)} desenfoque={0} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      {conPanel && (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { opacity: panel, transform: [{ translateY: subir }] }]}>
+          <VidrioLiquido radio={RADIO_PANEL} tono={tonoVidrioApp(c)} desenfoque={0} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      )}
+    </>
   );
 }
 
 /**
- * La lente del catálogo activo. Quieta: píldora de vidrio teñida del acento.
- * Viajando: más grande, transparente, con sombra y el filo de luz encendido.
+ * Todos los catálogos en una rejilla de tres columnas. Aparece cuando el
+ * panel ya casi llegó a su tamaño: sube un poco, crece y se aclara.
  */
-function LenteVidrio({ ancho, x }: { ancho: number; x: Animated.AnimatedInterpolation<number> }) {
+function PanelCatalogos({
+  secciones,
+  seccion,
+  abierto,
+  anchoCasilla,
+  onElegir,
+}: {
+  secciones: Seccion[];
+  seccion: SeccionCatalogo;
+  abierto: boolean;
+  /** Ancho de cada casilla (tres por fila en el ancho de la píldora). */
+  anchoCasilla: number;
+  onElegir: (s: SeccionCatalogo) => void;
+}) {
+  const styles = useStyles();
+  const opacidad = aperturaPanel.interpolate({ inputRange: [0.4, 0.95], outputRange: [0, 1], extrapolate: 'clamp' });
+  const escala = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
+  const subir = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [22, 0] });
+  return (
+    <Animated.View
+      pointerEvents={abierto ? 'box-none' : 'none'}
+      importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}
+      style={[styles.rejilla, { opacity: opacidad, transform: [{ translateY: subir }, { scale: escala }] }]}>
+      {secciones.map(s => (
+        <CasillaPanel
+          key={s.valor}
+          seccion={s}
+          activa={s.valor === seccion}
+          ancho={anchoCasilla}
+          onPress={() => onElegir(s.valor)}
+        />
+      ))}
+    </Animated.View>
+  );
+}
+
+function CasillaPanel({
+  seccion,
+  activa,
+  ancho,
+  onPress,
+}: {
+  seccion: Seccion;
+  activa: boolean;
+  ancho: number;
+  onPress: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.casilla, { width: Math.max(0, ancho) }, pressed && styles.casillaPresionada]}
+      accessibilityRole="button"
+      accessibilityLabel={seccion.titulo}
+      accessibilityHint={seccion.detalle}
+      accessibilityState={{ selected: activa }}
+      onPress={onPress}>
+      {/* Los dos fondos siempre montados: solo cambia cuál se ve. */}
+      <View pointerEvents="none" style={[styles.casillaFondo, activa ? styles.oculto : styles.visible]} />
+      <View
+        pointerEvents="none"
+        style={[styles.casillaFondo, styles.casillaFondoActiva, activa ? styles.visible : styles.oculto]}
+      />
+      <Icon name={seccion.icono} size={24} color={activa ? c.goldText : c.textStrong} strokeWidth={activa ? 2.4 : 1.9} />
+      <Text
+        style={[styles.nombre, activa && styles.nombreActivo]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.72}
+        maxFontSizeMultiplier={1.2}
+        importantForAccessibility="no">
+        {seccion.titulo}
+      </Text>
+    </Pressable>
+  );
+}
+
+/**
+ * El botón «+», redondo y de vidrio, al lado de la píldora. Abierto, el «+»
+ * gira hasta volverse «×», el botón crece un poco y se aclara.
+ */
+function BotonMas({ abierto, onPress }: { abierto: boolean; onPress: () => void }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const girar = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '45deg'] });
+  const crecer = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
+  const aclarar = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' });
+  return (
+    <Pressable
+      style={styles.boton}
+      accessibilityRole="button"
+      accessibilityLabel={abierto ? 'Cerrar catálogos' : 'Más catálogos'}
+      accessibilityState={{ expanded: abierto }}
+      hitSlop={6}
+      onPress={onPress}>
+      <Animated.View style={[styles.botonInterior, { transform: [{ scale: crecer }] }]}>
+        {vidrioNativoDisponible ? (
+          <VidrioNativo
+            fuente={FONDO_VIDRIO_EXPLORAR}
+            colores={coloresVidrio(c)}
+            radio={DIAMETRO_BOTON / 2}
+            margen={MARGEN_SOMBRA}
+            bisel={16}
+            refraccion={13}
+            style={styles.vidrioNativo}
+          />
+        ) : (
+          <VidrioLiquido radio={DIAMETRO_BOTON / 2} tono={tonoVidrioApp(c)} desenfoque={0} style={StyleSheet.absoluteFill} />
+        )}
+        <Animated.View pointerEvents="none" style={[styles.botonActivo, { opacity: aclarar }]} />
+        <Animated.View style={{ transform: [{ rotate: girar }] }}>
+          <Icon name="mas" size={26} color={c.textStrong} strokeWidth={2.2} />
+        </Animated.View>
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/**
+ * La lente del catálogo activo: una gota de vidrio teñida del acento (nativa:
+ * aumenta lo de atrás como una lupa). Viajando: más grande, con el filo de luz
+ * encendido (esmerilada: transparente, con sombra).
+ */
+function LenteVidrio({ ancho, x }: { ancho: number; x: Animated.AnimatedInterpolation<number> | number }) {
   const { c } = useTheme();
   const styles = useStyles();
   const { movimiento } = useContext(LenteContexto);
@@ -227,9 +494,24 @@ function LenteVidrio({ ancho, x }: { ancho: number; x: Animated.AnimatedInterpol
     <Animated.View
       pointerEvents="none"
       style={[styles.lente, { width: ancho, transform: [{ translateX: x }, { scaleX: escalaX }, { scaleY: escalaY }] }]}>
-      <Animated.View style={[styles.capa, styles.lenteViaje, { opacity: viajando }]} />
-      <Animated.View style={[styles.capa, styles.lenteQuieta, { opacity: quieta }]} />
-      <FiloDeLuz ancho={ancho} alto={ALTO_PILDORA} radio={ALTO_PILDORA / 2} luz={c.vidrioReflejo} />
+      {vidrioNativoDisponible ? (
+        <VidrioNativo
+          fuente={FONDO_VIDRIO_EXPLORAR}
+          colores={coloresVidrio(c, c.vidrioLente)}
+          radio={ALTO_PILDORA / 2}
+          margen={10}
+          bisel={14}
+          refraccion={10}
+          lupa={0.1}
+          style={styles.lenteNativa}
+        />
+      ) : (
+        <>
+          <Animated.View style={[styles.capa, styles.lenteViaje, { opacity: viajando }]} />
+          <Animated.View style={[styles.capa, styles.lenteQuieta, { opacity: quieta }]} />
+          <FiloDeLuz ancho={ancho} alto={ALTO_PILDORA} radio={ALTO_PILDORA / 2} luz={c.vidrioReflejo} />
+        </>
+      )}
       <Animated.View style={[styles.capa, { opacity: viajando }]}>
         <FiloDeLuz ancho={ancho} alto={ALTO_PILDORA} radio={ALTO_PILDORA / 2} luz={c.vidrioLuz} grosor={1.6} />
       </Animated.View>
@@ -242,21 +524,7 @@ function LenteVidrio({ ancho, x }: { ancho: number; x: Animated.AnimatedInterpol
  * se tiñen del acento: una copia teñida encima de cada uno aparece según qué
  * tan cerca está la lente (`lugar` es la casilla, contando desde 0).
  */
-function MarcaPestana({
-  lugar,
-  icono,
-  texto,
-  flecha,
-  fondo,
-}: {
-  lugar: number;
-  icono: IconName;
-  texto: string;
-  /** La flechita de «Más» junto al ícono, con el menú abierto o cerrado. */
-  flecha?: { abierto: boolean };
-  /** Lo que va detrás (el fondo de «Más» con el menú abierto). */
-  fondo?: React.ReactNode;
-}) {
+function MarcaPestana({ lugar, icono, texto }: { lugar: number; icono: IconName; texto: string }) {
   const { c } = useTheme();
   const styles = useStyles();
   const { posicion, movimiento } = useContext(LenteContexto);
@@ -273,14 +541,11 @@ function MarcaPestana({
   }, [posicion, movimiento, lugar]);
   return (
     <View style={styles.marca}>
-      {fondo}
       <Animated.View style={[styles.marcaInterior, { transform: [{ scale: escala }] }]}>
         <View style={styles.icono}>
           <Icon name={icono} size={24} color={c.textStrong} strokeWidth={1.9} />
-          {flecha && <FlechaMas abierto={flecha.abierto} color={c.textStrong} />}
           <Animated.View style={[styles.capa, { opacity: cerca }]}>
             <Icon name={icono} size={24} color={c.goldText} strokeWidth={2.4} />
-            {flecha && <FlechaMas abierto={flecha.abierto} color={c.goldText} />}
           </Animated.View>
         </View>
         <View style={styles.nombreCaja}>
@@ -290,87 +555,6 @@ function MarcaPestana({
           </Animated.View>
         </View>
       </Animated.View>
-    </View>
-  );
-}
-
-/**
- * «Más»: despliega hacia arriba los otros catálogos, angosto como el de "Mi
- * perfil". Si el catálogo activo es uno de ellos, la casilla lo muestra (ícono
- * y nombre) con una flechita que avisa que desde ahí se cambia a otro.
- */
-function PestanaMas({
-  lugar,
-  secciones,
-  seccion,
-  onCambiar,
-}: {
-  lugar: number;
-  secciones: Seccion[];
-  seccion: SeccionCatalogo;
-  onCambiar: (s: SeccionCatalogo) => void;
-}) {
-  const styles = useStyles();
-  const elegida = secciones.find(s => s.valor === seccion);
-  return (
-    <MenuDesplegable
-      icono={elegida?.icono ?? 'cuadricula'}
-      etiqueta="Más catálogos"
-      haciaArriba
-      estilo={styles.casillaMenu}
-      renglones={elegir =>
-        secciones.map(s => (
-          <OpcionMenu
-            key={s.valor}
-            icono={s.icono}
-            titulo={s.titulo}
-            detalle={s.detalle}
-            activa={s.valor === seccion}
-            onPress={() => elegir(() => s.valor !== seccion && onCambiar(s.valor))}
-          />
-        ))
-      }
-      boton={(abierto, onPress) => <BotonMas lugar={lugar} elegida={elegida} abierto={abierto} onPress={onPress} />}
-    />
-  );
-}
-
-function BotonMas({
-  lugar,
-  elegida,
-  abierto,
-  onPress,
-}: {
-  lugar: number;
-  elegida?: Seccion;
-  abierto: boolean;
-  onPress: () => void;
-}) {
-  const styles = useStyles();
-  return (
-    <Pressable
-      style={styles.pestana}
-      accessibilityRole="button"
-      accessibilityLabel={elegida ? `${elegida.titulo}. Más catálogos` : 'Más catálogos'}
-      accessibilityState={{ selected: !!elegida, expanded: abierto }}
-      onPress={onPress}>
-      <MarcaPestana
-        lugar={lugar}
-        icono={elegida?.icono ?? 'cuadricula'}
-        texto={elegida?.titulo ?? 'Más'}
-        fondo={<FondoActivo visible={abierto} />}
-        flecha={elegida ? { abierto } : undefined}
-      />
-    </Pressable>
-  );
-}
-
-/** El menú sale hacia arriba: la flecha apunta arriba y, abierto, abajo. */
-function FlechaMas({ abierto, color }: { abierto: boolean; color: string }) {
-  const styles = useStyles();
-  return (
-    <View style={[styles.flecha, abierto ? styles.flechaAbajo : styles.flechaArriba]}>
-      <Icon name="chevron" size={12} color={color} strokeWidth={2.6} />
     </View>
   );
 }
@@ -395,16 +579,6 @@ function NombrePestana({ texto, activa }: { texto: string; activa?: boolean }) {
   );
 }
 
-/**
- * El fondo de «Más» con el menú abierto. Siempre está montado y solo se
- * muestra u oculta: si el fondo se le agrega a una vista que ya estaba en
- * pantalla, Android (RN 0.86) la dibuja sin las esquinas redondeadas.
- */
-function FondoActivo({ visible }: { visible: boolean }) {
-  const styles = useStyles();
-  return <View pointerEvents="none" style={[styles.fondoActivo, { opacity: visible ? 1 : 0 }]} />;
-}
-
 function useTecladoAbierto() {
   const [abierto, setAbierto] = useState(() => Keyboard.isVisible());
   useEffect(() => {
@@ -420,20 +594,80 @@ function useTecladoAbierto() {
 
 const useStyles = makeStyles(c => ({
   // Margen corto: cada nombre necesita su ancho en teléfonos angostos.
-  zona: { position: 'absolute', left: 12, right: 12, alignItems: 'center' },
-  barra: {
+  zona: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
-    // Tres casillas: no se estira de borde a borde en pantallas anchas.
-    maxWidth: 360,
+    justifyContent: 'center',
+    gap: SEPARACION_BOTON,
+  },
+  // La píldora (y el panel que crece de ella hacia arriba).
+  columna: { flex: 1, maxWidth: 360 - DIAMETRO_BOTON - SEPARACION_BOTON, height: ALTO_BARRA_CATALOGO },
+  columnaSola: { maxWidth: 360 },
+  panel: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // El vidrio nativo sobresale por todos lados: ahí dibuja su sombra.
+  vidrioNativo: {
+    position: 'absolute',
+    top: -MARGEN_SOMBRA,
+    right: -MARGEN_SOMBRA,
+    bottom: -MARGEN_SOMBRA,
+    left: -MARGEN_SOMBRA,
+  },
+  pildoraEsmerilada: { position: 'absolute', left: 0, right: 0, bottom: 0, height: ALTO_BARRA_CATALOGO },
+  capaPildora: { position: 'absolute', left: 0, right: 0, bottom: 0, height: ALTO_BARRA_CATALOGO },
+  pildora: {
+    flexDirection: 'row',
+    alignItems: 'center',
     height: ALTO_BARRA_CATALOGO,
     paddingHorizontal: RELLENO_BARRA,
-    borderRadius: radius.pill,
   },
-  // Dentro del vidrio: las casillas en fila.
-  fila: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: RELLENO_BARRA },
   pestana: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
+  // La rejilla del panel: tres columnas.
+  rejilla: {
+    ...StyleSheet.absoluteFill,
+    padding: RELLENO_PANEL,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignContent: 'flex-start',
+    gap: ESPACIO_CASILLAS,
+  },
+  casilla: {
+    height: ALTO_CASILLA,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingHorizontal: 4,
+  },
+  casillaPresionada: { transform: [{ scale: 0.96 }] },
+  casillaFondo: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: c.vidrioReflejo,
+    backgroundColor: c.vidrioCasilla,
+  },
+  casillaFondoActiva: { backgroundColor: c.vidrioLente, borderColor: c.vidrioLuz },
+  visible: { opacity: 1 },
+  oculto: { opacity: 0 },
+  // Botón «+».
+  casillaBoton: { width: DIAMETRO_BOTON, height: DIAMETRO_BOTON },
+  boton: { width: DIAMETRO_BOTON, height: DIAMETRO_BOTON },
+  botonInterior: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  botonActivo: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: DIAMETRO_BOTON / 2,
+    backgroundColor: c.vidrioBotonActivo,
+  },
   // La lente del catálogo activo: una sola, que se desliza (radio = mitad del alto).
   lente: {
     position: 'absolute',
@@ -441,6 +675,7 @@ const useStyles = makeStyles(c => ({
     top: (ALTO_BARRA_CATALOGO - ALTO_PILDORA) / 2,
     height: ALTO_PILDORA,
   },
+  lenteNativa: { position: 'absolute', top: -10, right: -10, bottom: -10, left: -10 },
   capa: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   lenteQuieta: {
     borderRadius: ALTO_PILDORA / 2,
@@ -452,15 +687,8 @@ const useStyles = makeStyles(c => ({
     backgroundColor: c.vidrioLenteViaje,
     boxShadow: `0px 10px 20px -8px ${c.vidrioSombra}, inset 0px 2px 3px 0px ${c.vidrioLuz}, inset 0px -2px 4px 0px ${c.vidrioReflejo}`,
   },
-  // «Más»: la casilla que mide MenuDesplegable.
-  casillaMenu: { flex: 1, height: '100%' },
-  // El ícono (y su copia teñida encima). La flechita de «Más» va a su
-  // derecha, sin correrlo del centro.
   icono: { width: 24, height: 24 },
-  flecha: { position: 'absolute', top: 6, right: -14 },
-  flechaArriba: { transform: [{ rotate: '-90deg' }] },
-  flechaAbajo: { transform: [{ rotate: '90deg' }] },
-  // Ícono y nombre, del ancho de la píldora (o de la casilla si es más angosta).
+  // Ícono y nombre, del ancho de la lente (o de la casilla si es más angosta).
   marca: {
     width: '100%',
     maxWidth: ANCHO_PILDORA,
@@ -472,17 +700,16 @@ const useStyles = makeStyles(c => ({
   marcaInterior: { width: '100%', alignItems: 'center', gap: 2 },
   nombreCaja: { alignSelf: 'stretch' },
   // Misma letra quieta o teñida: la copia teñida queda justo encima.
-  nombre: { color: c.text, fontFamily: font.semibold, fontSize: 12, lineHeight: 15, textAlign: 'center' },
-  nombreActivo: { color: c.goldText },
-  // Radio exacto (la mitad del alto): con radius.pill (999) algunos
-  // teléfonos dibujan la píldora con esquinas rectas.
-  fondoActivo: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: ALTO_PILDORA / 2,
-    backgroundColor: c.vidrioLente,
+  // Con un halo suave: el vidrio deja ver fotos oscuras o claras por detrás.
+  nombre: {
+    color: c.text,
+    fontFamily: font.semibold,
+    fontSize: 12,
+    lineHeight: 15,
+    textAlign: 'center',
+    textShadowColor: c.vidrioHalo,
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 6,
   },
+  nombreActivo: { color: c.goldText },
 }));

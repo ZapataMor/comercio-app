@@ -26,6 +26,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../AuthContext';
 import { useCart } from '../CartContext';
 import { encogida } from '../encogerAlDesplazar';
+import { aperturaPanel, usePanelCatalogosAbierto } from '../panelCatalogos';
 import { SeccionCatalogo } from '../navTypes';
 import { navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -183,11 +184,24 @@ function Barra({ ruta }: { ruta: string }) {
   // Se encogen hacia la esquina de abajo a la derecha (su lugar no se mueve).
   const escala = encogida.interpolate({ inputRange: [0, 1], outputRange: [1, ESCALA_ENCOGIDA] });
   const opacidad = encogida.interpolate({ inputRange: [0, 1], outputRange: [1, OPACIDAD_ENCOGIDA] });
+  // En Explorar, con el panel de catálogos abierto (crece hacia arriba justo
+  // aquí) se desvanecen y bajan un poco, y no reciben toques.
+  const enExplorar = ruta === 'Explorar';
+  const panelAbierto = usePanelCatalogosAbierto() && enExplorar;
+  const apartado = enExplorar
+    ? aperturaPanel.interpolate({ inputRange: [0, 0.4], outputRange: [1, 0], extrapolate: 'clamp' })
+    : 1;
+  const visibilidad = Animated.multiply(opacidad, apartado);
+  const bajarPanel = enExplorar ? aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [0, 24] }) : 0;
 
   return (
     <Animated.View
-      style={[styles.zona, styles.esquina, { bottom, opacity: opacidad, transform: [{ scale: escala }] }]}
-      pointerEvents="box-none">
+      style={[
+        styles.zona,
+        styles.esquina,
+        { bottom, opacity: visibilidad, transform: [{ translateY: bajarPanel }, { scale: escala }] },
+      ]}
+      pointerEvents={panelAbierto ? 'none' : 'box-none'}>
       {/* La key remonta la fila cuando cambia qué botones se ven, para que
           la transición entre en escena con la animación de Entrada. */}
       <Entrada key={`${mostrarCarrito}-${mostrarPedidos}`} style={styles.fila}>

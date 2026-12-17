@@ -12,6 +12,7 @@ import { FadeInView, PressableScale, Skeleton } from '../components/anim';
 import { BordeDestello } from '../components/BordeDestello';
 import BarraCatalogo, {
   ALTO_BARRA_CATALOGO,
+  FONDO_VIDRIO_EXPLORAR,
   MARGEN_BARRA_CATALOGO,
   ProveedorDesplazamiento,
   useDesplazarCatalogo,
@@ -78,17 +79,20 @@ export default function ExplorarScreen({ navigation, route }: Props) {
   return (
     <ProveedorDesplazamiento value={desplazamiento}>
       <View style={styles.container}>
-        {seccion === 'propiedades' ? (
-          <ExplorarPropiedades navigation={navigation} />
-        ) : seccion === 'empleos' ? (
-          <ExplorarEmpleos navigation={navigation} />
-        ) : seccion === 'transporte' ? (
-          <ExplorarTransporte navigation={navigation} />
-        ) : seccion === 'actividades' ? (
-          <ExplorarActividades navigation={navigation} />
-        ) : (
-          <ExplorarNegocios key={seccion} navigation={navigation} seccion={seccion} />
-        )}
+        {/* Lo que se ve a través del vidrio de la barra (VidrioNativo). */}
+        <View nativeID={FONDO_VIDRIO_EXPLORAR} collapsable={false} style={styles.fondoVidrio}>
+          {seccion === 'propiedades' ? (
+            <ExplorarPropiedades navigation={navigation} />
+          ) : seccion === 'empleos' ? (
+            <ExplorarEmpleos navigation={navigation} />
+          ) : seccion === 'transporte' ? (
+            <ExplorarTransporte navigation={navigation} />
+          ) : seccion === 'actividades' ? (
+            <ExplorarActividades navigation={navigation} />
+          ) : (
+            <ExplorarNegocios key={seccion} navigation={navigation} seccion={seccion} />
+          )}
+        </View>
         <BarraCatalogo
           seccion={seccion}
           onCambiar={nueva => navigation.setParams({ seccion: nueva })}
@@ -455,6 +459,7 @@ function NegociosFantasma() {
 
 const useStyles = makeStyles(c => ({
   container: { flex: 1, backgroundColor: c.bg },
+  fondoVidrio: { flex: 1 },
   cabecera: { paddingHorizontal: 20, paddingTop: 22 },
   saludo: { color: c.muted, fontFamily: font.medium, fontSize: 14, marginBottom: 2 },
   titular: { color: c.textStrong, fontFamily: font.display, fontSize: 26, lineHeight: 33 },

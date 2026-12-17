@@ -1,6 +1,7 @@
 /**
- * La barra inferior de Explorar: dos catálogos principales y «Más» con los
- * otros (el elegido toma su lugar con una flechita). Solo los módulos que el
+ * La barra inferior de Explorar: tres catálogos a un toque y, al lado, el
+ * botón «+», que abre el panel con todos. Si se elige uno de los que no
+ * están en la barra, toma el tercer lugar. Solo los módulos que el
  * administrador dejó encendidos; "Mi perfil" ya no va aquí (va arriba).
  * @format
  */
@@ -9,26 +10,11 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import BarraCatalogo from '../src/components/BarraCatalogo';
 import { SeccionCatalogo } from '../src/navTypes';
 
-const mockAbrir = jest.fn();
 const TODOS = { productos: true, servicios: true, propiedades: true, empleos: true, transporte: true, actividades: true };
 let mockModulos: Record<string, boolean> = TODOS;
 jest.mock('../src/modulos', () => ({ useModulos: () => mockModulos }));
 beforeEach(() => {
   mockModulos = TODOS;
-});
-// El menú (y su capa) tiene su propia prueba: aquí solo el botón que lo abre
-// y los renglones que recibe, por etiqueta («Más catálogos»).
-const mockMenus: Record<string, any> = {};
-jest.mock('../src/components/MenuDesplegable', () => {
-  const real = jest.requireActual('../src/components/MenuDesplegable');
-  return {
-    __esModule: true,
-    OpcionMenu: real.OpcionMenu,
-    default: (props: any) => {
-      mockMenus[props.etiqueta] = props;
-      return props.boton(false, mockAbrir);
-    },
-  };
 });
 
 async function montar(seccion: SeccionCatalogo, cambiar = jest.fn()) {
@@ -39,29 +25,23 @@ async function montar(seccion: SeccionCatalogo, cambiar = jest.fn()) {
   return raiz;
 }
 
-const pestanas = (raiz: ReactTestRenderer.ReactTestRenderer) =>
-  raiz.root.findAll(n => typeof n.type !== 'string' && n.props.accessibilityRole === 'tab' && !!n.props.onPress);
+type Raiz = ReactTestRenderer.ReactTestRenderer;
+const tocables = (raiz: Raiz) => raiz.root.findAll(n => typeof n.type !== 'string' && !!n.props.onPress);
+const pestanas = (raiz: Raiz) => tocables(raiz).filter(n => n.props.accessibilityRole === 'tab');
+const titulos = (raiz: Raiz) => pestanas(raiz).map(p => p.props.accessibilityLabel);
+const seleccionadas = (raiz: Raiz) =>
+  pestanas(raiz).filter(p => p.props.accessibilityState.selected).map(p => p.props.accessibilityLabel);
+const botonMas = (raiz: Raiz) =>
+  tocables(raiz).find(n => n.props.accessibilityRole === 'button' && /catálogos$/.test(String(n.props.accessibilityLabel)));
+/** Las casillas del panel de todos los catálogos. */
+const casillas = (raiz: Raiz) =>
+  tocables(raiz).filter(n => n.props.accessibilityRole === 'button' && !!n.props.accessibilityHint);
 
-const botonMas = (raiz: ReactTestRenderer.ReactTestRenderer) =>
-  raiz.root.find(
-    n =>
-      typeof n.type !== 'string' &&
-      n.props.accessibilityRole === 'button' &&
-      String(n.props.accessibilityLabel).endsWith('Más catálogos') &&
-      !!n.props.onPress,
-  );
-
-/** Las opciones del menú «Más» tal como se arman al abrirlo. */
-function opcionesMas(elegir = (accion: () => void) => accion()) {
-  return mockMenus['Más catálogos'].renglones(elegir) as React.ReactElement<any>[];
-}
-
-test('muestra los dos catálogos principales con el actual seleccionado', async () => {
+test('muestra tres catálogos a un toque con el actual seleccionado, y el «+» al lado', async () => {
   const raiz = await montar('servicios');
-  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Productos', 'Servicios']);
-  expect(pestanas(raiz).filter(p => p.props.accessibilityState.selected).map(p => p.props.accessibilityLabel)).toEqual([
-    'Servicios',
-  ]);
+  expect(titulos(raiz)).toEqual(['Productos', 'Servicios', 'Propiedades']);
+  expect(seleccionadas(raiz)).toEqual(['Servicios']);
+  expect(botonMas(raiz)!.props.accessibilityLabel).toBe('Más catálogos');
   act(() => raiz.unmount());
 });
 
@@ -78,51 +58,47 @@ test('tocar otra pestaña cambia el catálogo; la activa no hace nada', async ()
   act(() => raiz.unmount());
 });
 
-test('«Más» despliega hacia arriba Propiedades, Empleos, Transporte y Actividades, y elegir uno cambia el catálogo', async () => {
+test('el «+» abre el panel con los seis catálogos; elegir uno cambia el catálogo y lo cierra', async () => {
   const cambiar = jest.fn();
   const raiz = await montar('productos', cambiar);
-  const mas = botonMas(raiz);
-  expect(mas.props.accessibilityLabel).toBe('Más catálogos');
-  expect(mas.props.accessibilityState.selected).toBe(false);
-  expect(raiz.root.findAll(n => n.props.children === 'Más').length).toBeGreaterThan(0);
+  const mas = botonMas(raiz)!;
+  expect(mas.props.accessibilityState.expanded).toBe(false);
+  expect(casillas(raiz).map(c => c.props.accessibilityLabel)).toEqual([
+    'Productos',
+    'Servicios',
+    'Propiedades',
+    'Empleos',
+    'Transporte',
+    'Actividades',
+  ]);
 
   act(() => mas.props.onPress());
-  expect(mockAbrir).toHaveBeenCalled();
-  expect(mockMenus['Más catálogos'].haciaArriba).toBe(true);
-  const opciones = opcionesMas();
-  expect(opciones.map(o => o.props.titulo)).toEqual(['Propiedades', 'Empleos', 'Transporte', 'Actividades']);
-  expect(opciones.some(o => o.props.activa)).toBe(false);
+  expect(botonMas(raiz)!.props.accessibilityLabel).toBe('Cerrar catálogos');
+  expect(botonMas(raiz)!.props.accessibilityState.expanded).toBe(true);
+  expect(casillas(raiz).filter(c => c.props.accessibilityState.selected).map(c => c.props.accessibilityLabel)).toEqual([
+    'Productos',
+  ]);
 
-  act(() => opciones[3].props.onPress());
+  act(() => casillas(raiz).find(c => c.props.accessibilityLabel === 'Actividades')!.props.onPress());
   expect(cambiar).toHaveBeenLastCalledWith('actividades');
+  expect(botonMas(raiz)!.props.accessibilityState.expanded).toBe(false);
   act(() => raiz.unmount());
 });
 
-test('el catálogo elegido en «Más» ocupa su lugar con la flechita, y elegirlo otra vez no hace nada', async () => {
+test('elegir en el panel el catálogo que ya está activo solo cierra el panel', async () => {
   const cambiar = jest.fn();
-  const raiz = await montar('actividades', cambiar);
-  const mas = botonMas(raiz);
-  expect(mas.props.accessibilityLabel).toBe('Actividades. Más catálogos');
-  expect(mas.props.accessibilityState.selected).toBe(true);
-  expect(raiz.root.findAll(n => n.props.children === 'Actividades').length).toBeGreaterThan(0);
-  expect(raiz.root.findAll(n => n.props.children === 'Más')).toHaveLength(0);
-  // La flechita: el chevron dentro del botón.
-  expect(mas.findAll(n => n.props.name === 'chevron').length).toBeGreaterThan(0);
-  // Ninguna pestaña principal queda seleccionada.
-  expect(pestanas(raiz).some(p => p.props.accessibilityState.selected)).toBe(false);
-
-  const opciones = opcionesMas();
-  expect(opciones.filter(o => o.props.activa).map(o => o.props.titulo)).toEqual(['Actividades']);
-  act(() => opciones[3].props.onPress());
+  const raiz = await montar('servicios', cambiar);
+  act(() => botonMas(raiz)!.props.onPress());
+  act(() => casillas(raiz).find(c => c.props.accessibilityLabel === 'Servicios')!.props.onPress());
   expect(cambiar).not.toHaveBeenCalled();
-  act(() => opciones[0].props.onPress());
-  expect(cambiar).toHaveBeenLastCalledWith('propiedades');
+  expect(botonMas(raiz)!.props.accessibilityState.expanded).toBe(false);
   act(() => raiz.unmount());
 });
 
-test('sin elegir nada de «Más», la casilla no lleva flechita', async () => {
-  const raiz = await montar('servicios');
-  expect(botonMas(raiz).findAll(n => n.props.name === 'chevron')).toHaveLength(0);
+test('un catálogo que no está en la barra, al estar activo, ocupa el tercer lugar', async () => {
+  const raiz = await montar('actividades');
+  expect(titulos(raiz)).toEqual(['Productos', 'Servicios', 'Actividades']);
+  expect(seleccionadas(raiz)).toEqual(['Actividades']);
   act(() => raiz.unmount());
 });
 
@@ -132,19 +108,20 @@ test('"Mi perfil" ya no va en la barra de abajo', async () => {
   act(() => raiz.unmount());
 });
 
-test('un módulo apagado no sale; con tres o menos encendidos van todos a un toque, sin «Más»', async () => {
+test('un módulo apagado no sale; con tres o menos encendidos van todos a un toque, sin «+»', async () => {
   mockModulos = { ...TODOS, servicios: false, propiedades: false, actividades: false };
   const raiz = await montar('transporte');
-  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Productos', 'Empleos', 'Transporte']);
-  expect(raiz.root.findAll(n => String(n.props.accessibilityLabel ?? '').endsWith('Más catálogos'))).toHaveLength(0);
+  expect(titulos(raiz)).toEqual(['Productos', 'Empleos', 'Transporte']);
+  expect(botonMas(raiz)).toBeUndefined();
+  expect(casillas(raiz)).toHaveLength(0);
   act(() => raiz.unmount());
 });
 
-test('sin Productos ni Servicios, los dos primeros encendidos van a un toque y el resto en «Más»', async () => {
+test('sin Productos ni Servicios, los tres primeros encendidos van a un toque y el panel trae los cuatro', async () => {
   mockModulos = { ...TODOS, productos: false, servicios: false };
   const raiz = await montar('propiedades');
-  expect(pestanas(raiz).map(p => p.props.accessibilityLabel)).toEqual(['Propiedades', 'Empleos']);
-  expect(opcionesMas().map(o => o.props.titulo)).toEqual(['Transporte', 'Actividades']);
+  expect(titulos(raiz)).toEqual(['Propiedades', 'Empleos', 'Transporte']);
+  expect(casillas(raiz).map(c => c.props.accessibilityLabel)).toEqual(['Propiedades', 'Empleos', 'Transporte', 'Actividades']);
   act(() => raiz.unmount());
 });
 

@@ -1,0 +1,117 @@
+/**
+ * Vidrio líquido nativo (android/.../VidrioNativoView.kt): dibuja lo que hay
+ * detrás —la vista con el nativeID `fuente`— como visto a través de un vidrio
+ * con agua: desenfocado apenas, curvado hacia adentro en el borde, con los
+ * colores un poco separados en el canto, un tinte, el bisel y el filo de luz.
+ * La sombra exterior la dibuja la misma vista, en el `margen` que la rodea.
+ *
+ * Es una vista hoja: lo que va encima (íconos, textos) son vistas hermanas
+ * puestas después. No recibe toques (pointerEvents="none").
+ *
+ * Solo existe en Android 13 o más (sombreadores AGSL). En lo demás (iOS,
+ * Android viejo, Jest) `vidrioNativoDisponible` es false y quien lo usa pone
+ * el vidrio esmerilado de siempre (VidrioLiquido).
+ */
+import React from 'react';
+import { Platform, processColor, requireNativeComponent, StyleProp, UIManager, ViewProps, ViewStyle } from 'react-native';
+
+type PropsNativas = ViewProps & {
+  fuente?: string;
+  radioCerrado?: number;
+  radioAbierto?: number;
+  altoCerrado?: number;
+  margenArriba?: number;
+  margen?: number;
+  abierto?: boolean;
+  tinte?: number;
+  luz?: number;
+  base?: number;
+  sombra?: number;
+  oscuro?: number;
+  desenfoque?: number;
+  refraccion?: number;
+  bisel?: number;
+  dispersion?: number;
+  saturacion?: number;
+  lupa?: number;
+};
+
+export const vidrioNativoDisponible =
+  Platform.OS === 'android' &&
+  Number(Platform.Version) >= 33 &&
+  !!UIManager.hasViewManagerConfig?.('VidrioNativo');
+
+const Nativo = vidrioNativoDisponible ? requireNativeComponent<PropsNativas>('VidrioNativo') : null;
+
+export type ColoresVidrio = {
+  /** Tinte que se mezcla con lo de atrás (su alfa dice cuánto). */
+  tinte: string;
+  /** Filo de luz y brillo del bisel. */
+  luz: string;
+  /** Fondo de la pantalla: se ve donde lo de atrás es transparente. */
+  base: string;
+  /** Sombra exterior (y el lado oscuro del bisel). */
+  sombra: string;
+};
+
+const color = (valor: string) => processColor(valor) as unknown as number;
+
+export default function VidrioNativo({
+  fuente,
+  colores,
+  radio,
+  radioAbierto,
+  altoCerrado,
+  margenArriba,
+  margen = 0,
+  abierto,
+  desenfoque,
+  refraccion,
+  bisel,
+  lupa,
+  dispersion = 0.18,
+  style,
+}: {
+  fuente: string;
+  colores: ColoresVidrio;
+  /** Radio de la forma (cerrada). Sin `altoCerrado`, la forma llena la vista menos el margen. */
+  radio: number;
+  radioAbierto?: number;
+  /** Alto de la píldora cerrada, pegada abajo; con `abierto` crece hasta llenar la vista. */
+  altoCerrado?: number;
+  margenArriba?: number;
+  margen?: number;
+  abierto?: boolean;
+  desenfoque?: number;
+  refraccion?: number;
+  bisel?: number;
+  lupa?: number;
+  /** Cuánto se separan los colores en el borde (0 nada). */
+  dispersion?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  if (!Nativo) return null;
+  return (
+    <Nativo
+      pointerEvents="none"
+      style={style}
+      fuente={fuente}
+      radioCerrado={radio}
+      radioAbierto={radioAbierto}
+      altoCerrado={altoCerrado}
+      margenArriba={margenArriba}
+      margen={margen}
+      abierto={abierto}
+      tinte={color(colores.tinte)}
+      luz={color(colores.luz)}
+      base={color(colores.base)}
+      sombra={color(colores.sombra)}
+      oscuro={color(colores.sombra)}
+      desenfoque={desenfoque}
+      refraccion={refraccion}
+      bisel={bisel}
+      lupa={lupa}
+      dispersion={dispersion}
+    />
+  );
+}
