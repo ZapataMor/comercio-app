@@ -35,7 +35,7 @@ import { makeStyles, useTheme } from '../../theme';
 import CarruselFondo from './CarruselFondo';
 import FiltroCine from './FiltroCine';
 import { FOTOS_LOGIN } from './fotosLogin';
-import TarjetaVidrio from './TarjetaVidrio';
+import TarjetaVidrio, { FondoAcceso } from './TarjetaVidrio';
 
 const ANCHO_TARJETA_MAX = 356;
 
@@ -46,6 +46,7 @@ type Props = {
 };
 
 export default function EscenaAcceso({ children, fuera }: Props) {
+  const fondo = React.useId();
   const insets = useSafeAreaInsets();
   const { modo, login: l } = useTheme();
   const styles = useStyles();
@@ -102,6 +103,7 @@ export default function EscenaAcceso({ children, fuera }: Props) {
       {lienzo ? (
         <CarruselFondo
           key={modo}
+          nativeID={fondo}
           fotos={FOTOS_LOGIN[modo]}
           ancho={lienzo.w}
           alto={lienzo.h}
@@ -123,11 +125,11 @@ export default function EscenaAcceso({ children, fuera }: Props) {
         showsVerticalScrollIndicator={false}
         bounces={false}
         overScrollMode="never">
-        <TarjetaVidrio ancho={anchoTarjeta} c={l}>
+        <TarjetaVidrio ancho={anchoTarjeta} fuente={fondo}>
           <Animated.View style={{ opacity: aparece }}>{children}</Animated.View>
         </TarjetaVidrio>
       </ScrollView>
-      {fuera}
+      <FondoAcceso.Provider value={fondo}>{fuera}</FondoAcceso.Provider>
     </View>
   );
 }

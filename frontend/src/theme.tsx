@@ -178,12 +178,7 @@ export type ColoresLogin = {
   lugar: string;
   /** Sombra exterior de la tarjeta de vidrio. */
   tarjetaSombra: string;
-  /** Luz interior que cae desde arriba en la tarjeta. */
-  tarjetaLuz: string;
-  /** Sombra interior que sube desde abajo en la tarjeta. */
-  tarjetaSombraInterior: string;
-  /** Vidrio líquido de la tarjeta: tinte, filo de luz del borde y reflejo. */
-  tarjetaRelleno: string;
+  /** Filo y reflejo de los botones de acceso. */
   tarjetaFilo: string;
   tarjetaReflejo: string;
   /** Borde de vidrio de los campos y del botón «volver». */
@@ -224,9 +219,6 @@ export const paletasLogin: Record<ModoVitrina, ColoresLogin> = {
     veloArribaOp: 0.45,
     lugar: marca.arena,
     tarjetaSombra: 'rgba(31,27,22,0.45)',
-    tarjetaLuz: 'rgba(255,255,255,0.55)',
-    tarjetaSombraInterior: 'rgba(31,27,22,0.34)',
-    tarjetaRelleno: 'rgba(255,255,255,0.12)',
     tarjetaFilo: 'rgba(255,255,255,0.95)',
     tarjetaReflejo: 'rgba(255,255,255,0.42)',
     campoBorde: 'rgba(255,255,255,0.5)',
@@ -252,9 +244,6 @@ export const paletasLogin: Record<ModoVitrina, ColoresLogin> = {
     veloArribaOp: 0.5,
     lugar: marca.arena,
     tarjetaSombra: 'rgba(5,7,20,0.7)',
-    tarjetaLuz: 'rgba(230,235,244,0.2)', // marca.luna al 20 %
-    tarjetaSombraInterior: 'rgba(5,7,20,0.55)',
-    tarjetaRelleno: 'rgba(26,31,61,0.16)', // marca.indigo
     tarjetaFilo: 'rgba(230,235,244,0.7)', // marca.luna
     tarjetaReflejo: 'rgba(230,235,244,0.2)',
     campoBorde: 'rgba(230,235,244,0.18)',

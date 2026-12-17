@@ -20,6 +20,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import CampoPin from './CampoPin';
 import { EspacioTecladoModal } from './EspacioTeclado';
 import Icon from './Icon';
+import TarjetaVidrio, { FondoAcceso } from './login/TarjetaVidrio';
 
 export type OpcionesClave = {
   titulo?: string;
@@ -51,6 +52,8 @@ export default function PedirClaveModal({
   onOtroError,
   onCerrar,
 }: Props) {
+  const fondo = React.useContext(FondoAcceso);
+  const Caja = fondo ? TarjetaVidrio : View;
   const { c } = useTheme();
   const styles = useStyles();
   const [pin, setPin] = useState('');
@@ -95,9 +98,9 @@ export default function PedirClaveModal({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={() => !cargando && onCerrar()}>
+    <Modal hardwareAccelerated={!!fondo} visible={visible} transparent animationType="fade" onRequestClose={() => !cargando && onCerrar()}>
       <EspacioTecladoModal style={styles.fondo}>
-        <View style={styles.caja}>
+        <Caja style={fondo ? undefined : styles.caja}>
           <View style={styles.icono}>
             <Icon name="candado" size={22} color={peligro ? c.danger : c.brand} />
           </View>
@@ -154,7 +157,7 @@ export default function PedirClaveModal({
           <TouchableOpacity onPress={onCerrar} disabled={cargando}>
             <Text style={styles.cancelar}>Cancelar</Text>
           </TouchableOpacity>
-        </View>
+        </Caja>
       </EspacioTecladoModal>
     </Modal>
   );

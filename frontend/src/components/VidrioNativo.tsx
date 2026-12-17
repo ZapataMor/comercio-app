@@ -23,6 +23,7 @@ import {
   ViewProps,
   ViewStyle,
 } from 'react-native';
+import type { Colores } from '../theme';
 
 type PropsNativas = ViewProps & {
   fuente?: string;
@@ -66,6 +67,15 @@ export type ColoresVidrio = {
   /** Sombra exterior (y el lado oscuro del bisel). */
   sombra: string;
 };
+
+/** Espacio para la sombra y desenfoque de las superficies de vidrio (dp). */
+export const MARGEN_SOMBRA = 18;
+export const DESENFOQUE = 6;
+
+/** Colores del vidrio nativo: el tinte del tema, o uno propio (la lente). */
+export function coloresVidrio(c: Colores, tinte = c.vidrioTinte): ColoresVidrio {
+  return { tinte, luz: c.vidrioLuz, base: c.bg, sombra: c.vidrioSombra };
+}
 
 const color = (valor: string) => processColor(valor) as unknown as number;
 

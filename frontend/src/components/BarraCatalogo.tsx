@@ -46,7 +46,7 @@ import { Colores, font, makeStyles, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import Icon, { IconName } from './Icon';
 import VidrioLiquido, { FiloDeLuz, tonoVidrioApp } from './VidrioLiquido';
-import VidrioNativo, { ColoresVidrio, vidrioNativoDisponible } from './VidrioNativo';
+import VidrioNativo, { coloresVidrio, DESENFOQUE, MARGEN_SOMBRA, vidrioNativoDisponible } from './VidrioNativo';
 
 type Seccion = { valor: SeccionCatalogo; titulo: string; icono: IconName; detalle: string };
 
@@ -102,11 +102,8 @@ const ALTO_CASILLA = 70;
 const ESPACIO_CASILLAS = 8;
 const RELLENO_PANEL = 10;
 const RADIO_PANEL = 30;
-/** Aire alrededor del vidrio nativo para su sombra, y arriba para el rebote del panel. */
-const MARGEN_SOMBRA = 18;
+/** Aire adicional arriba para el rebote del panel. */
 const MARGEN_REBOTE = 8;
-/** Desenfoque de lo de atrás (dp): poco, para que se vea como por agua y los nombres se lean. */
-const DESENFOQUE = 6;
 /** El mismo resorte de la forma nativa (ω 19 rad/s, ζ 0,72): rápido, suave y con un rebote leve. */
 const RESORTE = { stiffness: 361, damping: 27.4, mass: 1 } as const;
 /** La lente mientras viaja: cuánto crece (ancho y alto) y cuánto agranda los íconos que cruza. */
@@ -118,11 +115,6 @@ const altoPanel = (cantidad: number) => {
   const filas = Math.ceil(cantidad / COLUMNAS);
   return RELLENO_PANEL * 2 + filas * ALTO_CASILLA + (filas - 1) * ESPACIO_CASILLAS;
 };
-
-/** Colores del vidrio nativo: el tinte del tema, o uno propio (la lente). */
-function coloresVidrio(c: Colores, tinte = c.vidrioTinte): ColoresVidrio {
-  return { tinte, luz: c.vidrioLuz, base: c.bg, sombra: c.vidrioSombra };
-}
 
 // En luz lineal la tinta blanca y la oscura se cruzan cerca de 0.20.
 // Un margen a cada lado evita parpadeos al desplazar una foto bajo el vidrio.

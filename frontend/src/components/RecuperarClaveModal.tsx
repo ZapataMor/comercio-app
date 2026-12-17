@@ -158,10 +158,10 @@ export default function RecuperarClaveModal({ visible, telefonoInicial, googleId
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={atras}>
+    <Modal hardwareAccelerated visible={visible} transparent animationType="fade" onRequestClose={atras}>
       <EspacioTecladoModal style={styles.fondo}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-          <TarjetaVidrio ancho={anchoTarjeta} c={l}>
+          <TarjetaVidrio ancho={anchoTarjeta}>
             <View style={styles.cabecera}>
               <TouchableOpacity
                 style={styles.atras}

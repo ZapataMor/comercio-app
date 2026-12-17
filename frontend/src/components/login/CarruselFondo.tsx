@@ -64,6 +64,7 @@ type Diapo = {
 };
 
 type Props = {
+  nativeID?: string;
   fotos: FotoLogin[];
   ancho: number;
   alto: number;
@@ -136,6 +137,7 @@ function nuevaDiapo(
 }
 
 function Carrusel({
+  nativeID,
   fotos,
   ancho,
   alto,
@@ -198,6 +200,7 @@ function Carrusel({
 
   return (
     <View
+      nativeID={nativeID}
       pointerEvents="none"
       style={[styles.raiz, { width: ancho, height: alto }]}
     >

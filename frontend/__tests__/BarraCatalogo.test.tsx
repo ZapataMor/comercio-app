@@ -15,6 +15,7 @@ import { paletas } from '../src/theme';
 
 let mockVidrio = false;
 jest.mock('../src/components/VidrioNativo', () => ({
+  ...jest.requireActual('../src/components/VidrioNativo'),
   __esModule: true,
   default: () => null,
   get vidrioNativoDisponible() { return mockVidrio; },

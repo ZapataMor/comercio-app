@@ -202,7 +202,11 @@ class VidrioNativoView(context: Context) : View(context) {
       }
       padre = padre.parent
     }
-    return null
+    // Un Modal de React Native tiene su propia ventana. Su carrusel sigue
+    // en la actividad y se identifica con un nativeID único por pantalla.
+    val decor = (context as? ReactContext)?.currentActivity?.window?.decorView ?: return null
+    if (decor === rootView) return null
+    return ReactFindViewUtil.findView(decor, id)?.also { objetivo = WeakReference(it) }
   }
 
   private fun esAncestro(v: View): Boolean {

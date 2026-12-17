@@ -144,8 +144,7 @@ export default function RegisterScreen({ navigation }: Props) {
   );
 
   return (
-    <EscenaAcceso>
-      {google.modal}
+    <EscenaAcceso fuera={google.modal}>
       <BotonVolverAcceso
         onPress={volver}
         disabled={cargando || google.cargando}
