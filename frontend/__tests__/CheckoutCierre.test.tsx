@@ -150,6 +150,13 @@ test('si se pierde la red al confirmar, el formulario desaparece mientras se rei
   mockCrear.mockRejectedValue(new Error('Sin conexión'));
   await montar();
   await tocar('Confirmar pedido');
+  // Primero el botón queda cargando (sin poder tocarse otra vez)...
+  expect(textos().some(t => t.startsWith('Confirmar pedido'))).toBe(false);
+  expect(textos()).not.toContain('Enviando tu pedido');
+  // ...y si el servidor no responde, pasa a «Enviando tu pedido».
+  await act(async () => {
+    await new Promise<void>(r => setTimeout(r, 2600));
+  });
   expect(textos()).toContain('Enviando tu pedido');
   expect(textos().some(t => t.startsWith('Confirmar pedido'))).toBe(false);
   expect(mockCrear).toHaveBeenCalledTimes(1);

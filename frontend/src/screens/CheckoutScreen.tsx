@@ -11,7 +11,7 @@ import { textoCantidad } from '../cantidades';
 import { billetesPara } from '../billetes';
 import { CommonActions } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useEnVivo } from '../usePolling';
 import {
   ActivityIndicator,
@@ -44,6 +44,8 @@ import BarrioSelect from '../components/BarrioSelect';
 import { useConfirmar } from '../components/Confirmacion';
 import FieldError from '../components/FieldError';
 import Icon from '../components/Icon';
+import { descartarOnda, lanzarOnda, prepararOnda } from '../components/OndaAgua';
+import PedidoEnviado from '../components/PedidoEnviado';
 import { FieldErrors, fieldErrorsFromError, messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -125,19 +127,58 @@ export default function CheckoutScreen({ navigation }: Props) {
   const navegando = useRef<number | null>(null);
   const confirmadoAlEntrar = useRef(envio.confirmado?.id);
   const consumirConfirmado = envio.consumirConfirmado;
+  // El pedido se envió desde aquí: mientras el servidor responde se queda el
+  // formulario con el botón cargando; si tarda, pasa a «Enviando tu pedido».
+  const [enviadoAqui, setEnviadoAqui] = useState(false);
+  const [esperaLarga, setEsperaLarga] = useState(false);
+  // Lo que muestra «¡Pedido enviado!»: se guarda al enviar, antes de vaciar el carrito.
+  const resumenEnvio = useRef<{ total: number; entrega: TipoEntrega; pago: string } | null>(null);
+  // De dónde sale la onda de agua: el centro del botón de confirmar.
+  const botonRef = useRef<View>(null);
+  const origenOnda = useRef<{ x: number; y: number } | null>(null);
 
-  useEffect(() => {
+  // Antes de pintar: la onda tapa la pantalla en el mismo cuadro en que el
+  // carrito queda vacío. El detalle del pedido se abre detrás de ella.
+  useLayoutEffect(() => {
     const p = envio.confirmado;
     if (!p || navegando.current === p.id) return;
     consumirConfirmado();
     if (p.id === confirmadoAlEntrar.current) return;
     navegando.current = p.id;
+    const resumen = resumenEnvio.current;
+    lanzarOnda({
+      origen: origenOnda.current,
+      contenido: <PedidoEnviado negocio={p.negocioNombre} total={resumen?.total} entrega={resumen?.entrega} pago={resumen?.pago} />,
+    });
     navigation.dispatch(CommonActions.reset({ index: 2, routes: [
       { name: 'Explorar' },
       { name: 'MisPedidos' },
       { name: 'PedidoDetalle', params: { id: p.id } },
     ] }));
   }, [envio.confirmado, navigation, consumirConfirmado]);
+
+  const rechazado = !!envio.pendiente?.error;
+  useEffect(() => {
+    if (!rechazado) return;
+    setEnviadoAqui(false);
+    descartarOnda();
+  }, [rechazado]);
+
+  useEffect(() => {
+    if (!enviadoAqui) return;
+    const id = setTimeout(() => setEsperaLarga(true), 2500);
+    return () => clearTimeout(id);
+  }, [enviadoAqui]);
+
+  const enEspera = envio.cargando || (!!envio.pendiente && (rechazado || !enviadoAqui || esperaLarga));
+  // En «Enviando tu pedido» la onda sale de esa pantalla: se toma otra foto.
+  const fotoDeEspera = enEspera && !!envio.pendiente && !rechazado;
+  useEffect(() => {
+    if (!fotoDeEspera) return;
+    origenOnda.current = null;
+    const id = setTimeout(prepararOnda, 400);
+    return () => clearTimeout(id);
+  }, [fotoDeEspera]);
 
   const cargarTarifa = useCallback(() => {
     if (!auth?.token) return;
@@ -319,6 +360,13 @@ export default function CheckoutScreen({ navigation }: Props) {
       // Se capturan antes de vaciar el carrito: se usan para rearmar la navegación.
       const negocioId = cart.negocioId!;
       const negocioNombre = cart.negocioNombre ?? '';
+      resumenEnvio.current = { total: totalConDomicilio, entrega: aDomicilio ? 'domicilio' : 'recoger', pago };
+      // Foto de la pantalla tal como está, para la onda que celebra el pedido.
+      origenOnda.current = null;
+      botonRef.current?.measureInWindow((x, y, w, h) => {
+        if (w > 0) origenOnda.current = { x: x + w / 2, y: y + h / 2 };
+      });
+      prepararOnda();
 
       await envio.enviar({
         negocio_id: negocioId,
@@ -331,6 +379,8 @@ export default function CheckoutScreen({ navigation }: Props) {
         clave_intento: claveIntento.current,
         total_esperado: totalConDomicilio,
       }, negocioNombre);
+      setEsperaLarga(false);
+      setEnviadoAqui(true);
 
       // El backend guarda este teléfono en el perfil cuando no había uno;
       // se refleja en la sesión local para que aparezca en el próximo pedido.
@@ -339,6 +389,7 @@ export default function CheckoutScreen({ navigation }: Props) {
       }
 
     } catch (e) {
+      descartarOnda();
       const campos = fieldErrorsFromError(e, {
         direccion: 'nuevaDireccion',
         barrio: 'nuevoBarrio',
@@ -363,7 +414,7 @@ export default function CheckoutScreen({ navigation }: Props) {
     }
   }
 
-  if (envio.cargando || envio.pendiente) {
+  if (enEspera) {
     return <View style={[styles.container, { padding: 24, justifyContent: 'center' }]}>
       {envio.errorCarga ? <>
         <Text style={styles.resumenTitulo}>No se pudieron consultar tus envíos guardados</Text>
@@ -770,8 +821,9 @@ export default function CheckoutScreen({ navigation }: Props) {
       </View>
 
       <Objetivo id="checkout.confirmar">
-      <PressableScale style={styles.btn} onPress={confirmar} disabled={enviando || cargandoDirecciones || domicilio == null || cart.items.length === 0 || !!cart.cambiosPrecio?.length}>
-        {enviando ? (
+      <View ref={botonRef} collapsable={false}>
+      <PressableScale style={styles.btn} onPress={confirmar} disabled={enviando || !!envio.pendiente || cargandoDirecciones || domicilio == null || cart.items.length === 0 || !!cart.cambiosPrecio?.length}>
+        {enviando || !!envio.pendiente ? (
           <ActivityIndicator color={c.onAccent} />
         ) : (
           <Text style={styles.btnTxt}>
@@ -779,6 +831,7 @@ export default function CheckoutScreen({ navigation }: Props) {
           </Text>
         )}
       </PressableScale>
+      </View>
       </Objetivo>
     </ScrollView>
     {editandoDireccion && <EditarDireccion key={editandoDireccion.id} direccion={editandoDireccion} onCerrar={() => setEditandoDireccion(null)} onGuardada={d => {

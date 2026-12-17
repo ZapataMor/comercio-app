@@ -23,6 +23,7 @@ import { ConfirmacionProvider } from './src/components/Confirmacion';
 import ConfirmarCierre from './src/components/ConfirmarCierre';
 import OfertaPedido from './src/components/OfertaPedido';
 import { AppDesenfocable } from './src/components/Desenfoque';
+import { CapaOndaAgua } from './src/components/OndaAgua';
 import EspacioTeclado from './src/components/EspacioTeclado';
 import { FlyToCartProvider } from './src/components/FlyToCart';
 import BotonEntrar from './src/components/BotonEntrar';
@@ -627,7 +628,10 @@ function AppContenido() {
                 <RaizTutorial style={styles.raiz} onStartShouldSetResponderCapture={contarToque}>
                   {/* Antes de la navegación: su Atrás corre al final (ver el componente). */}
                   <SalirConDobleAtras />
-                  <Navegacion listo={!splashVisible} />
+                  {/* La onda de agua al confirmar un pedido fotografía y cubre toda la navegación. */}
+                  <CapaOndaAgua>
+                    <Navegacion listo={!splashVisible} />
+                  </CapaOndaAgua>
                   {/* Después de la navegación: el mensaje de pedido nuevo de las tiendas va encima. */}
                   <AlarmaBridge mostrarAviso={!splashVisible} />
                   {!splashVisible && <EnvioPedidoAviso />}

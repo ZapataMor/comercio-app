@@ -5,6 +5,7 @@ import { ApiError, crearPedido, getPedido, NuevoPedido } from './api';
 import { useAuth } from './AuthContext';
 import { ProblemaProducto, useCart } from './CartContext';
 import { useToast } from './Toast';
+import { ondaVisible } from './components/OndaAgua';
 
 /** `productos`: los que el servidor no dejó pedir, con el motivo de cada uno. */
 type Envio = { body: NuevoPedido; negocioNombre: string; error?: string; productos?: ProblemaProducto[] };
@@ -63,7 +64,8 @@ export function PedidoPendienteProvider({ children }: { children: React.ReactNod
       getPedido(actual.token, id).catch(() => null).then(pedido => {
         if (usuario.current !== idUsuario) return;
         if (pedido?.estado === 'cancelado') toast.info('Pedido cancelado', pedido.motivo_cancelacion ?? 'Abre el pedido para ver el motivo.');
-        else toast.exito('Pedido recibido', 'El comercio ya recibió tu pedido. Puedes seguir su estado en Mis pedidos.');
+        // Con la onda de «¡Pedido enviado!» a la vista, el aviso sobra.
+        else if (!ondaVisible()) toast.exito('Pedido recibido', 'El comercio ya recibió tu pedido. Puedes seguir su estado en Mis pedidos.');
       });
     } catch (e) {
       if (usuario.current !== idUsuario || trabajo.current !== envio) return;

@@ -32,6 +32,18 @@ jest.mock('@react-native-community/blur/src/fabric/BlurViewNativeComponentAndroi
   return { __esModule: true, default: View };
 });
 
+// Skia (la onda de agua al confirmar un pedido): sin GPU en los tests, la
+// foto no existe y la onda no se dibuja; lo de debajo aparece igual.
+jest.mock('@shopify/react-native-skia', () => ({
+  __esModule: true,
+  Canvas: () => null,
+  Fill: () => null,
+  Shader: () => null,
+  ImageShader: () => null,
+  Skia: { RuntimeEffect: { Make: () => ({}) } },
+  makeImageFromView: jest.fn().mockResolvedValue(null),
+}));
+
 // Cámara del escáner de QR (EscanerQR): en los tests, una vista común que guarda
 // sus props para poder simular la lectura de un código con onReadCode.
 jest.mock('react-native-camera-kit', () => {
