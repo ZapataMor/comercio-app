@@ -9,6 +9,7 @@ import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollVi
 import { getCategoriasCatalogo, getNegocios, getTiposNegocio, imagenUrl, NegocioLista } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale, Skeleton } from '../components/anim';
+import { BordeDestello } from '../components/BordeDestello';
 import BarraCatalogo, {
   ALTO_BARRA_CATALOGO,
   MARGEN_BARRA_CATALOGO,
@@ -279,15 +280,18 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
 
             <View style={styles.buscadorFila}>
               {/* Se ve como la barra, pero abre la pantalla de búsqueda. */}
+              {/* Los dos llevan un destello que recorre el borde (BordeDestello). */}
               <Objetivo id="explorar.buscador" style={styles.buscadorObjetivo}>
-                <Pressable
-                  style={styles.buscador}
-                  accessibilityRole="search"
-                  accessibilityLabel={placeholder}
-                  onPress={() => navigation.navigate('Buscar', { seccion, filtroId })}>
-                  <Icon name="lupa" size={18} color={c.muted} />
-                  <Text style={styles.buscadorTexto} numberOfLines={1}>{placeholder}</Text>
-                </Pressable>
+                <BordeDestello radio={24} style={styles.buscador}>
+                  <Pressable
+                    style={styles.buscadorToque}
+                    accessibilityRole="search"
+                    accessibilityLabel={placeholder}
+                    onPress={() => navigation.navigate('Buscar', { seccion, filtroId })}>
+                    <Icon name="lupa" size={18} color={c.muted} />
+                    <Text style={styles.buscadorTexto} numberOfLines={1}>{placeholder}</Text>
+                  </Pressable>
+                </BordeDestello>
               </Objetivo>
               {/* Los negocios en el mapa de Maicao. */}
               <Objetivo id="explorar.mapa">
@@ -296,7 +300,10 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
                 scaleTo={0.92}
                 onPress={() => navigation.navigate('Mapa')}
                 accessibilityLabel="Ver negocios en el mapa">
-                <Icon name="mapa" size={20} color={c.textStrong} />
+                {/* Media vuelta corrida: las dos luces no van juntas. */}
+                <BordeDestello radio={24} desfase={0.5} style={styles.botonMapaBorde} contenidoStyle={styles.botonMapaCentro}>
+                  <Icon name="mapa" size={20} color={c.textStrong} />
+                </BordeDestello>
               </PressableScale>
               </Objetivo>
             </View>
@@ -454,28 +461,19 @@ const useStyles = makeStyles(c => ({
   pedidoEnCurso: { marginTop: 16, marginBottom: -16 },
   buscadorFila: { flexDirection: 'row', gap: 10, marginTop: 16 },
   buscadorObjetivo: { flex: 1 },
-  buscador: {
-    height: 48,
+  // El borde y el fondo los pone BordeDestello.
+  buscador: { height: 48 },
+  buscadorToque: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingHorizontal: 16,
-    borderRadius: 24,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
+    paddingHorizontal: 15,
   },
   buscadorTexto: { flex: 1, fontSize: 15, color: c.mutedSoft, fontFamily: font.regular },
-  botonMapa: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
+  botonMapa: { width: 48, height: 48 },
+  botonMapaBorde: { flex: 1 },
+  botonMapaCentro: { alignItems: 'center', justifyContent: 'center' },
   // De borde a borde: las categorías se deslizan por debajo del margen.
   pestanas: { gap: 22, paddingHorizontal: 20, marginTop: 14 },
   pestana: { paddingTop: 8 },
