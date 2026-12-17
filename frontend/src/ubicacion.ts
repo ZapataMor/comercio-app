@@ -72,14 +72,81 @@ export async function pedirPermisoUbicacion(): Promise<boolean> {
   return p === 'precisa' || p === 'aproximada';
 }
 
-/** `margen`: en cuántos metros puede estar fallando (bajo techo, hasta cientos). */
-export function miUbicacion(): Promise<Coordenadas & { margen?: number }> {
+type Lectura = Coordenadas & { margen?: number };
+
+/** Tope para la lectura del GPS satelital (bajo techo puede no llegar nunca). */
+const GPS_ESPERA_MS = 20000;
+/** Tope para la lectura por wifi y antenas (la red de Google en Android). */
+const RED_ESPERA_MS = 12000;
+/** Con la de red en mano, cuánto más se espera la del GPS, que es más fina. */
+const GPS_DE_GRACIA_MS = 3000;
+
+function leer(altaPrecision: boolean, edadMaxima: number, espera: number): Promise<Lectura> {
   return new Promise((resolve, reject) =>
     Geolocation.getCurrentPosition(
       p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, margen: p.coords.accuracy }),
-      e => reject(new Error(e.code === 1 ? 'Sin permiso de ubicación.' : 'No se pudo leer el GPS. ¿Está encendido?')),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
+      e => reject(e),
+      { enableHighAccuracy: altaPrecision, timeout: espera, maximumAge: edadMaxima },
     ),
+  );
+}
+
+/**
+ * Dónde estoy ahora. `margen`: en cuántos metros puede estar fallando (bajo
+ * techo, hasta cientos).
+ *
+ * En Android la librería, con alta precisión, le pregunta SOLO al GPS
+ * satelital: bajo techo casi nunca responde a tiempo y "Usar mi ubicación"
+ * fallaba en los teléfonos reales (en el emulador el GPS simulado siempre
+ * responde, por eso no se veía). Ahora se pregunta a la vez a la red (wifi y
+ * antenas, rápida y sirve también con el permiso de ubicación aproximada) y al
+ * GPS: gana el GPS si llega pronto; si no, vale la de red.
+ */
+export function miUbicacion(): Promise<Lectura> {
+  const gps = leer(true, 10000, GPS_ESPERA_MS);
+  if (Platform.OS !== 'android') {
+    return gps.catch(e => Promise.reject(errorUbicacion(e)));
+  }
+  const red = leer(false, 60000, RED_ESPERA_MS);
+
+  return new Promise((resolve, reject) => {
+    let listo = false;
+    let deRed: Lectura | null = null;
+    const fallos: { code?: number }[] = [];
+    let gracia: ReturnType<typeof setTimeout> | null = null;
+
+    const terminar = (l: Lectura) => {
+      if (listo) return;
+      listo = true;
+      if (gracia) clearTimeout(gracia);
+      resolve(l);
+    };
+    const fallo = (e: { code?: number }) => {
+      fallos.push(e);
+      if (listo) return;
+      // Si el GPS falló y ya hay lectura de red, se usa esa sin esperar más.
+      if (deRed) return terminar(deRed);
+      if (fallos.length === 2) {
+        listo = true;
+        reject(errorUbicacion(fallos.find(f => f.code === 1) ?? fallos[0]));
+      }
+    };
+
+    gps.then(terminar, fallo);
+    red.then(l => {
+      if (listo) return;
+      deRed = l;
+      if (fallos.length > 0) return terminar(l);
+      gracia = setTimeout(() => terminar(l), GPS_DE_GRACIA_MS);
+    }, fallo);
+  });
+}
+
+function errorUbicacion(e: { code?: number }): Error {
+  return new Error(
+    e?.code === 1
+      ? 'Sin permiso de ubicación.'
+      : 'No se pudo saber dónde estás. Revisa que la ubicación del celular esté encendida.',
   );
 }
 
