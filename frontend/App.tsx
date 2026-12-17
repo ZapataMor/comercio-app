@@ -31,6 +31,7 @@ import HeaderVitrina from './src/components/HeaderVitrina';
 import { CapaMenus } from './src/components/MenuDesplegable';
 import { VitrinaHeaderLogo } from './src/components/Logo';
 import SplashVitrina from './src/components/SplashVitrina';
+import SalirConDobleAtras from './src/components/SalirConDobleAtras';
 import { NegocioProvider, useNegocio } from './src/NegocioContext';
 import { configurarMensajesForeground } from './src/pushNotifications';
 import { abrirDestinoTrasEntrar, abrirNotificacion, navigationRef, procesarNotificacionPendiente, rutaInicio } from './src/RootNavigation';
@@ -622,6 +623,8 @@ function AppContenido() {
                 {!splashVisible && <CierreBridge />}
                 {/* Cada toque cuenta para notar si alguien toca sin rumbo (no lo captura). */}
                 <RaizTutorial style={styles.raiz} onStartShouldSetResponderCapture={contarToque}>
+                  {/* Antes de la navegación: su Atrás corre al final (ver el componente). */}
+                  <SalirConDobleAtras />
                   <Navegacion listo={!splashVisible} />
                   {/* Después de la navegación: el mensaje de pedido nuevo de las tiendas va encima. */}
                   <AlarmaBridge mostrarAviso={!splashVisible} />
