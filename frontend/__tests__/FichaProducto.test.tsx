@@ -214,7 +214,7 @@ test('agregar una versión la manda al carrito y quita su pestaña; con la últi
     { talla: undefined, color: undefined, sin: [], extras: [{ nombre: 'Porción de papas', cantidad: 1, precio: 3000 }] },
     1,
   );
-  expect(mockVolar).toHaveBeenCalledWith({ x: 100, y: 500 }, undefined, undefined);
+  expect(mockVolar).toHaveBeenCalledWith({ x: 100, y: 500 }, undefined, { cantidad: 1 });
   expect(pestanas()).toHaveLength(1);
   expect(textos()).toContain('Versión 1 · Sin cebolla');
 
@@ -239,11 +239,28 @@ test('con la última versión el muñequito sale al lado de la tarjeta, después
 
   // Quedan dos versiones: la ficha sigue abierta y lanza desde el botón.
   tocarTexto('Agregar · ');
-  expect(mockVolar).toHaveBeenLastCalledWith({ x: 100, y: 500 }, undefined, undefined);
+  expect(mockVolar).toHaveBeenLastCalledWith({ x: 100, y: 500 }, undefined, { cantidad: 1 });
 
   // La última cierra la ficha: lanza desde la tarjeta, con espera.
   tocarTexto('Agregar · ');
-  expect(mockVolar).toHaveBeenLastCalledWith({ x: 100, y: 500 }, undefined, { medirTarjeta: medirOrigen, retraso: 210 });
+  expect(mockVolar).toHaveBeenLastCalledWith({ x: 100, y: 500 }, undefined, {
+    medirTarjeta: medirOrigen,
+    retraso: 210,
+    cantidad: 1,
+  });
+});
+
+test('con varias unidades el muñequito lanza todas', () => {
+  const medirOrigen = jest.fn();
+  abrir(hamburguesa, false, medirOrigen);
+  tocar('Agregar una unidad');
+  tocar('Agregar una unidad');
+  tocarTexto('Agregar · ');
+  expect(mockVolar).toHaveBeenLastCalledWith({ x: 100, y: 500 }, undefined, {
+    medirTarjeta: medirOrigen,
+    retraso: 210,
+    cantidad: 3,
+  });
 });
 
 test('cancelar una versión la descarta sin agregarla', () => {

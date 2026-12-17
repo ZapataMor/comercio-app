@@ -15,6 +15,15 @@
  * derecha si la tarjeta está en la columna izquierda y al revés), sin taparla:
  * estira las manos, toma el producto de la foto y lo lanza desde ahí.
  *
+ * Con varias unidades lleva un montoncito (hasta `MAX_PIEZAS`) que pesa: el
+ * esfuerzo sube con cada una. Al soltarlo, las piezas se abren un poco en el
+ * aire y entran al carrito una tras otra.
+ *
+ * Si el cliente agrega otra cosa mientras el muñequito sigue en pantalla, no
+ * aparece otro: con `sigue` el mismo, desde donde está y en la pose en que va,
+ * recibe los productos nuevos (vuelan desde su tarjeta a sus manos) y lanza
+ * otra vez.
+ *
  * Unidades: «u» son las del dibujo (caja de 200 × 232); `k` las pasa a px.
  * El muñequito se dibuja mirando a la derecha; si el carrito queda a la
  * izquierda, la vista lo voltea (`dir = -1`) y aquí se refleja la X.
@@ -83,6 +92,20 @@ export type Pose = {
 
 export type PoseProducto = { x: number; y: number; escala: number; giro: number; opacidad: number };
 
+/** Cada producto del montoncito. */
+export type PiezaPlan = {
+  /** De dónde viene (px): la foto de su tarjeta o el toque. Sin él, nace en las manos. */
+  inicio?: Punto;
+  /** Su lugar en el montón (u, desde el centro de las manos). */
+  off: Punto;
+  /** Cuándo se separa de las manos y cuándo entra al carrito (ms). */
+  sale: number;
+  llega: number;
+  /** Vuelo: dónde se suelta y punto de control de la parábola (px). */
+  salida: Punto;
+  control: Punto;
+};
+
 export type Plan = {
   /** 0 = el carrito está al lado; 1 = está lejos. */
   esfuerzo: number;
@@ -105,14 +128,48 @@ export type Plan = {
     sale: number;
     fin: number;
   };
-  salida: Punto;
-  control: Punto;
   carrito: Punto;
-  /** Centro de la foto de la tarjeta (px): de ahí toma el producto. */
-  inicio?: Punto;
-  /** Hasta dónde estira las manos para tomarlo (u, marco del torso). */
+  piezas: PiezaPlan[];
+  /** Hasta dónde estira las manos para tomarlo de la tarjeta (u, marco del torso). */
   alcance?: Punto;
+  /** Ya estaba en pantalla (no aparece) y arranca desde esta pose. */
+  previa?: Pose;
 };
+
+/** Cuántos productos caben en el montoncito (más unidades no se dibujan). */
+export const MAX_PIEZAS = 5;
+/** Cuánto esfuerzo suma cada producto de más. */
+const PESO_PIEZA = 0.12;
+/** Lugar de cada pieza en el montón (en lados de producto), según cuántas son. */
+const PILA: Punto[][] = [
+  [{ x: 0, y: 0 }],
+  [
+    { x: -0.3, y: 0 },
+    { x: 0.3, y: 0 },
+  ],
+  [
+    { x: -0.3, y: 0.05 },
+    { x: 0.3, y: 0.05 },
+    { x: 0, y: -0.45 },
+  ],
+  [
+    { x: -0.3, y: 0.05 },
+    { x: 0.3, y: 0.05 },
+    { x: -0.15, y: -0.45 },
+    { x: 0.15, y: -0.45 },
+  ],
+  [
+    { x: -0.3, y: 0.05 },
+    { x: 0.3, y: 0.05 },
+    { x: -0.15, y: -0.45 },
+    { x: 0.15, y: -0.45 },
+    { x: 0, y: -0.9 },
+  ],
+];
+/** Al seguir lanzando, lo que tardan los productos nuevos en llegar a sus manos (ms). */
+const RECOGER = 260;
+/** Lo que tarda en pasar de la pose que traía a la del nuevo lanzamiento (ms). */
+const MEZCLA = 160;
 
 // --- Utilidades de tiempo y curvas -----------------------------------------
 
@@ -163,12 +220,20 @@ export function esfuerzoPorDistancia(distancia: number) {
 /** Margen vacío (u) a cada lado del dibujo, entre la caja y las manos en reposo. */
 const MARGEN_DIBUJO_U = 14;
 
+/** Centro de la foto de una tarjeta (el cuadro de arriba): de ahí sale el producto. */
+export function centroFoto(tarjeta: Rect): Punto {
+  return { x: tarjeta.x + tarjeta.w / 2, y: tarjeta.y + Math.min(tarjeta.w, tarjeta.h) / 2 };
+}
+
 export function planearLanzamiento({
   desde,
   hasta,
   ancho,
   alto,
   tarjeta,
+  cantidad = 1,
+  piezas: fuentes,
+  sigue,
   k = 0.42,
   ladoProducto = 32,
 }: {
@@ -181,41 +246,70 @@ export function planearLanzamiento({
   /** Tamaño del overlay (px). */
   ancho: number;
   alto: number;
+  /** Unidades que lanza (sin `piezas`, todas salen de la misma tarjeta). */
+  cantidad?: number;
+  /** De dónde sale cada producto del montón (px); `undefined` = nace en las manos. */
+  piezas?: (Punto | undefined)[];
+  /** Ya está en pantalla: se queda donde está y arranca desde esta pose. */
+  sigue?: { origen: Punto; dir: 1 | -1; pose: Pose };
   k?: number;
   ladoProducto?: number;
 }): Plan {
   const anchoPx = ANCHO_U * k;
   const margen = 8;
-  // Sin tarjeta, sostiene el producto donde tocó el cliente.
-  let deseado = { x: desde.x - SOSTENER.x * k, y: desde.y - SOSTENER.y * k };
   let inicio: Punto | undefined;
-  if (tarjeta && tarjeta.w > 0) {
-    // Al lado de la tarjeta, del lado del centro de la pantalla, a la altura
-    // de la foto (el cuadro de arriba de la tarjeta).
-    const centro = tarjeta.x + tarjeta.w / 2;
-    const foto = Math.min(tarjeta.w, tarjeta.h);
-    inicio = { x: centro, y: tarjeta.y + foto / 2 };
-    const pegado = MARGEN_DIBUJO_U * k - 2;
-    deseado = {
-      x: centro < ancho / 2 ? tarjeta.x + tarjeta.w - pegado : tarjeta.x - anchoPx + pegado,
-      y: inicio.y - SOSTENER.y * k,
+  let origen: Punto;
+  let dir: 1 | -1;
+  if (sigue) {
+    origen = sigue.origen;
+    dir = sigue.dir;
+  } else {
+    // Sin tarjeta, sostiene el producto donde tocó el cliente.
+    let deseado = { x: desde.x - SOSTENER.x * k, y: desde.y - SOSTENER.y * k };
+    if (tarjeta && tarjeta.w > 0) {
+      // Al lado de la tarjeta, del lado del centro de la pantalla, a la altura
+      // de la foto (el cuadro de arriba de la tarjeta).
+      inicio = centroFoto(tarjeta);
+      const pegado = MARGEN_DIBUJO_U * k - 2;
+      deseado = {
+        x: inicio.x < ancho / 2 ? tarjeta.x + tarjeta.w - pegado : tarjeta.x - anchoPx + pegado,
+        y: inicio.y - SOSTENER.y * k,
+      };
+    }
+    origen = {
+      x: Math.min(Math.max(deseado.x, margen), Math.max(margen, ancho - anchoPx - margen)),
+      y: Math.min(Math.max(deseado.y, 56), Math.max(56, alto - ALTO_U * k - margen)),
     };
+    dir = hasta.x >= origen.x + (ANCHO_U / 2) * k ? 1 : -1;
   }
-  const origen = {
-    x: Math.min(Math.max(deseado.x, margen), Math.max(margen, ancho - anchoPx - margen)),
-    y: Math.min(Math.max(deseado.y, 56), Math.max(56, alto - ALTO_U * k - margen)),
-  };
   const centroX = origen.x + (ANCHO_U / 2) * k;
-  const dir: 1 | -1 = hasta.x >= centroX ? 1 : -1;
   const manos = { x: centroX, y: origen.y + SOSTENER.y * k };
-  const e = esfuerzoPorDistancia(Math.hypot(hasta.x - manos.x, hasta.y - manos.y));
 
-  const aparecio = 220;
-  // Si lo toma de la tarjeta, le da tiempo de traerlo a la barriga.
-  const carga = aparecio + (inicio ? 230 : 90) + 50 * e; // lo sostiene y mira el carrito
+  // El montoncito: de dónde sale cada producto y su lugar entre las manos.
+  const desdeCada = fuentes ?? Array.from({ length: Math.max(1, Math.round(cantidad)) }, () => inicio);
+  const n = Math.min(MAX_PIEZAS, Math.max(1, desdeCada.length));
+  const ladoU = ladoProducto / k;
+  // Cada producto de más pesa: se nota en el esfuerzo aunque el carrito esté cerca.
+  const e = sat(esfuerzoPorDistancia(Math.hypot(hasta.x - manos.x, hasta.y - manos.y)) + PESO_PIEZA * (n - 1));
+
+  // Al seguir lanzando no aparece: le da tiempo a que lleguen los productos.
+  const aparecio = sigue ? RECOGER : 220;
+  // Si lo toma de la tarjeta, le da tiempo de traerlo a la barriga; con más
+  // productos, un poco más para acomodar el montón.
+  const carga = aparecio + (inicio ? 230 : 90) + 50 * e + 40 * (n - 1); // lo sostiene y mira el carrito
   const envion = carga + 230 + 380 * e; // se agacha con el producto atrás
   const suelta = envion + 130 + 70 * e; // lo sube de un envión y lo suelta
-  const aterriza = suelta + 340 + 420 * e; // el producto vuela al carrito
+  const vuelo = 340 + 420 * e; // el producto vuela al carrito
+  // Las piezas se despegan una tras otra y entran escalonadas.
+  const piezas: PiezaPlan[] = PILA[n - 1].map((o, i) => ({
+    inicio: desdeCada[i],
+    off: { x: o.x * ladoU, y: o.y * ladoU },
+    sale: suelta + 30 * i,
+    llega: suelta + 30 * i + vuelo + 35 * i,
+    salida: { x: 0, y: 0 },
+    control: { x: 0, y: 0 },
+  }));
+  const aterriza = piezas[n - 1].llega; // entra la última
   const fiesta = aterriza + 300; // celebra con los brazos arriba
   const sale = fiesta + 120;
   const fin = sale + 220;
@@ -227,10 +321,9 @@ export function planearLanzamiento({
     origen,
     ladoProducto,
     t: { aparecio, carga, envion, suelta, aterriza, fiesta, sale, fin },
-    salida: { x: 0, y: 0 },
-    control: { x: 0, y: 0 },
     carrito: hasta,
-    inicio,
+    piezas,
+    previa: sigue?.pose,
   };
 
   if (inicio) {
@@ -248,30 +341,39 @@ export function planearLanzamiento({
     plan.alcance = { x: SOSTENER.x + dx * f, y: SOSTENER.y + dy * f };
   }
 
-  // El producto sale de las manos justo en el momento de soltar.
-  plan.salida = productoEnManos(plan, poseEn(plan, suelta));
+  // Cada producto sale de las manos justo cuando se despega; en el aire el
+  // montón se abre un poco (arcos algo distintos) y no se sale por arriba.
   const altura = 40 + 160 * e;
-  plan.control = {
-    x: (plan.salida.x + hasta.x) / 2,
-    y: Math.min(plan.salida.y, hasta.y) - altura,
-  };
-  // La parábola no se sale por arriba: si su punto más alto queda por encima
-  // del techo, se baja el control lo justo.
-  const techo = 72;
+  piezas.forEach((pz, i) => {
+    pz.salida = enLasManos(plan, poseEn(plan, pz.sale), i);
+    const abre = i === 0 ? 0 : (i % 2 ? -1 : 1) * 10 * Math.ceil(i / 2);
+    pz.control = {
+      x: (pz.salida.x + hasta.x) / 2 + abre,
+      y: Math.min(pz.salida.y, hasta.y) - altura * (1 - 0.08 * i),
+    };
+    bajoElTecho(pz.salida, pz.control, hasta);
+  });
+  return plan;
+}
+
+/**
+ * La parábola no se sale por arriba: si su punto más alto queda por encima
+ * del techo, se baja el control lo justo.
+ */
+function bajoElTecho(salida: Punto, control: Punto, hasta: Punto, techo = 72) {
   for (let i = 0; i < 3; i++) {
     let minY = Infinity;
     let tMin = 0.5;
     for (let s = 0; s <= 1; s += 0.02) {
-      const y = bezier(plan.salida, plan.control, hasta, s).y;
+      const y = bezier(salida, control, hasta, s).y;
       if (y < minY) {
         minY = y;
         tMin = s;
       }
     }
     if (minY >= techo) break;
-    plan.control.y += (techo - minY) / Math.max(0.2, 2 * tMin * (1 - tMin));
+    control.y += (techo - minY) / Math.max(0.2, 2 * tMin * (1 - tMin));
   }
-  return plan;
 }
 
 // --- Pose del muñequito -------------------------------------------------------
@@ -289,15 +391,36 @@ function centroEnManos(plan: Plan, t: number): Punto {
   return bezier(atras, bajo, adelante, acelera(tramo(t, envion, suelta)));
 }
 
-/** Medio lado del producto en u, más un poco para que asomen las manos. */
-const separacionManos = (plan: Plan) => plan.ladoProducto / 2 / plan.k + 7;
+/** Medio ancho del montón en u, más un poco para que asomen las manos. */
+const separacionManos = (plan: Plan) => {
+  const lado = plan.ladoProducto / plan.k;
+  return lado / 2 + 7 + (plan.piezas.length > 1 ? 0.3 * lado : 0);
+};
+
+/** Mezcla dos poses (f = 0: la primera; f = 1: la segunda). */
+function mezclar(a: Pose, b: Pose, f: number): Pose {
+  const r = { ...b } as Record<string, number | Punto>;
+  (Object.keys(b) as (keyof Pose)[]).forEach(clave => {
+    const va = a[clave];
+    const vb = b[clave];
+    r[clave] = typeof vb === 'number' ? lerp(va as number, vb, f) : lerpP(va as Punto, vb, f);
+  });
+  return r as unknown as Pose;
+}
 
 export function poseEn(plan: Plan, t: number): Pose {
+  const pose = poseSola(plan, t);
+  // Si venía de otro lanzamiento, pasa suave desde la pose que traía.
+  if (plan.previa && t < MEZCLA) return mezclar(plan.previa, pose, suave(t / MEZCLA));
+  return pose;
+}
+
+function poseSola(plan: Plan, t: number): Pose {
   const e = plan.esfuerzo;
   const { aparecio, carga, envion, suelta, aterriza, sale, fin } = plan.t;
 
-  // Aparece creciendo desde los pies y se va igual.
-  let aparece = rebota(tramo(t, 0, aparecio));
+  // Aparece creciendo desde los pies y se va igual (si ya estaba, no aparece).
+  let aparece = plan.previa ? 1 : rebota(tramo(t, 0, aparecio));
   if (t > sale) {
     const s = tramo(t, sale, fin);
     aparece = s < 0.3 ? lerp(1, 1.08, s / 0.3) : lerp(1.08, 0, suave((s - 0.3) / 0.7));
@@ -460,55 +583,61 @@ export function aPantalla(plan: Plan, pose: Pose, p: Punto): Punto {
   };
 }
 
-function productoEnManos(plan: Plan, pose: Pose): Punto {
-  return aPantalla(plan, pose, lerpP(pose.manoI, pose.manoD, 0.5));
+/** Dónde va la pieza `i` del montón mientras está en las manos (px). */
+function enLasManos(plan: Plan, pose: Pose, i: number): Punto {
+  const centro = lerpP(pose.manoI, pose.manoD, 0.5);
+  const off = plan.piezas[i].off;
+  return aPantalla(plan, pose, { x: centro.x + off.x, y: centro.y + off.y });
 }
 
-export function productoEn(plan: Plan, pose: Pose, t: number): PoseProducto {
-  const { aparecio, suelta, aterriza } = plan.t;
-  if (t <= suelta) {
-    const p = productoEnManos(plan, pose);
-    if (plan.inicio) {
-      // Sale de la foto de la tarjeta y llega a las manos cuando lo agarra.
-      const toma = suave(tramo(t, 0, aparecio + 20));
-      const q = lerpP(plan.inicio, p, toma);
+export function productoEn(plan: Plan, pose: Pose, t: number, i = 0): PoseProducto {
+  const { aparecio } = plan.t;
+  const pz = plan.piezas[i];
+  if (t <= pz.sale) {
+    const p = enLasManos(plan, pose, i);
+    if (pz.inicio) {
+      // Sale de la foto de la tarjeta (o del toque) y llega a las manos
+      // cuando lo agarra; en el montón llegan uno tras otro.
+      const toma = suave(tramo(t, 25 * i, aparecio + 20 + 25 * i));
+      const q = lerpP(pz.inicio, p, toma);
       return {
         x: q.x,
         y: q.y,
         escala: lerp(1.5, 1, toma),
         giro: plan.dir * pose.inclina * 0.8,
-        opacidad: sat(t / 70),
+        opacidad: sat((t - 25 * i) / 70),
       };
     }
     return {
       x: p.x,
       y: p.y,
-      escala: rebota(tramo(t, 40, aparecio + 40)),
+      escala: rebota(tramo(t, 40 + 45 * i, aparecio + 40 + 45 * i)),
       giro: plan.dir * pose.inclina * 0.8,
       opacidad: 1,
     };
   }
-  const s = tramo(t, suelta, aterriza);
-  const p = bezier(plan.salida, plan.control, plan.carrito, s);
+  const s = tramo(t, pz.sale, pz.llega);
+  const p = bezier(pz.salida, pz.control, plan.carrito, s);
   return {
     x: p.x,
     y: p.y,
     escala: lerp(1, 0.5, s),
     // Arranca con el giro que traía en las manos y da vueltas en el aire.
-    giro: plan.dir * (-0.8 * (4 + 11 * plan.esfuerzo) + (200 + 340 * plan.esfuerzo) * s),
+    giro: plan.dir * (-0.8 * (4 + 11 * plan.esfuerzo) + (200 + 340 * plan.esfuerzo - 40 * i) * s),
     opacidad: s < 0.88 ? 1 : 1 - (s - 0.88) / 0.12,
   };
 }
 
-export type Muestras = { tiempos: number[]; pose: Pose[]; producto: PoseProducto[] };
+/** `producto[i]` son las muestras de la pieza `i` del montón. */
+export type Muestras = { tiempos: number[]; pose: Pose[]; producto: PoseProducto[][] };
 
 /** Muestrea la coreografía completa cada `paso` ms (más los momentos clave). */
 export function muestrear(plan: Plan, paso = 16): Muestras {
-  const claves = Object.values(plan.t);
+  const claves = [...Object.values(plan.t), ...plan.piezas.flatMap(pz => [pz.sale, pz.llega])];
   const set = new Set<number>(claves);
   for (let t = 0; t < plan.t.fin; t += paso) set.add(Math.round(t));
   const tiempos = [...set].sort((a, b) => a - b);
   const pose = tiempos.map(t => poseEn(plan, t));
-  const producto = tiempos.map((t, i) => productoEn(plan, pose[i], t));
+  const producto = plan.piezas.map((_, i) => tiempos.map((t, j) => productoEn(plan, pose[j], t, i)));
   return { tiempos, pose, producto };
 }

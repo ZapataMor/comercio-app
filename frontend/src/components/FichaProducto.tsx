@@ -280,9 +280,13 @@ export default function FichaProducto({
     const numero = activa.numero;
     // Si era la última versión la ficha se cierra (190 ms): el muñequito sale
     // después, al lado de la tarjeta de donde se abrió. Si quedan versiones,
-    // lanza desde el botón, sobre la ficha.
+    // lanza desde el botón, sobre la ficha. Con varias unidades lanza un
+    // montoncito.
     const seCierra = variantes.length <= 1;
-    const vuelo = seCierra && medirOrigen ? { medirTarjeta: medirOrigen, retraso: 210 } : undefined;
+    const vuelo = {
+      ...(seCierra && medirOrigen ? { medirTarjeta: medirOrigen, retraso: 210 } : {}),
+      cantidad: activa.cantidad,
+    };
     agregar(producto, {
       opciones,
       cantidad: activa.cantidad,

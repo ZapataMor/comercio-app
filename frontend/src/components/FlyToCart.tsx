@@ -19,7 +19,10 @@
  *    foto (URL) es la que el muñequito lleva en las manos. Con
  *    `opciones.medirTarjeta` el muñequito aparece al lado de la tarjeta del
  *    producto y lo toma de su foto; `opciones.retraso` espera (p. ej. a que
- *    se cierre la ficha) antes de medir y lanzar.
+ *    se cierre la ficha) antes de medir y lanzar; `opciones.cantidad` (las
+ *    unidades que entraron) le pone un montoncito en las manos.
+ *  - Mientras el muñequito está en pantalla, los «agregar» siguientes van al
+ *    mismo: no aparece otro.
  *  - El botón de Carrito se registra como destino con registrarDestino()
  *    y recibe el aviso de aterrizaje con registrarAterrizaje() para rebotar.
  *    Con registrarTapas() sabe cuándo abrir las tapas de su «caja» (mientras
@@ -36,7 +39,7 @@ import React, {
 import { AccessibilityInfo, Animated, Dimensions, Easing, LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import { makeStyles, useTheme } from '../theme';
 import Icon from './Icon';
-import LanzamientoMascota from './mascota/LanzamientoMascota';
+import LanzamientoMascota, { Pedido } from './mascota/LanzamientoMascota';
 
 export type Punto = { x: number; y: number };
 /** Rectángulo en pantalla, como lo da measureInWindow. */
@@ -48,7 +51,12 @@ export type OpcionesVuelo = {
   medirTarjeta?: MedirTarjeta;
   /** Espera (ms) antes de medir y lanzar, p. ej. mientras se cierra la ficha. */
   retraso?: number;
+  /** Unidades que entraron al carrito (el muñequito lanza un montoncito). */
+  cantidad?: number;
 };
+
+/** El muñequito en pantalla y los pedidos que le tocan. */
+type Sesion = { id: number; pedidos: Pedido[]; hasta: Punto; ancho: number; alto: number };
 
 type Vuelo = {
   id: number;
@@ -86,6 +94,7 @@ export const useFlyToCart = () => useContext(FlyToCartContext);
 
 export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
   const [vuelos, setVuelos] = useState<Vuelo[]>([]);
+  const [sesion, setSesion] = useState<Sesion | null>(null);
   const idRef = useRef(0);
   const destinoRef = useRef<Punto | null>(null);
   const aterrizajeRef = useRef<(() => void) | null>(null);
@@ -98,6 +107,8 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
   const origenRef = useRef<Punto>({ x: 0, y: 0 });
   const tamanoRef = useRef(Dimensions.get('window'));
   const menosMovimiento = useMenosMovimiento();
+  const menosRef = useRef(menosMovimiento);
+  menosRef.current = menosMovimiento;
 
   const medirOverlay = useCallback((e?: LayoutChangeEvent) => {
     if (e) tamanoRef.current = { ...tamanoRef.current, ...e.nativeEvent.layout };
@@ -119,18 +130,32 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
       }
       const o = origenRef.current;
       const id = ++idRef.current;
-      setVuelos(prev => [
-        ...prev,
-        {
-          id,
-          desde: { x: desde.x - o.x, y: desde.y - o.y },
-          hasta: { x: hasta.x - o.x, y: hasta.y - o.y },
-          tarjeta: tarjeta ? { ...tarjeta, x: tarjeta.x - o.x, y: tarjeta.y - o.y } : null,
-          foto,
-          ancho: tamanoRef.current.width,
-          alto: tamanoRef.current.height,
-        },
-      ]);
+      const vuelo: Vuelo = {
+        id,
+        desde: { x: desde.x - o.x, y: desde.y - o.y },
+        hasta: { x: hasta.x - o.x, y: hasta.y - o.y },
+        tarjeta: tarjeta ? { ...tarjeta, x: tarjeta.x - o.x, y: tarjeta.y - o.y } : null,
+        foto,
+        ancho: tamanoRef.current.width,
+        alto: tamanoRef.current.height,
+      };
+      if (menosRef.current) {
+        setVuelos(prev => [...prev, vuelo]);
+        return;
+      }
+      // Si el muñequito sigue en pantalla, el pedido es para él.
+      const pedido: Pedido = {
+        id,
+        desde: vuelo.desde,
+        tarjeta: vuelo.tarjeta,
+        foto,
+        cantidad: Math.max(1, Math.round(opciones?.cantidad ?? 1)),
+      };
+      setSesion(prev =>
+        prev
+          ? { ...prev, pedidos: [...prev.pedidos, pedido] }
+          : { id, pedidos: [pedido], hasta: vuelo.hasta, ancho: vuelo.ancho, alto: vuelo.alto },
+      );
     };
     const medir = () => {
       const medirTarjeta = opciones?.medirTarjeta;
@@ -160,7 +185,15 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const aterriza = useCallback(() => aterrizajeRef.current?.(), []);
-  const quitar = useCallback((id: number) => setVuelos(prev => prev.filter(v => v.id !== id)), []);
+  // Se fue el muñequito: si llegó algo justo al irse, aparece otro con eso.
+  const finSesion = useCallback(
+    (ultimo: number) =>
+      setSesion(prev => {
+        const quedan = prev?.pedidos.filter(p => p.id > ultimo) ?? [];
+        return prev && quedan.length ? { ...prev, id: quedan[0].id, pedidos: quedan } : null;
+      }),
+    [],
+  );
   const abrirTapas = useCallback(() => {
     abiertasRef.current += 1;
     if (abiertasRef.current === 1) tapasRef.current?.(true);
@@ -194,25 +227,22 @@ export function FlyToCartProvider({ children }: { children: React.ReactNode }) {
         style={StyleSheet.absoluteFill}
         pointerEvents="none"
         onLayout={medirOverlay}>
-        {vuelos.map(v =>
-          menosMovimiento ? (
-            <Paquete key={v.id} vuelo={v} onFin={terminar} />
-          ) : (
-            <LanzamientoMascota
-              key={v.id}
-              desde={v.desde}
-              hasta={v.hasta}
-              tarjeta={v.tarjeta}
-              foto={v.foto}
-              ancho={v.ancho}
-              alto={v.alto}
-              onAterriza={aterriza}
-              onAbreCarrito={abrirTapas}
-              onCierraCarrito={cerrarTapas}
-              onFin={() => quitar(v.id)}
-            />
-          ),
-        )}
+        {vuelos.map(v => (
+          <Paquete key={v.id} vuelo={v} onFin={terminar} />
+        ))}
+        {sesion ? (
+          <LanzamientoMascota
+            key={sesion.id}
+            pedidos={sesion.pedidos}
+            hasta={sesion.hasta}
+            ancho={sesion.ancho}
+            alto={sesion.alto}
+            onAterriza={aterriza}
+            onAbreCarrito={abrirTapas}
+            onCierraCarrito={cerrarTapas}
+            onFin={finSesion}
+          />
+        ) : null}
       </View>
     </FlyToCartContext.Provider>
   );
