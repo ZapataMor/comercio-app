@@ -6,6 +6,13 @@
       "runtimeExecutable": "php",
       "runtimeArgs": ["backend/artisan", "serve", "--host=127.0.0.1", "--port=8000"],
       "port": 8000
+    },
+    {
+      "name": "metro",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--prefix", "frontend", "react-native", "start", "--port", "8081"],
+      "cwd": "frontend",
+      "port": 8081
     }
   ]
 }
