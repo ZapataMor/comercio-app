@@ -51,10 +51,10 @@ const CHISPA = 12;
 // Puntos del recorrido del halo por vuelta.
 const MUESTRAS = 96;
 
-type Luz = { paleta: string[]; halo: string; chispa: string };
+export type Luz = { paleta: string[]; halo: string; chispa: string };
 
 /** Colores de la luz por modo: de la cola a la cabeza, el halo y el chispazo. */
-function coloresLuz(c: Colores, modo: ModoVitrina): Luz {
+export function coloresLuz(c: Colores, modo: ModoVitrina): Luz {
   // De noche: terracota que se aclara hasta la arena del logo (como el blanco
   // del destello sobre índigo). De día: ámbar que se oscurece hacia el dorado,
   // que es lo que se lee sobre el blanco; el halo ámbar le da el brillo.
@@ -149,7 +149,7 @@ function recorrido(w: number, h: number, radio: number, grosor: number, desfase:
 }
 
 /** Un círculo con degradado radial: de `color` en el centro a transparente. */
-function Resplandor({ id, diametro, color, opacidad }: { id: string; diametro: number; color: string; opacidad: number }) {
+export function Resplandor({ id, diametro, color, opacidad }: { id: string; diametro: number; color: string; opacidad: number }) {
   return (
     <Svg width={diametro} height={diametro}>
       <Defs>

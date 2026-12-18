@@ -35,6 +35,7 @@ import Icon from '../components/Icon';
 import BotonesContacto from '../components/BotonesContacto';
 import RecetasPreferidas from '../components/RecetasPreferidas';
 import { PuntajeResenas } from '../components/Resenas';
+import { BordeSuperiorDestello } from '../components/BordeSuperiorDestello';
 import { DatoFicha, datoResenas, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from '../components/FichaDatos';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { RootStackParamList } from '../navTypes';
@@ -433,7 +434,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 <Icon name="tienda" size={44} color={c.mutedSoft} />
               )}
             </View>
-            <View style={styles.hoja}>
+            {/* Borde de arriba con el destello de la barra de búsqueda. */}
+            <BordeSuperiorDestello radio={24} style={styles.hoja}>
               {!negocio.activo && (
                 <View style={styles.cerrado} accessibilityRole="alert">
                   <View style={styles.cerradoIcono}>
@@ -498,7 +500,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                   <Text style={styles.miDescuentoAyuda}>Se rebaja al pagar.</Text>
                 </View>
               )}
-            </View>
+            </BordeSuperiorDestello>
             {seccion === 'productos' && <RecetasPreferidas
               recetas={recetas}
               abierto={negocioAbierto}
@@ -623,9 +625,6 @@ const useStyles = makeStyles((c, shadow) => ({
   // La hoja con los datos sube un poco sobre la portada, como en la vista previa.
   hoja: {
     marginTop: -24,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    backgroundColor: c.bg,
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 4,
