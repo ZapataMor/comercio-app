@@ -365,7 +365,8 @@ class CatalogoController extends Controller
         $producto = Producto::query()
             ->where('disponible', true)->where('precio', '>', 0)
             ->whereHas('negocio', fn ($q) => $q->publicos())
-            ->with(['categoria', 'categoriasCatalogo', 'negocio.tiposNegocio'])
+            // El tipo dice cómo se llaman sus atributos («Ingredientes», «Tallas disponibles»...).
+            ->with(['categoria', 'categoriasCatalogo', 'tipoProducto', 'negocio.tiposNegocio'])
             ->find($id);
 
         if (! $producto) {

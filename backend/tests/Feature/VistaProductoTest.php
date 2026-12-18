@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\CategoriaCatalogo;
+use App\Models\TipoProducto;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
 
@@ -19,7 +20,8 @@ test('trae el producto, su tienda y los relacionados de la misma tienda, los má
     $aseo = $negocio->categorias()->create(['nombre' => 'Aseo']);
     $mercado = CategoriaCatalogo::create(['nombre' => 'Despensa de prueba', 'slug' => 'despensa-prueba']);
 
-    $arroz = $negocio->productos()->create(['nombre' => 'Arroz 1 kg', 'precio' => 4500, 'categoria_id' => $granos->id, 'descripcion' => 'Arroz blanco']);
+    $arroz = $negocio->productos()->create(['nombre' => 'Arroz 1 kg', 'precio' => 4500, 'categoria_id' => $granos->id, 'descripcion' => 'Arroz blanco',
+        'tipo_producto_id' => TipoProducto::where('slug', 'comida')->value('id')]);
     $arroz->categoriasCatalogo()->attach($mercado);
     $negocio->productos()->create(['nombre' => 'Lentejas', 'precio' => 3800, 'categoria_id' => $granos->id]);
     $aceite = $negocio->productos()->create(['nombre' => 'Aceite', 'precio' => 11000]);
@@ -34,6 +36,8 @@ test('trae el producto, su tienda y los relacionados de la misma tienda, los má
     $respuesta = $this->getJson("/api/productos/{$arroz->id}")->assertOk()
         ->assertJsonPath('producto.id', $arroz->id)
         ->assertJsonPath('producto.descripcion', 'Arroz blanco')
+        // Con su tipo: la app titula sus atributos como corresponde («Ingredientes»).
+        ->assertJsonPath('producto.tipo_producto.atributo_label', 'Ingredientes')
         ->assertJsonPath('negocio.id', $negocio->id)
         ->assertJsonPath('negocio.nombre', 'Supermercado El Ahorro')
         ->assertJsonPath('negocio.abierto', true)

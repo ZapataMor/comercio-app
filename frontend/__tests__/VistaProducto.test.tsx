@@ -15,6 +15,8 @@ import VistaProductoScreen from '../src/screens/VistaProductoScreen';
 const mockSesion = { auth: { token: 't', user: { id: 7, name: 'Ana', roles: ['usuario'] } } };
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
+// El domicilio cuesta lo mismo en toda la ciudad.
+jest.mock('../src/useTarifaDomicilio', () => ({ useTarifaDomicilio: () => 4000 }));
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getVistaProducto: jest.fn(),
@@ -88,7 +90,12 @@ test('muestra el producto, su tienda y otros productos de esa tienda', async () 
       'Platos',
       'Con camarones y cerdo.',
       'Camarón',
-      'Listo en ~20 min',
+      '~20 min',
+      'Listo en',
+      '$4.000',
+      'Domicilio',
+      'Descripción',
+      'Características',
       'Restaurante · Centro · Domicilio',
       'Más de El Rincón',
       'Lumpias',
@@ -105,6 +112,60 @@ test('muestra el producto, su tienda y otros productos de esa tienda', async () 
     negocio: tienda,
     inicial: expect.objectContaining({ nombre: 'Lumpias' }),
   });
+});
+
+test('un plato: ingredientes, lo que se le puede agregar y sus reseñas', async () => {
+  const plato = producto(8, 'Hamburguesa doble', {
+    precio: 22000,
+    unidad_medida: 'porcion',
+    precio_formateado: '$22.000 / porción',
+    atributos: ['Pan', 'Carne', 'Queso'],
+    ingredientes_fijos: ['Pan'],
+    extras: [
+      { nombre: 'Salsa de la casa', precio: 0 },
+      { nombre: 'Tocineta', precio: 3000 },
+    ],
+    resenas: { promedio: 4.5, total: 2 },
+    tipo_producto: { id: 1, nombre: 'Comida', slug: 'comida', atributo_label: 'Ingredientes' },
+  });
+  mockVista.mockResolvedValue({ producto: plato, negocio: { ...tienda, hace_domicilios: false }, relacionados: [] });
+  const { textos, navigation, raiz } = await montar({ id: 8, negocio: { id: 90, nombre: 'El Rincón' } });
+
+  expect(textos()).toEqual(
+    expect.arrayContaining([
+      '$22.000',
+      '/ porción',
+      'Ingredientes',
+      'Queso',
+      'Al pedirlo puedes quitar los que no quieras.',
+      'Puedes agregarle',
+      'Salsa de la casa',
+      'Gratis',
+      '+ $3.000',
+      // La tienda no hace domicilios: se recoge.
+      'Recoger',
+      '4,5',
+      '2 reseñas',
+    ]),
+  );
+  expect(textos()).not.toContain('Domicilio');
+
+  await act(async () =>
+    raiz.root.findAll(n => n.props.accessibilityLabel === '4,5, 2 reseñas' && !!n.props.onPress)[0].props.onPress(),
+  );
+  expect(navigation.navigate).toHaveBeenCalledWith('Resenas', { negocioId: 90, productoId: 8, titulo: 'Hamburguesa doble' });
+});
+
+test('una descripción larga se recoge y se abre con «Leer más»', async () => {
+  const larga = 'Una descripción muy completa del producto. '.repeat(8);
+  mockVista.mockResolvedValue({ producto: producto(5, 'Arroz chino', { descripcion: larga }), negocio: tienda, relacionados: [] });
+  const { textos, raiz } = await montar({ id: 5, negocio: { id: 90, nombre: 'El Rincón' } });
+
+  const descripcion = () => raiz.root.findAllByType(Text).find(t => t.props.children === larga)!;
+  expect(descripcion().props.numberOfLines).toBe(5);
+  await act(async () => raiz.root.findAllByType(Text).find(t => t.props.children === 'Leer más')!.props.onPress());
+  expect(descripcion().props.numberOfLines).toBeUndefined();
+  expect(textos()).toContain('Leer menos');
 });
 
 test('«Pedir en esta tienda» abre el catálogo con el producto resaltado', async () => {
