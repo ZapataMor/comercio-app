@@ -34,6 +34,7 @@ import MenuDesplegable, {
   useAlmacen,
 } from '../components/MenuDesplegable';
 import { RootStackParamList } from '../navTypes';
+import SuperficieVidrio, { useTintaVidrio } from '../components/SuperficieVidrio';
 import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo, useObjetivo } from '../tutorial/Objetivo';
@@ -43,6 +44,11 @@ import { miUbicacion, pedirPermisoUbicacion } from '../ubicacion';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Mapa'>;
+
+/** nativeID del mapa: lo que se ve a través de los botones de vidrio. */
+const FONDO_VIDRIO_MAPA = 'fondo-vidrio-mapa';
+/** Botones redondos (mi casa, mi ubicación). */
+const TAMANO_BOTON = 48;
 
 type Seleccion =
   | { tipo: 'negocio'; item: NegocioMapa }
@@ -176,12 +182,14 @@ export default function MapaScreen({ navigation, route }: Props) {
   // En el mapa no va la barra del cliente (Carrito / Mis pedidos): solo el borde.
   const abajo = insets.bottom + 20;
   const refMiUbicacion = useObjetivo<View>('mapa.miUbicacion');
+  const tinta = useTintaVidrio();
 
   return (
     <View style={styles.container}>
       <MapaVitrina
         ref={mapa}
         style={styles.lleno}
+        fondoVidrio={FONDO_VIDRIO_MAPA}
         miUbicacion={conPermiso}
         creditos={creditos}
         onPress={() => setSeleccion(null)}>
@@ -216,6 +224,8 @@ export default function MapaScreen({ navigation, route }: Props) {
         <View style={styles.filaArriba} pointerEvents="box-none">
           <Objetivo id="mapa.tipos">
           <MenuDesplegable
+            vidrio
+            fuenteVidrio={FONDO_VIDRIO_MAPA}
             icono="lista"
             texto={tiposElegidos.length ? `Tipos (${tiposElegidos.length})` : 'Tipos'}
             etiqueta="Filtrar por tipo de negocio"
@@ -228,6 +238,8 @@ export default function MapaScreen({ navigation, route }: Props) {
           </Objetivo>
           <Objetivo id="mapa.estado">
           <MenuDesplegable
+            vidrio
+            fuenteVidrio={FONDO_VIDRIO_MAPA}
             icono="reloj"
             texto={ESTADOS.find(e => e.valor === estado)!.texto}
             etiqueta="Filtrar por abiertos o cerrados"
@@ -274,7 +286,8 @@ export default function MapaScreen({ navigation, route }: Props) {
             setSeleccion({ tipo: 'casa', item: casa });
           }}
           accessibilityLabel="Ir a mi casa">
-          <Icon name="casa" size={20} color={c.accent} />
+          <SuperficieVidrio fuente={FONDO_VIDRIO_MAPA} radio={TAMANO_BOTON / 2} />
+          <Icon name="casa" size={20} color={tinta} strokeWidth={2} />
         </TouchableOpacity>
       )}
       <TouchableOpacity
@@ -283,7 +296,8 @@ export default function MapaScreen({ navigation, route }: Props) {
         onPress={centrarEnMi}
         disabled={ubicando}
         accessibilityLabel="Ir a mi ubicación">
-        {ubicando ? <ActivityIndicator color={c.accent} /> : <Icon name="ubicacion" size={20} color={c.accent} />}
+        <SuperficieVidrio fuente={FONDO_VIDRIO_MAPA} radio={TAMANO_BOTON / 2} />
+        {ubicando ? <ActivityIndicator color={tinta} /> : <Icon name="ubicacion" size={20} color={tinta} strokeWidth={2} />}
       </TouchableOpacity>
 
       {seleccion?.tipo === 'negocio' && (
@@ -450,16 +464,14 @@ const useStyles = makeStyles((c, shadow) => ({
     ...shadow.card,
   },
   vacioTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 13 },
+  // Botón redondo de vidrio: sin fondo ni sombra propios (los pone SuperficieVidrio).
   miUbicacion: {
     position: 'absolute',
     right: 16,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    backgroundColor: c.surface,
+    width: TAMANO_BOTON,
+    height: TAMANO_BOTON,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.card,
   },
   tarjeta: {
     position: 'absolute',

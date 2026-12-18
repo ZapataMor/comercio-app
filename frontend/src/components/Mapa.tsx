@@ -34,6 +34,7 @@ import { EscenaCarga } from './mascota/CargaMascota';
 import { useCargaDemorada } from './mascota/useCargaDemorada';
 import { ESTILOS_MAPA } from './estiloMapa';
 import Icon, { IconName } from './Icon';
+import { vidrioNativoDisponible } from './VidrioNativo';
 
 // Al mover el mapa se cancelan las descargas de lo que ya no se ve: no es un
 // fallo y no debe salir como advertencia.
@@ -93,6 +94,12 @@ type MapaProps = {
   miUbicacion?: boolean;
   /** Mapa pequeño con esquinas redondeadas: se recorta al marco. */
   recortado?: boolean;
+  /**
+   * nativeID del mapa para que los botones de vidrio de encima (VidrioNativo)
+   * lo vean a través. Con el vidrio nativo el mapa se dibuja en TextureView:
+   * la SurfaceView no se deja grabar y el vidrio solo vería el fondo.
+   */
+  fondoVidrio?: string;
   /** Dónde va el botón de créditos del mapa (OpenStreetMap). */
   creditos?: Esquina;
   onPress?: () => void;
@@ -113,6 +120,7 @@ export function MapaVitrina({
   quieto,
   miUbicacion,
   recortado,
+  fondoVidrio,
   creditos = { bottom: 8, left: 8 },
   onPress,
   onMover,
@@ -143,14 +151,14 @@ export function MapaVitrina({
   );
 
   return (
-    <View style={style}>
+    <View style={style} nativeID={fondoVidrio} collapsable={fondoVidrio ? false : undefined}>
       <MapaNativo
         style={styles.mapaInterior}
         onDidFinishLoadingStyle={() => setEstiloListo(modo)}
         onDidFinishLoadingMap={() => setEstiloListo(modo)}
         onDidFailLoadingMap={() => setEstiloListo(modo)}
         mapStyle={ESTILOS_MAPA[modo]}
-        androidView={recortado ? 'texture' : 'surface'}
+        androidView={recortado || (fondoVidrio && vidrioNativoDisponible) ? 'texture' : 'surface'}
         dragPan={!quieto}
         touchZoom={!quieto}
         doubleTapZoom={!quieto}

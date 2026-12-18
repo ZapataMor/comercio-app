@@ -48,6 +48,10 @@ import { PressableScale } from './anim';
 import { desenfocarApp } from './Desenfoque';
 import Icon, { IconName } from './Icon';
 import FondoVidrio from './FondoVidrio';
+import SuperficieVidrio, { useTintaVidrio } from './SuperficieVidrio';
+
+/** Alto de la píldora de vidrio (su radio es la mitad). */
+const ALTO_PILDORA_VIDRIO = 40;
 
 /** Recoge el menú y, cuando termina, corre la acción de la opción elegida. */
 export type Elegir = (accion: () => void) => void;
@@ -55,7 +59,13 @@ export type Elegir = (accion: () => void) => void;
 const VidrioContext = createContext(false);
 
 type Props = {
+  /** Botón y menú de vidrio (Mi perfil; con `texto`, la píldora de los filtros del Mapa). */
   vidrio?: boolean;
+  /**
+   * nativeID de lo que se ve a través del botón de vidrio (el mapa): con él la
+   * píldora usa el vidrio nativo; sin él, el esmerilado.
+   */
+  fuenteVidrio?: string;
   icono: IconName;
   /** Sin texto visible: el lector de pantalla anuncia esta etiqueta. */
   etiqueta: string;
@@ -170,6 +180,7 @@ export default function MenuDesplegable(props: Props) {
       <Menu
         ancla={ancla}
         vidrio={actuales.vidrio}
+        fuenteVidrio={actuales.fuenteVidrio}
         icono={actuales.icono}
         etiqueta={actuales.etiqueta}
         renglones={actuales.renglones}
@@ -192,7 +203,7 @@ export default function MenuDesplegable(props: Props) {
       {props.boton ? (
         props.boton(!!ancla, abrir)
       ) : (
-        <BotonMenu vidrio={props.vidrio} icono={icono} etiqueta={etiqueta} texto={props.texto} enTopbar={props.enTopbar} abierto={!!ancla} onPress={abrir} />
+        <BotonMenu vidrio={props.vidrio} fuenteVidrio={props.fuenteVidrio} icono={icono} etiqueta={etiqueta} texto={props.texto} enTopbar={props.enTopbar} abierto={!!ancla} onPress={abrir} />
       )}
     </View>
   );
@@ -201,6 +212,7 @@ export default function MenuDesplegable(props: Props) {
 /** El botón que abre el menú: ícono redondo de la topbar, o píldora con texto. */
 function BotonMenu({
   vidrio,
+  fuenteVidrio,
   icono,
   etiqueta,
   texto,
@@ -213,11 +225,33 @@ function BotonMenu({
   texto?: string;
   enTopbar?: boolean;
   vidrio?: boolean;
+  fuenteVidrio?: string;
   abierto: boolean;
   onPress: () => void;
 }) {
   const { c, modo } = useTheme();
   const styles = useStyles();
+  const tinta = useTintaVidrio();
+  if (texto && vidrio && !enTopbar) {
+    // Píldora de vidrio (los filtros del Mapa): sin fondo ni sombra propios.
+    return (
+      <PressableScale
+        style={styles.pildoraVidrio}
+        accessibilityRole="button"
+        accessibilityLabel={etiqueta}
+        accessibilityState={{ expanded: abierto }}
+        onPress={onPress}>
+        <SuperficieVidrio fuente={fuenteVidrio} radio={ALTO_PILDORA_VIDRIO / 2} />
+        <Icon name={icono} size={16} color={tinta} strokeWidth={2} />
+        <Text style={[styles.pildoraTxt, { color: tinta }]} numberOfLines={1}>
+          {texto}
+        </Text>
+        <View style={abierto ? styles.flechaArriba : styles.flechaAbajo}>
+          <Icon name="chevron" size={14} color={tinta} strokeWidth={2.2} />
+        </View>
+      </PressableScale>
+    );
+  }
   if (texto && enTopbar) {
     return (
       <PressableScale
@@ -289,7 +323,7 @@ function BotonMenu({
 
 type MenuProps = Omit<Props, 'ancho'> & { ancho: number; ancla: Ancla; onCerrado: () => void };
 
-function Menu({ ancla, vidrio = false, icono, etiqueta, renglones, ancho, texto, alinear, enTopbar, boton, haciaArriba, onCerrado }: MenuProps) {
+function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones, ancho, texto, alinear, enTopbar, boton, haciaArriba, onCerrado }: MenuProps) {
   const styles = useStyles();
   const { width, height } = useWindowDimensions();
   const capa = useContext(CapaContext);
@@ -443,7 +477,7 @@ function Menu({ ancla, vidrio = false, icono, etiqueta, renglones, ancho, texto,
         {boton ? (
           boton(true, () => cerrar())
         ) : (
-          <BotonMenu vidrio={vidrio} icono={icono} etiqueta={etiqueta} texto={texto} enTopbar={enTopbar} abierto onPress={() => cerrar()} />
+          <BotonMenu vidrio={vidrio} fuenteVidrio={fuenteVidrio} icono={icono} etiqueta={etiqueta} texto={texto} enTopbar={enTopbar} abierto onPress={() => cerrar()} />
         )}
       </View>
       <Animated.View
@@ -581,9 +615,11 @@ export function useAlmacen<T>(almacen: Almacen<T>): T {
 export function OpcionCheck({ titulo, marcada, onPress }: { titulo: string; marcada: boolean; onPress: () => void }) {
   const { c } = useTheme();
   const styles = useStyles();
+  const vidrio = useContext(VidrioContext);
   return (
     <PressableScale
-      style={[styles.opcion, styles.opcionCheck, marcada && styles.activa]}
+      // En el menú de vidrio el borde se queda (transparente o del acento): no se quita ni se pone.
+      style={[styles.opcion, styles.opcionCheck, vidrio && styles.opcionVidrio, marcada && styles.activa]}
       accessibilityRole="checkbox"
       accessibilityState={{ checked: marcada }}
       onPress={onPress}>
@@ -620,6 +656,13 @@ const useStyles = makeStyles((c, shadow) => ({
     ...shadow.card,
   },
   pildoraTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 13.5, maxWidth: 160 },
+  pildoraVidrio: {
+    height: ALTO_PILDORA_VIDRIO,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 16,
+  },
   pildoraTopbar: {
     height: 34,
     flexDirection: 'row',
