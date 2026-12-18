@@ -177,7 +177,8 @@ it('el seeder demo publica casas y patios con las fotos del grupo, sin duplicar'
     $dueno = User::factory()->create(['email' => 'cliente@demo.co']);
     // Sin fotos del grupo: igual publica, sin fotos.
     $this->seed(\Database\Seeders\PropiedadesDemoSeeder::class);
-    expect(Propiedad::count())->toBe(9)->and(Propiedad::first()->galeria)->toBeEmpty();
+    // 15 demo: 5 de venta, 5 en alquiler y 5 patios.
+    expect(Propiedad::count())->toBe(15)->and(Propiedad::first()->galeria)->toBeEmpty();
 
     foreach (['casa-01', 'casa-02', 'casa-03', 'interior-01', 'patio-01', 'patio-02'] as $f) {
         Storage::disk('public')->put("propiedades/tematico-{$f}.jpg", 'x');
@@ -188,7 +189,7 @@ it('el seeder demo publica casas y patios con las fotos del grupo, sin duplicar'
     $this->seed(\Database\Seeders\PropiedadesDemoSeeder::class);
 
     $casa = Propiedad::where('tipo', 'venta')->where('titulo', '!=', 'Mi casa')->first();
-    expect(Propiedad::count())->toBe(10)
+    expect(Propiedad::count())->toBe(16)
         ->and(Propiedad::where('tipo', 'eventos')->whereNull('capacidad')->count())->toBe(0)
         ->and($casa->galeria)->toHaveCount(3)
         ->and($casa->galeria[2])->toBe('/storage/propiedades/tematico-interior-01.jpg')
