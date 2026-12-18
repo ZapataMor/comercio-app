@@ -343,6 +343,15 @@ test('en festivo rige el horario de festivos', function () {
         ->and(HorarioNegocio::textoHoy($cierraFestivos, $festivo))->toBe('Hoy es festivo y no abre');
 });
 
+test('el horario de hoy con almuerzo no repite el punto de «p. m.»', function () {
+    $conAlmuerzo = ['abre' => '07:30', 'cierra' => '18:00', 'almuerzo' => ['inicio' => '12:00', 'fin' => '13:30']];
+    $semana = ['lun' => $conAlmuerzo] + horarioSemana();
+    $lunes = Carbon::parse('2026-11-09 09:00');
+
+    expect(HorarioNegocio::textoHoy($semana, $lunes))
+        ->toBe('Hoy de 7:30 a. m. a 6:00 p. m. Almuerzo de 12:00 p. m. a 1:30 p. m.');
+});
+
 test('un horario de antes de los festivos abre en festivo como el domingo', function () {
     $semana = horarioSemana(); // sin 'fes'; el domingo no abre
     $semana['dom'] = ['abre' => '09:00', 'cierra' => '12:00'];

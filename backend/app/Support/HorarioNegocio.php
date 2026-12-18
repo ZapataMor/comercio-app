@@ -393,8 +393,9 @@ class HorarioNegocio
             return $festivo ? 'Hoy es festivo y no abre' : 'Hoy no abre';
         }
 
+        // La hora ya termina en punto («p. m.»): el almuerzo sigue sin agregar otro.
         return ($festivo ? 'Hoy es festivo: de ' : 'Hoy de ').self::hora($hoy['abre']).' a '.self::hora($hoy['cierra'])
-            .(! empty($hoy['almuerzo']) ? '. Almuerzo de '.self::hora($hoy['almuerzo']['inicio']).' a '.self::hora($hoy['almuerzo']['fin']) : '');
+            .(! empty($hoy['almuerzo']) ? ' Almuerzo de '.self::hora($hoy['almuerzo']['inicio']).' a '.self::hora($hoy['almuerzo']['fin']) : '');
     }
 
     /** Como textoHoy, pero si hoy el dueño cambió el cierre dice la hora nueva. */
