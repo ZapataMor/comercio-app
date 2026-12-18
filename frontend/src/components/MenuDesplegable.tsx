@@ -15,7 +15,9 @@
  *
  * Con `texto` el botón es una píldora con nombre (los filtros del Mapa; con
  * `enTopbar`, en los colores de la topbar: el catálogo de Explorar), y con
- * OpcionCheck el menú sirve para marcar varias opciones sin cerrarse.
+ * OpcionCheck el menú sirve para marcar varias opciones sin cerrarse. Con
+ * OpcionesUnaSola se elige una sola: una píldora va hasta la elegida y luego
+ * el menú se recoge (la categoría de Buscar).
  *
  * Con `boton` el botón lo dibuja quien lo usa, y con `haciaArriba` el menú se
  * despliega encima de él: "Mi perfil" en la barra inferior de Explorar.
@@ -405,11 +407,19 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
     setSaliendo(true);
     desenfocarApp(false);
     const rapido = Easing.in(Easing.cubic);
+    // Un solo renglón (una lista de OpcionesUnaSola) se va al ritmo de la caja:
+    // si se desvaneciera antes, la caja quedaría vacía mientras se recoge.
+    const unico = filas.length === 1;
     Animated.parallel([
       Animated.stagger(
         40,
         (haciaArriba ? filas : [...filas].reverse()).map(v =>
-          Animated.timing(v, { toValue: 0, duration: 200, easing: rapido, useNativeDriver: true }),
+          Animated.timing(v, {
+            toValue: 0,
+            duration: unico ? 380 : 200,
+            easing: unico ? Easing.inOut(Easing.cubic) : rapido,
+            useNativeDriver: true,
+          }),
         ),
       ),
       Animated.timing(despliegue, {
@@ -611,6 +621,107 @@ export function useAlmacen<T>(almacen: Almacen<T>): T {
   return useSyncExternalStore(almacen.subscribe, almacen.get);
 }
 
+/** Alto de cada opción de OpcionesUnaSola y espacio entre ellas. */
+const ALTO_UNA = 44;
+const PASO_UNA = ALTO_UNA + 4;
+
+/**
+ * Lista de la que se elige una sola opción (va como un único renglón del menú).
+ * Una píldora marca la vigente; al tocar otra baja (o sube) hasta ella, se
+ * asienta, y entonces el menú se recoge y se aplica la elección.
+ *
+ * Dentro de la píldora va una copia clara de la lista que se corre al revés que
+ * ella (como en SelectorSegmentos): cada letra se ve clara justo donde la tapa,
+ * y el check viaja con la píldora. La copia solo aparece medida: en las pruebas
+ * cada texto sale una vez.
+ */
+export function OpcionesUnaSola<T extends string | number | null>({
+  opciones,
+  elegida,
+  onElegir,
+  elegir,
+}: {
+  opciones: { valor: T; titulo: string }[];
+  elegida: T;
+  onElegir: (valor: T) => void;
+  /** El `elegir` que recibe `renglones`: recoge el menú y luego aplica. */
+  elegir: Elegir;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const inicial = Math.max(0, opciones.findIndex(o => o.valor === elegida));
+  const [marcada, setMarcada] = useState(inicial);
+  const y = useRef(new Animated.Value(inicial * PASO_UNA)).current;
+  const contraY = useMemo(() => Animated.multiply(y, -1), [y]);
+  const [medida, setMedida] = useState(false);
+  const ocupado = useRef(false);
+
+  function tocar(i: number) {
+    if (ocupado.current) return;
+    const o = opciones[i];
+    if (i === marcada) {
+      elegir(() => {});
+      return;
+    }
+    ocupado.current = true;
+    setMarcada(i);
+    Animated.spring(y, {
+      toValue: i * PASO_UNA,
+      useNativeDriver: true,
+      stiffness: 260,
+      damping: 26,
+      mass: 1,
+      restDisplacementThreshold: 0.5,
+      restSpeedThreshold: 0.5,
+    }).start(() => {
+      // Un instante quieta en su sitio antes de recoger el menú.
+      setTimeout(() => {
+        ocupado.current = false;
+        elegir(() => onElegir(o.valor));
+      }, 140);
+    });
+  }
+
+  const lista = (encima: boolean) =>
+    opciones.map(o => (
+      <View key={String(o.valor)} style={styles.unaFila}>
+        <Text style={[styles.unaTxt, encima && { color: c.onBrand }]} numberOfLines={1}>
+          {o.titulo}
+        </Text>
+        {encima && <Icon name="check" size={16} color={c.onBrand} strokeWidth={2.6} />}
+      </View>
+    ));
+
+  return (
+    <View onLayout={() => setMedida(true)}>
+      {opciones.map((o, i) => (
+        <Pressable
+          key={String(o.valor)}
+          style={[styles.unaToque, { top: i * PASO_UNA }]}
+          accessibilityRole="button"
+          accessibilityLabel={o.titulo}
+          accessibilityState={{ selected: i === marcada }}
+          onPress={() => tocar(i)}
+        />
+      ))}
+      <View pointerEvents="none" style={styles.unaGrupo}>
+        {lista(false)}
+      </View>
+      {medida && (
+        <Animated.View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          style={[styles.unaPildora, { transform: [{ translateY: y }] }]}>
+          <Animated.View style={[styles.unaCopia, { transform: [{ translateY: contraY }] }]}>
+            {lista(true)}
+          </Animated.View>
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
 /** Renglón con casilla: se marca y desmarca sin cerrar el menú. */
 export function OpcionCheck({ titulo, marcada, onPress }: { titulo: string; marcada: boolean; onPress: () => void }) {
   const { c } = useTheme();
@@ -712,6 +823,30 @@ const useStyles = makeStyles((c, shadow) => ({
     alignItems: 'center', justifyContent: 'center',
   },
   casillaMarcada: { backgroundColor: c.accent, borderColor: c.accent },
+  unaGrupo: { gap: PASO_UNA - ALTO_UNA },
+  unaFila: {
+    height: ALTO_UNA,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 16,
+  },
+  unaTxt: { flexShrink: 1, fontSize: 14.5, fontFamily: font.semibold, color: c.textStrong },
+  // Los toques van en capas propias, sobre todo, para no depender del orden de dibujo.
+  unaToque: { position: 'absolute', left: 0, right: 0, height: ALTO_UNA, zIndex: 2, borderRadius: ALTO_UNA / 2 },
+  unaPildora: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: ALTO_UNA,
+    borderRadius: ALTO_UNA / 2,
+    backgroundColor: c.brand,
+    overflow: 'hidden',
+    ...shadow.soft,
+  },
+  unaCopia: { position: 'absolute', top: 0, left: 0, right: 0, gap: PASO_UNA - ALTO_UNA },
   destacado: { backgroundColor: c.accentSoft, borderColor: c.accent, marginTop: 4 },
   destacadoIcono: { backgroundColor: c.accent },
   peligro: { backgroundColor: c.dangerSoft, borderColor: c.dangerSoft, marginTop: 4 },

@@ -5,15 +5,21 @@
  */
 
 import React from 'react';
-import { Text } from 'react-native';
+import { Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { buscarProductos, getCategoriasCatalogo, getNegocios, NegocioLista, ProductoConNegocio } from '../src/api';
+import MenuDesplegable, { CapaMenus, OpcionesUnaSola } from '../src/components/MenuDesplegable';
 import BuscarScreen from '../src/screens/BuscarScreen';
 
 // Objeto fijo, como en la app: si cambiara en cada render, la pantalla recargaría sin parar.
 const mockSesion = { auth: { token: 't', user: { id: 7, name: 'Ana María', roles: ['usuario'] } } };
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
+// El menú solo aplica lo elegido con la navegación lista.
+jest.mock('../src/RootNavigation', () => ({
+  ...jest.requireActual('../src/RootNavigation'),
+  navigationRef: { isReady: () => true },
+}));
 // Sin navegador no hay foco: la pantalla se toma como enfocada al montarse.
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
@@ -89,7 +95,9 @@ async function montar(seccion: 'productos' | 'servicios' = 'productos', filtroId
   let raiz: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
     raiz = ReactTestRenderer.create(
-      <BuscarScreen navigation={navigation as any} route={{ key: 'b', name: 'Buscar', params: { seccion, filtroId } } as any} />,
+      <CapaMenus>
+        <BuscarScreen navigation={navigation as any} route={{ key: 'b', name: 'Buscar', params: { seccion, filtroId } } as any} />
+      </CapaMenus>,
     );
   });
   desmontar = () => act(() => raiz.unmount());
@@ -110,7 +118,29 @@ async function montar(seccion: 'productos' | 'servicios' = 'productos', filtroId
       raiz.root.findAll(n => n.props.accessibilityLabel === etiqueta && !!n.props.onPress)[0].props.onPress();
     });
   };
-  return { navigation, textos, veces, buscar, tocar, raiz: raiz! };
+  /**
+   * Abre la píldora de la categoría y elige una de la lista. La animación de la
+   * lista (la píldora que baja y el menú que se recoge) se prueba en
+   * MenuDesplegable: aquí se aplica lo elegido directamente.
+   */
+  const elegirCategoria = async (titulo: string) => {
+    const ancla = raiz.root.findByType(MenuDesplegable).findByType(View).instance;
+    ancla.measureInWindow = (cb: (...n: number[]) => void) => cb(20, 300, 120, 42);
+    const pildora = raiz.root.findAll(
+      n => String(n.props.accessibilityLabel).startsWith('Categoría:') && !!n.props.onPress,
+    )[0];
+    await act(async () => {
+      pildora.props.onPress();
+    });
+    const lista = raiz.root.findByType(OpcionesUnaSola);
+    const opcion = lista.props.opciones.find((o: { titulo: string }) => o.titulo === titulo);
+    expect(opcion).toBeDefined();
+    await act(async () => {
+      lista.props.onElegir(opcion.valor);
+    });
+    await esperar();
+  };
+  return { navigation, textos, veces, buscar, tocar, elegirCategoria, raiz: raiz! };
 }
 
 async function refrescar() {
@@ -249,8 +279,7 @@ test('«Abierto ahora» y una categoría se mandan a la búsqueda', async () => 
   await esperar();
   expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', { ...SIN_FILTROS, abierto: true });
 
-  await pantalla.tocar('Comidas rápidas');
-  await esperar();
+  await pantalla.elegirCategoria('Comidas rápidas');
   const filtros = { ...SIN_FILTROS, abierto: true, categoriaCatalogoId: 4 };
   expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', filtros);
   // Con una categoría también salen sus productos.
@@ -260,6 +289,22 @@ test('«Abierto ahora» y una categoría se mandan a la búsqueda', async () => 
   await pantalla.tocar('Abiertos y cerrados');
   await esperar();
   expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', { ...filtros, abierto: false });
+});
+
+test('la píldora de la categoría dice la elegida; sin ninguna, «Todas»', async () => {
+  mockNegocios.mockResolvedValue(pagina([negocio(1, 'El Rincón')]));
+  mockCategorias.mockResolvedValue([{ id: 4, nombre: 'Comidas rápidas' }, { id: 9, nombre: 'Bebidas' }]);
+  const pantalla = await montar();
+  const pildora = (nombre: string) => pantalla.raiz.root.findAll(n => n.props.accessibilityLabel === `Categoría: ${nombre}`);
+  expect(pildora('Todas').length).toBeGreaterThan(0);
+
+  await pantalla.elegirCategoria('Bebidas');
+  // La lista empieza por «Todas» y marca la que estaba puesta.
+  const lista = pantalla.raiz.root.findByType(OpcionesUnaSola);
+  expect(lista.props.opciones.map((o: { titulo: string }) => o.titulo)).toEqual(['Todas', 'Comidas rápidas', 'Bebidas']);
+  expect(lista.props.elegida).toBeNull();
+  expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', { ...SIN_FILTROS, categoriaCatalogoId: 9 });
+  expect(pildora('Bebidas').length).toBeGreaterThan(0);
 });
 
 test('sin resultados con filtros ofrece quitarlos', async () => {
@@ -278,7 +323,7 @@ test('sin escribir ni filtrar muestra una pista y no pide nada', async () => {
   expect(mockNegocios).not.toHaveBeenCalled();
   expect(mockProductos).not.toHaveBeenCalled();
   expect(textos()).toEqual(
-    expect.arrayContaining(['¿Qué buscas?', 'Buscar', 'Todo', 'Negocios', 'Productos', 'Mostrar', 'Solo abiertos', 'Abiertos y cerrados', 'Categorías', 'Comidas rápidas']),
+    expect.arrayContaining(['¿Qué buscas?', 'Buscar', 'Todo', 'Negocios', 'Productos', 'Mostrar', 'Solo abiertos', 'Abiertos y cerrados', 'Categorías', 'Todas']),
   );
 
   await tocar('Volver');

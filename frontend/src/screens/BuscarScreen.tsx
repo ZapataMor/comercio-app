@@ -6,7 +6,6 @@ import {
   FlatList,
   Keyboard,
   RefreshControl,
-  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
@@ -27,8 +26,10 @@ import { PressableScale } from '../components/anim';
 import { useTecladoPropio } from '../components/EspacioTeclado';
 import Icon from '../components/Icon';
 import { BordeDestello } from '../components/BordeDestello';
-import { FilaResultado, FiltroChip, metaNegocio, normalizar, SinResultados } from '../components/ResultadosBusqueda';
+import MenuDesplegable, { OpcionesUnaSola } from '../components/MenuDesplegable';
+import { FilaResultado, metaNegocio, normalizar, SinResultados } from '../components/ResultadosBusqueda';
 import { messageFromError } from '../formErrors';
+import SelectorSegmentos, { OpcionSegmento } from '../components/SelectorSegmentos';
 import { RootStackParamList } from '../navTypes';
 import { precioDe } from '../opcionesProducto';
 import { useEstadoPantalla } from '../recordarPantallas';
@@ -44,8 +45,22 @@ const ESPERA_BUSQUEDA = 350;
 /** Qué se busca con los botones bajo la barra: todo, solo negocios o solo productos. */
 type Modo = 'todo' | 'negocios' | 'productos';
 
+const OPCIONES_MODO: OpcionSegmento<Modo>[] = [
+  { valor: 'todo', texto: 'Todo', ayuda: 'Negocios y productos' },
+  { valor: 'negocios', texto: 'Negocios', icono: 'tienda', ayuda: 'Solo negocios con ese nombre o parecido' },
+  { valor: 'productos', texto: 'Productos', icono: 'caja', ayuda: 'Solo productos' },
+];
+
+const OPCIONES_ABIERTOS: OpcionSegmento<boolean>[] = [
+  { valor: true, texto: 'Solo abiertos', icono: 'reloj', ayuda: 'Solo los negocios abiertos ahora' },
+  { valor: false, texto: 'Abiertos y cerrados' },
+];
+
 /** Una categoría para filtrar: global (Productos) o tipo de negocio (Servicios). */
 type Opcion = { id: number; nombre: string };
+
+/** La categoría cuando no hay ninguna puesta. */
+const TODAS = 'Todas';
 
 type Fila =
   | { tipo: 'titulo'; key: string; texto: string }
@@ -309,6 +324,10 @@ export default function BuscarScreen({ navigation, route }: Props) {
   };
 
   const filtrosPuestos = modo !== 'todo' || soloAbiertos || filtroId != null;
+  const nombreFiltro = (filtroId != null && opciones.find(o => o.id === filtroId)?.nombre) || TODAS;
+  const botonCategoria = (abierto: boolean, onPress: () => void) => (
+    <PildoraCategoria texto={nombreFiltro} activa={filtroId != null} abierto={abierto} onPress={onPress} />
+  );
   const opcionElegida = opciones.find(o => o.id === filtroId) ?? null;
   const placeholder =
     seccion === 'servicios'
@@ -399,46 +418,33 @@ export default function BuscarScreen({ navigation, route }: Props) {
             {/* Cada grupo en su fila, con su título: qué buscar y qué mostrar. */}
             {seccion === 'productos' && (
               <FilaFiltros titulo="Buscar">
-                <FiltroChip texto="Todo" activo={modo === 'todo'} ayuda="Negocios y productos" onPress={() => elegirModo('todo')} />
-                <FiltroChip
-                  texto="Negocios"
-                  icono="tienda"
-                  activo={modo === 'negocios'}
-                  ayuda="Solo negocios con ese nombre o parecido"
-                  onPress={() => elegirModo('negocios')}
-                />
-                <FiltroChip
-                  texto="Productos"
-                  icono="caja"
-                  activo={modo === 'productos'}
-                  ayuda="Solo productos"
-                  onPress={() => elegirModo('productos')}
-                />
+                <SelectorSegmentos opciones={OPCIONES_MODO} valor={modo} onCambiar={elegirModo} />
               </FilaFiltros>
             )}
             <FilaFiltros titulo="Mostrar">
-              <FiltroChip texto="Solo abiertos" icono="reloj" activo={soloAbiertos} ayuda="Solo los negocios abiertos ahora" onPress={() => elegirAbiertos(true)} />
-              <FiltroChip texto="Abiertos y cerrados" activo={!soloAbiertos} onPress={() => elegirAbiertos(false)} />
+              <SelectorSegmentos opciones={OPCIONES_ABIERTOS} valor={soloAbiertos} onCambiar={elegirAbiertos} />
             </FilaFiltros>
             {opciones.length > 0 && (
-              <>
-                <Text style={styles.filtrosTitulo}>Categorías</Text>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  keyboardShouldPersistTaps="handled"
-                  contentContainerStyle={styles.filaChips}>
-                  {opciones.map(o => (
-                    <FiltroChip
-                      key={o.id}
-                      texto={o.nombre}
-                      activo={o.id === filtroId}
-                      // Tocar la categoría activa la quita.
-                      onPress={() => elegirFiltro(o.id === filtroId ? null : o.id)}
-                    />
-                  ))}
-                </ScrollView>
-              </>
+              // Una sola píldora: abre la lista, la píldora de la lista baja hasta
+              // la categoría tocada, se recoge y aquí queda la elegida.
+              <FilaFiltros titulo="Categorías">
+                <MenuDesplegable
+                  icono="etiqueta"
+                  etiqueta={`Categoría: ${nombreFiltro}`}
+                  ancho={260}
+                  alinear="izquierda"
+                  estilo={styles.menuCategoria}
+                  boton={botonCategoria}
+                  renglones={elegir => [
+                    <OpcionesUnaSola<number | null>
+                      elegir={elegir}
+                      opciones={[{ valor: null, titulo: TODAS }, ...opciones.map(o => ({ valor: o.id, titulo: o.nombre }))]}
+                      elegida={filtroId}
+                      onElegir={elegirFiltro}
+                    />,
+                  ]}
+                />
+              </FilaFiltros>
             )}
             {cargando && filas.length === 0 && <CargaMascota accion="buscar" texto="Buscando resultados" compacto />}
             {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -496,24 +502,58 @@ export default function BuscarScreen({ navigation, route }: Props) {
   );
 }
 
-/** Un grupo de filtros en su fila: el título a la izquierda y las opciones al lado. */
+/**
+ * Botón de la categoría: dice cuál está puesta («Todas» si ninguna) y se
+ * oscurece cuando hay una. El fondo oscuro va en una vista siempre montada que
+ * solo cambia de opacidad (Android deja sin esquinas un fondo agregado después).
+ */
+function PildoraCategoria({
+  texto,
+  activa,
+  abierto,
+  onPress,
+}: {
+  texto: string;
+  activa: boolean;
+  abierto: boolean;
+  onPress: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const tinta = activa ? c.onBrand : c.textStrong;
+  return (
+    <PressableScale
+      style={styles.pildoraCategoria}
+      scaleTo={0.95}
+      hitSlop={{ top: 4, bottom: 4 }}
+      accessibilityRole="button"
+      accessibilityLabel={`Categoría: ${texto}`}
+      accessibilityState={{ expanded: abierto }}
+      onPress={onPress}>
+      <View pointerEvents="none" style={[styles.pildoraCategoriaFondo, { opacity: activa ? 1 : 0 }]} />
+      <Icon name="etiqueta" size={15} color={activa ? c.onBrand : c.muted} strokeWidth={2} />
+      <Text style={[styles.pildoraCategoriaTxt, { color: tinta }]} numberOfLines={1}>
+        {texto}
+      </Text>
+      <View style={abierto ? styles.flechaArriba : styles.flechaAbajo}>
+        <Icon name="chevron" size={13} color={activa ? c.onBrand : c.muted} strokeWidth={2.4} />
+      </View>
+    </PressableScale>
+  );
+}
+
+/** Un grupo de filtros: el título pequeño encima y el control a todo el ancho. */
 function FilaFiltros({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   const styles = useStyles();
   return (
     <View style={styles.filaFiltros}>
       <Text style={styles.filaTitulo}>{titulo}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.filaOpciones}>
-        {children}
-      </ScrollView>
+      {children}
     </View>
   );
 }
 
-const useStyles = makeStyles(c => ({
+const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   franjaEstado: { backgroundColor: c.header },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10, paddingRight: 20, paddingVertical: 12 },
@@ -530,18 +570,36 @@ const useStyles = makeStyles(c => ({
     fontFamily: font.regular,
   },
   lista: { flex: 1 },
-  filaChips: { gap: 8, paddingHorizontal: 20, alignItems: 'center' },
-  filaFiltros: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-  filaTitulo: { width: 86, paddingLeft: 20, color: c.muted, fontFamily: font.semibold, fontSize: 14 },
-  filaOpciones: { gap: 8, paddingRight: 20, alignItems: 'center' },
-  filtrosTitulo: {
-    color: c.muted,
-    fontFamily: font.semibold,
-    fontSize: 14,
-    paddingHorizontal: 20,
-    marginTop: 4,
-    marginBottom: 8,
+  filaFiltros: { paddingHorizontal: 20, marginBottom: 14 },
+  filaTitulo: { color: c.muted, fontFamily: font.semibold, fontSize: 13, marginBottom: 7 },
+  // El botón medido abraza la píldora: el menú se ancla a ella, no a la fila.
+  menuCategoria: { alignSelf: 'flex-start', maxWidth: '100%' },
+  pildoraCategoria: {
+    height: 42,
+    maxWidth: '100%',
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: c.border,
+    backgroundColor: c.surface,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    overflow: 'hidden',
+    ...shadow.low,
   },
+  pildoraCategoriaFondo: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 21,
+    backgroundColor: c.brand,
+  },
+  pildoraCategoriaTxt: { flexShrink: 1, fontFamily: font.semibold, fontSize: 14 },
+  flechaAbajo: { transform: [{ rotate: '90deg' }] },
+  flechaArriba: { transform: [{ rotate: '-90deg' }] },
   seccion: {
     color: c.textStrong,
     fontFamily: font.displaySemi,

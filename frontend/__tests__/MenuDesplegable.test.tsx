@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import MenuDesplegable, { CapaMenus, OpcionMenu } from '../src/components/MenuDesplegable';
+import MenuDesplegable, { CapaMenus, OpcionesUnaSola, OpcionMenu } from '../src/components/MenuDesplegable';
 import VidrioLiquido from '../src/components/VidrioLiquido';
 import { PressableScale } from '../src/components/anim';
 
@@ -42,5 +42,49 @@ test.each([true, false])('botón, panel y opciones con vidrio=%s', async vidrio 
   }
   // Botón original y copia nítida, panel y dos renglones.
   expect(vidrios()).toHaveLength(vidrio ? 5 : 0);
+  await act(async () => raiz.unmount());
+});
+
+/** Espera hasta que se cumpla `listo` (las animaciones corren con tiempo real). */
+async function hasta(listo: () => boolean, maximo = 4000) {
+  const inicio = Date.now();
+  while (!listo() && Date.now() - inicio < maximo) {
+    await act(async () => {
+      await new Promise<void>(r => setTimeout(() => r(), 50));
+    });
+  }
+}
+
+test('una sola opción: la píldora va hasta la tocada y luego se recoge el menú y se aplica', async () => {
+  const onElegir = jest.fn();
+  const recoger = jest.fn((accion: () => void) => accion());
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(
+      <OpcionesUnaSola
+        opciones={[{ valor: null, titulo: 'Todas' }, { valor: 4, titulo: 'Bebidas' }, { valor: 9, titulo: 'Carnes' }]}
+        elegida={null}
+        onElegir={onElegir}
+        elegir={recoger}
+      />,
+    );
+  });
+  const opcion = (titulo: string) => raiz.root.findAll(n => n.props.accessibilityLabel === titulo && !!n.props.onPress)[0];
+  expect(opcion('Todas').props.accessibilityState).toEqual({ selected: true });
+
+  await act(async () => opcion('Carnes').props.onPress());
+  // Marcada de una vez, pero el menú no se recoge hasta que la píldora llega.
+  expect(opcion('Carnes').props.accessibilityState).toEqual({ selected: true });
+  expect(recoger).not.toHaveBeenCalled();
+  // Mientras se mueve, otro toque no cuenta.
+  await act(async () => opcion('Bebidas').props.onPress());
+  await hasta(() => onElegir.mock.calls.length > 0);
+  expect(recoger).toHaveBeenCalledTimes(1);
+  expect(onElegir).toHaveBeenCalledWith(9);
+
+  // Tocar la que ya está marcada solo recoge el menú.
+  await act(async () => opcion('Carnes').props.onPress());
+  expect(recoger).toHaveBeenCalledTimes(2);
+  expect(onElegir).toHaveBeenCalledTimes(1);
   await act(async () => raiz.unmount());
 });

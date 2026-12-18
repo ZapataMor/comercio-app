@@ -1,11 +1,11 @@
 /**
- * Piezas de la búsqueda del cliente: los botones de filtro, la fila compacta de
- * un resultado (negocio o producto) y el aviso cuando no hay nada. Las usan la
- * pantalla Buscar y Explorar.
+ * Piezas de la búsqueda del cliente: la fila compacta de un resultado (negocio
+ * o producto) y el aviso cuando no hay nada. Las usan la pantalla Buscar y
+ * Explorar.
  */
 import ImagenConCarga from './ImagenConCarga';
 import React from 'react';
-import { Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { imagenUrl, NegocioLista, ResumenResenas } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
@@ -24,41 +24,6 @@ export function metaNegocio(n: NegocioLista, mostrarPreparacion = true) {
   return [n.categoria, mostrarPreparacion && n.tiempo_preparacion ? `Preparación ~${n.tiempo_preparacion} min` : null, n.barrio]
     .filter(Boolean)
     .join(' · ');
-}
-
-/**
- * Botón de filtro. El fondo va en una vista siempre montada que solo cambia de
- * opacidad: Android dibuja sin esquinas un fondo que se le agrega a una vista
- * ya en pantalla.
- */
-export function FiltroChip({
-  texto,
-  activo,
-  icono,
-  ayuda,
-  onPress,
-}: {
-  texto: string;
-  activo: boolean;
-  icono?: IconName;
-  ayuda?: string;
-  onPress: () => void;
-}) {
-  const { c } = useTheme();
-  const styles = useStyles();
-  return (
-    <Pressable
-      style={[styles.chip, { borderColor: activo ? c.brand : c.borderStrong }]}
-      hitSlop={{ top: 4, bottom: 4 }}
-      accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
-      accessibilityLabel={ayuda ? `${texto}: ${ayuda}` : texto}
-      onPress={onPress}>
-      <View pointerEvents="none" style={[styles.chipFondo, { opacity: activo ? 1 : 0 }]} />
-      {!!icono && <Icon name={icono} size={15} color={activo ? c.onBrand : c.muted} />}
-      <Text style={[styles.chipTxt, { color: activo ? c.onBrand : c.text }]}>{texto}</Text>
-    </Pressable>
-  );
 }
 
 /** Resultado de búsqueda, compacto: negocio o producto. */
@@ -141,27 +106,6 @@ export function SinResultados({
 }
 
 const useStyles = makeStyles(c => ({
-  // Alto fijo y radio de la mitad: ver FiltroChip.
-  chip: {
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    overflow: 'hidden',
-  },
-  chipFondo: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderRadius: 18,
-    backgroundColor: c.brand,
-  },
-  chipTxt: { fontFamily: font.medium, fontSize: 14 },
   resultado: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, marginBottom: 16 },
   resultadoFoto: {
     width: 68,
