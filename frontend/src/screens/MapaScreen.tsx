@@ -1,6 +1,6 @@
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -33,9 +33,10 @@ import MenuDesplegable, {
   useAlmacen,
 } from '../components/MenuDesplegable';
 import { RootStackParamList } from '../navTypes';
+import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo, useObjetivo } from '../tutorial/Objetivo';
-import { Estado, ESTADOS, filtrarNegocios, tiposDe } from '../filtrosMapa';
+import { conservarIguales, Estado, ESTADOS, filtrarNegocios, mismoNegocio, tiposDe } from '../filtrosMapa';
 import { useToast } from '../Toast';
 import { miUbicacion, pedirPermisoUbicacion } from '../ubicacion';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
@@ -74,7 +75,8 @@ export default function MapaScreen({ navigation, route }: Props) {
   // Tipos marcados (ninguno = todos). En un almacén: el menú abierto los lee en vivo.
   const [almacenTipos] = useState(() => crearAlmacen<string[]>([]));
   const tiposElegidos = useAlmacen(almacenTipos);
-  const [estado, setEstado] = useState<Estado>('todos');
+  // El filtro sobrevive a una recarga de la app de desarrollo.
+  const [estado, setEstado] = useEstadoPantalla<Estado>('estado', 'todos');
   const [casa, setCasa] = useState<ClienteDireccion | null>(null);
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [conPermiso, setConPermiso] = useState(false);
@@ -100,9 +102,10 @@ export default function MapaScreen({ navigation, route }: Props) {
       .catch(() => {});
   }, [esCliente]);
 
+  // La lista se conserva donde nada cambió: un refresco igual no redibuja los pines.
   useLectura(() => {
     getNegociosMapa(token)
-      .then(setNegocios)
+      .then(lista => setNegocios(antes => conservarIguales(antes, lista)))
       .catch(e => toast.error('No se pudo cargar el mapa', e instanceof Error ? e.message : 'Error'))
       .finally(() => setCargando(false));
   }, [token, toast]);
@@ -111,15 +114,19 @@ export default function MapaScreen({ navigation, route }: Props) {
   usePolling(() => {
     getNegociosMapa(token)
       .then(lista => {
-        setNegocios(lista);
-        setSeleccion(s =>
-          s?.tipo === 'negocio'
-            ? { tipo: 'negocio', item: lista.find(n => n.id === s.item.id) ?? s.item }
-            : s,
-        );
+        setNegocios(antes => conservarIguales(antes, lista));
+        setSeleccion(s => {
+          if (s?.tipo !== 'negocio') return s;
+          const nuevo = lista.find(n => n.id === s.item.id);
+          return nuevo && !mismoNegocio(nuevo, s.item) ? { tipo: 'negocio', item: nuevo } : s;
+        });
       })
       .catch(() => {});
   }, REFRESCO_NEGOCIOS, ['negocio']);
+
+  // Estable: así cada pin solo se redibuja si cambia su negocio o su selección.
+  const elegirNegocio = useCallback((n: NegocioMapa) => setSeleccion({ tipo: 'negocio', item: n }), []);
+  const creditos = useMemo(() => ({ bottom: insets.bottom + 20 + (seleccion ? 170 : 0), left: 12 }), [insets.bottom, seleccion]);
 
   // Admin: los domiciliarios se mueven; se refrescan con cada posición que mandan.
   const cargarDomiciliarios = useCallback(() => {
@@ -175,17 +182,14 @@ export default function MapaScreen({ navigation, route }: Props) {
         ref={mapa}
         style={styles.lleno}
         miUbicacion={conPermiso}
-        creditos={{ bottom: abajo + (seleccion ? 170 : 0), left: 12 }}
+        creditos={creditos}
         onPress={() => setSeleccion(null)}>
         {visibles.map(n => (
-          <PinNegocio
+          <PinDeNegocio
             key={`n-${n.id}`}
-            punto={n}
-            nombre={n.nombre}
-            imagen={n.imagen}
-            abierto={n.abierto}
+            negocio={n}
             seleccionado={seleccion?.tipo === 'negocio' && seleccion.item.id === n.id}
-            onPress={() => setSeleccion({ tipo: 'negocio', item: n })}
+            onElegir={elegirNegocio}
           />
         ))}
         {!!casa && (
@@ -323,6 +327,31 @@ export default function MapaScreen({ navigation, route }: Props) {
     </View>
   );
 }
+
+/**
+ * Pin de un negocio que solo se redibuja si cambia su negocio o si se elige o
+ * se suelta: al tocar uno, o con cada refresco del mapa, los demás quedan quietos.
+ */
+const PinDeNegocio = memo(function PinMemorizado({
+  negocio,
+  seleccionado,
+  onElegir,
+}: {
+  negocio: NegocioMapa;
+  seleccionado: boolean;
+  onElegir: (n: NegocioMapa) => void;
+}) {
+  return (
+    <PinNegocio
+      punto={negocio}
+      nombre={negocio.nombre}
+      imagen={negocio.imagen}
+      abierto={negocio.abierto}
+      seleccionado={seleccionado}
+      onPress={() => onElegir(negocio)}
+    />
+  );
+});
 
 /** «Todos los tipos»: marcada si no hay ninguno elegido; al tocarla los desmarca. */
 function FilaTodosLosTipos({ almacen }: { almacen: Almacen<string[]> }) {

@@ -129,9 +129,13 @@ export function MapaVitrina({
     },
   }));
 
-  const inicial = encuadreInicial
-    ? { bounds: limitesDe(encuadreInicial.puntos), padding: encuadreInicial.margen }
-    : { center: lngLat(vistaInicial.centro), zoom: vistaInicial.zoom };
+  // Solo cuenta al abrir: se calcula una vez y no se le manda al mapa nativo
+  // un objeto nuevo con cada render de la pantalla.
+  const [inicial] = useState(() =>
+    encuadreInicial
+      ? { bounds: limitesDe(encuadreInicial.puntos), padding: encuadreInicial.margen }
+      : { center: lngLat(vistaInicial.centro), zoom: vistaInicial.zoom },
+  );
 
   return (
     <MapaNativo

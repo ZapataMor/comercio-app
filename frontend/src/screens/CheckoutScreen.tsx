@@ -48,6 +48,7 @@ import { descartarOnda, lanzarOnda, prepararOnda } from '../components/OndaAgua'
 import PedidoEnviado from '../components/PedidoEnviado';
 import { FieldErrors, fieldErrorsFromError, messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
+import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { DesplazableTutorial, Objetivo, useDesplazableTutorial } from '../tutorial/Objetivo';
 import { useToast } from '../Toast';
@@ -77,24 +78,25 @@ export default function CheckoutScreen({ navigation }: Props) {
   const toast = useToast();
   const pedirConfirmacion = useConfirmar();
   const [direcciones, setDirecciones] = useState<ClienteDireccion[]>([]);
-  const [seleccion, setSeleccion] = useState<SeleccionUbicacion>(null);
+  // Lo que va llenando sobrevive a una recarga de la app de desarrollo.
+  const [seleccion, setSeleccion] = useEstadoPantalla<SeleccionUbicacion>('seleccion', null);
   const [cargandoDirecciones, setCargandoDirecciones] = useState(true);
-  const [nuevaDireccion, setNuevaDireccion] = useState('');
-  const [nuevoBarrio, setNuevoBarrio] = useState('');
-  const [nuevoNombre, setNuevoNombre] = useState('');
-  const [nuevasIndicaciones, setNuevasIndicaciones] = useState('');
+  const [nuevaDireccion, setNuevaDireccion] = useEstadoPantalla('nuevaDireccion', '');
+  const [nuevoBarrio, setNuevoBarrio] = useEstadoPantalla('nuevoBarrio', '');
+  const [nuevoNombre, setNuevoNombre] = useEstadoPantalla('nuevoNombre', '');
+  const [nuevasIndicaciones, setNuevasIndicaciones] = useEstadoPantalla('nuevasIndicaciones', '');
   const [fotos, setFotos] = useState<Fotos>({});
   const [nuevoPunto, setNuevoPunto] = useState<Coordenadas | null>(null);
   const [editandoDireccion, setEditandoDireccion] = useState<ClienteDireccion | null>(null);
   // Telefono guardado en el perfil del cliente (se pidio al registrarse).
   const telefonoGuardado = auth?.user.telefono?.trim() || null;
-  const [usarOtroTelefono, setUsarOtroTelefono] = useState(!telefonoGuardado);
-  const [telefono, setTelefono] = useState('');
-  const [pago, setPago] = useState('efectivo');
+  const [usarOtroTelefono, setUsarOtroTelefono] = useEstadoPantalla('usarOtroTelefono', !telefonoGuardado);
+  const [telefono, setTelefono] = useEstadoPantalla('telefono', '');
+  const [pago, setPago] = useEstadoPantalla('pago', 'efectivo');
   // Efectivo: con qué billete paga (null = el valor exacto); «Otro valor» se escribe.
-  const [pagaCon, setPagaCon] = useState<number | null>(null);
-  const [otroBillete, setOtroBillete] = useState(false);
-  const [textoBillete, setTextoBillete] = useState('');
+  const [pagaCon, setPagaCon] = useEstadoPantalla<number | null>('pagaCon', null);
+  const [otroBillete, setOtroBillete] = useEstadoPantalla('otroBillete', false);
+  const [textoBillete, setTextoBillete] = useEstadoPantalla('textoBillete', '');
   const [enviando, setEnviando] = useState(false);
   const [errores, setErrores] = useState<FieldErrors>({});
   // Tarifa vigente del domicilio (la confirma el servidor al crear el pedido).
@@ -102,7 +104,7 @@ export default function CheckoutScreen({ navigation }: Props) {
   const [tarifaFallo, setTarifaFallo] = useState(false);
   // A domicilio o para recoger en la tienda. Sin domicilio (la tienda no lo
   // hace o algún producto no se lleva) solo queda recoger.
-  const [tipoEntrega, setTipoEntrega] = useState<TipoEntrega>('domicilio');
+  const [tipoEntrega, setTipoEntrega] = useEstadoPantalla<TipoEntrega>('tipoEntrega', 'domicilio');
   const [tienda, setTienda] = useState<{ haceDomicilios: boolean; direccion: string | null; descuento: DescuentoCliente | null } | null>(null);
   const sinDomicilio = cart.items.filter(i => i.domicilio === false);
   const motivoSinDomicilio = tienda && !tienda.haceDomicilios
@@ -265,7 +267,7 @@ export default function CheckoutScreen({ navigation }: Props) {
     return () => {
       activo = false;
     };
-  }, [auth?.token, toast]));
+  }, [auth?.token, toast, setSeleccion]));
 
   const ubicacionSeleccionada = useMemo(
     () => direcciones.find(d => d.id === seleccion) ?? null,

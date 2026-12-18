@@ -3,12 +3,13 @@ import EstadoConexion from './src/components/EstadoConexion';
  * Comercio — app móvil (React Native)
  * Navegación con React Navigation + sesión persistente (AsyncStorage).
  */
-import { DarkTheme, DefaultTheme, NavigationContainer, Theme } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, InitialState, NavigationContainer, Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackHeaderProps } from '@react-navigation/native-stack';
 import React from 'react';
 import { ActivityIndicator, AppState, StatusBar, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmaPedidos } from './src/alarmaPedidos';
+import { guardarNavegacion, leerRecuerdo, RECORDAR_PANTALLAS } from './src/recordarPantallas';
 import { Colores, font, makeStyles, ThemeProvider, useTheme } from './src/theme';
 import { AuthProvider, useAuth } from './src/AuthContext';
 import { CartProvider } from './src/CartContext';
@@ -151,7 +152,24 @@ function Navegacion({ listo }: { listo: boolean }) {
   const [ruta, setRuta] = React.useState<ReturnType<typeof navigationRef.getCurrentRoute>>();
   const actualizarRuta = () => setRuta(navigationRef.getCurrentRoute());
 
-  if (cargando) {
+  const fase = !auth ? 'invitado' : porCompletar === auth.user.id ? 'completar' : 'app';
+  // La key rearma el navegador al entrar o salir de la cuenta (ver abajo).
+  const contenedor = auth ? `usuario-${auth.user.id}-${fase}` : 'sin-sesion';
+  // Solo en desarrollo: tras una recarga completa vuelve a las pantallas en que
+  // iba (ver recordarPantallas). Se lee antes de montar el navegador.
+  const [recuerdo, setRecuerdo] = React.useState<{ contenedor: string; estado?: InitialState } | null>(null);
+  React.useEffect(() => {
+    if (!RECORDAR_PANTALLAS || cargando) return;
+    let vigente = true;
+    leerRecuerdo(contenedor).then(estado => {
+      if (vigente) setRecuerdo({ contenedor, estado });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [cargando, contenedor]);
+
+  if (cargando || (RECORDAR_PANTALLAS && recuerdo?.contenedor !== contenedor)) {
     return (
       <View style={styles.centro}>
         <ActivityIndicator size="large" color={c.accent} />
@@ -166,7 +184,6 @@ function Navegacion({ listo }: { listo: boolean }) {
   // pedir, agendar, reportar o publicar (ver useExigirCuenta). Arranca en el
   // login solo al agregar otra cuenta; si en este teléfono ya hubo una, sale
   // en «Continuar como» al tocar «Iniciar sesión».
-  const fase = !auth ? 'invitado' : porCompletar === auth.user.id ? 'completar' : 'app';
   const inicial =
     fase === 'invitado'
       ? agregando ? 'Login' : 'Escaparate'
@@ -190,8 +207,9 @@ function Navegacion({ listo }: { listo: boolean }) {
             dejan libre: aquí solo falta el resto. */}
         <EspacioTeclado style={styles.raiz} descontar={insets.bottom} cederAPantallas>
         <NavigationContainer
-          key={auth ? `usuario-${auth.user.id}-${fase}` : 'sin-sesion'}
+          key={contenedor}
           ref={navigationRef}
+          initialState={recuerdo?.contenedor === contenedor ? recuerdo.estado : undefined}
           theme={temaNavegacion(c, modo === 'noche')}
           onReady={() => {
             actualizarRuta();
@@ -199,7 +217,10 @@ function Navegacion({ listo }: { listo: boolean }) {
             // Entró desde el catálogo sin cuenta: vuelve a lo que estaba viendo.
             if (fase === 'app') abrirDestinoTrasEntrar(auth?.user);
           }}
-          onStateChange={actualizarRuta}>
+          onStateChange={estado => {
+            actualizarRuta();
+            guardarNavegacion(contenedor, estado);
+          }}>
       <Stack.Navigator
         initialRouteName={inicial}
         screenOptions={{

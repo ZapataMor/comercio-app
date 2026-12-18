@@ -31,6 +31,7 @@ import { FilaResultado, FiltroChip, metaNegocio, normalizar, SinResultados } fro
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { precioDe } from '../opcionesProducto';
+import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLectura } from '../useLectura';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
@@ -113,7 +114,8 @@ export default function BuscarScreen({ navigation, route }: Props) {
 
   // Al tocar un servicio de «Servicios más pedidos» llega ya escrito.
   const consultaInicial = route.params?.consulta ?? '';
-  const [busqueda, setBusqueda] = useState(consultaInicial);
+  // Lo escrito y los filtros sobreviven a una recarga de la app de desarrollo.
+  const [busqueda, setBusqueda] = useEstadoPantalla('busqueda', consultaInicial);
   const [negocios, setNegocios] = useState<NegocioLista[]>([]);
   const [productos, setProductos] = useState<ProductoConNegocio[]>([]);
   // Lo que está en pantalla: con qué texto y plan se pidió. Va aparte de
@@ -121,9 +123,9 @@ export default function BuscarScreen({ navigation, route }: Props) {
   const [vista, setVista] = useState<{ consulta: string; plan: Plan | null }>({ consulta: '', plan: null });
   const [opciones, setOpciones] = useState<Opcion[]>([]);
   // La categoría elegida en Explorar llega ya puesta.
-  const [filtroId, setFiltroId] = useState<number | null>(route.params?.filtroId ?? null);
-  const [modo, setModo] = useState<Modo>('todo');
-  const [soloAbiertos, setSoloAbiertos] = useState(false);
+  const [filtroId, setFiltroId] = useEstadoPantalla<number | null>('filtroId', route.params?.filtroId ?? null);
+  const [modo, setModo] = useEstadoPantalla<Modo>('modo', 'todo');
+  const [soloAbiertos, setSoloAbiertos] = useEstadoPantalla('soloAbiertos', false);
   const [cargando, setCargando] = useState(false);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState<string | null>(null);
