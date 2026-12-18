@@ -1,3 +1,5 @@
+import ImagenConCarga from './ImagenConCarga';
+import CargaMascota from './mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 /**
  * Catálogo de Propiedades del cliente (Explorar → «Propiedades»): casas en
@@ -9,7 +11,6 @@ import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -25,7 +26,7 @@ import { RootStackParamList } from '../navTypes';
 import { datosClave, haceCuantoPublicada, periodoPrecio, pesos, TIPOS_PROPIEDAD, tipoPropiedad } from '../propiedades';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { usePolling } from '../usePolling';
-import { FadeInView, PressableScale, Skeleton } from './anim';
+import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import Icon from './Icon';
 import { BordeDestello } from './BordeDestello';
@@ -198,7 +199,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
             <Icon name="chevron" size={18} color={c.chevron} />
           </PressableScale>
 
-          {cargando && propiedades.length === 0 && <Fantasmas />}
+          {cargando && propiedades.length === 0 && <CargaMascota accion="buscar" texto="Buscando inmuebles" />}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       }
@@ -260,7 +261,7 @@ export const TarjetaPropiedad = React.memo(function TarjetaPropiedad({
       <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}, ${pesos(p.precio)}`} onPress={onPress}>
         <View style={styles.portada}>
           {uri ? (
-            <Image source={{ uri }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+            <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
           ) : (
             <Icon name={tipo.icono} size={40} color={c.mutedSoft} />
           )}
@@ -285,21 +286,6 @@ export const TarjetaPropiedad = React.memo(function TarjetaPropiedad({
     </FadeInView>
   );
 });
-
-function Fantasmas() {
-  const styles = useStyles();
-  return (
-    <View style={styles.fantasmas}>
-      {[0, 1].map(i => (
-        <View key={i} style={styles.tarjeta}>
-          <Skeleton height={190} r={radius.lg} />
-          <Skeleton width="40%" height={18} style={styles.fantasma} />
-          <Skeleton width="65%" height={14} style={styles.fantasma} />
-        </View>
-      ))}
-    </View>
-  );
-}
 
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
@@ -348,8 +334,6 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   titulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, marginTop: 2 },
   meta: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 19, marginTop: 1 },
-  fantasmas: { paddingTop: 4 },
-  fantasma: { marginTop: 10 },
   pieCarga: { marginVertical: 16 },
   vacio: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 48 },
   vacioTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 12 },

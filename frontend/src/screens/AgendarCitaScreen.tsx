@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { telefonoValido, errorTelefono } from '../direccion';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -273,7 +274,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
       )}
       <Text style={styles.subtitulo}>3. Elige la hora</Text>
       {cargando ? (
-        <ActivityIndicator color={c.accent} />
+        <CargaMascota accion="agenda" texto="Buscando horarios disponibles" compacto />
       ) : (
         disponibilidad && (
           <>

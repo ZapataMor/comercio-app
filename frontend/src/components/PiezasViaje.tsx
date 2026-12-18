@@ -4,9 +4,10 @@
  * recogida y destino, la línea del recorrido, las estrellas, la tarjeta del
  * conductor y el control para subir o bajar un precio de a $500.
  */
+import ImagenConCarga from './ImagenConCarga';
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import React, { useMemo } from 'react';
-import { Image, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import { ConductorViaje, Coordenadas, imagenUrl, Vehiculo } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { estrellasTexto, PASO_PRECIO, pesos, vehiculo, vehiculoDescripcion } from '../viajes';
@@ -117,7 +118,7 @@ export function TarjetaConductor({ conductor, derecha }: { conductor: ConductorV
     <View style={styles.conductor}>
       <View style={styles.avatar}>
         {conductor.foto_persona ? (
-          <Image source={{ uri: imagenUrl(conductor.foto_persona) }} style={styles.avatarFoto} resizeMethod="resize" accessibilityLabel={`Foto de ${conductor.nombre}`} />
+          <ImagenConCarga source={{ uri: imagenUrl(conductor.foto_persona) }} style={styles.avatarFoto} resizeMethod="resize" accessibilityLabel={`Foto de ${conductor.nombre}`} />
         ) : (
           <Text style={styles.avatarTxt}>{conductor.nombre.trim().charAt(0).toUpperCase()}</Text>
         )}
@@ -150,7 +151,7 @@ export function FotoVehiculo({ conductor, alto = 150, conPlaca }: { conductor: C
   if (!conductor.foto_vehiculo) return null;
   return (
     <View>
-      <Image
+      <ImagenConCarga
         source={{ uri: imagenUrl(conductor.foto_vehiculo) }}
         style={[styles.fotoVehiculo, { height: alto }]}
         resizeMethod="resize"

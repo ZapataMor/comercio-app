@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { pasoCliente } from '../pasosPedido';
 import { useLecturaEnFoco } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
@@ -341,7 +342,7 @@ export default function PedidoDetalleScreen({ route }: Props) {
   usePolling(() => cargarPedido(), enRuta ? 10000 : 15000, a => (a.tema === 'pedidos' || a.tema === 'ubicacion') && a.id === id);
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
+    return <CargaMascota accion="empacar" texto="Consultando tu pedido" />;
   }
   if (error) return <ErrorCarga mensaje={error} />;
   // Con domiciliario, las caritas van primero; sin él, directo a las estrellas.

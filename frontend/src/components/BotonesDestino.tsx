@@ -3,8 +3,9 @@
  * últimos viajes y, de último, marcarlo en el mapa. Letra grande y un solo
  * toque, para quien no se entiende con los mapas.
  */
+import CargaMascota from './mascota/CargaMascota';
 import React from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { DestinosViaje, DestinoViaje } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
@@ -21,7 +22,6 @@ type Props = {
 };
 
 export default function BotonesDestino({ datos, onElegir, onCasa, onMapa, onMunicipios }: Props) {
-  const { c } = useTheme();
   const styles = useStyles();
   const casa = datos?.casa ?? null;
 
@@ -33,7 +33,7 @@ export default function BotonesDestino({ datos, onElegir, onCasa, onMapa, onMuni
           <Boton key={l.nombre} icono={iconoSeguro(l.icono)} texto={l.nombre} onPress={() => onElegir(l)} />
         ))}
       </View>
-      {!datos && <ActivityIndicator color={c.accent} style={styles.cargando} />}
+      {!datos && <CargaMascota accion="ruta" texto="Buscando destinos" compacto />}
 
       {datos?.recientes.map(r => (
         <FilaDestino key={`${r.lat},${r.lng}`} icono="reloj" texto={r.nombre} detalle="Ya fuiste ahí" onPress={() => onElegir(r)} />
@@ -106,7 +106,6 @@ const useStyles = makeStyles(c => ({
   },
   botonTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 19, textAlign: 'center' },
   botonDetalle: { color: c.muted, fontFamily: font.medium, fontSize: 14, textAlign: 'center', marginTop: -4 },
-  cargando: { marginTop: 18 },
   fila: {
     flexDirection: 'row',
     alignItems: 'center',

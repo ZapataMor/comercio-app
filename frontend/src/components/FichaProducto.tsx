@@ -14,6 +14,7 @@
  * Cada versión se agrega o se cancela por separado; al agregarla, su pestaña
  * desaparece. Con la última, el modal se cierra.
  */
+import ImagenConCarga from './ImagenConCarga';
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import React, { useContext, useEffect, useRef, useState } from 'react';
@@ -22,7 +23,6 @@ import {
   BackHandler,
   Easing,
   GestureResponderEvent,
-  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -368,7 +368,7 @@ export default function FichaProducto({
             scrollEventThrottle={16}>
             <View style={styles.foto}>
               {uri ? (
-                <Image source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
+                <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
               ) : (
                 <Icon name="caja" size={56} color={c.mutedSoft} />
               )}

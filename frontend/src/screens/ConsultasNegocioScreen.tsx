@@ -4,9 +4,10 @@
  * me eligieron, eligió otra). No se ve quién pregunta: solo el barrio y a qué
  * distancia está. Tocar una abre ResponderConsulta.
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { BandejaConsultas, ConsultaNegocio, getBandejaConsultas } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
@@ -66,7 +67,7 @@ export default function ConsultasNegocioScreen({ navigation, route }: Props) {
     );
   }
   if (!bandeja) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.fondo} />;
+    return <CargaMascota accion="leer" texto="Abriendo consultas" icono="sobre" />;
   }
 
   const abrir = (s: ConsultaNegocio) => navigation.navigate('ResponderConsulta', { id: s.id, negocioId });

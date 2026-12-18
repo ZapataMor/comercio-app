@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
@@ -92,7 +93,7 @@ export default function PedidosEntregadosScreen() {
       }
       ListEmptyComponent={
         cargando ? (
-          <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />
+          <CargaMascota accion="empacar" texto="Revisando entregas" />
         ) : error ? (
           <Text style={styles.error}>No se pudieron cargar tus entregas ({error}). Desliza hacia abajo para reintentar.</Text>
         ) : (

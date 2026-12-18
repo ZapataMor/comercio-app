@@ -1,8 +1,10 @@
+import ImagenConCarga from './ImagenConCarga';
+import CargaMascota from './mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import CantidadPeso from './CantidadPeso';
 import { esPorPeso } from '../cantidades';
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { ajustarMiPedido, getCatalogo, imagenUrl, Producto, ProductoOfrecido, rebajaCliente, SeguimientoPedido } from '../api';
 import { useAuth } from '../AuthContext';
 import { CartItem } from '../CartContext';
@@ -20,7 +22,7 @@ export function ListaOfrecidos({ productos }: { productos: ProductoOfrecido[] })
   return <View style={styles.ofrecidos}>
     {productos.map(p => <View key={p.id} style={styles.ofrecido}>
       <View style={styles.foto}>
-        {!!p.imagen && <Image source={{ uri: imagenUrl(p.imagen) }} style={styles.foto} resizeMode="cover" resizeMethod="resize" />}
+        {!!p.imagen && <ImagenConCarga source={{ uri: imagenUrl(p.imagen) }} style={styles.foto} resizeMode="cover" resizeMethod="resize" />}
       </View>
       <Text style={styles.ofrecidoNombre} numberOfLines={2}>{p.nombre}</Text>
       <Text style={styles.ofrecidoPrecio}>{cop(p.precio)}</Text>
@@ -121,7 +123,7 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
       <Text style={styles.titulo}>Elige de nuevo</Text>
       <Text style={styles.aviso}>{pedido.faltante_motivo}</Text>
       <Text style={styles.texto}>{ofrecidosEnCatalogo.length ? 'Cambia lo que no hay por lo que te ofrece el negocio, quítalo o elige otra cosa.' : 'Quita los productos agotados, elige alternativas o ajusta los ingredientes.'} Revisa el total antes de confirmar.</Text>
-      {cargando && <ActivityIndicator />}
+      {cargando && <CargaMascota accion="empacar" texto="Revisando productos" compacto />}
       {lineas.map(i => <View key={i.linea} style={styles.card}>
         <Text style={styles.nombre}>{i.nombre} · {cop(precioUnitario(i))}</Text>
         {sinExistencia.includes(i.linea)

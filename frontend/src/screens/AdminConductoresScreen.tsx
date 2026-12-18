@@ -5,9 +5,11 @@
  * les dice qué corregir. A uno aprobado también se le puede quitar la
  * aprobación, y los documentos que renueve se miran en «Documentos nuevos».
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import {
   AdminConductor,
   aprobarConductor,
@@ -194,7 +196,7 @@ export default function AdminConductoresScreen(_props: Props) {
         }
         ListEmptyComponent={
           conductores === null ? (
-            error ? null : <ActivityIndicator size="large" color={c.accent} style={styles.cargando} />
+            error ? null : <CargaMascota accion="leer" texto="Revisando conductores" icono="usuarios" />
           ) : (
             <Text style={styles.vacio}>{FILTROS.find(f => f.valor === filtro)!.vacio}</Text>
           )
@@ -202,8 +204,8 @@ export default function AdminConductoresScreen(_props: Props) {
         renderItem={({ item: x }) => (
           <View style={styles.card}>
             <View style={styles.fotos}>
-              <Image source={{ uri: imagenUrl(x.foto_persona) }} style={styles.fotoPersona} resizeMethod="resize" accessibilityLabel={`Cara de ${x.nombre}`} />
-              <Image source={{ uri: imagenUrl(x.foto_vehiculo) }} style={styles.fotoVehiculo} resizeMethod="resize" accessibilityLabel={`Vehículo de ${x.nombre}`} />
+              <ImagenConCarga source={{ uri: imagenUrl(x.foto_persona) }} style={styles.fotoPersona} resizeMethod="resize" accessibilityLabel={`Cara de ${x.nombre}`} />
+              <ImagenConCarga source={{ uri: imagenUrl(x.foto_vehiculo) }} style={styles.fotoVehiculo} resizeMethod="resize" accessibilityLabel={`Vehículo de ${x.nombre}`} />
             </View>
             <View style={styles.fila}>
               <View style={styles.lleno}>
@@ -221,7 +223,7 @@ export default function AdminConductoresScreen(_props: Props) {
               {(x.documentos ?? []).map(d => (
                 <View key={d.clave} style={styles.doc}>
                   {d.foto ? (
-                    <Image source={{ uri: imagenUrl(d.foto) }} style={styles.docFoto} resizeMethod="resize" accessibilityLabel={`${d.nombre} de ${x.nombre}`} />
+                    <ImagenConCarga source={{ uri: imagenUrl(d.foto) }} style={styles.docFoto} resizeMethod="resize" accessibilityLabel={`${d.nombre} de ${x.nombre}`} />
                   ) : (
                     <View style={[styles.docFoto, styles.docVacio]}>
                       <Text style={styles.docVacioTxt}>{d.estado === 'no_aplica' ? 'Vehículo nuevo' : 'Sin foto'}</Text>
@@ -292,7 +294,6 @@ const useStyles = makeStyles((c, shadow) => ({
   filtroActivo: { backgroundColor: c.brand },
   filtroTxt: { fontFamily: font.semibold, color: c.text, fontSize: 13 },
   filtroTxtActivo: { color: c.onBrand },
-  cargando: { marginTop: 40 },
   vacio: { textAlign: 'center', color: c.muted, marginTop: 30, fontFamily: font.regular },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, marginBottom: 12, fontFamily: font.medium },
   card: { backgroundColor: c.surface, borderRadius: radius.lg, padding: 14, marginBottom: 14, ...shadow.low },

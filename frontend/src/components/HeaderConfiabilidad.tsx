@@ -1,3 +1,4 @@
+import CargaMascota from './mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 /**
  * Botón de la topbar, junto a "Mi perfil", con el nivel de confiabilidad del
@@ -11,7 +12,7 @@ import { useLectura } from '../useLectura';
  */
 import React, { useCallback, useState } from 'react';
 import { useAvisosEnVivo } from '../usePolling';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getMiReputacion, Reputacion, ReputacionDetalle } from '../api';
 import { useAuth } from '../AuthContext';
 import { Colores, font, makeStyles, radius, useTheme } from '../theme';
@@ -128,7 +129,7 @@ function BotonConfiabilidad({ token }: { token: string }) {
                   </TouchableOpacity>
                 </View>
               ) : (
-                <ActivityIndicator color={c.accent} style={styles.cargando} />
+                <CargaMascota accion="leer" texto="Consultando reputación" icono="estrella" compacto />
               )}
             </ScrollView>
             <TouchableOpacity style={styles.cerrar} onPress={() => setAbierto(false)}>
@@ -160,7 +161,6 @@ const useStyles = makeStyles((c, shadow) => ({
   contenido: { padding: 20, paddingBottom: 4 },
   // La tarjeta ya va dentro de la caja del modal: sin su propio marco.
   tarjeta: { padding: 0, marginBottom: 0, elevation: 0, shadowOpacity: 0 },
-  cargando: { marginVertical: 30 },
   errorCaja: { alignItems: 'center', paddingVertical: 20, gap: 10 },
   errorTxt: { color: c.text, fontFamily: font.medium, textAlign: 'center' },
   reintentar: { color: c.goldText, fontFamily: font.semibold },

@@ -1,3 +1,5 @@
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +10,6 @@ import {
   Animated,
   Dimensions,
   FlatList,
-  Image,
   Modal,
   PanResponder,
   RefreshControl,
@@ -470,7 +471,7 @@ export default function MisProductosScreen({ navigation }: Props) {
 
   if (!negocio) {
     if (cargandoNegocio) {
-      return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
+      return <CargaMascota accion="leer" texto="Cargando tu negocio" icono="tienda" />;
     }
     return (
       <View style={styles.sinNegocio}>
@@ -486,9 +487,6 @@ export default function MisProductosScreen({ navigation }: Props) {
     return <View style={styles.sinNegocio}><Text style={styles.sinNegocioTxt}>No tienes permiso para modificar el inventario.</Text></View>;
   }
 
-  if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
-  }
   if (error) {
     return <Text style={styles.error}>{error}</Text>;
   }
@@ -499,31 +497,33 @@ export default function MisProductosScreen({ navigation }: Props) {
   return (
     <View style={styles.container}>
       <FlatList
-        data={productos}
+        data={cargando ? [] : productos}
         keyExtractor={p => String(p.id)}
         contentContainerStyle={{ padding: 16 }}
         refreshControl={
-          <RefreshControl refreshing={refrescando} onRefresh={() => cargar('refresco')} colors={[c.accent]} tintColor={c.accent} />
+          <RefreshControl enabled={!cargando} refreshing={refrescando} onRefresh={() => cargar('refresco')} colors={[c.accent]} tintColor={c.accent} />
         }
         ListHeaderComponent={
-          <Objetivo id="productos.agregar">
-          <PressableScale style={styles.nuevoBtn} onPress={abrirNuevo}>
-            <Text style={styles.nuevoTxt}>+ Añadir producto</Text>
-          </PressableScale>
+          <Objetivo id="productos.agregar" activo={!cargando}>
+            <PressableScale style={styles.nuevoBtn} disabled={cargando} onPress={abrirNuevo}>
+              <Text style={styles.nuevoTxt}>+ Añadir producto</Text>
+            </PressableScale>
           </Objetivo>
         }
-        ListEmptyComponent={
+        ListEmptyComponent={cargando ? (
+          <CargaMascota accion="empacar" texto="Cargando tus productos" />
+        ) : (
           <Text style={styles.vacio}>
             {'Aún no tienes productos.\nToca "+ Añadir producto" para crear el primero.'}
           </Text>
-        }
+        )}
         renderItem={({ item, index }) => (
           <FadeInView delay={Math.min(index, 8) * 40}>
             <Objetivo id="productos.lista" activo={index === 0}>
             <TouchableOpacity style={styles.item} onPress={() => abrirEditar(item)}>
               <View style={styles.thumb}>
                 {item.imagen ? (
-                  <Image source={{ uri: imagenUrl(item.imagen) }} resizeMethod="resize" style={styles.thumbImg} resizeMode="cover" />
+                  <ImagenConCarga source={{ uri: imagenUrl(item.imagen) }} resizeMethod="resize" style={styles.thumbImg} resizeMode="cover" />
                 ) : (
                   <Icon name="caja" size={22} color={c.muted} />
                 )}

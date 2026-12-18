@@ -1,7 +1,7 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   BackHandler,
   FlatList,
   Keyboard,
@@ -440,7 +440,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
                 </ScrollView>
               </>
             )}
-            {cargando && filas.length === 0 && <ActivityIndicator color={c.accent} style={styles.cargando} />}
+            {cargando && filas.length === 0 && <CargaMascota accion="buscar" texto="Buscando resultados" compacto />}
             {error ? <Text style={styles.error}>{error}</Text> : null}
           </View>
         }
@@ -550,7 +550,6 @@ const useStyles = makeStyles(c => ({
     marginTop: 20,
     marginBottom: 14,
   },
-  cargando: { marginTop: 40 },
   error: {
     color: c.danger,
     backgroundColor: c.dangerSoft,

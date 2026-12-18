@@ -16,12 +16,13 @@
  * para pedir, agendar o publicar está «Iniciar sesión o registrarse», arriba a
  * la derecha en la barra (al lado del logo).
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -46,7 +47,7 @@ import {
   ServicioEscaparate,
 } from '../api';
 import { precioTexto, proximaTexto, tipoActividad } from '../actividades';
-import { PressableScale, Skeleton } from '../components/anim';
+import { PressableScale } from '../components/anim';
 import CarruselAnuncios from '../components/escaparate/CarruselAnuncios';
 import { Degradado, Revelar, useReducirMovimiento } from '../components/escaparate/movimiento';
 import ErrorCarga from '../components/ErrorCarga';
@@ -224,7 +225,7 @@ export default function EscaparateScreen({ navigation }: Props) {
           </View>
         )}
 
-        {!datos && !error && <Cargando ancho={width} />}
+        {!datos && !error && <CargaMascota accion="pintar" texto="Preparando la vitrina" />}
         {!datos && !!error && (
           <View style={styles.bloque}>
             <ErrorCarga titulo="No pudimos cargar la vitrina" mensaje={error} reintentar={cargar} />
@@ -482,7 +483,7 @@ function Foto({ ruta, icono, style, tamanoIcono = 30 }: { ruta: string | null | 
   // resizeMethod="resize": en Android la foto se decodifica al tamaño de la
   // tarjeta y no completa. Con todas a tamaño completo pasan del caché de
   // texturas y Android las vuelve a subir a la GPU en cada cuadro (~15 fps).
-  if (uri) return <Image source={{ uri }} style={style} resizeMode="cover" resizeMethod="resize" onError={() => setFallo(true)} />;
+  if (uri) return <ImagenConCarga source={{ uri }} style={style} resizeMode="cover" resizeMethod="resize" onError={() => setFallo(true)} />;
   return (
     <View style={[style, styles.sinFoto]}>
       <Icon name={icono} size={tamanoIcono} color={c.chevron} />
@@ -729,19 +730,6 @@ function Cierre({ onEntrar, onRegistrarse }: { onEntrar: () => void; onRegistrar
       <PressableScale onPress={onEntrar} style={[styles.cierreBoton, styles.cierreBotonBorde]} accessibilityRole="button">
         <Text style={[styles.cierreBotonTexto, { color: c.onHeader }]}>Ya tengo cuenta: iniciar sesión</Text>
       </PressableScale>
-    </View>
-  );
-}
-
-function Cargando({ ancho }: { ancho: number }) {
-  const styles = useStyles();
-  const w = ancho - 56 - 10;
-  return (
-    <View style={styles.destacados} accessibilityLabel="Cargando la vitrina">
-      <View style={styles.fila}>
-        <Skeleton width={w} height={Math.round(w * 1.12)} r={radius.xl} />
-        <Skeleton width={w} height={Math.round(w * 1.12)} r={radius.xl} />
-      </View>
     </View>
   );
 }

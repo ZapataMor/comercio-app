@@ -8,9 +8,10 @@
  * algunos emuladores. La URI content:// que devuelve se sube tal cual: el
  * fetch de React Native sabe leer content:// en multipart.
  */
+import ImagenConCarga from './ImagenConCarga';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import React from 'react';
-import { Image, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon from './Icon';
 
@@ -44,7 +45,7 @@ export default function SelectorImagen({ uri, headers, onSelect, label = 'Imagen
       <View style={styles.row}>
         <View style={styles.preview}>
           {uri ? (
-            <Image source={{ uri, headers, cache: 'reload' }} resizeMethod="resize" style={styles.img} resizeMode="cover" />
+            <ImagenConCarga source={{ uri, headers, cache: 'reload' }} resizeMethod="resize" style={styles.img} resizeMode="cover" />
           ) : (
             <Icon name="imagen" size={28} color={c.mutedSoft} />
           )}

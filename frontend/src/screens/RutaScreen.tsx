@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import Geolocation from '@react-native-community/geolocation';
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -407,9 +408,8 @@ function Indicacion({
   if (sinGps) return aviso('ubicacion', 'Buscando tu ubicación', 'No llega señal del GPS. ¿Está encendido?');
   if (!ruta || !estado) {
     return (
-      <View style={styles.tarjeta}>
-        <ActivityIndicator color={c.accent} />
-        <Text style={styles.pasoTexto}>{cargando || permiso === 'si' ? 'Buscando la ruta…' : 'Pidiendo tu ubicación…'}</Text>
+      <View style={[styles.tarjeta, styles.centrarCarga]}>
+        <CargaMascota compacto accion="ruta" texto={cargando || permiso === 'si' ? 'Buscando la ruta…' : 'Pidiendo tu ubicación…'} />
       </View>
     );
   }
@@ -451,6 +451,7 @@ const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   arriba: { position: 'absolute', top: 12, left: 12, right: 12 },
+  centrarCarga: { justifyContent: 'center' },
   tarjeta: {
     flexDirection: 'row',
     alignItems: 'center',

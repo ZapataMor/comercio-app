@@ -14,10 +14,12 @@
  * documento está por vencer (o venció) se lo decimos arriba, con el botón para
  * subir el nuevo.
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, RefreshControl, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, RefreshControl, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import {
   ClaveDocumento,
   conductorEnLinea,
@@ -177,7 +179,7 @@ export default function ConductorScreen({ navigation }: Props) {
             </PressableScale>
           </>
         ) : (
-          <ActivityIndicator size="large" color={c.accent} />
+          <CargaMascota accion="ruta" texto="Preparando tu panel de viajes" />
         )}
       </View>
     );
@@ -255,7 +257,7 @@ export default function ConductorScreen({ navigation }: Props) {
       <View style={styles.tarjeta}>
         <View style={styles.vehiculoFila}>
           {yo.foto_vehiculo ? (
-            <Image source={{ uri: imagenUrl(yo.foto_vehiculo) }} style={styles.vehiculoFoto} resizeMethod="resize" accessibilityLabel="Foto de mi vehículo" />
+            <ImagenConCarga source={{ uri: imagenUrl(yo.foto_vehiculo) }} style={styles.vehiculoFoto} resizeMethod="resize" accessibilityLabel="Foto de mi vehículo" />
           ) : (
             <View style={styles.vehiculoIcono}>
               <Icon name={v.icono} size={24} color={c.goldText} />
@@ -509,7 +511,7 @@ function CampoFoto({ titulo, ayuda, uri, icono, onElegir }: { titulo: string; ay
   return (
     <PressableScale style={styles.foto} scaleTo={0.98} onPress={elegir} accessibilityRole="button" accessibilityLabel={`${titulo}: ${uri ? 'cambiar foto' : 'poner foto'}`}>
       {uri ? (
-        <Image source={{ uri }} style={styles.fotoImagen} resizeMethod="resize" />
+        <ImagenConCarga source={{ uri }} style={styles.fotoImagen} resizeMethod="resize" />
       ) : (
         <View style={[styles.fotoImagen, styles.fotoVacia]}>
           <Icon name={icono} size={36} color={c.goldText} />

@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
@@ -92,7 +93,7 @@ export default function AdminTableroScreen({ navigation }: Props) {
       ) : null}
 
       {cargando ? (
-        <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />
+        <CargaMascota accion="leer" texto="Preparando el resumen" />
       ) : error ? (
         <Text style={styles.error}>{error}</Text>
       ) : stats ? (

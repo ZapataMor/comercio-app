@@ -5,6 +5,7 @@
  * un toque, en uno de mis negocios: llena su barrio y su dirección) y a quién
  * escribirle.
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -205,7 +206,7 @@ export default function EditarEmpleoScreen({ navigation, route }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.carga} />;
+    return <CargaMascota accion="leer" texto="Abriendo la vacante" icono="maletin" />;
   }
 
   const opcionesNegocio = [...misNegocios.map(n => ({ id: n.id, nombre: n.nombre })), ...(negocioGuardado ? [negocioGuardado] : [])];
@@ -490,7 +491,6 @@ function Chip({
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 16, paddingBottom: 48 },
-  carga: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   seccion: { backgroundColor: c.surface, borderRadius: radius.lg, padding: 18, marginBottom: 16, ...shadow.soft },
   seccionTitulo: { fontSize: 16, fontFamily: font.displaySemi, color: c.textStrong, marginBottom: 12 },

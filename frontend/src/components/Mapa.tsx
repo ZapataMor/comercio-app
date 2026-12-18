@@ -30,6 +30,8 @@ import { precioCorto, tipoPropiedad } from '../propiedades';
 import { Colores, font, makeStyles, radius, useTheme } from '../theme';
 import { distanciaMetros } from '../ubicacion';
 import { PressableScale } from './anim';
+import { EscenaCarga } from './mascota/CargaMascota';
+import { useCargaDemorada } from './mascota/useCargaDemorada';
 import { ESTILOS_MAPA } from './estiloMapa';
 import Icon, { IconName } from './Icon';
 
@@ -118,6 +120,9 @@ export function MapaVitrina({
   children,
 }: MapaProps) {
   const { modo } = useTheme();
+  const styles = useStyles();
+  const [estiloListo, setEstiloListo] = useState<typeof modo | null>(null);
+  const mostrarCarga = useCargaDemorada(estiloListo !== modo);
   const camara = useRef<CameraRef>(null);
 
   useImperativeHandle(ref, () => ({
@@ -138,36 +143,46 @@ export function MapaVitrina({
   );
 
   return (
-    <MapaNativo
-      style={style}
-      mapStyle={ESTILOS_MAPA[modo]}
-      androidView={recortado ? 'texture' : 'surface'}
-      dragPan={!quieto}
-      touchZoom={!quieto}
-      doubleTapZoom={!quieto}
-      doubleTapHoldZoom={!quieto}
-      // Siempre con el norte arriba y visto desde arriba: no hay brújula para volver.
-      touchRotate={false}
-      touchPitch={false}
-      logo={false}
-      compass={false}
-      attribution
-      attributionPosition={creditos}
-      onPress={onPress && (() => onPress())}
-      onRegionWillChange={onArrastrar && (e => e.nativeEvent.userInteraction && onArrastrar())}
-      onRegionDidChange={
-        onMover && (e => onMover({ lat: e.nativeEvent.center[1], lng: e.nativeEvent.center[0] }))
-      }>
-      <Camera
-        ref={camara}
-        initialViewState={inicial}
-        minZoom={5}
-        maxZoom={18.5}
-        {...(vista ? { center: lngLat(vista.centro), zoom: vista.zoom, duration: 0 } : null)}
-      />
-      {miUbicacion && <NativeUserLocation />}
-      {children}
-    </MapaNativo>
+    <View style={style}>
+      <MapaNativo
+        style={styles.mapaInterior}
+        onDidFinishLoadingStyle={() => setEstiloListo(modo)}
+        onDidFinishLoadingMap={() => setEstiloListo(modo)}
+        onDidFailLoadingMap={() => setEstiloListo(modo)}
+        mapStyle={ESTILOS_MAPA[modo]}
+        androidView={recortado ? 'texture' : 'surface'}
+        dragPan={!quieto}
+        touchZoom={!quieto}
+        doubleTapZoom={!quieto}
+        doubleTapHoldZoom={!quieto}
+        // Siempre con el norte arriba y visto desde arriba: no hay brújula para volver.
+        touchRotate={false}
+        touchPitch={false}
+        logo={false}
+        compass={false}
+        attribution
+        attributionPosition={creditos}
+        onPress={onPress && (() => onPress())}
+        onRegionWillChange={onArrastrar && (e => e.nativeEvent.userInteraction && onArrastrar())}
+        onRegionDidChange={
+          onMover && (e => onMover({ lat: e.nativeEvent.center[1], lng: e.nativeEvent.center[0] }))
+        }>
+        <Camera
+          ref={camara}
+          initialViewState={inicial}
+          minZoom={5}
+          maxZoom={18.5}
+          {...(vista ? { center: lngLat(vista.centro), zoom: vista.zoom, duration: 0 } : null)}
+        />
+        {miUbicacion && <NativeUserLocation />}
+        {children}
+      </MapaNativo>
+      {mostrarCarga && (
+        <View pointerEvents="none" style={styles.preparandoMapa}>
+          <EscenaCarga compacto accion="pintar" texto="Preparando el mapa" />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -738,6 +753,8 @@ export function NotaEnVivo({ texto, vieja = false }: { texto: string; vieja?: bo
 }
 
 const useStyles = makeStyles((c, shadow) => ({
+  mapaInterior: { flex: 1 },
+  preparandoMapa: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'center', backgroundColor: c.bg },
   // Qué pin tapa a cuál: cerrado < abierto < seleccionado < domiciliario.
   debajo: { zIndex: 1 },
   medio: { zIndex: 2 },

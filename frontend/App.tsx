@@ -1,3 +1,4 @@
+import CargaMascota from './src/components/mascota/CargaMascota';
 import EstadoConexion from './src/components/EstadoConexion';
 /**
  * Comercio — app móvil (React Native)
@@ -6,7 +7,7 @@ import EstadoConexion from './src/components/EstadoConexion';
 import { DarkTheme, DefaultTheme, InitialState, NavigationContainer, Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackHeaderProps } from '@react-navigation/native-stack';
 import React from 'react';
-import { ActivityIndicator, AppState, StatusBar, View } from 'react-native';
+import { AppState, StatusBar, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAlarmaPedidos } from './src/alarmaPedidos';
 import { guardarNavegacion, leerRecuerdo, RECORDAR_PANTALLAS } from './src/recordarPantallas';
@@ -172,7 +173,7 @@ function Navegacion({ listo }: { listo: boolean }) {
   if (cargando || (RECORDAR_PANTALLAS && recuerdo?.contenedor !== contenedor)) {
     return (
       <View style={styles.centro}>
-        <ActivityIndicator size="large" color={c.accent} />
+        <CargaMascota accion="pintar" texto="Preparando Vitrina" />
       </View>
     );
   }

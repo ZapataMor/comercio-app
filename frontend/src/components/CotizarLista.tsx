@@ -5,8 +5,9 @@
  * persona lo ve como «Le falta». «Cotizar con lo sugerido» llena de una vez
  * todo lo que tiene sugerencia.
  */
+import ImagenConCarga from './ImagenConCarga';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { ConsultaNegocio, imagenUrl, ProductoSugerido } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
@@ -162,7 +163,7 @@ export default function CotizarLista({
                   accessibilityRole="radio"
                   accessibilityState={{ selected: marcado }}>
                   {p.imagen ? (
-                    <Image source={{ uri: imagenUrl(p.imagen) }} resizeMethod="resize" style={styles.foto} />
+                    <ImagenConCarga source={{ uri: imagenUrl(p.imagen) }} resizeMethod="resize" style={styles.foto} />
                   ) : (
                     <View style={[styles.foto, styles.sinFoto]}>
                       <Icon name="caja" size={14} color={c.muted} />

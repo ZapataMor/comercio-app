@@ -3,9 +3,10 @@
  * las que la persona se postuló, la última primero, con su estado. Un toque
  * abre la vacante, donde puede escribirle a quien publicó o retirarse.
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { Empleo, getMisPostulaciones } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
@@ -52,7 +53,7 @@ export default function MisPostulacionesScreen({ navigation }: Props) {
   useEnVivo(['empleos'], () => cargar());
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.carga} />;
+    return <CargaMascota accion="leer" texto="Revisando tus postulaciones" />;
   }
 
   return (
@@ -100,7 +101,6 @@ export default function MisPostulacionesScreen({ navigation }: Props) {
 const useStyles = makeStyles(c => ({
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { paddingBottom: 40 },
-  carga: { flex: 1, backgroundColor: c.bg },
   cabecera: { paddingHorizontal: 20, paddingTop: 16 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 19 },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, marginTop: 10, fontFamily: font.medium },

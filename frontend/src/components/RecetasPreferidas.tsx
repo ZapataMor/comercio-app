@@ -2,8 +2,9 @@
  * Lo que el cliente ya pidió varias veces en esta tienda con los mismos ajustes
  * ("Sin tomate · Extras: queso x2"). Un toque lo agrega al carrito tal cual.
  */
+import ImagenConCarga from './ImagenConCarga';
 import React from 'react';
-import { GestureResponderEvent, Image, ScrollView, Text, View } from 'react-native';
+import { GestureResponderEvent, ScrollView, Text, View } from 'react-native';
 import { imagenUrl, RecetaPreferida } from '../api';
 import { cop, costoExtras, detalleOpciones, precioDe } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -46,7 +47,7 @@ export default function RecetasPreferidas({ recetas, abierto, onAgregar }: Props
               onPress={e => onAgregar(receta, e)}>
               <View style={styles.foto}>
                 {uri ? (
-                  <Image source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
+                  <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
                 ) : (
                   <Icon name="caja" size={24} color={c.mutedSoft} />
                 )}

@@ -9,8 +9,9 @@
  * Estados: solicitado → devuelto → recibido; no_recibido vuelve al negocio;
  * rechazado si el negocio no recibió el pago (y no lo había confirmado).
  */
+import ImagenConCarga from './ImagenConCarga';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { PagoEstado, ReembolsoPedido, responderReembolso, responderReembolsoNegocio, solicitarReembolso } from '../api';
 import { API_URL } from '../config';
 import { messageFromError } from '../formErrors';
@@ -41,7 +42,7 @@ function Comprobante({ ruta, token, texto }: { ruta: string; token: string; text
   return (
     <>
       <TouchableOpacity style={styles.comprobante} onPress={() => setAbierto(true)} accessibilityRole="button">
-        <Image source={fuente} resizeMethod="resize" style={styles.comprobanteImg} />
+        <ImagenConCarga source={fuente} resizeMethod="resize" style={styles.comprobanteImg} />
         <Text style={styles.enlace}>{texto}</Text>
       </TouchableOpacity>
       <ImagenAmpliada uri={abierto ? fuente.uri : null} headers={fuente.headers} onCerrar={() => setAbierto(false)} />

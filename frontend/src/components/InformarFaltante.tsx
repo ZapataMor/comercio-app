@@ -6,8 +6,10 @@
  * Sin marcar ninguna línea (por ejemplo, se acabó un ingrediente) la nota
  * es obligatoria.
  */
+import ImagenConCarga from './ImagenConCarga';
+import CargaMascota from './mascota/CargaMascota';
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ComercioPedido, getProductosParecidos, imagenUrl, MAX_OFRECIDOS, ProductoOfrecido } from '../api';
 import { textoCantidad } from '../cantidades';
@@ -160,7 +162,7 @@ export default function InformarFaltante({ visible, pedido, token, negocioId, en
                   editable={!enviando}
                 />
               </BordeDestello>
-              {cargando && <ActivityIndicator style={styles.cargando} color={c.accent} />}
+              {cargando && <CargaMascota accion="empacar" texto="Cargando productos" compacto />}
               {!cargando && mostrados.length === 0 && (
                 <Text style={styles.sub}>{busqueda.trim() ? 'Nada con ese nombre.' : 'No tienes otros productos disponibles.'}</Text>
               )}
@@ -178,7 +180,7 @@ export default function InformarFaltante({ visible, pedido, token, negocioId, en
                     <Casilla marcada={marcado} />
                     <View style={styles.foto}>
                       {p.imagen ? (
-                        <Image source={{ uri: imagenUrl(p.imagen) }} style={styles.fotoImg} resizeMode="cover" resizeMethod="resize" />
+                        <ImagenConCarga source={{ uri: imagenUrl(p.imagen) }} style={styles.fotoImg} resizeMode="cover" resizeMethod="resize" />
                       ) : (
                         <Icon name="imagen" size={18} color={c.muted} />
                       )}
@@ -277,7 +279,6 @@ const useStyles = makeStyles((c, shadow) => ({
   buscador: { marginVertical: 10 },
   buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 11 },
   buscadorInput: { flex: 1, paddingVertical: 10, fontSize: 15, fontFamily: font.regular, color: c.textStrong },
-  cargando: { marginVertical: 12 },
   input: {
     borderWidth: 1,
     borderColor: c.borderStrong,

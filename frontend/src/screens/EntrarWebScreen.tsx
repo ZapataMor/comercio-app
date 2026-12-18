@@ -9,9 +9,10 @@
  *
  * El código se escanea con la cámara (EscanerQR) o se escribe a mano.
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import {
   AccesoWebDisponible,
   aprobarAccesoWeb,
@@ -123,7 +124,7 @@ export default function EntrarWebScreen(_: Props) {
   if (!info) {
     return (
       <View style={[styles.container, styles.centro]}>
-        {error ? <Text style={styles.error}>{error}</Text> : <ActivityIndicator color={c.accent} />}
+        {error ? <Text style={styles.error}>{error}</Text> : <CargaMascota accion="leer" texto="Verificando acceso" icono="escudo" compacto />}
       </View>
     );
   }

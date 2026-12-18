@@ -1,7 +1,8 @@
+import ImagenConCarga from '../components/ImagenConCarga';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ClienteDireccion,
@@ -381,7 +382,7 @@ function TarjetaNegocio({ negocio, onVerTienda }: { negocio: NegocioMapa; onVerT
     <>
       <View style={styles.fila}>
         {uri ? (
-          <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
+          <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} />
         ) : (
           <View style={[styles.foto, styles.fotoVacia]}>
             <Icon name="tienda" size={22} color={c.muted} />

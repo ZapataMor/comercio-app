@@ -1,3 +1,5 @@
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 /**
  * Detalle de una propiedad: fotos, precio, datos clave (habitaciones, baños,
@@ -8,8 +10,6 @@ import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import {
-  ActivityIndicator,
-  Image,
   Linking,
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -79,7 +79,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
             </PressableScale>
           </>
         ) : (
-          <ActivityIndicator size="large" color={c.accent} />
+          <CargaMascota accion="buscar" texto="Consultando el inmueble" />
         )}
       </View>
     );
@@ -263,7 +263,7 @@ function Galeria({ fotos, icono }: { fotos: string[]; icono: IconName }) {
     <View>
       <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={alDeslizar}>
         {fotos.map((f, i) => (
-          <Image
+          <ImagenConCarga
             key={`${f}-${i}`}
             source={{ uri: imagenUrl(f) }}
             resizeMethod="resize"

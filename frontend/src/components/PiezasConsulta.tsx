@@ -2,9 +2,10 @@
  * Piezas de las consultas («¿Qué necesitas?»: droguerías y listas de mercado)
  * que comparten la persona que pregunta y el negocio que responde.
  */
+import CargaMascota from './mascota/CargaMascota';
 import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { ClienteDireccion, DatosConsulta, getClienteDirecciones } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLecturaEnFoco } from '../useLectura';
@@ -120,7 +121,7 @@ export function SelectorDireccionConsulta({
   const { c } = useTheme();
   const styles = useStyles();
   const navigation = useNavigation<any>();
-  if (direcciones === null) return <ActivityIndicator color={c.accent} />;
+  if (direcciones === null) return <CargaMascota accion="ruta" texto="Buscando tus direcciones" compacto />;
   if (direcciones.length === 0) {
     return (
       <PressableScale style={styles.sinDireccion} onPress={() => navigation.navigate('MisDirecciones')}>

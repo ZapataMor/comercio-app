@@ -1,7 +1,8 @@
+import ImagenConCarga from '../components/ImagenConCarga';
 import { useConfirmar } from '../components/Confirmacion';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Animated, Easing, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { imagenUrl } from '../api';
 import { CartItem, DURACION_RETIRO, useCart } from '../CartContext';
 import { FadeInView, PressableScale } from '../components/anim';
@@ -81,7 +82,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) 
       {!!item.saleEn && <RellenoRetiro saleEn={item.saleEn} />}
       <View style={styles.thumb}>
         {uri ? (
-          <Image source={{ uri }} resizeMethod="resize" style={styles.thumbImagen} resizeMode="cover" />
+          <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.thumbImagen} resizeMode="cover" />
         ) : (
           <Icon name="caja" size={22} color={c.mutedSoft} />
         )}

@@ -1,7 +1,8 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLecturaEnFoco } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { getReportesPedidos, ReportePedido, resolverReportePedido } from '../api';
 import { useAuth } from '../AuthContext';
 import { messageFromError } from '../formErrors';
@@ -44,7 +45,7 @@ export default function AdminReportesScreen({ navigation }: Props) {
     <Text style={styles.titulo}>Reportes de incumplimiento</Text>
     <View style={styles.fila}>{['pendientes', 'resueltos', 'todos'].map(f => <TouchableOpacity key={f} onPress={() => { setFiltro(f); setResolviendo(null); }}><Text style={styles.enlace}>{f === filtro ? '● ' : ''}{f}</Text></TouchableOpacity>)}</View>
     {!!error && <TouchableOpacity onPress={() => cargar()}><Text style={styles.error}>{error} · Reintentar</Text></TouchableOpacity>}
-    {cargando && <ActivityIndicator />}
+    {cargando && <CargaMascota accion="leer" texto="Revisando reportes" compacto />}
     {!cargando && !reportes.length && <Text style={styles.texto}>No hay reportes en esta lista.</Text>}
     {reportes.map(r => <View key={r.id} style={styles.card}>
       <Text style={styles.nombre}>Pedido #{r.codigo} · {r.objetivo}</Text>

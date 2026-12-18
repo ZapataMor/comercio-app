@@ -1,9 +1,10 @@
+import ImagenConCarga from './ImagenConCarga';
+import CargaMascota from './mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import React, { useCallback, useState } from 'react';
 import { temasDelNegocio, useEnVivo } from '../usePolling';
 import {
   ActivityIndicator,
-  Image,
   Modal,
   ScrollView,
   Switch,
@@ -165,7 +166,7 @@ export default function CatalogoServicios({
       </View>
       <Text style={styles.titulo}>Servicios</Text>
       {cargando ? (
-        <ActivityIndicator color={c.accent} />
+        <CargaMascota accion="leer" texto="Cargando servicios" icono="herramientas" compacto />
       ) : error ? (
         <TouchableOpacity onPress={cargar}>
           <Text style={styles.error}>{error} · Reintentar</Text>
@@ -182,7 +183,7 @@ export default function CatalogoServicios({
               accessibilityLabel={`Editar ${servicio.nombre}`}
               onPress={() => abrir(servicio)}
             >
-              {!!servicio.galeria?.[0] && <Image source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoServicio} resizeMode="cover" />}
+              {!!servicio.galeria?.[0] && <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoServicio} resizeMode="cover" />}
               <Text style={styles.nombre}>{servicio.nombre}</Text>
               <Text style={styles.nombre}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
               <Text style={styles.detalle}>{textoDuracion(servicio.duracion_minutos)}</Text>
@@ -290,7 +291,7 @@ export default function CatalogoServicios({
             <Text style={styles.detalle}>Muestra tus trabajos: diseños de uñas, cortes, peinados y otros resultados. Hasta 8 fotografías.</Text>
             <View style={styles.botones}>
               {[...galeria, ...nuevasImagenes].map((uri, i) => <View key={`${uri}-${i}`}>
-                <Image source={{ uri: i < galeria.length ? imagenUrl(uri)! : uri }} resizeMethod="resize" style={{ width: 84, height: 84, borderRadius: 8 }} />
+                <ImagenConCarga source={{ uri: i < galeria.length ? imagenUrl(uri)! : uri }} resizeMethod="resize" style={{ width: 84, height: 84, borderRadius: 8 }} />
                 <TouchableOpacity disabled={guardando} accessibilityLabel={`Quitar fotografía ${i + 1}`} onPress={() => i < galeria.length ? setGaleria(prev => prev.filter((_, j) => i !== j)) : setNuevasImagenes(prev => prev.filter((_, j) => i - galeria.length !== j))}>
                   <Text style={styles.error}>Quitar</Text>
                 </TouchableOpacity>

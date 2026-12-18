@@ -10,6 +10,7 @@
  * precisa (sin permiso o GPS apagado) se le pide marcarla en el mapa.
  * Proponer otro precio o dejar una nota es opcional y está escondido.
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -343,8 +344,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
               </View>
             ) : !origen ? (
               <View style={styles.problema}>
-                <ActivityIndicator color={c.accent} />
-                <Text style={styles.problemaTxt}>Buscando dónde estás…</Text>
+                <CargaMascota accion="ruta" texto="Buscando dónde estás" compacto />
                 <PressableScale style={styles.enlace} onPress={marcarOrigen}>
                   <Text style={styles.enlaceTxt}>Mejor lo marco en el mapa</Text>
                 </PressableScale>
@@ -447,7 +447,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       {fase === 'municipios' && (
         <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]}>
           <Text style={styles.tituloGrande}>¿A qué municipio?</Text>
-          {!destinos && <ActivityIndicator color={c.accent} style={styles.cargando} />}
+          {!destinos && <CargaMascota accion="buscar" texto="Buscando destinos" compacto />}
           {destinos?.municipios?.map(m => (
             <FilaDestino key={m.nombre} icono="bus" texto={m.nombre} onPress={() => elegirDestino(m)} />
           ))}
@@ -594,7 +594,7 @@ function Buscador({
         children
       ) : (
         <>
-          {!resultados && !fallo && <ActivityIndicator color={c.accent} style={styles.cargando} />}
+          {!resultados && !fallo && <CargaMascota accion="buscar" texto="Buscando destinos" compacto />}
           {fallo && <Text style={styles.nada}>No pudimos buscar. Revisa tu internet o márcalo en el mapa.</Text>}
           {resultados?.length === 0 && <Text style={styles.nada}>No encontramos «{consulta}». Márcalo en el mapa.</Text>}
           {resultados?.map(r => (
@@ -678,7 +678,6 @@ const useStyles = makeStyles((c, shadow) => ({
   buscador: { marginBottom: 16 },
   otraPersona: { marginTop: 28 },
   error: { color: c.danger, fontFamily: font.semibold, fontSize: 16, marginTop: 10 },
-  cargando: { marginVertical: 18 },
   nada: { color: c.text, fontFamily: font.medium, fontSize: 17, lineHeight: 24, marginTop: 4 },
   primario: {
     marginTop: 14,

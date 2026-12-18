@@ -5,7 +5,8 @@
  */
 
 import React from 'react';
-import { ActivityIndicator, Text } from 'react-native';
+import { EscenaCarga } from '../src/components/mascota/CargaMascota';
+import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { getServicios, Usuario } from '../src/api';
 import HomeScreen from '../src/screens/HomeScreen';
@@ -60,7 +61,7 @@ async function montar(negocios: Usuario['negocios']) {
 }
 
 const textos = () => raiz.root.findAllByType(Text).map(t => [t.props.children].flat(Infinity).join(''));
-const cargando = () => raiz.root.findAll(n => n.type === ActivityIndicator).length > 0;
+const cargando = () => raiz.root.findAll(n => n.type === EscenaCarga).length > 0;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -71,11 +72,14 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => raiz.unmount());
+  jest.useRealTimers();
 });
 
 test('mientras llega la lista, el comerciante espera y no ve el acceso de cliente', async () => {
+  jest.useFakeTimers();
   await montar([NEGOCIO]);
-
+  expect(cargando()).toBe(false);
+  act(() => { jest.advanceTimersByTime(250); });
   expect(cargando()).toBe(true);
   expect(textos()).not.toContain('Explorar negocios');
   expect(textos()).not.toContain('Pedir en Vitrina');

@@ -7,10 +7,12 @@
  * Quien la publicó ve además a los postulados, con su mensaje, su hoja de vida
  * y botones para escribirles o llamarlos, y «Editar».
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { errorCodes, isErrorWithCode, pick } from '@react-native-documents/picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArchivoElegido,
@@ -111,7 +113,7 @@ export default function EmpleoScreen({ navigation, route }: Props) {
             </PressableScale>
           </>
         ) : (
-          <ActivityIndicator size="large" color={c.accent} />
+          <CargaMascota accion="leer" texto="Consultando la vacante" icono="maletin" />
         )}
       </View>
     );
@@ -207,7 +209,7 @@ export default function EmpleoScreen({ navigation, route }: Props) {
 
           <View style={styles.encabezado}>
             <View style={styles.logo}>
-              {uri ? <Image source={{ uri }} resizeMethod="resize" style={styles.logoFoto} /> : <Icon name={area.icono} size={28} color={c.textStrong} strokeWidth={1.9} />}
+              {uri ? <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.logoFoto} /> : <Icon name={area.icono} size={28} color={c.textStrong} strokeWidth={1.9} />}
             </View>
             <View style={styles.lleno}>
               <Text style={styles.empresa} numberOfLines={2}>{e.empresa}</Text>

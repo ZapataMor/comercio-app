@@ -4,12 +4,13 @@
  * abre el detalle, donde se toca «Me postulo». Arriba, quien contrata publica
  * su vacante y quien ya se postuló ve sus postulaciones.
  */
+import ImagenConCarga from './ImagenConCarga';
+import CargaMascota from './mascota/CargaMascota';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -27,7 +28,7 @@ import { Objetivo } from '../tutorial/Objetivo';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
-import { FadeInView, PressableScale, Skeleton } from './anim';
+import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import Icon from './Icon';
 import { BordeDestello } from './BordeDestello';
@@ -198,7 +199,7 @@ export default function ExplorarEmpleos({ navigation }: Props) {
             </PressableScale>
           </Objetivo>
 
-          {cargando && empleos.length === 0 && <Fantasmas />}
+          {cargando && empleos.length === 0 && <CargaMascota accion="buscar" texto="Buscando empleos" />}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       }
@@ -269,7 +270,7 @@ export const TarjetaEmpleo = React.memo(function Tarjeta({
         accessibilityLabel={`${e.titulo}. ${quien}. ${pago}. ${jornada}${e.me_postule ? '. Ya te postulaste' : ''}`}
         onPress={onPress}>
         <View style={styles.tarjetaIcono}>
-          {uri ? <Image source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={area.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
+          {uri ? <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={area.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
         </View>
         <View style={styles.lleno}>
           <View style={styles.filaTitulo}>
@@ -294,24 +295,6 @@ export const TarjetaEmpleo = React.memo(function Tarjeta({
     </FadeInView>
   );
 });
-
-function Fantasmas() {
-  const styles = useStyles();
-  return (
-    <View style={styles.fantasmas}>
-      {[0, 1, 2].map(i => (
-        <View key={i} style={styles.fantasmaFila}>
-          <Skeleton width={48} height={48} r={radius.md} />
-          <View style={styles.lleno}>
-            <Skeleton width="70%" height={16} />
-            <Skeleton width="50%" height={13} style={styles.fantasma} />
-            <Skeleton width="40%" height={14} style={styles.fantasma} />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
 
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
@@ -361,9 +344,6 @@ const useStyles = makeStyles((c, shadow) => ({
   etiqueta: { height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: c.surface2, justifyContent: 'center' },
   etiquetaTxt: { color: c.text, fontFamily: font.medium, fontSize: 12 },
   publicada: { flexShrink: 1, color: c.muted, fontFamily: font.regular, fontSize: 12 },
-  fantasmas: { paddingTop: 4 },
-  fantasmaFila: { flexDirection: 'row', gap: 12, marginHorizontal: 20, marginTop: 16 },
-  fantasma: { marginTop: 8 },
   pieCarga: { marginVertical: 16 },
   vacio: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 48 },
   vacioTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 12 },

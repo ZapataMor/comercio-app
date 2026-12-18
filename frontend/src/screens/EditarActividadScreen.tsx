@@ -7,11 +7,12 @@
  * Sin selector de fecha nativo: los días y las horas se tocan en recuadros,
  * que es más fácil para quien no está acostumbrado a los calendarios.
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -234,7 +235,7 @@ export default function EditarActividadScreen({ navigation, route }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.carga} />;
+    return <CargaMascota accion="agenda" texto="Abriendo la actividad" />;
   }
 
   const uriFoto = fotoNueva ?? imagenUrl(foto);
@@ -295,7 +296,7 @@ export default function EditarActividadScreen({ navigation, route }: Props) {
           <Text style={[styles.label, styles.separado]}>Foto (opcional)</Text>
           {uriFoto ? (
             <View style={styles.fotoCaja}>
-              <Image source={{ uri: uriFoto }} resizeMethod="resize" style={styles.foto} />
+              <ImagenConCarga source={{ uri: uriFoto }} resizeMethod="resize" style={styles.foto} />
               <TouchableOpacity style={styles.quitar} disabled={guardando} onPress={quitarFoto} hitSlop={6} accessibilityLabel="Quitar la foto">
                 <Icon name="cerrar" size={13} color="#FFFFFF" strokeWidth={2.6} />
               </TouchableOpacity>
@@ -527,7 +528,6 @@ function ChipFecha({ fecha, activo, disabled, onPress }: { fecha: Date; activo: 
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 16, paddingBottom: 48 },
-  carga: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   seccion: { backgroundColor: c.surface, borderRadius: radius.lg, padding: 18, marginBottom: 16, ...shadow.soft },
   seccionTitulo: { fontSize: 16, fontFamily: font.displaySemi, color: c.textStrong, marginBottom: 12 },

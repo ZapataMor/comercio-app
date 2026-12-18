@@ -7,9 +7,11 @@
  * (PedidoDetalle). También puedo reportar una oferta que no es seria o
  * cancelar la consulta.
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   cancelarConsulta,
   Consulta,
@@ -94,7 +96,7 @@ export default function ConsultaScreen({ navigation, route }: Props) {
     );
   }
   if (!consulta) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.fondo} />;
+    return <CargaMascota accion="leer" texto="Consultando ofertas" icono="sobre" />;
   }
 
   const abierta = consulta.estado === 'abierta' && segundos > 0;
@@ -319,7 +321,7 @@ function TarjetaOferta({
           <Text style={styles.ordenTxt}>{o.orden}</Text>
         </View>
         {o.negocio.imagen ? (
-          <Image source={{ uri: imagenUrl(o.negocio.imagen) }} resizeMethod="resize" style={styles.logo} />
+          <ImagenConCarga source={{ uri: imagenUrl(o.negocio.imagen) }} resizeMethod="resize" style={styles.logo} />
         ) : (
           <View style={[styles.logo, styles.logoVacio]}>
             <Icon name={mercado ? 'tienda' : 'hospital'} size={18} color={c.muted} />

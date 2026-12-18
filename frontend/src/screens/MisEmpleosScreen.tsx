@@ -4,9 +4,11 @@
  * la edita, la pausa (y la vuelve a publicar), la renueva cuando se vence o la
  * elimina, y ve cuántos se han postulado.
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
 import { cambiarEstadoEmpleo, eliminarEmpleo, Empleo, getMisEmpleos, imagenUrl } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
@@ -99,7 +101,7 @@ export default function MisEmpleosScreen({ navigation }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.carga} />;
+    return <CargaMascota accion="leer" texto="Cargando tus vacantes" icono="maletin" />;
   }
 
   return (
@@ -139,7 +141,7 @@ export default function MisEmpleosScreen({ navigation }: Props) {
           <View style={styles.tarjeta}>
             <PressableScale style={styles.fila} scaleTo={0.98} onPress={() => navigation.navigate('Empleo', { id: e.id, titulo: e.titulo })}>
               {uri ? (
-                <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
+                <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} />
               ) : (
                 <View style={[styles.foto, styles.fotoVacia]}>
                   <Icon name={area.icono} size={24} color={c.muted} />
@@ -186,7 +188,6 @@ export default function MisEmpleosScreen({ navigation }: Props) {
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 16, paddingBottom: 40 },
-  carga: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   publicar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

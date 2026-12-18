@@ -4,9 +4,10 @@
  * esperan respuesta; un toque abre el detalle para aprobarla o rechazarla, y
  * después de aprobada muestra cómo va el trabajo.
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
+import { FlatList, RefreshControl, Text, View } from 'react-native';
 import { CotizacionCliente, getMisCotizaciones } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
@@ -52,7 +53,7 @@ export default function MisCotizacionesScreen({ navigation }: Props) {
   useEnVivo(['cotizaciones'], () => cargar());
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.carga} />;
+    return <CargaMascota accion="leer" texto="Cargando tus cotizaciones" />;
   }
 
   const porResponder = lista.filter(x => x.puede_responder).length;
@@ -122,7 +123,6 @@ export default function MisCotizacionesScreen({ navigation }: Props) {
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { paddingBottom: 40 },
-  carga: { flex: 1, backgroundColor: c.bg },
   cabecera: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 6 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 19 },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, marginTop: 10, fontFamily: font.medium },

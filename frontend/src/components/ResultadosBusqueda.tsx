@@ -3,8 +3,9 @@
  * un resultado (negocio o producto) y el aviso cuando no hay nada. Las usan la
  * pantalla Buscar y Explorar.
  */
+import ImagenConCarga from './ImagenConCarga';
 import React from 'react';
-import { Image, Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { Pressable, Text, TouchableOpacity, View } from 'react-native';
 import { imagenUrl, NegocioLista, ResumenResenas } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
@@ -91,7 +92,7 @@ export function FilaResultado({
       <PressableScale style={styles.resultado} scaleTo={0.98} accessibilityRole="button" onPress={onPress}>
         <View style={styles.resultadoFoto}>
           {uri ? (
-            <Image source={{ uri }} resizeMethod="resize" style={styles.foto} resizeMode="cover" />
+            <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} resizeMode="cover" />
           ) : (
             <Icon name={icono} size={24} color={c.mutedSoft} />
           )}

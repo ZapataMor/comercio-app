@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLecturaEnFoco } from '../useLectura';
 /**
  * Equipo del negocio ACTIVO: miembros e invitaciones.
@@ -256,7 +257,7 @@ export default function EquipoScreen({ navigation }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
+    return <CargaMascota accion="leer" texto="Cargando tu equipo" icono="usuarios" />;
   }
 
   return (

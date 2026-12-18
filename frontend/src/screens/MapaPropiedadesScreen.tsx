@@ -1,3 +1,4 @@
+import ImagenConCarga from '../components/ImagenConCarga';
 import { useLectura } from '../useLectura';
 /**
  * Mapa de Propiedades: solo casas en venta, casas en alquiler y patios para
@@ -12,7 +13,7 @@ import { useLectura } from '../useLectura';
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   CategoriaCercano,
@@ -474,7 +475,7 @@ function TarjetaMapa({ propiedad: p, onVer }: { propiedad: PropiedadResumen; onV
     <>
       <PressableScale style={styles.fila} scaleTo={0.98} onPress={onVer}>
         {uri ? (
-          <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
+          <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} />
         ) : (
           <View style={[styles.foto, styles.fotoVacia]}>
             <Icon name={tipo.icono} size={24} color={c.muted} />

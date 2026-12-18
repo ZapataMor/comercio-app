@@ -6,9 +6,11 @@
  *
  * Quien la organiza ve además quiénes van (solo los nombres) y «Editar».
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Linking, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cuandoTexto, cuposTexto, hayCupo, horaTexto, precioTexto, proximaTexto, tipoActividad } from '../actividades';
 import { Actividad, getActividad, imagenUrl, unirmeActividad } from '../api';
@@ -71,7 +73,7 @@ export default function ActividadScreen({ navigation, route }: Props) {
             </PressableScale>
           </>
         ) : (
-          <ActivityIndicator size="large" color={c.accent} />
+          <CargaMascota accion="agenda" texto="Cargando actividad" />
         )}
       </View>
     );
@@ -125,7 +127,7 @@ export default function ActividadScreen({ navigation, route }: Props) {
     <View style={styles.container}>
       <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         {uri ? (
-          <Image source={{ uri }} resizeMethod="resize" style={{ width, height: Math.round(width * 0.6), backgroundColor: c.surface2 }} resizeMode="cover" />
+          <ImagenConCarga source={{ uri }} resizeMethod="resize" style={{ width, height: Math.round(width * 0.6), backgroundColor: c.surface2 }} resizeMode="cover" />
         ) : (
           <View style={styles.sinFoto}>
             <Icon name={tipo.icono} size={44} color={c.mutedSoft} />

@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
@@ -77,7 +78,7 @@ export default function ResenasScreen({ route }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
+    return <CargaMascota accion="leer" texto="Leyendo reseñas" icono="estrella" />;
   }
   if (error) {
     return <Text style={styles.error}>{error}</Text>;

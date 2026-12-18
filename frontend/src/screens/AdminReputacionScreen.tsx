@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import React, { useCallback, useState } from 'react';
 import { useEnVivo } from '../usePolling';
@@ -87,7 +88,7 @@ export default function AdminReputacionScreen() {
       </View>
 
       {cargando ? (
-        <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />
+        <CargaMascota accion="leer" texto="Consultando reputación" icono="estrella" />
       ) : (
         <FlatList
           data={sujetos}

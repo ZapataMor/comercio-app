@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
@@ -59,7 +60,7 @@ export default function AdminBarriosScreen(_props: Props) {
       {error ? (
         <Text style={styles.error}>{error}</Text>
       ) : barrios === null ? (
-        <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />
+        <CargaMascota accion="ruta" texto="Localizando barrios" />
       ) : (
         <FlatList
           data={barrios}

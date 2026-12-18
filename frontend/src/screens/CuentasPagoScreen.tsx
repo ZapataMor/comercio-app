@@ -8,8 +8,10 @@
  * cuenta del comerciante no puede cambiar el número para quedarse con las
  * transferencias.
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import {
   CuentaPago,
   CuentaPagoForm,
@@ -142,7 +144,7 @@ export default function CuentasPagoScreen() {
   }
 
   if (!negocio) return <ErrorCarga mensaje="Elige primero uno de tus negocios." />;
-  if (cargando) return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
+  if (cargando) return <CargaMascota accion="leer" texto="Consultando cuentas de pago" icono="tarjeta" />;
   if (error) return <ErrorCarga mensaje={error} />;
 
   const conCuenta = form.tipo === 'bancolombia' || form.tipo === 'banco';
@@ -184,7 +186,7 @@ export default function CuentasPagoScreen() {
               {cuenta.tipo_cuenta ? <Text style={styles.linea}>  · {cuenta.tipo_cuenta === 'ahorros' ? 'ahorros' : 'corriente'}</Text> : null}
             </Text>
           )}
-          {!!cuenta.qr && <Image source={{ uri: imagenUrl(cuenta.qr) }} style={styles.qr} resizeMode="contain" />}
+          {!!cuenta.qr && <ImagenConCarga source={{ uri: imagenUrl(cuenta.qr) }} style={styles.qr} resizeMode="contain" />}
           {puedeEditar && (
             <View style={styles.acciones}>
               <TouchableOpacity onPress={() => abrir(cuenta)} style={styles.accion}><Text style={styles.accionTxt}>Editar</Text></TouchableOpacity>

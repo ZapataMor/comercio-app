@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLecturaEnFoco } from '../useLectura';
 /**
  * Pedidos del negocio activo: historial completo por pestañas (en espera, en
@@ -182,7 +183,7 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
       onEndReachedThreshold={0.4}
       ListEmptyComponent={
         cargando ? (
-          <ActivityIndicator color={c.accent} style={styles.cargando} />
+          <CargaMascota accion="empacar" texto="Cargando pedidos" compacto />
         ) : (
           <View style={styles.vacioBox}>
             <Text style={styles.vacioTxt}>{puedePedidos ? 'No hay pedidos aquí.' : 'Puedes ver las ventas del día. Para manejar pedidos necesitas permiso.'}</Text>

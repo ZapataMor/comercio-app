@@ -1,5 +1,6 @@
+import ImagenConCarga from './ImagenConCarga';
+import CargaMascota from './mascota/CargaMascota';
 import { useLectura } from '../useLectura';
-import { Image } from 'react-native';
 import { API_URL } from '../config';
 import React, { Ref, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
@@ -293,7 +294,7 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 16 }} />;
+    return <CargaMascota accion="ruta" texto="Buscando entregas" compacto />;
   }
 
   return (
@@ -397,7 +398,7 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                   {['tomado', 'recogido', 'en_camino'].includes(p.estado) && Object.entries(p.entrega_fotos ?? {}).map(([tipo, url]) => (
                     <View key={`${p.id}-${tipo}`} style={styles.foto}>
                       <Text style={styles.eyebrow}>{tipo === 'frente' ? 'Frente de la casa' : `Calle hacia la ${tipo}`}</Text>
-                      <Image source={{ uri: `${API_URL}${url}`, headers: { Authorization: `Bearer ${token}` }, cache: 'reload' }} resizeMethod="resize" style={styles.fotoImg} resizeMode="cover" />
+                      <ImagenConCarga source={{ uri: `${API_URL}${url}`, headers: { Authorization: `Bearer ${token}` }, cache: 'reload' }} resizeMethod="resize" style={styles.fotoImg} resizeMode="cover" />
                     </View>
                   ))}
 

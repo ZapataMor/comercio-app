@@ -1,8 +1,8 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLecturaEnFoco } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Modal,
   ScrollView,
   Text,
@@ -30,7 +30,7 @@ import { hora12 } from '../components/EditorHorario';
 import { messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
 import { RootStackParamList } from '../navTypes';
-import { font, makeStyles, radius, useTheme } from '../theme';
+import { font, makeStyles, radius } from '../theme';
 import { useToast } from '../Toast';
 import { usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
@@ -56,7 +56,6 @@ export default function CitasScreen({ route, navigation }: Props) {
     : undefined;
   const nombre =
     negocios.find(n => n.id === negocioId)?.nombre ?? 'Agenda del negocio';
-  const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
   const confirmar = useConfirmar();
@@ -238,7 +237,7 @@ export default function CitasScreen({ route, navigation }: Props) {
         >
           <Text style={styles.enlace}>Actualizar agenda</Text>
         </TouchableOpacity>
-        {cargando && <ActivityIndicator color={c.accent} />}
+        {cargando && <CargaMascota accion="agenda" texto="Consultando tus citas" compacto />}
         {!!error && (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}

@@ -1,10 +1,11 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { RefreshControl, SectionList, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getServiciosGenerales, ServicioGeneral, ServiciosGenerales } from '../api';
 import { useAuth } from '../AuthContext';
-import { FadeInView, PressableScale, Skeleton } from '../components/anim';
+import { FadeInView, PressableScale } from '../components/anim';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon from '../components/Icon';
 import { iconoServicio } from '../components/ServiciosMasPedidos';
@@ -65,7 +66,7 @@ export default function MasServiciosScreen({ navigation }: Props) {
       ListHeaderComponent={
         <View style={styles.cabecera}>
           <Text style={styles.bajada}>Elige lo que necesitas y te mostramos los negocios de Maicao que lo hacen.</Text>
-          {!datos && !error && <Fantasmas />}
+          {!datos && !error && <CargaMascota accion="buscar" texto="Buscando servicios" />}
           {error ? <ErrorCarga titulo="No pudimos cargar los servicios" mensaje={error} reintentar={recargar} /> : null}
         </View>
       }
@@ -87,17 +88,6 @@ export default function MasServiciosScreen({ navigation }: Props) {
         </FadeInView>
       )}
     />
-  );
-}
-
-function Fantasmas() {
-  const styles = useStyles();
-  return (
-    <View style={styles.fantasmas}>
-      {[0, 1, 2, 3, 4].map(i => (
-        <Skeleton key={i} height={56} r={radius.md} style={styles.fantasma} />
-      ))}
-    </View>
   );
 }
 
@@ -136,6 +126,4 @@ const useStyles = makeStyles(c => ({
     backgroundColor: c.accentSoft,
   },
   nombre: { flex: 1, color: c.textStrong, fontFamily: font.medium, fontSize: 15 },
-  fantasmas: { marginTop: 24 },
-  fantasma: { marginBottom: 8 },
 }));

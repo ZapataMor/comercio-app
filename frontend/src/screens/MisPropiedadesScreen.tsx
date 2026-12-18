@@ -1,3 +1,5 @@
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLecturaEnFoco } from '../useLectura';
 /**
  * «Mis propiedades» (menú del ícono de usuario): las casas y patios que la
@@ -6,7 +8,7 @@ import { useLecturaEnFoco } from '../useLectura';
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, Text, View } from 'react-native';
 import { cambiarDisponibilidadPropiedad, eliminarPropiedad, getMisPropiedades, imagenUrl, Propiedad } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
@@ -92,7 +94,7 @@ export default function MisPropiedadesScreen({ navigation }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.carga} />;
+    return <CargaMascota accion="buscar" texto="Buscando tus inmuebles" />;
   }
 
   return (
@@ -128,7 +130,7 @@ export default function MisPropiedadesScreen({ navigation }: Props) {
           <View style={styles.tarjeta}>
             <PressableScale style={styles.fila} scaleTo={0.98} onPress={() => navigation.navigate('Propiedad', { id: p.id, titulo: p.titulo })}>
               {uri ? (
-                <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
+                <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} />
               ) : (
                 <View style={[styles.foto, styles.fotoVacia]}>
                   <Icon name={tipo.icono} size={24} color={c.muted} />
@@ -176,7 +178,6 @@ export default function MisPropiedadesScreen({ navigation }: Props) {
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 16, paddingBottom: 40 },
-  carga: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   publicar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,

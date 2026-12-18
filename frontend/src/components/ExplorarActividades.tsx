@@ -4,12 +4,13 @@
  * una carrera o ir a bailoterapia. Primero lo que viene más pronto; búsqueda,
  * pestañas por tipo y un toque abre el detalle, donde se toca «Me uno».
  */
+import ImagenConCarga from './ImagenConCarga';
+import CargaMascota from './mascota/CargaMascota';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -27,7 +28,7 @@ import { Objetivo } from '../tutorial/Objetivo';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
-import { FadeInView, PressableScale, Skeleton } from './anim';
+import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import Icon from './Icon';
 import { BordeDestello } from './BordeDestello';
@@ -191,7 +192,7 @@ export default function ExplorarActividades({ navigation }: Props) {
             </PressableScale>
           </Objetivo>
 
-          {cargando && actividades.length === 0 && <Fantasmas />}
+          {cargando && actividades.length === 0 && <CargaMascota accion="agenda" texto="Buscando actividades" />}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       }
@@ -260,7 +261,7 @@ export const TarjetaActividad = React.memo(function Tarjeta({
         accessibilityLabel={`${a.titulo}. ${cuando}. ${donde}. ${precioTexto(a.precio)}. ${cuposTexto(a)}${a.me_uni ? '. Ya te uniste' : ''}`}
         onPress={onPress}>
         <View style={styles.tarjetaIcono}>
-          {uri ? <Image source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={tipo.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
+          {uri ? <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={tipo.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
         </View>
         <View style={styles.lleno}>
           <View style={styles.filaCuando}>
@@ -286,24 +287,6 @@ export const TarjetaActividad = React.memo(function Tarjeta({
     </FadeInView>
   );
 });
-
-function Fantasmas() {
-  const styles = useStyles();
-  return (
-    <View style={styles.fantasmas}>
-      {[0, 1, 2].map(i => (
-        <View key={i} style={styles.fantasmaFila}>
-          <Skeleton width={48} height={48} r={radius.md} />
-          <View style={styles.lleno}>
-            <Skeleton width="45%" height={14} />
-            <Skeleton width="80%" height={16} style={styles.fantasma} />
-            <Skeleton width="60%" height={13} style={styles.fantasma} />
-          </View>
-        </View>
-      ))}
-    </View>
-  );
-}
 
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
@@ -352,9 +335,6 @@ const useStyles = makeStyles((c, shadow) => ({
   etiquetaTxt: { color: c.text, fontFamily: font.medium, fontSize: 12 },
   precio: { flexShrink: 1, color: c.textStrong, fontFamily: font.bold, fontSize: 14 },
   cupos: { color: c.muted, fontFamily: font.regular, fontSize: 12, marginTop: 7 },
-  fantasmas: { paddingTop: 4 },
-  fantasmaFila: { flexDirection: 'row', gap: 12, marginHorizontal: 20, marginTop: 16 },
-  fantasma: { marginTop: 8 },
   pieCarga: { marginVertical: 16 },
   vacio: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 48 },
   vacioTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 12 },

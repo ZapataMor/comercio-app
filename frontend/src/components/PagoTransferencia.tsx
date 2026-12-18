@@ -11,8 +11,9 @@
  * Solo con el pago confirmado se prepara el pedido y el domiciliario no le
  * cobra nada al cliente.
  */
+import ImagenConCarga from './ImagenConCarga';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
 import { CuentaPago, imagenUrl, informarPago, PagoCliente, PagoNegocio, revisarPago } from '../api';
 import { API_URL } from '../config';
 import { messageFromError } from '../formErrors';
@@ -42,7 +43,7 @@ export function ImagenAmpliada({ uri, headers, onCerrar }: { uri: string | null;
   return (
     <Modal visible={!!uri} transparent animationType="fade" onRequestClose={onCerrar} statusBarTranslucent>
       <Pressable style={styles.ampliadaFondo} onPress={onCerrar} accessibilityLabel="Cerrar imagen">
-        {!!uri && <Image source={{ uri, headers }} style={styles.ampliadaImg} resizeMode="contain" />}
+        {!!uri && <ImagenConCarga source={{ uri, headers }} style={styles.ampliadaImg} resizeMode="contain" />}
         <Text style={styles.ampliadaNota}>Toca para cerrar</Text>
       </Pressable>
     </Modal>
@@ -92,7 +93,7 @@ function TarjetaCuenta({ cuenta, elegida, onElegir, onVerQr }: {
       )}
       {!!cuenta.qr && (
         <TouchableOpacity style={styles.qrFila} onPress={() => onVerQr(imagenUrl(cuenta.qr)!)} accessibilityRole="button">
-          <Image source={{ uri: imagenUrl(cuenta.qr) }} style={styles.qrMini} />
+          <ImagenConCarga source={{ uri: imagenUrl(cuenta.qr) }} style={styles.qrMini} />
           <Text style={styles.qrTxt}>Ver código QR para escanear</Text>
         </TouchableOpacity>
       )}
@@ -184,7 +185,7 @@ export function PagarTransferencia({ token, pedidoId, estado, total, negocio, pa
         </Text>
         {!!pago.comprobante && (
           <TouchableOpacity style={styles.qrFila} onPress={() => { setAmpliadaAuth(true); setAmpliada(`${API_URL}${pago.comprobante}`); }}>
-            <Image source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} resizeMethod="resize" style={styles.qrMini} />
+            <ImagenConCarga source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} resizeMethod="resize" style={styles.qrMini} />
             <Text style={styles.qrTxt}>Ver el comprobante que enviaste</Text>
           </TouchableOpacity>
         )}
@@ -331,7 +332,7 @@ export function RevisarPago({ token, negocioId, pedidoId, estado, total, pago, o
 
       {!!pago.comprobante && (
         <TouchableOpacity style={styles.qrFila} onPress={() => setAmpliada(`${API_URL}${pago.comprobante}`)}>
-          <Image source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} resizeMethod="resize" style={styles.qrMini} />
+          <ImagenConCarga source={{ uri: `${API_URL}${pago.comprobante}`, headers: auth }} resizeMethod="resize" style={styles.qrMini} />
           <Text style={styles.qrTxt}>Ver el comprobante del cliente</Text>
         </TouchableOpacity>
       )}

@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLecturaEnFoco } from '../useLectura';
 /**
  * Mis negocios — todos los negocios donde la persona es miembro activo
@@ -145,7 +146,7 @@ export default function MisNegociosScreen({ navigation }: Props) {
 
       <Text style={styles.seccion}>Tus negocios</Text>
       {cargando && negocios.length === 0 ? (
-        <ActivityIndicator color={c.accent} style={{ marginVertical: 20 }} />
+        <CargaMascota accion="buscar" texto="Buscando tus negocios" compacto />
       ) : negocios.length === 0 ? (
         <View style={styles.vacioBox}>
           <Text style={styles.vacioTxt}>Aún no haces parte de ningún negocio.</Text>

@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import React, { useCallback, useState } from 'react';
 import { useEnVivo } from '../usePolling';
@@ -284,7 +285,7 @@ export default function AdminUsuariosScreen() {
 
       {/* Lista */}
       {cargando ? (
-        <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />
+        <CargaMascota accion="leer" texto="Cargando usuarios" icono="usuarios" />
       ) : (
         <FlatList
           data={usuarios}

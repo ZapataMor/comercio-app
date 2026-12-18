@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import React, { useCallback, useRef, useState } from 'react';
 import { useEnVivo } from '../usePolling';
@@ -192,7 +193,7 @@ export default function AdminNegociosScreen({ route }: Props) {
         }
         ListEmptyComponent={
           cargando ? (
-            <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />
+            <CargaMascota accion="buscar" texto="Buscando negocios" />
           ) : (
             <Text style={styles.vacio}>
               {porRevisar && !buscar ? 'No hay negocios esperando revisión.' : 'No hay negocios con ese nombre.'}

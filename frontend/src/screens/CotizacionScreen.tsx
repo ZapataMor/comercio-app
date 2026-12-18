@@ -5,11 +5,12 @@
  * rechaza con un motivo opcional. Después de aprobada, cómo va el trabajo.
  * Abrirla le avisa al negocio que ya la viste.
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   ScrollView,
   Text,
   TextInput,
@@ -109,7 +110,7 @@ export default function CotizacionScreen({ route, navigation }: Props) {
   }
   if (!cot) {
     return (
-      <ActivityIndicator size="large" color={c.accent} style={styles.fondo} />
+      <CargaMascota accion="leer" texto="Revisando la cotización" />
     );
   }
 
@@ -252,7 +253,7 @@ export default function CotizacionScreen({ route, navigation }: Props) {
             contentContainerStyle={styles.fotos}
           >
             {cot.fotos.map(f => (
-              <Image
+              <ImagenConCarga
                 key={f}
                 source={{ uri: imagenUrl(f) }}
                 style={styles.foto}

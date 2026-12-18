@@ -1,3 +1,5 @@
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 /**
  * Publicar o editar una propiedad: tipo (casa en venta, casa en alquiler o
@@ -10,7 +12,6 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -287,7 +288,7 @@ export default function EditarPropiedadScreen({ navigation, route }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.carga} />;
+    return <CargaMascota accion="leer" texto="Abriendo el inmueble" icono="casa" />;
   }
 
   const condicionesTxt = ETIQUETA_CONDICIONES[tipo];
@@ -323,7 +324,7 @@ export default function EditarPropiedadScreen({ navigation, route }: Props) {
             {[...galeria.map(g => imagenUrl(g)!), ...nuevas].map((uri, i) => (
               <View key={`${uri}-${i}`} style={styles.fotoCaja}>
                 <Pressable onPress={() => portada(i)} accessibilityLabel={i === 0 ? 'Foto de portada' : `Poner la foto ${i + 1} de portada`}>
-                  <Image source={{ uri }} resizeMethod="resize" style={styles.foto} />
+                  <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} />
                   {i === 0 && <Text style={styles.portada}>Portada</Text>}
                 </Pressable>
                 <TouchableOpacity style={styles.quitar} disabled={guardando} onPress={() => quitarFoto(i)} hitSlop={6} accessibilityLabel={`Quitar la foto ${i + 1}`}>
@@ -538,7 +539,6 @@ function Campo({
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 16, paddingBottom: 48 },
-  carga: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   seccion: { backgroundColor: c.surface, borderRadius: radius.lg, padding: 18, marginBottom: 16, ...shadow.soft },
   seccionTitulo: { fontSize: 16, fontFamily: font.displaySemi, color: c.textStrong, marginBottom: 12 },

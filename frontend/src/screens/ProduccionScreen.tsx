@@ -8,6 +8,7 @@
  * Solo se ve con el módulo encendido y permiso para producir
  * (Negocio.puede_producir).
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -93,7 +94,7 @@ export default function ProduccionScreen() {
   }
 
   if (error && !datos) return <ErrorCarga mensaje={error} reintentar={cargar} />;
-  if (!datos) return <ActivityIndicator style={styles.cargando} size="large" color={c.accent} accessibilityLabel="Cargando producción" />;
+  if (!datos) return <CargaMascota accion="leer" texto="Cargando producción" />;
 
   return (
     <ScrollView
@@ -203,7 +204,6 @@ export default function ProduccionScreen() {
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   content: { padding: 16, paddingBottom: 40 },
-  cargando: { marginTop: 60 },
   intro: { color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginBottom: 14 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginBottom: 10 },
   aviso: {

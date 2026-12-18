@@ -1,3 +1,5 @@
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import AvisoPedidoEnCurso from '../components/AvisoPedidoEnCurso';
 import AvisoCotizacion from '../components/AvisoCotizacion';
 import AvisoConsulta from '../components/AvisoConsulta';
@@ -5,10 +7,10 @@ import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { getCategoriasCatalogo, getNegocios, getTiposNegocio, imagenUrl, NegocioLista } from '../api';
 import { useAuth } from '../AuthContext';
-import { FadeInView, PressableScale, Skeleton } from '../components/anim';
+import { FadeInView, PressableScale } from '../components/anim';
 import { BordeDestello } from '../components/BordeDestello';
 import BarraCatalogo, {
   ALTO_BARRA_CATALOGO,
@@ -239,7 +241,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
 
   function elegirFiltro(id: number | null) {
     if (id === filtroId) return;
-    // Otra pestaña es otra lista: se muestran los fantasmas, no la anterior.
+    // Otra pestaña es otra lista: se muestra la carga, no la anterior.
     setNegocios([]);
     setCargando(true);
     setFiltroId(id);
@@ -349,7 +351,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
             </Objetivo>
           )}
 
-          {cargando && filas.length === 0 && <NegociosFantasma />}
+          {cargando && filas.length === 0 && <CargaMascota accion="buscar" texto="Buscando negocios" />}
           {error ? <ErrorCarga titulo="No pudimos cargar los negocios" mensaje={error} reintentar={() => cargar()} /> : null}
         </View>
       }
@@ -419,7 +421,7 @@ const CardNegocio = React.memo(function CardNegocio({
         onPress={() => onAbrir(item)}>
         <View style={styles.portada}>
           {img ? (
-            <Image source={{ uri: img }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+            <ImagenConCarga source={{ uri: img }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
           ) : (
             <Icon name="tienda" size={38} color={c.mutedSoft} />
           )}
@@ -442,22 +444,6 @@ const CardNegocio = React.memo(function CardNegocio({
     </FadeInView>
   );
 });
-
-/** Resultado de búsqueda, más compacto: negocio o producto. */
-function NegociosFantasma() {
-  const styles = useStyles();
-  return (
-    <View style={styles.fantasmas}>
-      {[0, 1, 2].map(i => (
-        <View key={i} style={styles.negocio}>
-          <Skeleton height={172} r={radius.lg} />
-          <Skeleton width="55%" height={16} style={styles.fantasmaNombre} />
-          <Skeleton width="38%" height={12} style={styles.fantasmaMeta} />
-        </View>
-      ))}
-    </View>
-  );
-}
 
 const useStyles = makeStyles(c => ({
   container: { flex: 1, backgroundColor: c.bg },
@@ -521,9 +507,6 @@ const useStyles = makeStyles(c => ({
   negocioCabecera: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
   negocioNombre: { flex: 1, color: c.textStrong, fontFamily: font.displaySemi, fontSize: 16, lineHeight: 22 },
   puntaje: { marginTop: 3 },
-  fantasmas: { paddingTop: 20 },
-  fantasmaNombre: { marginTop: 12 },
-  fantasmaMeta: { marginTop: 8 },
   pieCarga: { marginVertical: 16 },
   error: {
     color: c.danger,

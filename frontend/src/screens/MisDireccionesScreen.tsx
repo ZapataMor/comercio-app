@@ -1,7 +1,8 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import React, { useCallback, useState } from 'react';
 import { useEnVivo } from '../usePolling';
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity } from 'react-native';
+import { ScrollView, Text, TouchableOpacity } from 'react-native';
 import { ClienteDireccion, eliminarClienteDireccion, getClienteDirecciones, marcarDireccionPrincipal } from '../api';
 import { useAuth } from '../AuthContext';
 import { useConfirmar } from '../components/Confirmacion';
@@ -50,7 +51,7 @@ export default function MisDireccionesScreen() {
   }
   return <>
     <ScrollView style={styles.fondo} contentContainerStyle={styles.contenido}>
-      {cargando ? <ActivityIndicator /> : error ? <>
+      {cargando ? <CargaMascota accion="ruta" texto="Buscando tus direcciones" compacto /> : error ? <>
         <Text style={styles.error}>{error}</Text>
         <TouchableOpacity onPress={cargar}><Text style={styles.enlace}>Reintentar</Text></TouchableOpacity>
       </> : <>

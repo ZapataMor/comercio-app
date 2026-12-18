@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
@@ -115,7 +116,7 @@ export default function AdminPedidosScreen(_props: Props) {
       {error && pedidos === null ? (
         <Text style={styles.error}>{error}</Text>
       ) : pedidos === null ? (
-        <ActivityIndicator size="large" color={c.accent} style={styles.cargando} />
+        <CargaMascota accion="empacar" texto="Cargando pedidos" />
       ) : (
         <FlatList
           data={pedidos}
@@ -211,7 +212,6 @@ export default function AdminPedidosScreen(_props: Props) {
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   lista: { padding: 16 },
-  cargando: { marginTop: 40 },
   mas: { marginVertical: 16 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginBottom: 14 },
   vacio: { textAlign: 'center', color: c.muted, fontFamily: font.medium, marginTop: 40 },

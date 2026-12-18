@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import AvisoPedidoEnCurso from '../components/AvisoPedidoEnCurso';
 import AvisoCotizacion from '../components/AvisoCotizacion';
 import { useLecturaEnFoco } from '../useLectura';
@@ -447,7 +448,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       <AvisoPedidoEnCurso />
       <AvisoCotizacion />
 
-      {cargandoPanel && <ActivityIndicator size="large" color={c.accent} accessibilityLabel="Cargando tu negocio" />}
+      {cargandoPanel && <CargaMascota accion="leer" texto="Cargando tu negocio" icono="tienda" compacto />}
 
       {tienePanel && (
         <>

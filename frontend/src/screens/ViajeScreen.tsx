@@ -20,6 +20,7 @@
  *
  * Se pone al día solo con los avisos en vivo (y un refresco de respaldo).
  */
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Linking, ScrollView, Share, Text, useWindowDimensions, View } from 'react-native';
@@ -192,7 +193,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
             </PressableScale>
           </>
         ) : (
-          <ActivityIndicator size="large" color={c.accent} />
+          <CargaMascota accion="ruta" texto="Consultando el viaje" />
         )}
       </View>
     );

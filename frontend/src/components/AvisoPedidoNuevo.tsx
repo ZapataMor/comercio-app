@@ -10,6 +10,7 @@
  * Mientras se ve, los Toast quedan detrás del Modal: los errores se muestran
  * dentro de la tarjeta.
  */
+import CargaMascota from './mascota/CargaMascota';
 import { StackActions } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, Text, View } from 'react-native';
@@ -195,7 +196,7 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
                 )}
               </View>
             ) : (
-              <ActivityIndicator style={styles.cargando} color={c.accent} accessibilityLabel="Cargando lo que pidieron" />
+              <CargaMascota accion="empacar" texto="Cargando lo que pidieron" compacto />
             )}
 
             <Text style={styles.vence}>
@@ -288,7 +289,6 @@ const useStyles = makeStyles((c, shadow) => ({
   itemDetalle: { color: c.muted, fontFamily: font.regular, fontSize: 13 },
   direccion: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   direccionTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
-  cargando: { marginTop: 14 },
   vence: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 6 },
   otros: { color: c.text, fontFamily: font.semibold, fontSize: 13, marginTop: 8 },
   error: { color: c.danger, fontFamily: font.medium, fontSize: 13, lineHeight: 18, marginTop: 10, textAlign: 'center' },

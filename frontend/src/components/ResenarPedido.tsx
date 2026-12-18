@@ -4,8 +4,9 @@
  * probado queda sin estrellas) y corregir hasta que venza el plazo. Son
  * públicas; lo que mide si cumplieron está en CalificarPedido.
  */
+import ImagenConCarga from './ImagenConCarga';
 import React, { useState } from 'react';
-import { ActivityIndicator, Image, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import { imagenUrl, NuevaResena, OpinionPedido, ResenaDeProducto, ResenasPedido, resenarPedido, SeguimientoPedido } from '../api';
 import { useAuth } from '../AuthContext';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -183,7 +184,7 @@ function FilaTitulo({ titulo, imagen }: { titulo: string; imagen?: string | null
   const uri = imagenUrl(imagen);
   return (
     <View style={styles.filaTitulo}>
-      {!!uri && <Image source={{ uri }} resizeMethod="resize" style={styles.miniatura} />}
+      {!!uri && <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.miniatura} />}
       <Text style={styles.campoTitulo} numberOfLines={1}>{titulo}</Text>
     </View>
   );

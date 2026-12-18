@@ -1,8 +1,8 @@
+import CargaMascota from './mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { limpiarBarrio } from '../direccion';
 import React, { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   FlatList,
   Modal,
   StyleSheet,
@@ -120,7 +120,7 @@ export default function BarrioSelect({
             {errorCarga ? (
               <Text style={styles.error}>{errorCarga}</Text>
             ) : barrios === null ? (
-              <ActivityIndicator color={c.accent} style={{ marginTop: 30 }} />
+              <CargaMascota accion="ruta" texto="Buscando barrios" compacto />
             ) : (
               <FlatList
                 data={filtrados}

@@ -1,3 +1,5 @@
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -6,7 +8,6 @@ import {
   ActivityIndicator,
   FlatList,
   GestureResponderEvent,
-  Image,
   Modal,
   ScrollView,
   Text,
@@ -131,7 +132,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, on
         onPress={() => onVer(medir)}>
         <View style={[styles.foto, destacado && styles.fotoDestacada]}>
           {uri ? (
-            <Image source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
+            <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
           ) : (
             <Icon name="caja" size={30} color={c.mutedSoft} />
           )}
@@ -346,7 +347,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   }
 
   if (cargando) {
-    return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
+    return <CargaMascota accion="buscar" texto="Abriendo el catálogo" />;
   }
   if (error) {
     return <ErrorCarga titulo="No pudimos abrir la tienda" mensaje={error} />;
@@ -391,7 +392,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
           <View>
             <View style={styles.portada}>
               {portada ? (
-                <Image source={{ uri: portada }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+                <ImagenConCarga source={{ uri: portada }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
               ) : (
                 <Icon name="tienda" size={44} color={c.mutedSoft} />
               )}
@@ -484,7 +485,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 onPress={() => setServicioSeleccionado(servicio)}>
                 <View style={styles.foto}>
                   {servicio.galeria?.[0] ? (
-                    <Image source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
+                    <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
                   ) : <Icon name="tienda" size={30} color={c.mutedSoft} />}
                 </View>
                 <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
@@ -546,7 +547,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
               </PressableScale>
             </View>
             {!!servicioSeleccionado.galeria?.length && <ScrollView horizontal contentContainerStyle={styles.galeriaServicio}>
-              {servicioSeleccionado.galeria.map((uri, i) => <Image key={`${uri}-${i}`} accessibilityLabel={`${servicioSeleccionado.nombre}, trabajo ${i + 1}`} source={{ uri: imagenUrl(uri)! }} resizeMethod="resize" style={styles.fotoTrabajo} resizeMode="cover" />)}
+              {servicioSeleccionado.galeria.map((uri, i) => <ImagenConCarga key={`${uri}-${i}`} accessibilityLabel={`${servicioSeleccionado.nombre}, trabajo ${i + 1}`} source={{ uri: imagenUrl(uri)! }} resizeMethod="resize" style={styles.fotoTrabajo} resizeMode="cover" />)}
             </ScrollView>}
             <Text style={styles.precio}>{servicioSeleccionado.precio == null ? 'Consultar precio' : `$${servicioSeleccionado.precio.toLocaleString('es-CO')}`}</Text>
             <Text style={styles.dato}>{textoDuracion(servicioSeleccionado.duracion_minutos)}</Text>

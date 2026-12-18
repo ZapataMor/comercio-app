@@ -1,3 +1,4 @@
+import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { textoCantidad } from '../cantidades';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -301,7 +302,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
   if (cargando) {
     return (
       <View style={styles.centro}>
-        <ActivityIndicator size="large" color={c.accent} />
+        <CargaMascota accion="empacar" texto="Revisando el pedido" />
       </View>
     );
   }

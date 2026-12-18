@@ -11,9 +11,11 @@
  * Una lista de mercado (tienda) se cotiza producto por producto en
  * CotizarLista.
  */
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, Text, TextInput, View } from 'react-native';
 import {
   buscarProductosConsulta,
   ConsultaNegocio,
@@ -119,7 +121,7 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
     );
   }
   if (!consulta) {
-    return <ActivityIndicator size="large" color={c.accent} style={styles.fondo} />;
+    return <CargaMascota accion="leer" texto="Abriendo la consulta" icono="sobre" />;
   }
 
   const abierta = consulta.estado === 'abierta' && segundos > 0;
@@ -237,7 +239,7 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
           )}
           {consulta.tiene_formula && (
             <PressableScale style={styles.formula} onPress={() => setVerFormula(true)}>
-              <Image source={formulaFuente} resizeMethod="resize" style={styles.formulaMini} />
+              <ImagenConCarga source={formulaFuente} resizeMethod="resize" style={styles.formulaMini} />
               <Text style={styles.formulaTxt}>Ver la fórmula ›</Text>
             </PressableScale>
           )}
@@ -402,7 +404,7 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
 
       <Modal visible={verFormula} transparent animationType="fade" onRequestClose={() => setVerFormula(false)}>
         <Pressable style={styles.veloFoto} onPress={() => setVerFormula(false)}>
-          <Image source={formulaFuente} resizeMethod="resize" resizeMode="contain" style={styles.fotoGrande} />
+          <ImagenConCarga source={formulaFuente} resizeMethod="resize" resizeMode="contain" style={styles.fotoGrande} />
           <Text style={styles.cerrarFoto}>Toca para cerrar</Text>
         </Pressable>
       </Modal>
@@ -416,7 +418,7 @@ function FilaProducto({ producto: p, elegido, onPress }: { producto: ProductoSug
   return (
     <PressableScale style={styles.producto} onPress={onPress} accessibilityRole="checkbox" accessibilityState={{ checked: elegido }}>
       {p.imagen ? (
-        <Image source={{ uri: imagenUrl(p.imagen) }} resizeMethod="resize" style={styles.productoFoto} />
+        <ImagenConCarga source={{ uri: imagenUrl(p.imagen) }} resizeMethod="resize" style={styles.productoFoto} />
       ) : (
         <View style={[styles.productoFoto, styles.productoSinFoto]}>
           <Icon name="caja" size={16} color={c.muted} />
