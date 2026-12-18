@@ -1,3 +1,5 @@
+import ImagenConCarga from '../components/ImagenConCarga';
+import CargaMascota from '../components/mascota/CargaMascota';
 import CamposDireccion from '../components/CamposDireccion';
 import { normalizarDireccion } from '../direccion';
 import { direccionValida, errorDireccion, telefonoValido, errorTelefono } from '../direccion';
@@ -14,7 +16,6 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Image,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -43,6 +44,7 @@ import { DropdownMultiple } from '../components/Dropdown';
 import EditorHorario, { DIAS, errorHorario, hora12 } from '../components/EditorHorario';
 import FieldError from '../components/FieldError';
 import Icon, { IconName } from '../components/Icon';
+import CalendariosActividad from '../components/CalendariosActividad';
 import ListaAtributos from '../components/ListaAtributos';
 import { PuntajeResenas } from '../components/Resenas';
 import SelectorImagen from '../components/SelectorImagen';
@@ -308,7 +310,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
   }
 
   if (cargando && !negocioActivo && !route.params?.nuevo) {
-    return <ActivityIndicator size="large" color={c.accent} style={{ marginTop: 40 }} />;
+    return <CargaMascota accion="pintar" texto="Preparando tu tienda" />;
   }
 
   // ---------------- Vista de solo lectura ----------------
@@ -321,7 +323,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
         {/* Portada: foto, tipo de negocio, nombre y si está abierto. */}
         <FadeInView style={styles.portada}>
           {foto ? (
-            <Image source={{ uri: foto }} resizeMethod="resize" style={styles.portadaFoto} resizeMode="cover" />
+            <ImagenConCarga source={{ uri: foto }} resizeMethod="resize" style={styles.portadaFoto} resizeMode="cover" />
           ) : (
             <View style={[styles.portadaFoto, styles.portadaVacia]}>
               <Icon name="tienda" size={56} color={c.mutedSoft} />
@@ -392,7 +394,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
           </PressableScale>
         </FadeInView>
 
-        {tienePermiso(negocioActivo, 'administrador') && <VisitasTienda negocioId={negocio.id} />}
+        {tienePermiso(negocioActivo, 'administrador') && <VisitasTienda key={negocio.id} negocioId={negocio.id} />}
 
         <FadeInView delay={120} style={styles.seccion}>
           <Text style={styles.seccionTitulo}>Ubicación y contacto</Text>
@@ -766,46 +768,49 @@ function VisitasTienda({ negocioId }: { negocioId: number }) {
     : [];
 
   return (
-    <FadeInView delay={110} style={styles.seccion}>
-      <Text style={styles.seccionTitulo}>Visitas a tu tienda</Text>
-      {!visitas ? (
-        error ? (
-          <Text style={styles.sinHorario}>No se pudieron cargar las visitas. Vuelve a abrir esta pantalla.</Text>
+    <>
+      {visitas?.actividad && <CalendariosActividad actividad={visitas.actividad} />}
+      <FadeInView delay={110} style={styles.seccion}>
+        <Text style={styles.seccionTitulo}>Visitas a tu tienda</Text>
+        {!visitas ? (
+          error ? (
+            <Text style={styles.sinHorario}>No se pudieron cargar las visitas. Vuelve a abrir esta pantalla.</Text>
+          ) : (
+            <CargaMascota compacto accion="leer" texto="Consultando visitas" />
+          )
         ) : (
-          <ActivityIndicator color={c.accent} style={styles.visitasCargando} />
-        )
-      ) : (
-        <>
-          <View style={styles.visitasTotales}>
-            <View style={styles.visitasTotal}>
-              <Icon name="ojo" size={18} color={c.accent} strokeWidth={2} />
-              <Text style={styles.visitasNumero} numberOfLines={1} adjustsFontSizeToFit>
-                {visitas.total.visitas.toLocaleString('es-CO')}
-              </Text>
-              <Text style={styles.datoEtiqueta}>Veces que entraron</Text>
+          <>
+            <View style={styles.visitasTotales}>
+              <View style={styles.visitasTotal}>
+                <Icon name="ojo" size={18} color={c.accent} strokeWidth={2} />
+                <Text style={styles.visitasNumero} numberOfLines={1} adjustsFontSizeToFit>
+                  {visitas.total.visitas.toLocaleString('es-CO')}
+                </Text>
+                <Text style={styles.datoEtiqueta}>Veces que entraron</Text>
+              </View>
+              <View style={styles.visitasTotal}>
+                <Icon name="usuarios" size={18} color={c.accent} strokeWidth={2} />
+                <Text style={styles.visitasNumero} numberOfLines={1} adjustsFontSizeToFit>
+                  {visitas.total.personas.toLocaleString('es-CO')}
+                </Text>
+                <Text style={styles.datoEtiqueta}>Personas distintas</Text>
+              </View>
             </View>
-            <View style={styles.visitasTotal}>
-              <Icon name="usuarios" size={18} color={c.accent} strokeWidth={2} />
-              <Text style={styles.visitasNumero} numberOfLines={1} adjustsFontSizeToFit>
-                {visitas.total.personas.toLocaleString('es-CO')}
-              </Text>
-              <Text style={styles.datoEtiqueta}>Personas distintas</Text>
-            </View>
-          </View>
-          {periodos.map(({ etiqueta, conteo }, i) => (
-            <View key={etiqueta} style={[styles.visitasFila, i < periodos.length - 1 && styles.filaBorde]}>
-              <Text style={styles.visitasPeriodo}>{etiqueta}</Text>
-              <Text style={styles.visitasValor}>
-                {`${cuantas(conteo.visitas, 'visita', 'visitas')} · ${cuantas(conteo.personas, 'persona', 'personas')}`}
-              </Text>
-            </View>
-          ))}
-          <Text style={styles.visitasNota}>
-            Cuenta cada vez que un cliente entra a ver tu tienda. Tú y tu equipo no cuentan, ni quien vuelve a entrar en menos de 10 minutos.
-          </Text>
-        </>
-      )}
-    </FadeInView>
+            {periodos.map(({ etiqueta, conteo }, i) => (
+              <View key={etiqueta} style={[styles.visitasFila, i < periodos.length - 1 && styles.filaBorde]}>
+                <Text style={styles.visitasPeriodo}>{etiqueta}</Text>
+                <Text style={styles.visitasValor}>
+                  {`${cuantas(conteo.visitas, 'visita', 'visitas')} · ${cuantas(conteo.personas, 'persona', 'personas')}`}
+                </Text>
+              </View>
+            ))}
+            <Text style={styles.visitasNota}>
+              Las vistas cuentan entradas al catálogo con sesión iniciada. Se excluyen las de tu equipo y las del mismo cliente en los 10 minutos siguientes a su visita.
+            </Text>
+          </>
+        )}
+      </FadeInView>
+    </>
   );
 }
 
@@ -881,7 +886,6 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   resenasTxt: { flex: 1, color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
   // Visitas a la tienda
-  visitasCargando: { paddingVertical: 12 },
   visitasTotales: { flexDirection: 'row', gap: 12, marginBottom: 6 },
   visitasTotal: { flex: 1, backgroundColor: c.accentSoft, borderRadius: radius.md, padding: 14, gap: 4 },
   visitasNumero: { fontSize: 26, lineHeight: 32, fontFamily: font.displayExtra, color: c.textStrong, marginTop: 4 },

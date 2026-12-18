@@ -1750,7 +1750,18 @@ export async function registrarVisita(token: string, negocioId: number): Promise
 export type ConteoVisitas = { visitas: number; personas: number };
 
 /** Visitas a la tienda y personas distintas, por periodo (solo el administrador). */
-export type VisitasNegocio = { hoy: ConteoVisitas; semana: ConteoVisitas; mes: ConteoVisitas; total: ConteoVisitas };
+export type VisitasNegocio = {
+  hoy: ConteoVisitas;
+  semana: ConteoVisitas;
+  mes: ConteoVisitas;
+  total: ConteoVisitas;
+  actividad?: {
+    inicio: string;
+    hoy: string;
+    ventas: Record<string, number>;
+    vistas: Record<string, number>;
+  };
+};
 
 export async function getVisitasNegocio(token: string, negocioId: number): Promise<VisitasNegocio> {
   const data = await authGet(`/api/negocios/${negocioId}/visitas`, token);

@@ -80,3 +80,37 @@ test('no se registran visitas a un negocio desactivado', function () {
     Sanctum::actingAs(User::factory()->create());
     $this->postJson($this->url.'/visita')->assertNotFound();
 });
+
+test('actividad diaria por negocio y fecha de entrega en las últimas 52 semanas', function () {
+    $this->travelTo(now()->setDate(2026, 1, 1)->setTime(12, 0));
+    $cliente = User::factory()->create();
+    $otro = User::factory()->create()->negocio()->create(['nombre' => 'Otro']);
+    $inicio = today()->startOfWeek(1)->subWeeks(51);
+    foreach ([$inicio, $inicio->copy()->subSecond(), now(), now()] as $fecha) {
+        NegocioVisita::create(['negocio_id' => $this->negocio->id, 'user_id' => $cliente->id])
+            ->forceFill(['created_at' => $fecha])->save();
+    }
+    NegocioVisita::create(['negocio_id' => $otro->id, 'user_id' => $cliente->id]);
+    foreach ([
+        [$this->negocio, 'entregado', today()->subSecond()],
+        [$this->negocio, 'entregado', now()],
+        [$this->negocio, 'entregado', now()],
+        [$this->negocio, 'entregado', $inicio->copy()->subSecond()],
+        [$this->negocio, 'pendiente', null],
+        [$this->negocio, 'cancelado', null],
+        [$otro, 'entregado', now()],
+    ] as [$negocio, $estado, $fecha]) {
+        $negocio->pedidos()->create([
+            'user_id' => $cliente->id, 'estado' => $estado, 'entregado_at' => $fecha,
+            'metodo_pago' => 'efectivo', 'subtotal' => 6000, 'costo_domicilio' => 0,
+            'total' => 6000, 'direccion_entrega' => 'Calle 1', 'telefono_contacto' => '300',
+        ]);
+    }
+
+    Sanctum::actingAs($this->dueno);
+    $actividad = $this->getJson($this->url.'/visitas')->assertOk()->json('visitas.actividad');
+    expect($actividad['inicio'])->toBe($inicio->toDateString())
+        ->and($actividad['hoy'])->toBe('2026-01-01')
+        ->and($actividad['ventas'])->toEqual(['2025-12-31' => 1, '2026-01-01' => 2])
+        ->and($actividad['vistas'])->toEqual([$inicio->toDateString() => 1, '2026-01-01' => 2]);
+});

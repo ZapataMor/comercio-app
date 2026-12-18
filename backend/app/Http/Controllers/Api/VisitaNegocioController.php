@@ -60,10 +60,26 @@ class VisitaNegocioController extends Controller
         }
 
         $base = NegocioVisita::where('negocio_id', $negocio->id);
+        $hoy = today();
+        $inicio = $hoy->copy()->startOfWeek(Carbon::MONDAY)->subWeeks(51);
+        $fin = $hoy->copy()->addDay();
+        $ventas = $negocio->pedidos()->where('estado', 'entregado')
+            ->where('entregado_at', '>=', $inicio)->where('entregado_at', '<', $fin)
+            ->selectRaw('DATE(entregado_at) as dia, COUNT(*) as cantidad')
+            ->groupBy('dia')->pluck('cantidad', 'dia');
+        $vistas = (clone $base)->where('created_at', '>=', $inicio)->where('created_at', '<', $fin)
+            ->selectRaw('DATE(created_at) as dia, COUNT(*) as cantidad')
+            ->groupBy('dia')->pluck('cantidad', 'dia');
         $desde = fn (?Carbon $inicio) => $this->conteo((clone $base)->when($inicio, fn ($q) => $q->where('created_at', '>=', $inicio)));
 
         return response()->json([
             'visitas' => [
+                'actividad' => [
+                    'inicio' => $inicio->toDateString(),
+                    'hoy' => $hoy->toDateString(),
+                    'ventas' => (object) $ventas->map(fn ($n) => (int) $n)->all(),
+                    'vistas' => (object) $vistas->map(fn ($n) => (int) $n)->all(),
+                ],
                 'hoy' => $desde(now()->startOfDay()),
                 'semana' => $desde(now()->subDays(6)->startOfDay()),
                 'mes' => $desde(now()->subDays(29)->startOfDay()),
