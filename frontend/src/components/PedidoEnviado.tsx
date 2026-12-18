@@ -2,7 +2,7 @@
  * Lo que aparece cuando la onda de agua (OndaAgua) termina de cruzar la
  * pantalla tras confirmar un pedido: el check que salta, «¡Pedido enviado!» y
  * un resumen corto. Detrás ya está abierto el detalle del pedido; «Ver mi
- * pedido» (o esperar unos segundos) quita esta capa y lo deja a la vista.
+ * pedido» quita esta capa y lo deja a la vista.
  */
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
@@ -11,9 +11,6 @@ import { PressableScale } from './anim';
 import Icon from './Icon';
 import { useCerrarOnda } from './OndaAgua';
 import { font, makeStyles, radius, useTheme } from '../theme';
-
-/** Lo que tarda en irse sola al detalle del pedido (ms). */
-const ESPERA = 5000;
 
 type Props = {
   negocio: string;
@@ -38,7 +35,7 @@ export default function PedidoEnviado({ negocio, total, entrega, pago }: Props) 
 
   useEffect(() => {
     // Entra cuando la onda ya pasó por el centro de la pantalla.
-    Animated.sequence([
+    const entrada = Animated.sequence([
       Animated.delay(520),
       Animated.parallel([
         Animated.spring(check, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }),
@@ -48,10 +45,10 @@ export default function PedidoEnviado({ negocio, total, entrega, pago }: Props) 
           Animated.timing(resumen, { toValue: 1, duration: 460, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
         ]),
       ]),
-    ]).start();
-    const id = setTimeout(onVer, ESPERA);
-    return () => clearTimeout(id);
-  }, [check, halo, textos, resumen, onVer]);
+    ]);
+    entrada.start();
+    return () => entrada.stop();
+  }, [check, halo, textos, resumen]);
 
   const entrar = (v: Animated.Value) => ({
     opacity: v,

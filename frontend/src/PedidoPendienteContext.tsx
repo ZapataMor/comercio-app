@@ -43,6 +43,19 @@ export function PedidoPendienteProvider({ children }: { children: React.ReactNod
   const sesion = useRef(auth);
   sesion.current = auth;
 
+  // Checkout lanza la onda en useLayoutEffect. Al llegar aquí ya sabemos si
+  // este pedido tuvo pantalla de éxito, incluso si la consulta tarda más que ella.
+  useEffect(() => {
+    const actual = sesion.current;
+    if (!confirmado || !actual || usuario.current !== actual.user.id) return;
+    const conPantalla = ondaVisible();
+    getPedido(actual.token, confirmado.id).catch(() => null).then(pedido => {
+      if (usuario.current !== actual.user.id) return;
+      if (pedido?.estado === 'cancelado') toast.info('Pedido cancelado', pedido.motivo_cancelacion ?? 'Abre el pedido para ver el motivo.');
+      else if (!conPantalla && !ondaVisible()) toast.exito('Pedido recibido', 'El comercio ya recibió tu pedido. Puedes seguir su estado en Mis pedidos.');
+    });
+  }, [confirmado, toast]);
+
   const procesar = useCallback(async () => {
     const actual = sesion.current;
     const envio = trabajo.current;
@@ -60,13 +73,6 @@ export function PedidoPendienteProvider({ children }: { children: React.ReactNod
       const cuerpoCarrito = carrito.items.map(i => ({ producto_id: i.producto_id, cantidad: i.cantidad, precio_token: i.precio_token, ...i.opciones }));
       if (carrito.negocioId === envio.body.negocio_id && JSON.stringify(cuerpoCarrito) === JSON.stringify(envio.body.items)) carrito.vaciar();
       setConfirmado({ id, negocioId: envio.body.negocio_id, negocioNombre: envio.negocioNombre });
-      // Consultar el estado no bloquea el envío de un pedido posterior.
-      getPedido(actual.token, id).catch(() => null).then(pedido => {
-        if (usuario.current !== idUsuario) return;
-        if (pedido?.estado === 'cancelado') toast.info('Pedido cancelado', pedido.motivo_cancelacion ?? 'Abre el pedido para ver el motivo.');
-        // Con la onda de «¡Pedido enviado!» a la vista, el aviso sobra.
-        else if (!ondaVisible()) toast.exito('Pedido recibido', 'El comercio ya recibió tu pedido. Puedes seguir su estado en Mis pedidos.');
-      });
     } catch (e) {
       if (usuario.current !== idUsuario || trabajo.current !== envio) return;
       // Una desconexión o un 5xx pueden ocurrir después de guardar el pedido.

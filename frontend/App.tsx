@@ -447,6 +447,7 @@ function Navegacion({ listo }: { listo: boolean }) {
         </NavigationContainer>
         </EspacioTeclado>
         <BarraCliente ruta={ruta?.name} seccion={ruta?.name === 'Negocio' || ruta?.name === 'Explorar' ? ruta.params?.seccion : undefined} />
+        {listo && ruta?.name !== 'Checkout' && <EnvioPedidoAviso />}
         <AvisoCompletarInfo ruta={ruta?.name} listo={listo} />
       </AppDesenfocable>
       </CapaMenus>
@@ -656,7 +657,6 @@ function AppContenido() {
                   </CapaOndaAgua>
                   {/* Después de la navegación: el mensaje de pedido nuevo de las tiendas va encima. */}
                   <AlarmaBridge mostrarAviso={!splashVisible} />
-                  {!splashVisible && <EnvioPedidoAviso />}
                   {!splashVisible && <VigilarCarrito />}
                   <BotonAyuda />
                   {splashVisible && <SplashVitrina onFin={ocultarSplash} />}

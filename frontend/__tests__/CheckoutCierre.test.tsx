@@ -84,6 +84,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   act(() => raiz.unmount());
+  jest.useRealTimers();
 });
 
 test('a punto de cerrar advierte y no crea el pedido hasta que el cliente acepte', async () => {
@@ -104,6 +105,8 @@ test('a punto de cerrar advierte y no crea el pedido hasta que el cliente acepte
 
   expect(mockCrear).toHaveBeenCalledTimes(1);
   expect(navigation.dispatch).toHaveBeenCalled();
+  expect(require('../src/api').getPedido).toHaveBeenCalledWith('t', 55);
+  expect(mockToast.exito).not.toHaveBeenCalled();
 });
 
 test('volver no crea el pedido', async () => {
@@ -116,7 +119,8 @@ test('volver no crea el pedido', async () => {
   expect(mockCrear).not.toHaveBeenCalled();
 });
 
-test('sin cierre cercano no pregunta nada', async () => {
+test('un pedido rápido pasa al éxito sin mostrar la pantalla de envío', async () => {
+  jest.useFakeTimers();
   mockCatalogo.mockResolvedValue({ negocio: { nombre: 'Arepas Ana', minutos_para_cerrar: null }, productos: [] });
   await montar();
 
@@ -124,6 +128,8 @@ test('sin cierre cercano no pregunta nada', async () => {
 
   expect(mockCrear).toHaveBeenCalledTimes(1);
   expect(textos()).not.toContain('La tienda cierra pronto');
+  act(() => { jest.advanceTimersByTime(300); });
+  expect(textos()).not.toContain('Enviando pedido');
 });
 
 test('si no se puede consultar la tienda, el pedido sigue', async () => {
@@ -147,17 +153,20 @@ test('si no carga la tarifa, no muestra un total incompleto ni permite confirmar
 
 test('si se pierde la red al confirmar, el formulario desaparece mientras se reintenta el mismo envío', async () => {
   mockCatalogo.mockResolvedValue({ negocio: { nombre: 'Arepas Ana' }, productos: [] });
+  jest.useFakeTimers();
   mockCrear.mockRejectedValue(new Error('Sin conexión'));
   await montar();
   await tocar('Confirmar pedido');
-  // Primero el botón queda cargando (sin poder tocarse otra vez)...
-  expect(textos().some(t => t.startsWith('Confirmar pedido'))).toBe(false);
-  expect(textos()).not.toContain('Enviando tu pedido');
-  // ...y si el servidor no responde, pasa a «Enviando tu pedido».
-  await act(async () => {
-    await new Promise<void>(r => setTimeout(r, 2600));
-  });
-  expect(textos()).toContain('Enviando tu pedido');
+  expect(textos()).not.toContain('Enviando pedido');
+  expect(textos().some(t => t.startsWith('Confirmar pedido'))).toBe(true);
+  await tocar('Confirmar pedido');
+  expect(mockCrear).toHaveBeenCalledTimes(1);
+  act(() => { jest.advanceTimersByTime(250); });
+  expect(textos()).toContain('Enviando pedido');
+  expect(textos().some(t => t.includes('Tu pedido quedó guardado'))).toBe(false);
+  act(() => { jest.advanceTimersByTime(2350); });
+  expect(textos()).toContain('Enviando pedido');
+  expect(textos().some(t => t.includes('Tu pedido quedó guardado'))).toBe(true);
   expect(textos().some(t => t.startsWith('Confirmar pedido'))).toBe(false);
   expect(mockCrear).toHaveBeenCalledTimes(1);
 });

@@ -96,6 +96,7 @@ test('el envío sobrevive al cierre de la app y recupera el pedido con la misma 
   expect(crear).toHaveBeenCalledTimes(2);
   expect(crear.mock.calls[1][1].clave_intento).toBe(cuerpo.clave_intento);
   expect(reabierto.envio.confirmado?.id).toBe(77);
+  expect(mockToast.exito).toHaveBeenCalledWith('Pedido recibido', expect.any(String));
 });
 
 test('después de confirmar permite otro pedido con un intento nuevo sin esperar la consulta de seguimiento', async () => {

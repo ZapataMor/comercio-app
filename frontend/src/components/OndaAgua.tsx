@@ -161,7 +161,8 @@ type Lanzamiento = {
    * debe quedar listo detrás, como abrir otra pantalla. Corre una sola vez.
    */
   trasLaOnda?: () => void;
-  /** Al quitarse la capa (por el botón, «atrás» o el tiempo). */
+  soloBoton?: boolean;
+  /** Al quitarse la capa. */
   alCerrar?: () => void;
 };
 
@@ -346,7 +347,7 @@ function Capa({ foto, suave, activa, w, h }: PropsCapa) {
   useEffect(() => {
     if (!activa) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      cerrar();
+      if (!activa.soloBoton) cerrar();
       return true;
     });
     return () => sub.remove();
