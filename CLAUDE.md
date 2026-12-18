@@ -234,7 +234,8 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   administrador de la web no es `admin@demo.co` (ese solo existe en local y Docker).
 - APK de pruebas: `gradlew assembleStaging -PreactNativeArchitectures=arm64-v8a,x86_64
   -PstagingApiUrl=https://vitrina.desarrollougmaicao.com` → `artifacts/vitrina-vps.apk`
-  (renombrar antes el anterior con su fecha; es el único APK versionado).
+  (renombrar antes el anterior con su fecha). **No va en git** desde el 2026-12-18: pesa más de
+  100 MB y GitHub rechaza toda la subida si un commit lo lleva. Se comparte aparte.
 - **Login web cerrado** desde 2026-12-09 (`VITRINA_LOGIN_WEB=false`); la API de la app sigue
   abierta. Reabrir: `VITRINA_LOGIN_WEB=true` + `artisan optimize`.
 - La tabla `pre_registros` del VPS puede tener datos reales de probadores.
