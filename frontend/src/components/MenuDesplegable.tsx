@@ -47,32 +47,12 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
 import { desenfocarApp } from './Desenfoque';
 import Icon, { IconName } from './Icon';
-import VidrioLiquido, { tonoVidrioApp } from './VidrioLiquido';
+import FondoVidrio from './FondoVidrio';
 
 /** Recoge el menú y, cuando termina, corre la acción de la opción elegida. */
 export type Elegir = (accion: () => void) => void;
 
 const VidrioContext = createContext(false);
-
-// La app ya se desenfoca al abrir el menú. Compartimos el tinte y el filo
-// de la barra sin añadir un desenfoque nativo por cada renglón.
-function FondoVidrio({ radio, fila = false }: { radio: number; fila?: boolean }) {
-  const { c } = useTheme();
-  // Atenuar juntos el bisel, los reflejos y el filo, sin perder el tinte
-  // que da contraste al texto sobre la pantalla desenfocada.
-  const tono = tonoVidrioApp(c);
-  return (
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radio, backgroundColor: tono.relleno }]}>
-      <VidrioLiquido
-        radio={radio}
-        tono={{ ...tono, relleno: 'transparent' }}
-        desenfoque={0}
-        sombra={fila ? 'none' : undefined}
-        style={[StyleSheet.absoluteFill, { opacity: 0.26 }]}
-      />
-    </View>
-  );
-}
 
 type Props = {
   vidrio?: boolean;
@@ -501,7 +481,7 @@ function Menu({ ancla, vidrio = false, icono, etiqueta, renglones, ancho, texto,
               <VidrioContext.Provider value={vidrio}>
                 {contenido.map((renglon, i) => (
                   <Cascada key={i} v={filas[i]} desde={haciaArriba ? 12 : -12}>
-                    {vidrio && <FondoVidrio radio={radius.md} fila />}
+                    {vidrio && <FondoVidrio radio={radius.md} sinSombra />}
                     {renglon}
                   </Cascada>
                 ))}

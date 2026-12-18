@@ -12,6 +12,7 @@ import { FadeInView, PressableScale } from '../components/anim';
 import BotonMantener from '../components/BotonMantener';
 import { PedirCodigo } from '../components/CodigoPedido';
 import HeaderPerfil from '../components/HeaderPerfil';
+import FondoVidrio from '../components/FondoVidrio';
 import Icon, { IconName } from '../components/Icon';
 import { IrAExplorar, Saludo } from '../components/SaludoInicio';
 import { messageFromError } from '../formErrors';
@@ -190,6 +191,7 @@ function CuadrosAcceso({ accesos }: { accesos: Acceso[] }) {
                 accessibilityRole="button"
                 accessibilityLabel={titulo}
                 onPress={abrir}>
+                <FondoVidrio radio={radius.lg} sinSombra />
                 <Icon name={icono} size={26} color={c.accent} />
                 <Text style={styles.cuadroTxt} numberOfLines={2}>{titulo}</Text>
               </PressableScale>
@@ -691,9 +693,7 @@ const useStyles = makeStyles((c, shadow) => ({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 6,
-    backgroundColor: c.surface,
     borderRadius: radius.lg,
-    ...shadow.soft,
   },
   cuadroTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 13, lineHeight: 17, textAlign: 'center' },
   // Topbar: Abierto/Cerrado
