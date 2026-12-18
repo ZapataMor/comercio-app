@@ -351,6 +351,66 @@ class CatalogoController extends Controller
         ]);
     }
 
+    /** Cuántos productos de la misma tienda acompañan la vista previa. */
+    public const RELACIONADOS = 12;
+
+    /**
+     * Vista previa de un producto que salió en la búsqueda: el producto, lo
+     * esencial de su tienda y otros productos de esa misma tienda, primero los
+     * de su misma sección del menú, luego los que comparten una categoría
+     * global (Bebidas, Comida...) y al final el resto, por nombre.
+     */
+    public function producto(int $id): JsonResponse
+    {
+        $producto = Producto::query()
+            ->where('disponible', true)->where('precio', '>', 0)
+            ->whereHas('negocio', fn ($q) => $q->publicos())
+            ->with(['categoria', 'categoriasCatalogo', 'negocio.tiposNegocio'])
+            ->find($id);
+
+        if (! $producto) {
+            return response()->json(['message' => 'Producto no encontrado.'], 404);
+        }
+
+        $negocio = $producto->negocio;
+        $catalogo = $producto->categoriasCatalogo->pluck('id')->all();
+
+        $relacionados = $negocio->productos()
+            ->where('productos.disponible', true)->where('productos.precio', '>', 0)
+            ->whereKeyNot($producto->id)
+            ->when($producto->categoria_id, fn ($q) => $q->orderByRaw(
+                'CASE WHEN productos.categoria_id = ? THEN 0 ELSE 1 END', [$producto->categoria_id]
+            ))
+            ->when($catalogo !== [], fn ($q) => $q->orderByRaw(
+                'CASE WHEN EXISTS (SELECT 1 FROM categoria_catalogo_producto ccp
+                    WHERE ccp.producto_id = productos.id AND ccp.categoria_catalogo_id IN ('
+                    .implode(',', array_fill(0, count($catalogo), '?')).')) THEN 0 ELSE 1 END',
+                $catalogo
+            ))
+            ->orderBy('productos.nombre')
+            ->limit(self::RELACIONADOS)
+            ->with('categoria')
+            ->get();
+
+        return response()->json([
+            'producto' => new ProductoResource($producto),
+            'negocio' => [
+                'id' => $negocio->id,
+                'nombre' => $negocio->nombre,
+                'categoria' => $negocio->tiposNegocio->first()?->nombre ?? $negocio->categoria,
+                'barrio' => $negocio->barrio,
+                'imagen' => $negocio->imagen ? '/storage/'.$negocio->imagen : null,
+                'abierto' => (bool) $negocio->activo,
+                'estado_texto' => HorarioNegocio::estadoTexto($negocio),
+                'abre_texto' => HorarioNegocio::textoApertura($negocio, now()),
+                'hace_domicilios' => (bool) ($negocio->hace_domicilios ?? true),
+                'tiempo_preparacion' => $negocio->tiempo_preparacion,
+                'resenas' => Resenas::resumen($negocio),
+            ],
+            'relacionados' => ProductoResource::collection($relacionados),
+        ]);
+    }
+
     /**
      * Lo que cambia solo con el tiempo. La app lo consulta cada pocos segundos
      * mientras se mira una tienda, sin volver a pedir todo el catálogo.

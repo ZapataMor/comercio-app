@@ -1690,6 +1690,37 @@ export async function buscarProductos(
   return (data.productos ?? []) as ProductoConNegocio[];
 }
 
+/** Lo esencial de la tienda que vende el producto de una vista previa. */
+export type NegocioVistaPrevia = {
+  id: number;
+  nombre: string;
+  categoria: string | null;
+  barrio: string | null;
+  imagen: string | null;
+  abierto: boolean;
+  estado_texto?: string;
+  abre_texto?: string | null;
+  hace_domicilios: boolean;
+  tiempo_preparacion?: number | null;
+  resenas?: ResumenResenas;
+};
+
+/**
+ * Vista previa de un producto de la búsqueda: el producto, su tienda y otros
+ * productos de esa misma tienda (los más parecidos primero).
+ */
+export async function getVistaProducto(
+  token: string,
+  id: number,
+): Promise<{ producto: Producto; negocio: NegocioVistaPrevia; relacionados: Producto[] }> {
+  const data = await authGet(`/api/productos/${id}`, token);
+  return {
+    producto: data.producto as Producto,
+    negocio: data.negocio as NegocioVistaPrevia,
+    relacionados: (data.relacionados ?? []) as Producto[],
+  };
+}
+
 /** Productos por página de la tienda (igual que el servidor). */
 export const PRODUCTOS_POR_PAGINA = 30;
 

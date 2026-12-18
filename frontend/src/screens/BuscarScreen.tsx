@@ -27,11 +27,10 @@ import { useTecladoPropio } from '../components/EspacioTeclado';
 import Icon from '../components/Icon';
 import { BordeDestello } from '../components/BordeDestello';
 import MenuDesplegable, { OpcionesUnaSola } from '../components/MenuDesplegable';
-import { FilaResultado, metaNegocio, normalizar, SinResultados } from '../components/ResultadosBusqueda';
+import { metaNegocio, normalizar, SinResultados, TarjetaNegocio, TarjetaProducto } from '../components/ResultadosBusqueda';
 import { messageFromError } from '../formErrors';
 import SelectorSegmentos, { OpcionSegmento } from '../components/SelectorSegmentos';
 import { RootStackParamList } from '../navTypes';
-import { precioDe } from '../opcionesProducto';
 import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLectura } from '../useLectura';
@@ -63,9 +62,10 @@ type Opcion = { id: number; nombre: string };
 const TODAS = 'Todas';
 
 type Fila =
-  | { tipo: 'titulo'; key: string; texto: string }
+  | { tipo: 'titulo'; key: string; texto: string; cantidad: number }
   | { tipo: 'negocio'; key: string; negocio: NegocioLista }
-  | { tipo: 'producto'; key: string; producto: ProductoConNegocio };
+  // Los productos van de a dos por fila (cuadrícula).
+  | { tipo: 'productos'; key: string; productos: ProductoConNegocio[] };
 
 type Plan = { negocios: boolean; productos: boolean; porNombre: boolean; todosProductos: boolean };
 
@@ -104,12 +104,17 @@ function filasResultados(
   const hallados = todosLosNegocios
     ? negocios
     : negocios.filter(n => n.coincide_nombre ?? [n.nombre, ...n.categorias].some(v => normalizar(v).includes(texto)));
-  const titulo = (t: string): Fila => ({ tipo: 'titulo', key: `titulo-${t}`, texto: t });
+  const titulo = (t: string, cantidad: number): Fila => ({ tipo: 'titulo', key: `titulo-${t}`, texto: t, cantidad });
+  const pares: Fila[] = [];
+  for (let i = 0; i < productos.length; i += 2) {
+    const par = productos.slice(i, i + 2);
+    pares.push({ tipo: 'productos', key: `p-${par.map(p => p.id).join('-')}`, productos: par });
+  }
   return [
-    ...(hallados.length ? [titulo('Negocios')] : []),
+    ...(hallados.length ? [titulo('Negocios', hallados.length)] : []),
     ...hallados.map((negocio): Fila => ({ tipo: 'negocio', key: `n-${negocio.id}`, negocio })),
-    ...(productos.length ? [titulo('Productos')] : []),
-    ...productos.map((producto): Fila => ({ tipo: 'producto', key: `p-${producto.id}`, producto })),
+    ...(productos.length ? [titulo('Productos', productos.length)] : []),
+    ...pares,
   ];
 }
 
@@ -317,10 +322,17 @@ export default function BuscarScreen({ navigation, route }: Props) {
     setSoloAbiertos(false);
   }
 
-  const abrirNegocio = (n: { id: number; nombre: string }, productoId?: number) => {
-    // La tienda no maneja el teclado como esta pantalla: se baja antes de ir.
+  // La tienda y la vista previa no manejan el teclado como esta pantalla: se baja antes de ir.
+  const abrirNegocio = (n: { id: number; nombre: string }) => {
     Keyboard.dismiss();
-    navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, seccion, ...(productoId ? { productoId } : {}) });
+    navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, seccion });
+  };
+
+  /** Un producto abre su vista previa, no la tienda entera. */
+  const abrirProducto = (p: ProductoConNegocio) => {
+    Keyboard.dismiss();
+    const { negocio, ...producto } = p;
+    navigation.navigate('VistaProducto', { id: p.id, negocio, inicial: producto });
   };
 
   const filtrosPuestos = modo !== 'todo' || soloAbiertos || filtroId != null;
@@ -463,38 +475,45 @@ export default function BuscarScreen({ navigation, route }: Props) {
         renderItem={({ item, index }) => {
           switch (item.tipo) {
             case 'titulo':
-              return <Text style={styles.seccion}>{item.texto}</Text>;
+              return (
+                <View style={styles.seccionFila}>
+                  <Text style={styles.seccion}>{item.texto}</Text>
+                  <View style={styles.cuenta}>
+                    <Text style={styles.cuentaTxt}>{item.cantidad}</Text>
+                  </View>
+                </View>
+              );
             case 'negocio':
               return (
-                <FilaResultado
+                <TarjetaNegocio
                   imagen={item.negocio.imagen}
-                  icono="tienda"
                   nombre={item.negocio.nombre}
                   linea={metaNegocio(item.negocio, seccion === 'productos')}
                   detalle={item.negocio.abierto
                     ? null
                     : [item.negocio.estado_texto ?? 'Cerrado', item.negocio.abre_texto].filter(Boolean).join(' · ')}
+                  abierto={item.negocio.abierto}
                   resenas={item.negocio.resenas}
                   index={index}
                   onPress={() => abrirNegocio(item.negocio)}
                 />
               );
-            case 'producto': {
-              const { negocio } = item.producto;
+            case 'productos':
               return (
-                <FilaResultado
-                  imagen={item.producto.imagen}
-                  icono="caja"
-                  nombre={item.producto.nombre}
-                  linea={precioDe(item.producto)}
-                  lineaResaltada
-                  detalle={negocio.abierto ? negocio.nombre : `${negocio.nombre} · ${negocio.estado_texto ?? 'Cerrado'}`}
-                  resenas={item.producto.resenas}
-                  index={index}
-                  onPress={() => abrirNegocio(negocio, item.producto.id)}
-                />
+                <View style={styles.filaGrid}>
+                  {item.productos.map(p => (
+                    <TarjetaProducto
+                      key={p.id}
+                      producto={p}
+                      tienda={p.negocio.abierto ? p.negocio.nombre : `${p.negocio.nombre} · ${p.negocio.estado_texto ?? 'Cerrado'}`}
+                      cerrada={!p.negocio.abierto}
+                      index={index}
+                      onPress={() => abrirProducto(p)}
+                    />
+                  ))}
+                  {item.productos.length < 2 && <View style={styles.celdaVacia} />}
+                </View>
               );
-            }
           }
         }}
       />
@@ -600,14 +619,20 @@ const useStyles = makeStyles((c, shadow) => ({
   pildoraCategoriaTxt: { flexShrink: 1, fontFamily: font.semibold, fontSize: 14 },
   flechaAbajo: { transform: [{ rotate: '90deg' }] },
   flechaArriba: { transform: [{ rotate: '-90deg' }] },
-  seccion: {
-    color: c.textStrong,
-    fontFamily: font.displaySemi,
-    fontSize: 17,
-    paddingHorizontal: 20,
-    marginTop: 20,
-    marginBottom: 14,
+  seccionFila: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, marginTop: 20, marginBottom: 14 },
+  seccion: { color: c.textStrong, fontFamily: font.displaySemi, fontSize: 18 },
+  cuenta: {
+    minWidth: 24,
+    height: 22,
+    borderRadius: 11,
+    paddingHorizontal: 7,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.surface2,
   },
+  cuentaTxt: { color: c.muted, fontFamily: font.semibold, fontSize: 12 },
+  filaGrid: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginBottom: 12 },
+  celdaVacia: { flex: 1 },
   error: {
     color: c.danger,
     backgroundColor: c.dangerSoft,

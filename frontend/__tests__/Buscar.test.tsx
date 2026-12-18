@@ -1,6 +1,6 @@
 /**
  * Pantalla Buscar: la flecha vuelve, los filtros cambian lo que se pide y los
- * resultados salen en lista (negocios y productos).
+ * resultados salen en lista (negocios en tarjetas y productos en cuadrícula).
  * @format
  */
 
@@ -9,6 +9,7 @@ import { Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { buscarProductos, getCategoriasCatalogo, getNegocios, NegocioLista, ProductoConNegocio } from '../src/api';
 import MenuDesplegable, { CapaMenus, OpcionesUnaSola } from '../src/components/MenuDesplegable';
+import { TarjetaNegocio } from '../src/components/ResultadosBusqueda';
 import BuscarScreen from '../src/screens/BuscarScreen';
 
 // Objeto fijo, como en la app: si cambiara en cada render, la pantalla recargaría sin parar.
@@ -172,6 +173,27 @@ test('el refresco mantiene los resultados de la búsqueda', async () => {
   await refrescar();
 
   expect(textos()).toEqual(expect.arrayContaining(['Empanada', 'El Rincón · Cerrado']));
+});
+
+test('un producto abre su vista previa y un negocio, su catálogo entero', async () => {
+  mockNegocios.mockResolvedValue(pagina([negocio(1, 'El Arrocero')]));
+  mockProductos.mockResolvedValue([producto(5, 'Arroz chino', 'El Rincón'), producto(6, 'Arroz con coco', 'El Rincón')]);
+  const { navigation, buscar, tocar, veces, raiz } = await montar();
+  await buscar('arro');
+
+  // Títulos con su cantidad; los productos van de a dos por fila.
+  expect(veces('2')).toBe(1);
+  await tocar('Arroz chino, $15.000');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('VistaProducto', {
+    id: 5,
+    negocio: { id: 90, nombre: 'El Rincón', abierto: true },
+    inicial: expect.objectContaining({ id: 5, nombre: 'Arroz chino' }),
+  });
+
+  await act(async () => {
+    raiz.root.findByType(TarjetaNegocio).props.onPress();
+  });
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'El Arrocero', seccion: 'productos' });
 });
 
 test('la búsqueda encuentra negocios por su nombre, sin importar las tildes', async () => {

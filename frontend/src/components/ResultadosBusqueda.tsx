@@ -1,15 +1,16 @@
 /**
- * Piezas de la búsqueda del cliente: la fila compacta de un resultado (negocio
- * o producto) y el aviso cuando no hay nada. Las usan la pantalla Buscar y
- * Explorar.
+ * Piezas de la búsqueda del cliente: las tarjetas de un resultado (producto en
+ * cuadrícula o negocio) y el aviso cuando no hay nada. Las usan Buscar, la
+ * vista previa de un producto y Explorar (el aviso).
  */
 import ImagenConCarga from './ImagenConCarga';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { imagenUrl, NegocioLista, ResumenResenas } from '../api';
+import { imagenUrl, NegocioLista, Producto, ResumenResenas } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
-import Icon, { IconName } from './Icon';
+import { precioDe } from '../opcionesProducto';
+import Icon from './Icon';
 import { PuntajeResenas } from './Resenas';
 
 /** Sin tildes ni mayúsculas: "rincon" encuentra "El Rincón Paisa". */
@@ -26,24 +27,93 @@ export function metaNegocio(n: NegocioLista, mostrarPreparacion = true) {
     .join(' · ');
 }
 
-/** Resultado de búsqueda, compacto: negocio o producto. */
-export function FilaResultado({
+/**
+ * Producto en cuadrícula (los resultados de la búsqueda y «Más de esta tienda»
+ * en la vista previa): foto cuadrada, nombre, precio y, si se da, la tienda.
+ * Si la tienda está cerrada la foto se apaga un poco y lo dice encima.
+ */
+export function TarjetaProducto({
+  producto,
+  tienda,
+  cerrada,
+  index,
+  onPress,
+}: {
+  producto: Producto;
+  /** Línea de la tienda («El Rincón» o «El Rincón · Cerrado»); sin ella no se muestra. */
+  tienda?: string | null;
+  cerrada?: boolean;
+  index: number;
+  onPress: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const uri = imagenUrl(producto.imagen);
+  return (
+    <FadeInView delay={Math.min(index, 6) * 35} offset={8} style={styles.celda}>
+      <PressableScale
+        style={styles.tarjeta}
+        scaleTo={0.97}
+        accessibilityRole="button"
+        accessibilityLabel={`${producto.nombre}, ${precioDe(producto)}`}
+        onPress={onPress}>
+        <View style={styles.tarjetaFoto}>
+          {uri ? (
+            <ImagenConCarga
+              source={{ uri }}
+              resizeMethod="resize"
+              style={[styles.foto, { opacity: cerrada ? 0.55 : 1 }]}
+              resizeMode="cover"
+            />
+          ) : (
+            <Icon name="caja" size={30} color={c.mutedSoft} />
+          )}
+          {cerrada && (
+            <View style={styles.sello}>
+              <Icon name="reloj" size={11} color={c.muted} strokeWidth={2.2} />
+              <Text style={styles.selloTxt}>Cerrado</Text>
+            </View>
+          )}
+        </View>
+        <View style={styles.tarjetaTexto}>
+          <Text style={styles.tarjetaNombre} numberOfLines={2}>
+            {producto.nombre}
+          </Text>
+          <Text style={styles.tarjetaPrecio} numberOfLines={1}>
+            {precioDe(producto)}
+          </Text>
+          {!!tienda && (
+            <View style={styles.tarjetaTienda}>
+              <Icon name="tienda" size={12} color={c.muted} strokeWidth={2} />
+              <Text style={styles.tarjetaTiendaTxt} numberOfLines={1}>
+                {tienda}
+              </Text>
+            </View>
+          )}
+          <PuntajeResenas resenas={producto.resenas} size={11.5} style={styles.puntaje} />
+        </View>
+      </PressableScale>
+    </FadeInView>
+  );
+}
+
+/** Negocio hallado: tarjeta con foto, tipo y barrio, si está abierto y sus reseñas. */
+export function TarjetaNegocio({
   imagen,
-  icono,
   nombre,
   linea,
-  lineaResaltada,
   detalle,
+  abierto,
   resenas,
   index,
   onPress,
 }: {
   imagen?: string | null;
-  icono: IconName;
   nombre: string;
   linea: string;
-  lineaResaltada?: boolean;
+  /** Cerrado: cuándo abre («Cerrado · Abre mañana a las 7:00 a. m.»). */
   detalle?: string | null;
+  abierto: boolean;
   resenas?: ResumenResenas;
   index: number;
   onPress: () => void;
@@ -51,27 +121,41 @@ export function FilaResultado({
   const { c } = useTheme();
   const styles = useStyles();
   const uri = imagenUrl(imagen);
-
   return (
     <FadeInView delay={Math.min(index, 6) * 35} offset={8}>
-      <PressableScale style={styles.resultado} scaleTo={0.98} accessibilityRole="button" onPress={onPress}>
-        <View style={styles.resultadoFoto}>
+      <PressableScale style={styles.negocio} scaleTo={0.98} accessibilityRole="button" onPress={onPress}>
+        <View style={styles.negocioFoto}>
           {uri ? (
             <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} resizeMode="cover" />
           ) : (
-            <Icon name={icono} size={24} color={c.mutedSoft} />
+            <Icon name="tienda" size={26} color={c.mutedSoft} />
           )}
         </View>
-        <View style={styles.resultadoTexto}>
-          <Text style={styles.resultadoNombre} numberOfLines={1}>{nombre}</Text>
+        <View style={styles.negocioTexto}>
+          <View style={styles.negocioCabeza}>
+            <Text style={styles.negocioNombre} numberOfLines={1}>
+              {nombre}
+            </Text>
+            {abierto && (
+              <View style={styles.abierto}>
+                <View style={styles.punto} />
+                <Text style={styles.abiertoTxt}>Abierto</Text>
+              </View>
+            )}
+          </View>
           {!!linea && (
-            <Text style={lineaResaltada ? styles.resultadoPrecio : styles.meta} numberOfLines={1}>
+            <Text style={styles.meta} numberOfLines={1}>
               {linea}
             </Text>
           )}
-          {!!detalle && <Text style={styles.meta} numberOfLines={1}>{detalle}</Text>}
+          {!!detalle && (
+            <Text style={styles.cerradoTxt} numberOfLines={1}>
+              {detalle}
+            </Text>
+          )}
           <PuntajeResenas resenas={resenas} size={12} style={styles.puntaje} />
         </View>
+        <Icon name="chevron" size={16} color={c.chevron} strokeWidth={2.2} />
       </PressableScale>
     </FadeInView>
   );
@@ -105,23 +189,78 @@ export function SinResultados({
   );
 }
 
-const useStyles = makeStyles(c => ({
-  resultado: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, marginBottom: 16 },
-  resultadoFoto: {
-    width: 68,
-    height: 68,
+const useStyles = makeStyles((c, shadow) => ({
+  // Cada tarjeta de la cuadrícula ocupa la mitad de la fila.
+  celda: { flex: 1 },
+  // Llena la celda: las dos de una fila quedan del mismo alto.
+  tarjeta: {
+    flexGrow: 1,
+    backgroundColor: c.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: c.border,
+    overflow: 'hidden',
+    ...shadow.low,
+  },
+  tarjetaFoto: { aspectRatio: 1, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' },
+  foto: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
+  sello: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: c.surface,
+  },
+  selloTxt: { color: c.muted, fontFamily: font.semibold, fontSize: 11.5 },
+  tarjetaTexto: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 },
+  tarjetaNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14, lineHeight: 19, minHeight: 38 },
+  tarjetaPrecio: { color: c.textStrong, fontFamily: font.bold, fontSize: 15.5, marginTop: 4 },
+  tarjetaTienda: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 6 },
+  tarjetaTiendaTxt: { flexShrink: 1, color: c.muted, fontFamily: font.medium, fontSize: 12.5 },
+  negocio: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    marginHorizontal: 20,
+    marginBottom: 12,
+    padding: 12,
+    borderRadius: radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+    ...shadow.low,
+  },
+  negocioFoto: {
+    width: 64,
+    height: 64,
     borderRadius: radius.md,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surface2,
   },
-  foto: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
-  resultadoTexto: { flex: 1 },
-  resultadoNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, lineHeight: 21 },
-  resultadoPrecio: { color: c.text, fontFamily: font.bold, fontSize: 14, lineHeight: 20 },
+  negocioTexto: { flex: 1 },
+  negocioCabeza: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  negocioNombre: { flexShrink: 1, color: c.textStrong, fontFamily: font.semibold, fontSize: 15.5, lineHeight: 21 },
+  abierto: {
+    height: 20,
+    borderRadius: 10,
+    paddingHorizontal: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: c.successSoft,
+  },
+  punto: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.success },
+  abiertoTxt: { color: c.success, fontFamily: font.semibold, fontSize: 11 },
   meta: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 19, marginTop: 1 },
-  puntaje: { marginTop: 3 },
+  cerradoTxt: { color: c.goldText, fontFamily: font.medium, fontSize: 12.5, lineHeight: 18, marginTop: 1 },
+  puntaje: { marginTop: 4 },
   vacio: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 56 },
   vacioTitulo: {
     color: c.textStrong,

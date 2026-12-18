@@ -116,6 +116,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
     // Búsqueda de productos (por relevancia) con el negocio que los vende.
     Route::get('/productos', [CatalogoController::class, 'buscarProductos'])->middleware('modulo:productos');
+    // Vista previa de un producto de la búsqueda, con otros de su misma tienda.
+    Route::get('/productos/{id}', [CatalogoController::class, 'producto'])->whereNumber('id')->middleware('modulo:productos');
     // Catálogo público de UN negocio.
     Route::get('/negocios/{id}', [CatalogoController::class, 'show'])->whereNumber('id');
     // Solo si está abierto: lo que la app refresca cada pocos segundos.
