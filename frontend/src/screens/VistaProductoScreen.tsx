@@ -25,6 +25,7 @@ import { TarjetaProducto } from '../components/ResultadosBusqueda';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { cop, precioDe, precioExtra } from '../opcionesProducto';
+import { DatoFicha, datoResenas, Descripcion, Etiquetas, FichaDatos } from '../components/FichaDatos';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
@@ -119,8 +120,6 @@ export default function VistaProductoScreen({ navigation, route }: Props) {
   // «$22.000» grande y la unidad («/ porción», «c/u») aparte, más pequeña.
   const cifra = cop(producto.precio);
   const unidad = precioDe(producto).replace(cifra, '').trim();
-  const resenas = producto.resenas;
-  const conResenas = !!resenas && resenas.promedio !== null && resenas.total > 0;
   const verResenas = () =>
     navigation.navigate('Resenas', { negocioId: tienda.id, productoId: id, titulo: producto.nombre });
 
@@ -138,14 +137,10 @@ export default function VistaProductoScreen({ navigation, route }: Props) {
       rotulo: 'Domicilio',
     });
   }
-  if (conResenas) {
-    datos.push({
-      icono: 'estrella',
-      valor: resenas!.promedio!.toFixed(1).replace('.', ','),
-      rotulo: resenas!.total === 1 ? '1 reseña' : `${resenas!.total} reseñas`,
-      onPress: verResenas,
-    });
-  }
+  // Sin reseñas no se muestra la casilla: un producto nuevo no es «malo».
+  const conResenas = !!producto.resenas?.total && producto.resenas.promedio !== null;
+  const casillaResenas = conResenas ? datoResenas(producto.resenas, verResenas) : null;
+  if (casillaResenas) datos.push(casillaResenas);
   const altoBarra = 76 + insets.bottom;
 
   return (
@@ -177,34 +172,19 @@ export default function VistaProductoScreen({ navigation, route }: Props) {
         </View>
 
         <View style={styles.hoja}>
-          <View style={styles.etiquetas}>
-            {!!producto.categoria?.nombre && (
-              <View style={styles.seccionChip}>
-                <Text style={styles.seccionChipTxt}>{producto.categoria.nombre}</Text>
-              </View>
-            )}
-            {!!producto.tipo_producto && producto.tipo_producto.slug !== 'otro' && (
-              <View style={styles.tipoChip}>
-                <Text style={styles.tipoChipTxt}>{producto.tipo_producto.nombre}</Text>
-              </View>
-            )}
-          </View>
+          <Etiquetas
+            textos={[
+              producto.categoria?.nombre,
+              producto.tipo_producto && producto.tipo_producto.slug !== 'otro' ? producto.tipo_producto.nombre : null,
+            ].filter((x): x is string => !!x)}
+          />
           <Text style={styles.nombre}>{producto.nombre}</Text>
           <View style={styles.precioFila}>
             <Text style={styles.precio}>{cifra}</Text>
             {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
           </View>
 
-          {datos.length > 0 && (
-            <View style={styles.ficha}>
-              {datos.map((d, i) => (
-                <React.Fragment key={d.rotulo}>
-                  {i > 0 && <View style={styles.fichaLinea} />}
-                  <CeldaFicha dato={d} />
-                </React.Fragment>
-              ))}
-            </View>
-          )}
+          <FichaDatos datos={datos} style={styles.ficha} />
 
           {!!producto.descripcion && (
             <Seccion titulo="Descripción">
@@ -368,45 +348,6 @@ function BotonAtras({ top, onPress }: { top: number; onPress: () => void }) {
   );
 }
 
-type DatoFicha = {
-  icono: 'reloj' | 'tienda' | 'moto' | 'estrella';
-  valor: string;
-  rotulo: string;
-  onPress?: () => void;
-};
-
-/** Una casilla de la ficha: ícono en círculo, el dato y qué es. */
-function CeldaFicha({ dato }: { dato: DatoFicha }) {
-  const { c } = useTheme();
-  const styles = useStyles();
-  const contenido = (
-    <>
-      <View style={styles.celdaIcono}>
-        <Icon name={dato.icono} size={16} color={c.goldText} strokeWidth={2} />
-      </View>
-      <Text style={styles.celdaValor} numberOfLines={1}>
-        {dato.valor}
-      </Text>
-      <View style={styles.celdaRotuloFila}>
-        <Text style={[styles.celdaRotulo, !!dato.onPress && styles.celdaEnlace]} numberOfLines={1}>
-          {dato.rotulo}
-        </Text>
-        {!!dato.onPress && <Icon name="chevron" size={11} color={c.goldText} strokeWidth={2.4} />}
-      </View>
-    </>
-  );
-  if (!dato.onPress) return <View style={styles.celda}>{contenido}</View>;
-  return (
-    <PressableScale
-      style={styles.celda}
-      accessibilityRole="button"
-      accessibilityLabel={`${dato.valor}, ${dato.rotulo}`}
-      onPress={dato.onPress}>
-      {contenido}
-    </PressableScale>
-  );
-}
-
 /** Un bloque de la vista previa con su título. */
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   const styles = useStyles();
@@ -415,25 +356,6 @@ function Seccion({ titulo, children }: { titulo: string; children: React.ReactNo
       <Text style={styles.titulo}>{titulo}</Text>
       {children}
     </View>
-  );
-}
-
-/** La descripción; si es larga, se recoge en cinco renglones con «Leer más». */
-function Descripcion({ texto }: { texto: string }) {
-  const styles = useStyles();
-  const [abierta, setAbierta] = useState(false);
-  const larga = texto.length > 220;
-  return (
-    <>
-      <Text style={styles.descripcion} numberOfLines={larga && !abierta ? 5 : undefined}>
-        {texto}
-      </Text>
-      {larga && (
-        <Text style={styles.leerMas} onPress={() => setAbierta(a => !a)} accessibilityRole="button">
-          {abierta ? 'Leer menos' : 'Leer más'}
-        </Text>
-      )}
-    </>
   );
 }
 
@@ -453,57 +375,13 @@ const useStyles = makeStyles((c, shadow) => ({
     paddingHorizontal: 20,
     paddingTop: 24,
   },
-  etiquetas: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 12 },
-  seccionChip: {
-    height: 26,
-    borderRadius: 13,
-    paddingHorizontal: 11,
-    justifyContent: 'center',
-    backgroundColor: c.accentSoft,
-  },
-  seccionChipTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 12 },
-  tipoChip: {
-    height: 26,
-    borderRadius: 13,
-    paddingHorizontal: 11,
-    justifyContent: 'center',
-    backgroundColor: c.surface2,
-  },
-  tipoChipTxt: { color: c.muted, fontFamily: font.semibold, fontSize: 12 },
-  nombre: { color: c.textStrong, fontFamily: font.display, fontSize: 27, lineHeight: 34, letterSpacing: -0.4 },
+  nombre: { marginTop: 12, color: c.textStrong, fontFamily: font.display, fontSize: 27, lineHeight: 34, letterSpacing: -0.4 },
   precioFila: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 10 },
   precio: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 26, letterSpacing: -0.3 },
   unidad: { color: c.muted, fontFamily: font.medium, fontSize: 15 },
-  ficha: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    marginTop: 20,
-    paddingVertical: 14,
-    borderRadius: radius.lg,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    ...shadow.low,
-  },
-  fichaLinea: { width: 1, marginVertical: 6, backgroundColor: c.border },
-  celda: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
-  celdaIcono: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.accentSoft,
-    marginBottom: 8,
-  },
-  celdaValor: { color: c.textStrong, fontFamily: font.bold, fontSize: 15.5 },
-  celdaRotuloFila: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 2 },
-  celdaRotulo: { color: c.muted, fontFamily: font.regular, fontSize: 12.5 },
-  celdaEnlace: { color: c.goldText, fontFamily: font.semibold },
+  ficha: { marginTop: 20 },
   seccion: { marginTop: 28 },
   tituloSuelto: { marginTop: 28 },
-  descripcion: { color: c.text, fontFamily: font.regular, fontSize: 15.5, lineHeight: 25 },
-  leerMas: { alignSelf: 'flex-start', color: c.goldText, fontFamily: font.semibold, fontSize: 14, marginTop: 6 },
   bloque: { marginTop: 28 },
   titulo: { color: c.textStrong, fontFamily: font.displaySemi, fontSize: 18, marginBottom: 12 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

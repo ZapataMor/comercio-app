@@ -35,6 +35,7 @@ import Icon from '../components/Icon';
 import BotonesContacto from '../components/BotonesContacto';
 import RecetasPreferidas from '../components/RecetasPreferidas';
 import { PuntajeResenas } from '../components/Resenas';
+import { DatoFicha, datoResenas, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from '../components/FichaDatos';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { RootStackParamList } from '../navTypes';
 import { cop, precioDe, sePersonaliza } from '../opcionesProducto';
@@ -124,23 +125,37 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, on
   }, []);
 
   return (
-    <View ref={tarjetaRef} style={styles.tarjeta} collapsable={false}>
+    // El borde siempre puesto (Android): el resaltado solo cambia su color.
+    <View ref={tarjetaRef} style={[styles.tarjeta, destacado && styles.tarjetaDestacada]} collapsable={false}>
       <PressableScale
+        style={styles.tarjetaToque}
         scaleTo={0.98}
         accessibilityRole="button"
         accessibilityLabel={`Ver ${producto.nombre}`}
         onPress={() => onVer(medir)}>
-        <View style={[styles.foto, destacado && styles.fotoDestacada]}>
+        <View style={styles.foto}>
           {uri ? (
             <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
           ) : (
             <Icon name="caja" size={30} color={c.mutedSoft} />
           )}
+          {destacado ? (
+            <View style={[styles.sello, styles.selloBuscado]}>
+              <Icon name="lupa" size={11} color={c.onBrand} strokeWidth={2.4} />
+              <Text style={styles.selloBuscadoTxt}>Lo buscaste</Text>
+            </View>
+          ) : producto.domicilio === false ? (
+            <View style={styles.sello}>
+              <Icon name="tienda" size={11} color={c.muted} strokeWidth={2.2} />
+              <Text style={styles.selloTxt}>Solo para recoger</Text>
+            </View>
+          ) : null}
         </View>
-        <Text style={styles.nombre} numberOfLines={2}>{producto.nombre}</Text>
-        <Text style={styles.precio}>{precioDe(producto)}</Text>
-        {producto.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger</Text>}
-        <PuntajeResenas resenas={producto.resenas} size={12} style={styles.puntaje} />
+        <View style={styles.tarjetaTexto}>
+          <Text style={styles.nombre} numberOfLines={2}>{producto.nombre}</Text>
+          <Text style={styles.precio} numberOfLines={1}>{precioDe(producto)}</Text>
+          <PuntajeResenas resenas={producto.resenas} size={11.5} style={styles.puntaje} />
+        </View>
       </PressableScale>
       <PressableScale
         style={[styles.agregar, !abierto && styles.agregarCerrado]}
@@ -150,7 +165,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, on
         onPress={e => onAgregar(e, medir)}>
         {abierto ? (
           <>
-            <Icon name="mas" size={16} color={c.onAccent} strokeWidth={2.4} />
+            <Icon name="mas" size={15} color={c.onAccent} strokeWidth={2.4} />
             <Text style={styles.agregarTxt}>Agregar</Text>
           </>
         ) : (
@@ -355,7 +370,28 @@ export default function NegocioScreen({ navigation, route }: Props) {
 
   const portada = imagenUrl(negocio?.imagen);
   const fichaVigente = ficha ? productos.find(p => p.id === ficha.id) : undefined;
-  const etiquetas = negocio ? categoriasNegocio(negocio).join(' · ') : '';
+
+  /** La ficha de la tienda: cuánto tarda, cómo llega y qué tal está (las reseñas se tocan). */
+  function datosTienda(n: Negocio): DatoFicha[] {
+    const datos: DatoFicha[] = [];
+    if (seccion === 'productos') {
+      if (n.tiempo_preparacion) {
+        datos.push({ icono: 'reloj', valor: `~${n.tiempo_preparacion} min`, rotulo: 'Preparación' });
+      }
+      if (n.hace_domicilios === false) {
+        datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'Sin domicilios' });
+      } else if (domicilio != null) {
+        datos.push({ icono: 'moto', valor: domicilio === 0 ? 'Gratis' : cop(domicilio), rotulo: 'Domicilio' });
+      }
+    }
+    const resenas = datoResenas(
+      n.resenas,
+      () => navigation.navigate('Resenas', { negocioId: id, titulo: n.nombre }),
+      'negocio.resenas',
+    );
+    if (resenas) datos.push(resenas);
+    return datos;
+  }
 
   return (
     <>
@@ -397,67 +433,64 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 <Icon name="tienda" size={44} color={c.mutedSoft} />
               )}
             </View>
-            {!negocio.activo && (
-              <View style={styles.cerrado} accessibilityRole="alert">
-                <View style={styles.cerradoIcono}>
-                  <Icon name="reloj" size={22} color={c.danger} />
+            <View style={styles.hoja}>
+              {!negocio.activo && (
+                <View style={styles.cerrado} accessibilityRole="alert">
+                  <View style={styles.cerradoIcono}>
+                    <Icon name="reloj" size={22} color={c.danger} />
+                  </View>
+                  <View style={styles.cerradoTextos}>
+                    <Text style={styles.cerradoTitulo}>
+                      {negocio.estado_texto === 'Almorzando' ? 'La tienda está almorzando' : 'Esta tienda está cerrada'}
+                    </Text>
+                    <Text style={styles.cerradoAbre}>{negocio.abre_texto ?? 'Vuelve a abrir más tarde'}</Text>
+                    <Text style={styles.cerradoTexto}>Puedes mirar los productos, pero aún no puedes pedir.</Text>
+                  </View>
                 </View>
-                <View style={styles.cerradoTextos}>
-                  <Text style={styles.cerradoTitulo}>
-                    {negocio.estado_texto === 'Almorzando' ? 'La tienda está almorzando' : 'Esta tienda está cerrada'}
-                  </Text>
-                  <Text style={styles.cerradoAbre}>{negocio.abre_texto ?? 'Vuelve a abrir más tarde'}</Text>
-                  <Text style={styles.cerradoTexto}>Puedes mirar los productos, pero aún no puedes pedir.</Text>
-                </View>
-              </View>
-            )}
-            <View style={styles.cabecera}>
-              {!!etiquetas && <Text style={styles.etiquetas} numberOfLines={1}>{etiquetas}</Text>}
+              )}
+              <Etiquetas textos={categoriasNegocio(negocio)} />
               <Text style={styles.titulo} numberOfLines={2}>{negocio.nombre}</Text>
               <Objetivo id="negocio.estado" style={styles.estadoFila}>
-                <View style={[styles.punto, negocio.activo ? styles.puntoAbierto : styles.puntoCerrado]} />
-                <Text style={[styles.estado, !negocio.activo && styles.estadoCerrado]}>
-                  {negocio.estado_texto ?? (negocio.activo ? 'Abierto' : 'Cerrado')}
-                </Text>
+                {/* Cambia la key al abrir o cerrar: el fondo nuevo conserva las esquinas (Android). */}
+                <View
+                  key={negocio.activo ? 'abierto' : 'cerrado'}
+                  style={[styles.estadoPildora, negocio.activo ? styles.estadoPildoraAbierta : styles.estadoPildoraCerrada]}>
+                  <View style={[styles.punto, negocio.activo ? styles.puntoAbierto : styles.puntoCerrado]} />
+                  <Text style={[styles.estado, !negocio.activo && styles.estadoCerrado]}>
+                    {negocio.estado_texto ?? (negocio.activo ? 'Abierto' : 'Cerrado')}
+                  </Text>
+                </View>
               </Objetivo>
-              {seccion === 'productos' && (!!negocio.tiempo_preparacion || domicilio != null || negocio.hace_domicilios === false) && (
-                <View style={styles.datosPedido}>
-                  {!!negocio.tiempo_preparacion && (
-                    <View style={styles.datoPedido}>
-                      <Icon name="reloj" size={16} color={c.goldText} />
-                      <Text style={styles.datoPedidoTxt}>Preparación: ~{negocio.tiempo_preparacion} min</Text>
+
+              <FichaDatos datos={datosTienda(negocio)} style={styles.ficha} />
+
+              {(!!negocio.horario_hoy || !!direccionConBarrio(negocio)) && (
+                <View style={styles.infoLista}>
+                  {!!negocio.horario_hoy && (
+                    <View style={styles.infoFila}>
+                      <View style={styles.infoIcono}>
+                        <Icon name="calendario" size={15} color={c.muted} strokeWidth={2} />
+                      </View>
+                      <Text style={styles.infoTxt}>{negocio.horario_hoy}</Text>
                     </View>
                   )}
-                  {negocio.hace_domicilios === false ? (
-                    <View style={styles.datoPedido}>
-                      <Icon name="tienda" size={16} color={c.goldText} />
-                      <Text style={styles.datoPedidoTxt}>Sin domicilios: solo para recoger</Text>
-                    </View>
-                  ) : domicilio != null && (
-                    <View style={styles.datoPedido}>
-                      <Icon name="moto" size={16} color={c.goldText} />
-                      <Text style={styles.datoPedidoTxt}>Domicilio: {domicilio === 0 ? 'gratis' : cop(domicilio)}</Text>
+                  {!!direccionConBarrio(negocio) && (
+                    <View style={styles.infoFila}>
+                      <View style={styles.infoIcono}>
+                        <Icon name="ubicacion" size={15} color={c.muted} strokeWidth={2} />
+                      </View>
+                      <Text style={styles.infoTxt} numberOfLines={2}>{direccionConBarrio(negocio)}</Text>
                     </View>
                   )}
                 </View>
               )}
-              <Objetivo id="negocio.resenas" style={styles.resenasMarca}>
-              <PressableScale
-                style={styles.resenas}
-                accessibilityRole="button"
-                accessibilityLabel="Ver las reseñas de la tienda"
-                onPress={() => navigation.navigate('Resenas', { negocioId: id, titulo: negocio.nombre })}>
-                <PuntajeResenas resenas={negocio.resenas} size={14} conVacio />
-                <Icon name="chevron" size={13} color={c.muted} />
-              </PressableScale>
-              </Objetivo>
-              {!!negocio.horario_hoy && (
-                <Text style={styles.dato}>{negocio.horario_hoy}</Text>
+
+              {!!negocio.descripcion && (
+                <View style={styles.sobre}>
+                  <TituloSeccion texto="Sobre la tienda" style={styles.sobreTitulo} />
+                  <Descripcion texto={negocio.descripcion} lineas={4} />
+                </View>
               )}
-              {!!direccionConBarrio(negocio) && (
-                <Text style={styles.dato} numberOfLines={1}>{direccionConBarrio(negocio)}</Text>
-              )}
-              {!!negocio.descripcion && <Text style={styles.descripcion}>{negocio.descripcion}</Text>}
               {/* Cliente preferencial de esta tienda: el descuento sale en el pago. */}
               {!!negocio.mi_descuento && (
                 <View style={styles.miDescuento} accessibilityRole="text">
@@ -488,20 +521,19 @@ export default function NegocioScreen({ navigation, route }: Props) {
                     <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
                   ) : <Icon name="tienda" size={30} color={c.mutedSoft} />}
                 </View>
-                <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
-                <Text style={styles.descripcion} numberOfLines={2}>{servicio.descripcion}</Text>
-                <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
-                <Text style={styles.dato}>{textoDuracion(servicio.duracion_minutos)}</Text>
+                <View style={styles.tarjetaTexto}>
+                  <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
+                  {!!servicio.descripcion && <Text style={styles.servicioDescripcion} numberOfLines={2}>{servicio.descripcion}</Text>}
+                  <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+                  <Text style={styles.dato}>{textoDuracion(servicio.duracion_minutos)}</Text>
+                </View>
               </PressableScale>
             ))}
-            {item.servicios.length < COLUMNAS && <View style={styles.tarjeta} />}
+            {item.servicios.length < COLUMNAS && <View style={styles.hueco} />}
           </FadeInView>
           </Objetivo>
         ) : item.tipo === 'categoria' ? (
-          <View style={styles.seccion}>
-            <Text style={styles.seccionTitulo}>{item.nombre}</Text>
-            <Text style={styles.seccionConteo}>{item.cantidad}</Text>
-          </View>
+          <TituloSeccion texto={item.nombre} cantidad={item.cantidad} style={styles.seccion} />
         ) : (
           <Objetivo id="negocio.producto" activo={index === primeraFila}>
           <FadeInView delay={Math.min(index, 6) * 45} style={styles.fila}>
@@ -517,7 +549,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
               />
             ))}
             {/* Fila incompleta: el hueco conserva el ancho de la columna. */}
-            {item.productos.length < COLUMNAS && <View style={styles.tarjeta} />}
+            {item.productos.length < COLUMNAS && <View style={styles.hueco} />}
           </FadeInView>
           </Objetivo>
         )
@@ -568,7 +600,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   );
 }
 
-const useStyles = makeStyles(c => ({
+const useStyles = makeStyles((c, shadow) => ({
   solicitarCita: { backgroundColor: c.accent, borderRadius: radius.md, padding: 14, marginTop: 12, alignItems: 'center' },
   solicitarTexto: { color: c.onBrand, fontFamily: font.semibold },
   container: { flex: 1, backgroundColor: c.bg },
@@ -582,28 +614,45 @@ const useStyles = makeStyles(c => ({
   galeriaServicio: { gap: 10 },
   fotoTrabajo: { width: 220, height: 220, borderRadius: radius.md },
   portada: {
-    height: 176,
+    height: 210,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surface2,
   },
   portadaImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
-  cabecera: { paddingHorizontal: 20, paddingTop: 18, paddingBottom: 6, gap: 4 },
-  etiquetas: { color: c.muted, fontSize: 12, fontFamily: font.medium },
-  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 26, lineHeight: 32 },
-  estadoFila: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginTop: 4, marginBottom: 4 },
-  punto: { width: 7, height: 7, borderRadius: radius.pill },
+  // La hoja con los datos sube un poco sobre la portada, como en la vista previa.
+  hoja: {
+    marginTop: -24,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    backgroundColor: c.bg,
+    paddingHorizontal: 20,
+    paddingTop: 22,
+    paddingBottom: 4,
+  },
+  titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 27, lineHeight: 34, letterSpacing: -0.4, marginTop: 12 },
+  estadoFila: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
+  estadoPildora: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    height: 26,
+    borderRadius: 13,
+    paddingHorizontal: 10,
+  },
+  estadoPildoraAbierta: { backgroundColor: c.successSoft },
+  estadoPildoraCerrada: { backgroundColor: c.dangerSoft },
+  punto: { width: 7, height: 7, borderRadius: 3.5 },
   puntoAbierto: { backgroundColor: c.success },
   puntoCerrado: { backgroundColor: c.danger },
-  estado: { color: c.success, fontSize: 13, fontFamily: font.semibold },
+  estado: { color: c.success, fontSize: 12.5, fontFamily: font.semibold },
   estadoCerrado: { color: c.danger },
-  // Tienda cerrada: aviso grande arriba del catálogo.
+  // Tienda cerrada: aviso grande arriba de todo.
   cerrado: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 12,
-    marginHorizontal: 16,
-    marginTop: 14,
+    marginBottom: 18,
     padding: 14,
     borderRadius: radius.lg,
     borderWidth: 1.5,
@@ -622,64 +671,83 @@ const useStyles = makeStyles(c => ({
   cerradoTitulo: { color: c.danger, fontFamily: font.bold, fontSize: 17, lineHeight: 22 },
   cerradoAbre: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, lineHeight: 21, marginTop: 2 },
   cerradoTexto: { color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginTop: 2 },
-  datosPedido: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6, marginBottom: 4 },
-  datoPedido: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: c.accentSoft,
-  },
-  datoPedidoTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
-  dato: { color: c.muted, fontSize: 13, lineHeight: 18, fontFamily: font.regular },
-  resenasMarca: { alignSelf: 'flex-start' },
-  resenas: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 2, paddingVertical: 3 },
-  descripcion: { color: c.text, fontSize: 14, lineHeight: 20, fontFamily: font.regular, marginTop: 8 },
-  miDescuento: { alignSelf: 'flex-start', marginTop: 10, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: c.successSoft },
-  miDescuentoTxt: { color: c.success, fontFamily: font.bold, fontSize: 14 },
-  miDescuentoAyuda: { color: c.success, fontFamily: font.regular, fontSize: 12, marginTop: 1 },
-  seccion: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 8,
-    paddingHorizontal: 20,
-    marginTop: 26,
-    marginBottom: 12,
-  },
-  seccionTitulo: { color: c.textStrong, fontSize: 17, fontFamily: font.displaySemi },
-  seccionConteo: { color: c.mutedSoft, fontSize: 13, fontFamily: font.medium },
-  fila: { flexDirection: 'row', gap: 14, paddingHorizontal: 20, marginBottom: 20 },
-  tarjeta: { flex: 1 },
-  foto: {
-    aspectRatio: 1,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
+  ficha: { marginTop: 18 },
+  infoLista: { marginTop: 16, gap: 10 },
+  infoFila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  infoIcono: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surface2,
   },
-  fotoDestacada: { borderWidth: 2, borderColor: c.accent },
+  infoTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
+  sobre: { marginTop: 24 },
+  sobreTitulo: { marginBottom: 10 },
+  dato: { color: c.muted, fontSize: 12.5, lineHeight: 18, fontFamily: font.regular, marginTop: 2 },
+  // Detalle del servicio (modal).
+  descripcion: { color: c.text, fontSize: 14.5, lineHeight: 22, fontFamily: font.regular },
+  miDescuento: { alignSelf: 'flex-start', marginTop: 16, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: c.successSoft },
+  miDescuentoTxt: { color: c.success, fontFamily: font.bold, fontSize: 14 },
+  miDescuentoAyuda: { color: c.success, fontFamily: font.regular, fontSize: 12, marginTop: 1 },
+  seccion: { paddingHorizontal: 20, marginTop: 28, marginBottom: 14 },
+  fila: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginBottom: 12 },
+  hueco: { flex: 1 },
+  // Tarjeta: caja con foto, textos y «Agregar» al pie. Las de una fila quedan del mismo alto.
+  tarjeta: {
+    flex: 1,
+    backgroundColor: c.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: c.border,
+    overflow: 'hidden',
+    ...shadow.low,
+  },
+  tarjetaDestacada: { borderColor: c.accent },
+  tarjetaToque: { flexGrow: 1 },
+  foto: {
+    aspectRatio: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: c.surface2,
+  },
   fotoImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
-  nombre: { color: c.textStrong, fontSize: 14, lineHeight: 19, fontFamily: font.medium, marginTop: 10 },
-  precio: { color: c.text, fontSize: 14, fontFamily: font.bold, marginTop: 3 },
-  puntaje: { marginTop: 3 },
-  soloRecoger: { color: c.warning, fontSize: 12, fontFamily: font.semibold, marginTop: 2 },
+  sello: {
+    position: 'absolute',
+    top: 8,
+    left: 8,
+    height: 24,
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: c.surface,
+  },
+  selloTxt: { color: c.muted, fontFamily: font.semibold, fontSize: 11 },
+  selloBuscado: { backgroundColor: c.brand },
+  selloBuscadoTxt: { color: c.onBrand, fontFamily: font.semibold, fontSize: 11 },
+  tarjetaTexto: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 10 },
+  nombre: { color: c.textStrong, fontSize: 14, lineHeight: 19, fontFamily: font.semibold, minHeight: 38 },
+  precio: { color: c.textStrong, fontSize: 15.5, fontFamily: font.bold, marginTop: 4 },
+  servicioDescripcion: { color: c.muted, fontSize: 12.5, lineHeight: 17, fontFamily: font.regular, marginTop: 2 },
+  puntaje: { marginTop: 5 },
   // «Agregar» de la tarjeta; cerrada, el mismo botón dice «Cerrado» (fondo siempre puesto).
   agregar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    height: 40,
-    marginTop: 8,
-    borderRadius: 20,
+    height: 38,
+    marginHorizontal: 10,
+    marginBottom: 10,
+    borderRadius: 19,
     backgroundColor: c.accent,
   },
   agregarCerrado: { backgroundColor: c.surface2 },
-  agregarTxt: { color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
-  agregarCerradoTxt: { color: c.muted, fontFamily: font.bold, fontSize: 14 },
+  agregarTxt: { color: c.onAccent, fontFamily: font.bold, fontSize: 14.5 },
+  agregarCerradoTxt: { color: c.muted, fontFamily: font.bold, fontSize: 13.5 },
   vacio: { textAlign: 'center', color: c.muted, marginTop: 40, fontFamily: font.regular },
   cargandoMas: { marginVertical: 16 },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, margin: 16, fontFamily: font.medium },
