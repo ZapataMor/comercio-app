@@ -1,12 +1,3 @@
-/**
- * Barra superior de la app (reemplaza la nativa del native-stack).
- *
- * La nativa suma TODO el alto de la barra de estado más 56 dp. En teléfonos
- * con cámara perforada la barra de estado mide lo que mide el recorte
- * (~40–50 dp) aunque los íconos ocupen solo la franja del medio, así que
- * quedaba un hueco grande entre los íconos del sistema y el logo. Aquí la
- * barra arranca justo debajo de los íconos y el contenido es más bajo.
- */
 import { getHeaderTitle, Header, HeaderBackButton } from '@react-navigation/elements';
 import type { NativeStackHeaderProps } from '@react-navigation/native-stack';
 import React from 'react';
@@ -17,21 +8,11 @@ import { BarraVisibleContext } from '../tutorial/contexto';
 /** Alto del contenido de la barra (sin la barra de estado). */
 export const ALTO_CONTENIDO_HEADER = Platform.select({ android: 48, default: 44 });
 
-/**
- * Parte de la barra de estado que de verdad ocupan los íconos del sistema.
- * Android los centra en la barra (alineados con la cámara): con una barra
- * de `alto` dp, terminan hacia `alto / 2 + 10`. Nunca menos de 24 dp (la
- * barra clásica, sin recorte, que los íconos llenan) ni más que la barra.
- * En iOS el área segura ya es la justa.
- */
-export function altoBarraEstado(alto: number): number {
-  if (Platform.OS !== 'android') return alto;
-  return Math.min(alto, Math.max(24, Math.round(alto / 2 + 10)));
-}
-
 export default function HeaderVitrina({ navigation, route, options, back }: NativeStackHeaderProps) {
   const insets = useSafeAreaInsets();
-  const barraEstado = altoBarraEstado(insets.top);
+  // Android intercepta los toques en toda la barra de estado, incluso
+  // debajo de sus íconos. Los botones deben quedar fuera de esa zona.
+  const barraEstado = insets.top;
   const { headerLeft, headerRight, headerStyle, ...resto } = options;
   // headerStyle del native-stack solo trae el color de fondo.
   const fondo = headerStyle && 'backgroundColor' in headerStyle ? headerStyle.backgroundColor : undefined;

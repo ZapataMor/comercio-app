@@ -7,6 +7,7 @@ import { useLectura } from '../useLectura';
 import { useAvisosEnVivo } from '../usePolling';
 import { font, makeStyles, radius } from '../theme';
 import BotonesContacto from './BotonesContacto';
+import { OpcionMenu } from './MenuDesplegable';
 import ErrorCarga from './ErrorCarga';
 
 const ESTADO: Record<ReembolsoEstado, string> = {
@@ -48,9 +49,12 @@ export default function ReembolsosPerfil() {
   useLectura(() => { cargar(); }, [cargar]);
   useAvisosEnVivo(['pedidos'], () => { if (!abierto) cargar(); });
   return <>
-    <TouchableOpacity accessibilityRole="button" onPress={() => { setAbierto(true); cargar(); }}>
-      <Text style={styles.enlace}>Devoluciones{total > 0 ? ` por hacer (${total})` : ''}</Text>
-    </TouchableOpacity>
+    <OpcionMenu
+      icono="refrescar"
+      titulo="Devoluciones"
+      detalle={total > 0 ? 'Por hacer (' + total + ')' : undefined}
+      onPress={() => { setAbierto(true); cargar(); }}
+    />
     <Modal visible={abierto} transparent animationType="fade" onRequestClose={() => setAbierto(false)}>
       <View style={styles.fondo}><View style={styles.panel}>
         <Text style={styles.titulo}>Devoluciones de transferencias</Text>

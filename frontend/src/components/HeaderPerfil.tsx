@@ -278,7 +278,7 @@ export default function HeaderPerfil() {
       <HeaderConfiabilidad />
       <HeaderTurno />
       <Objetivo id="perfil.menu" enBarra>
-        <MenuDesplegable icono="usuario" etiqueta="Mi perfil" renglones={opciones} />
+        <MenuDesplegable vidrio icono="usuario" etiqueta="Mi perfil" renglones={opciones} />
       </Objetivo>
     </View>
   );
@@ -289,7 +289,7 @@ const useStyles = makeStyles(c => ({
   // Tocable (abre Mi información): recuadro como las demás opciones.
   cabecera: {
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10,
-    borderRadius: radius.md, backgroundColor: c.bg, borderWidth: 1, borderColor: c.border,
+    borderRadius: radius.md, borderWidth: 1, borderColor: 'transparent',
   },
   avatar: {
     width: 36, height: 36, borderRadius: radius.pill, backgroundColor: c.accent,
@@ -302,7 +302,7 @@ const useStyles = makeStyles(c => ({
   // Otra cuenta guardada: renglón como las opciones del menú, con su inicial.
   cuenta: {
     flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 10,
-    borderRadius: radius.md, backgroundColor: c.bg, borderWidth: 1, borderColor: c.border,
+    borderRadius: radius.md, borderWidth: 1, borderColor: 'transparent',
   },
   avatarOtra: { width: 30, height: 30, backgroundColor: c.accentSoft },
   avatarOtraTxt: { color: c.textStrong, fontSize: 13 },

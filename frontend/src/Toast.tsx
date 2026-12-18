@@ -32,7 +32,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Colores, font, makeStyles, radius, useTheme } from './theme';
 import AvisoTemporal from './components/AvisoTemporal';
 import { animarDespliegue } from './components/anim';
-import { ALTO_CONTENIDO_HEADER, altoBarraEstado } from './components/HeaderVitrina';
+import { ALTO_CONTENIDO_HEADER } from './components/HeaderVitrina';
 import { avisarTropiezo } from './tutorial/tropiezos';
 import { MENSAJE_SESION_CERRADA } from './formErrors';
 
@@ -184,7 +184,7 @@ function Overlay({ items, quitar }: { items: ItemPila[]; quitar: (id: number) =>
   }
   return (
     // box-none: los toques entre avisos pasan a la pantalla; sobre un aviso, lo deslizan.
-    <View style={[styles.overlay, { top: altoBarraEstado(insets.top) + ALTO_CONTENIDO_HEADER + 8 }]} pointerEvents="box-none">
+    <View style={[styles.overlay, { top: insets.top + ALTO_CONTENIDO_HEADER + 8 }]} pointerEvents="box-none">
       {items.map(item => (
         // El puesto va en esta vista simple: LayoutAnimation la sube sin tocar
         // el fundido (driver nativo) del aviso que lleva adentro.

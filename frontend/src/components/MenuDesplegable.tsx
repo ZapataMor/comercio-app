@@ -47,11 +47,35 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
 import { desenfocarApp } from './Desenfoque';
 import Icon, { IconName } from './Icon';
+import VidrioLiquido, { tonoVidrioApp } from './VidrioLiquido';
 
 /** Recoge el menú y, cuando termina, corre la acción de la opción elegida. */
 export type Elegir = (accion: () => void) => void;
 
+const VidrioContext = createContext(false);
+
+// La app ya se desenfoca al abrir el menú. Compartimos el tinte y el filo
+// de la barra sin añadir un desenfoque nativo por cada renglón.
+function FondoVidrio({ radio, fila = false }: { radio: number; fila?: boolean }) {
+  const { c } = useTheme();
+  // Atenuar juntos el bisel, los reflejos y el filo, sin perder el tinte
+  // que da contraste al texto sobre la pantalla desenfocada.
+  const tono = tonoVidrioApp(c);
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radio, backgroundColor: tono.relleno }]}>
+      <VidrioLiquido
+        radio={radio}
+        tono={{ ...tono, relleno: 'transparent' }}
+        desenfoque={0}
+        sombra={fila ? 'none' : undefined}
+        style={[StyleSheet.absoluteFill, { opacity: 0.26 }]}
+      />
+    </View>
+  );
+}
+
 type Props = {
+  vidrio?: boolean;
   icono: IconName;
   /** Sin texto visible: el lector de pantalla anuncia esta etiqueta. */
   etiqueta: string;
@@ -165,6 +189,7 @@ export default function MenuDesplegable(props: Props) {
       ancla.n,
       <Menu
         ancla={ancla}
+        vidrio={actuales.vidrio}
         icono={actuales.icono}
         etiqueta={actuales.etiqueta}
         renglones={actuales.renglones}
@@ -187,7 +212,7 @@ export default function MenuDesplegable(props: Props) {
       {props.boton ? (
         props.boton(!!ancla, abrir)
       ) : (
-        <BotonMenu icono={icono} etiqueta={etiqueta} texto={props.texto} enTopbar={props.enTopbar} abierto={!!ancla} onPress={abrir} />
+        <BotonMenu vidrio={props.vidrio} icono={icono} etiqueta={etiqueta} texto={props.texto} enTopbar={props.enTopbar} abierto={!!ancla} onPress={abrir} />
       )}
     </View>
   );
@@ -195,6 +220,7 @@ export default function MenuDesplegable(props: Props) {
 
 /** El botón que abre el menú: ícono redondo de la topbar, o píldora con texto. */
 function BotonMenu({
+  vidrio,
   icono,
   etiqueta,
   texto,
@@ -206,10 +232,11 @@ function BotonMenu({
   etiqueta: string;
   texto?: string;
   enTopbar?: boolean;
+  vidrio?: boolean;
   abierto: boolean;
   onPress: () => void;
 }) {
-  const { c } = useTheme();
+  const { c, modo } = useTheme();
   const styles = useStyles();
   if (texto && enTopbar) {
     return (
@@ -249,6 +276,24 @@ function BotonMenu({
       </PressableScale>
     );
   }
+  if (vidrio) {
+    // El área táctil forma parte del layout: hitSlop se recorta en los
+    // límites del contenedor que mide el botón en la barra superior.
+    return (
+      <PressableScale
+        style={styles.areaPerfil}
+        pointerEvents="box-only"
+        accessibilityRole="button"
+        accessibilityLabel={etiqueta}
+        accessibilityState={{ expanded: abierto }}
+        onPress={onPress}>
+        <View style={[styles.boton, styles.sinFondo]}>
+          <FondoVidrio radio={17} />
+          <Icon name={icono} size={18} color={modo === 'noche' ? c.vidrioTintaClara : c.vidrioTinta} strokeWidth={2} />
+        </View>
+      </PressableScale>
+    );
+  }
   return (
     <PressableScale
       style={styles.boton}
@@ -264,7 +309,7 @@ function BotonMenu({
 
 type MenuProps = Omit<Props, 'ancho'> & { ancho: number; ancla: Ancla; onCerrado: () => void };
 
-function Menu({ ancla, icono, etiqueta, renglones, ancho, texto, alinear, enTopbar, boton, haciaArriba, onCerrado }: MenuProps) {
+function Menu({ ancla, vidrio = false, icono, etiqueta, renglones, ancho, texto, alinear, enTopbar, boton, haciaArriba, onCerrado }: MenuProps) {
   const styles = useStyles();
   const { width, height } = useWindowDimensions();
   const capa = useContext(CapaContext);
@@ -412,13 +457,13 @@ function Menu({ ancla, icono, etiqueta, renglones, ancho, texto, alinear, enTopb
       <View
         style={[
           styles.botonNitido,
-          (texto && !enTopbar) || boton ? styles.sinFondo : null,
+          vidrio || (texto && !enTopbar) || boton ? styles.sinFondo : null,
           { left: x, top: y, width: ancla.w, height: ancla.h },
         ]}>
         {boton ? (
           boton(true, () => cerrar())
         ) : (
-          <BotonMenu icono={icono} etiqueta={etiqueta} texto={texto} enTopbar={enTopbar} abierto onPress={() => cerrar()} />
+          <BotonMenu vidrio={vidrio} icono={icono} etiqueta={etiqueta} texto={texto} enTopbar={enTopbar} abierto onPress={() => cerrar()} />
         )}
       </View>
       <Animated.View
@@ -434,8 +479,9 @@ function Menu({ ancla, icono, etiqueta, renglones, ancho, texto, alinear, enTopb
             transform: [{ translateY }, { scale }],
           },
         ]}>
-        <View style={[styles.pico, haciaArriba && styles.picoAbajo, pico]} />
-        <View style={styles.caja}>
+        {!vidrio && <View style={[styles.pico, haciaArriba && styles.picoAbajo, pico]} />}
+        <View style={vidrio ? styles.cajaVidrio : styles.caja}>
+          {vidrio && <FondoVidrio radio={radius.lg} />}
           {/* La lista se mide en una capa absoluta y la caja crece hasta su
               alto (o hasta altoMax: entonces se desliza). */}
           <Animated.View style={[styles.lista, { height: altoVisible }]}>
@@ -452,11 +498,14 @@ function Menu({ ancla, icono, etiqueta, renglones, ancho, texto, alinear, enTopb
                   entrar();
                 }
               }}>
-              {contenido.map((renglon, i) => (
-                <Cascada key={i} v={filas[i]} desde={haciaArriba ? 12 : -12}>
-                  {renglon}
-                </Cascada>
-              ))}
+              <VidrioContext.Provider value={vidrio}>
+                {contenido.map((renglon, i) => (
+                  <Cascada key={i} v={filas[i]} desde={haciaArriba ? 12 : -12}>
+                    {vidrio && <FondoVidrio radio={radius.md} fila />}
+                    {renglon}
+                  </Cascada>
+                ))}
+              </VidrioContext.Provider>
             </ScrollView>
           </Animated.View>
         </View>
@@ -490,11 +539,12 @@ type OpcionProps = {
 export function OpcionMenu({ icono, titulo, detalle, variante, activa, onPress }: OpcionProps) {
   const { c } = useTheme();
   const styles = useStyles();
+  const vidrio = useContext(VidrioContext);
   const destacado = variante === 'destacado';
   const peligro = variante === 'peligro';
   return (
     <PressableScale
-      style={[styles.opcion, destacado && styles.destacado, peligro && styles.peligro, activa && styles.activa]}
+      style={[styles.opcion, destacado && styles.destacado, peligro && styles.peligro, activa && styles.activa, vidrio && styles.opcionVidrio]}
       accessibilityRole="button"
       accessibilityHint={detalle}
       accessibilityState={{ selected: !!activa }}
@@ -508,7 +558,7 @@ export function OpcionMenu({ icono, titulo, detalle, variante, activa, onPress }
         />
       </View>
       <View style={styles.opcionTexto}>
-        <Text style={[styles.opcionTxt, peligro && styles.peligroTxt]} numberOfLines={1}>
+        <Text style={[styles.opcionTxt, peligro && styles.peligroTxt]} numberOfLines={vidrio ? undefined : 1}>
           {titulo}
         </Text>
         {!!detalle && <Text style={styles.opcionDetalle}>{detalle}</Text>}
@@ -568,6 +618,7 @@ export function OpcionCheck({ titulo, marcada, onPress }: { titulo: string; marc
 }
 
 const useStyles = makeStyles((c, shadow) => ({
+  areaPerfil: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   boton: {
     width: 34,
     height: 34,
@@ -612,6 +663,8 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.surface, transform: [{ rotate: '45deg' }],
   },
   picoAbajo: { top: undefined, bottom: -6 },
+  cajaVidrio: { padding: 10 },
+  opcionVidrio: { backgroundColor: 'transparent', borderColor: 'transparent', marginTop: 0 },
   caja: { backgroundColor: c.surface, borderRadius: radius.lg, padding: 10, ...shadow.card },
   lista: { overflow: 'hidden' },
   listaScroll: { position: 'absolute', top: 0, left: 0, right: 0 },
