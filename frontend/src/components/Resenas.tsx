@@ -385,7 +385,8 @@ const useStyles = makeStyles(c => ({
   publicarOff: { opacity: 0.5 },
   publicarTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 13 },
   bloque: { marginTop: 22, gap: 10 },
-  bloqueTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
+  // Como los títulos de sección de la ficha (TituloSeccion).
+  bloqueTitulo: { color: c.textStrong, fontFamily: font.displaySemi, fontSize: 18 },
   bloqueCarga: { alignSelf: 'flex-start' },
   bloqueVacio: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 20 },
   verTodas: {

@@ -16,15 +16,17 @@ type Props = {
   conMuestra?: boolean;
   /** Mensaje cuando falta elegir (se muestra junto al título). */
   error?: string | null;
+  /** Título como los de sección de la ficha del producto. */
+  grande?: boolean;
 };
 
-export default function ChipsEleccion({ titulo, opciones, valor, onChange, conMuestra, error }: Props) {
+export default function ChipsEleccion({ titulo, opciones, valor, onChange, conMuestra, error, grande }: Props) {
   const styles = useStyles();
 
   return (
     <View style={styles.seccion}>
       <View style={styles.cabecera}>
-        <Text style={styles.titulo}>{titulo}</Text>
+        <Text style={[styles.titulo, grande && styles.tituloGrande]}>{titulo}</Text>
         {!!error && <Text style={styles.error}>{error}</Text>}
       </View>
       <View style={styles.chips}>
@@ -52,6 +54,7 @@ const useStyles = makeStyles(c => ({
   seccion: { marginTop: 22 },
   cabecera: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 10 },
   titulo: { fontFamily: font.semibold, fontSize: 14, color: c.textStrong },
+  tituloGrande: { fontFamily: font.displaySemi, fontSize: 18 },
   error: { fontFamily: font.medium, fontSize: 12, color: c.danger },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {

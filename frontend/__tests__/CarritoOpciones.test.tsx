@@ -488,9 +488,9 @@ test('desde el carrito se cambian los extras y el precio de la línea sigue', as
 
   tocar({ texto: 'Personalizar' });
   // El pan es fijo: no tiene Sin / Con.
-  expect(raiz.root.findAll(n => n.props.accessibilityLabel === 'Pan: Sin')).toHaveLength(0);
+  expect(raiz.root.findAll(n => n.props.accessibilityLabel === 'Pan')).toHaveLength(0);
   tocar({ etiqueta: 'Agregar una porción de Queso' });
-  tocar({ etiqueta: 'Tomate: Sin' });
+  tocar({ etiqueta: 'Tomate' });
   tocar({ texto: 'Guardar' });
 
   expect(cart.current.items[0].opciones).toEqual({

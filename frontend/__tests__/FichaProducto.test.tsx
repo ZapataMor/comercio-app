@@ -115,10 +115,11 @@ test('muestra foto, nombre, ingredientes y extras en ese orden, y los fijos sin 
 
   const t = textos();
   expect(t.indexOf('Hamburguesa')).toBeLessThan(t.indexOf('Ingredientes'));
-  expect(t.indexOf('Ingredientes')).toBeLessThan(t.indexOf('Extras'));
-  expect(t).toContain('Siempre va');
-  expect(conEtiqueta('Carne: Sin')).toHaveLength(0);
-  expect(conEtiqueta('Tomate: Sin')).toHaveLength(1);
+  expect(t.indexOf('Ingredientes')).toBeLessThan(t.indexOf('Puedes agregarle'));
+  // Los fijos llevan candado y no se tocan.
+  expect(raiz.root.findAll(n => n.props.accessibilityLabel === 'Carne: siempre va, no se puede quitar').length).toBeGreaterThan(0);
+  expect(conEtiqueta('Carne')).toHaveLength(0);
+  expect(conEtiqueta('Tomate')).toHaveLength(1);
   expect(t).toContain('+ $3.000');
   expect(t).toContain('Gratis');
 });
@@ -137,7 +138,7 @@ test('cada porción de un extra sube el precio en el modal', () => {
 
 test('con las versiones apagadas (así viene la app), + suma otra igual sin preguntar ni abrir pestañas', () => {
   abrir(hamburguesa, false);
-  tocar('Cebolla: Sin');
+  tocar('Cebolla');
   tocar('Agregar una unidad');
 
   expect(textos()).not.toContain('¿La siguiente igual?');
@@ -163,7 +164,7 @@ test('sin cambios, + suma una unidad sin preguntar', () => {
 
 test('con cambios, + pregunta si la siguiente va igual; sí suma una unidad más', () => {
   abrir();
-  tocar('Cebolla: Sin');
+  tocar('Cebolla');
   tocar('Agregar una unidad');
 
   expect(textos()).toContain('¿La siguiente igual?');
@@ -178,7 +179,7 @@ test('con cambios, + pregunta si la siguiente va igual; sí suma una unidad más
 
 test('si la siguiente va distinta, cada versión queda en su pestaña con su cantidad', () => {
   abrir();
-  tocar('Cebolla: Sin');
+  tocar('Cebolla');
   tocar('Agregar una unidad');
   tocarTexto('Sí, con los mismos cambios');
   tocar('Agregar una unidad');
@@ -200,7 +201,7 @@ test('si la siguiente va distinta, cada versión queda en su pestaña con su can
 
 test('agregar una versión la manda al carrito y quita su pestaña; con la última se cierra', () => {
   abrir();
-  tocar('Cebolla: Sin');
+  tocar('Cebolla');
   tocar('Agregar una unidad');
   tocarTexto('No, la armo distinta');
   tocar('Agregar una porción de Porción de papas');
@@ -233,7 +234,7 @@ test('agregar una versión la manda al carrito y quita su pestaña; con la últi
 test('con la última versión el muñequito sale al lado de la tarjeta, después de cerrarse la ficha', () => {
   const medirOrigen = jest.fn();
   abrir(hamburguesa, true, medirOrigen);
-  tocar('Cebolla: Sin');
+  tocar('Cebolla');
   tocar('Agregar una unidad');
   tocarTexto('No, la armo distinta');
 
@@ -265,7 +266,7 @@ test('con varias unidades el muñequito lanza todas', () => {
 
 test('cancelar una versión la descarta sin agregarla', () => {
   abrir();
-  tocar('Tomate: Sin');
+  tocar('Tomate');
   tocar('Agregar una unidad');
   tocarTexto('No, la armo distinta');
 
@@ -278,7 +279,7 @@ test('cancelar una versión la descarta sin agregarla', () => {
 
 test('salir con versiones sin agregar pregunta antes de descartarlas', () => {
   abrir();
-  tocar('Tomate: Sin');
+  tocar('Tomate');
   tocar('Agregar una unidad');
   tocarTexto('No, la armo distinta');
 
@@ -286,4 +287,24 @@ test('salir con versiones sin agregar pregunta antes de descartarlas', () => {
 
   expect(mockConfirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: '¿Salir sin agregarlas?' }));
   expect(onCerrar).not.toHaveBeenCalled();
+});
+
+test('si hay más abajo, una pista dice qué hay y se va al desplazar', () => {
+  abrir();
+  const desplazable = () => raiz.root.findAll(n => typeof n.props.onContentSizeChange === 'function')[0];
+  // Sin medir aún (o si todo cabe) no hay pista.
+  expect(textos()).not.toContain('Quita ingredientes o agrega extras');
+
+  act(() => {
+    desplazable().props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 360, height: 500 } } });
+    desplazable().props.onContentSizeChange(360, 1400);
+  });
+  expect(textos()).toContain('Quita ingredientes o agrega extras');
+
+  act(() => {
+    // El Animated.event llega como función a la vista de adentro.
+    const conScroll = raiz.root.findAll(n => typeof n.props.onScroll === 'function' && typeof n.props.onContentSizeChange === 'function');
+    conScroll[conScroll.length - 1].props.onScroll({ nativeEvent: { contentOffset: { y: 120 } } });
+  });
+  expect(textos()).not.toContain('Quita ingredientes o agrega extras');
 });

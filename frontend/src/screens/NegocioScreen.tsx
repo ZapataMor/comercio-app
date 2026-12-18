@@ -567,6 +567,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
         negocioNombre={nombre}
         onCerrar={() => setFicha(null)}
         medirOrigen={medirFicha}
+        tarifaDomicilio={domicilio}
+        haceDomicilios={negocio?.hace_domicilios !== false}
+        minutosTienda={negocio?.tiempo_preparacion}
         onVerResenas={() => navigation.navigate('Resenas', { negocioId: id, productoId: ficha.id, titulo: ficha.nombre })}
       />
     )}

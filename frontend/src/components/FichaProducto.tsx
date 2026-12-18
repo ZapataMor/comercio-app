@@ -53,10 +53,12 @@ import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from './BarraCliente';
 import CantidadPeso from './CantidadPeso';
 import ChipsEleccion from './ChipsEleccion';
 import { useConfirmar } from './Confirmacion';
+import { DatoFicha, datoResenas, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
 import { MedirTarjeta, useFlyToCart } from './FlyToCart';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
-import { PuntajeResenas, ResenasDeProducto } from './Resenas';
+import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
+import { ResenasDeProducto } from './Resenas';
 
 /** Margen del modal con los bordes de la pantalla. */
 const MARGEN = 12;
@@ -105,6 +107,12 @@ type Props = {
   medirOrigen?: MedirTarjeta;
   /** Versiones numeradas del mismo plato (por defecto, VERSIONES_ACTIVAS). */
   conVersiones?: boolean;
+  /** Lo que cuesta el domicilio (null mientras carga: no se muestra). */
+  tarifaDomicilio?: number | null;
+  /** La tienda lleva a domicilio; si no, se recoge. */
+  haceDomicilios?: boolean;
+  /** Cuánto tarda la tienda, si el producto no dice el suyo. */
+  minutosTienda?: number | null;
 };
 
 export default function FichaProducto({
@@ -117,6 +125,9 @@ export default function FichaProducto({
   onVerResenas,
   medirOrigen,
   conVersiones = VERSIONES_ACTIVAS,
+  tarifaDomicilio = null,
+  haceDomicilios = true,
+  minutosTienda = null,
 }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
@@ -299,9 +310,16 @@ export default function FichaProducto({
 
   const [anchoTarjeta, setAnchoTarjeta] = useState(0);
   const desplazamiento = useRef(new Animated.Value(0)).current;
+  const masAbajo = useMasAbajo();
+  const avisarDesplazamiento = masAbajo.alDesplazar;
   const alDesplazar = useRef(
-    Animated.event([{ nativeEvent: { contentOffset: { y: desplazamiento } } }], { useNativeDriver: true }),
+    Animated.event([{ nativeEvent: { contentOffset: { y: desplazamiento } } }], {
+      useNativeDriver: true,
+      listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => avisarDesplazamiento(e.nativeEvent.contentOffset.y),
+    }),
   ).current;
+  // Dónde empieza lo que no se ve al abrir (justo después de la ficha de datos).
+  const [debajoFicha, setDebajoFicha] = useState(0);
 
   // Termina encima de los botones «Carrito» y «Mis pedidos». La pantalla llega
   // hasta el borde de abajo (detrás de la barra de navegación del sistema), y
@@ -325,6 +343,37 @@ export default function FichaProducto({
   });
   const detalleActiva = detalleOpciones(opciones);
   const puedeAgregar = abierto && !retirado;
+
+  // El precio como en la vista previa de la búsqueda: la cifra grande y la unidad aparte.
+  const unidad = precioDe(producto).replace(cop(producto.precio), '').trim();
+  // Cuánto tarda, cómo llega y qué tal está: la misma ficha de la vista previa.
+  const datos: DatoFicha[] = [];
+  // Lo que hay más abajo, para la pista: lo que se elige primero.
+  const sePuedeQuitar = ingredientes.some(i => !fijos.includes(i));
+  const textoPista = sePuedeQuitar && extrasDisponibles.length > 0
+    ? 'Quita ingredientes o agrega extras'
+    : sePuedeQuitar
+      ? 'Puedes quitarle ingredientes'
+      : extrasDisponibles.length > 0
+        ? 'Puedes agregarle extras'
+        : tallas.length > 0 || colores.length > 0
+          ? `Elige ${[tallas.length > 0 && 'talla', colores.length > 0 && 'color'].filter(Boolean).join(' y ')}`
+          : 'Más detalles y reseñas';
+  const minutos = producto.minutos_preparacion ?? minutosTienda;
+  if (minutos) {
+    datos.push({
+      icono: 'reloj',
+      valor: `~${minutos} min`,
+      rotulo: producto.tipo_producto?.slug === 'comida' ? 'Preparación' : 'Listo en',
+    });
+  }
+  if (producto.domicilio === false || !haceDomicilios) {
+    datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'En la tienda' });
+  } else if (tarifaDomicilio != null) {
+    datos.push({ icono: 'moto', valor: tarifaDomicilio === 0 ? 'Gratis' : cop(tarifaDomicilio), rotulo: 'Domicilio' });
+  }
+  const resenas = (producto.resenas?.total ?? 0) > 0 ? datoResenas(producto.resenas, onVerResenas) : null;
+  if (resenas) datos.push(resenas);
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none" accessibilityViewIsModal>
@@ -361,9 +410,13 @@ export default function FichaProducto({
         )}
 
         <View style={[styles.tarjeta, { left: izquierda }]} onLayout={e => setAnchoTarjeta(e.nativeEvent.layout.width)}>
+          <View style={styles.zona}>
           <Animated.ScrollView
+            ref={masAbajo.ref}
             contentContainerStyle={styles.contenido}
             showsVerticalScrollIndicator={false}
+            onLayout={masAbajo.alMedir}
+            onContentSizeChange={masAbajo.alCrecer}
             onScroll={alDesplazar}
             scrollEventThrottle={16}>
             <View style={styles.foto}>
@@ -380,17 +433,27 @@ export default function FichaProducto({
                   Versión {activa.numero}{detalleActiva ? ` · ${detalleActiva}` : ' · Como viene'}
                 </Text>
               )}
+              <Etiquetas textos={producto.categoria?.nombre ? [producto.categoria.nombre] : []} />
               <Text style={styles.nombre}>{producto.nombre}</Text>
               <View style={styles.precioFila}>
                 <Animated.Text style={[styles.precio, { transform: [{ scale: latido }] }]}>
-                  {extrasActiva > 0 ? cop(precioUnidad) : precioDe(producto)}
+                  {cop(precioUnidad)}
                 </Animated.Text>
-                {extrasActiva > 0 && (
-                  <Text style={styles.precioNota}>{precioDe(producto)} + {cop(extrasActiva)} de extras</Text>
-                )}
+                {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
               </View>
-              <PuntajeResenas resenas={producto.resenas} size={14} style={styles.puntaje} />
-              {!!producto.descripcion && <Text style={styles.descripcion}>{producto.descripcion}</Text>}
+              {extrasActiva > 0 && (
+                <Text style={styles.precioNota}>{precioDe(producto)} + {cop(extrasActiva)} de extras</Text>
+              )}
+
+              <FichaDatos datos={datos} style={styles.ficha} />
+              <View onLayout={e => setDebajoFicha(e.nativeEvent.layout.y)} />
+
+              {!!producto.descripcion && (
+                <View style={styles.seccion}>
+                  <TituloSeccion texto="Descripción" style={styles.seccionTitulo} />
+                  <Descripcion texto={producto.descripcion} />
+                </View>
+              )}
 
               {tallas.length > 0 && (
                 <ChipsEleccion
@@ -398,6 +461,7 @@ export default function FichaProducto({
                   opciones={tallas}
                   valor={activa.talla}
                   onChange={talla => actualizar({ talla })}
+                  grande
                   error={avisarFaltantes && faltaTalla ? 'Elige una talla' : null}
                 />
               )}
@@ -408,13 +472,13 @@ export default function FichaProducto({
                   valor={activa.color}
                   onChange={color => actualizar({ color })}
                   conMuestra
+                  grande
                   error={avisarFaltantes && faltaColor ? 'Elige un color' : null}
                 />
               )}
 
               {(ingredientes.length > 0 || extrasDisponibles.length > 0) && (
-                <View style={styles.seccion}>
-                  <Text style={styles.seccionTitulo}>Personalízalo</Text>
+                <View>
                   <PersonalizarComida
                     ingredientes={ingredientes}
                     fijos={fijos}
@@ -428,14 +492,29 @@ export default function FichaProducto({
 
               {informacion.length > 0 && (
                 <View style={styles.seccion}>
-                  <Text style={styles.seccionTitulo}>{producto.tipo_producto?.atributo_label ?? 'Información'}</Text>
-                  <Text style={styles.lista}>{informacion.join(' · ')}</Text>
+                  <TituloSeccion texto={producto.tipo_producto?.atributo_label || 'Características'} style={styles.seccionTitulo} />
+                  <View style={styles.chips}>
+                    {informacion.map(dato => (
+                      <View key={dato} style={styles.chip}>
+                        <Text style={styles.chipTxt}>{dato}</Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
               )}
 
               <ResenasDeProducto negocioId={negocioId} productoId={producto.id} onVerTodas={onVerResenas} />
             </View>
           </Animated.ScrollView>
+          {masAbajo.mostrar && (
+            <PistaMasAbajo
+              desplazamiento={desplazamiento}
+              texto={textoPista}
+              // La franja con el nombre tapa el borde de arriba: se deja su espacio.
+              onPress={() => masAbajo.ir(altoFoto + debajoFicha - ALTO_FRANJA + 4)}
+            />
+          )}
+          </View>
 
           <Animated.View pointerEvents="none" style={[styles.franja, { opacity: franja }]}>
             <Text style={styles.franjaTitulo} numberOfLines={1}>{producto.nombre}</Text>
@@ -568,6 +647,7 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.surface,
     ...shadow.card,
   },
+  zona: { flex: 1 },
   contenido: { paddingBottom: 18 },
   foto: { aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 },
   fotoImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
@@ -613,15 +693,26 @@ const useStyles = makeStyles((c, shadow) => ({
     overflow: 'hidden',
     marginBottom: 8,
   },
-  nombre: { color: c.textStrong, fontFamily: font.display, fontSize: 22, lineHeight: 28 },
-  precioFila: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 10, marginTop: 6 },
-  precio: { color: c.goldText, fontFamily: font.extra, fontSize: 20 },
-  precioNota: { color: c.muted, fontFamily: font.medium, fontSize: 12 },
-  puntaje: { marginTop: 6 },
-  descripcion: { color: c.text, fontFamily: font.regular, fontSize: 15, lineHeight: 22, marginTop: 10 },
-  seccion: { marginTop: 20 },
-  seccionTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, marginBottom: 2 },
-  lista: { color: c.text, fontFamily: font.regular, fontSize: 15, lineHeight: 24 },
+  nombre: { color: c.textStrong, fontFamily: font.display, fontSize: 23, lineHeight: 29, letterSpacing: -0.3, marginTop: 10 },
+  precioFila: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 6 },
+  precio: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 23 },
+  unidad: { color: c.muted, fontFamily: font.medium, fontSize: 14 },
+  precioNota: { color: c.goldText, fontFamily: font.semibold, fontSize: 12.5, marginTop: 2 },
+  ficha: { marginTop: 16 },
+  seccion: { marginTop: 22 },
+  seccionTitulo: { marginBottom: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 34,
+    borderRadius: 17,
+    paddingHorizontal: 12,
+    backgroundColor: c.bg,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  chipTxt: { color: c.text, fontFamily: font.medium, fontSize: 13.5 },
   pie: {
     gap: 10,
     paddingHorizontal: 14,

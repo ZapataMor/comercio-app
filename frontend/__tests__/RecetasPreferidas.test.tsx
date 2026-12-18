@@ -141,7 +141,8 @@ test('tocar la foto de un producto abre su ficha', async () => {
   await abrirTienda({ recetas: [] });
   await tocarEtiqueta('Ver Hamburguesa');
 
-  expect(textos()).toContain('Personalízalo');
+  // La ficha abierta: sus ingredientes se tocan para quitarlos.
+  expect(textos()).toContain('Toca uno para pedirlo sin él.');
   expect(mockAgregar).not.toHaveBeenCalled();
 });
 
@@ -149,7 +150,8 @@ test('«Agregar» de un plato con algo que elegir abre la ficha en vez de agrega
   await abrirTienda({ recetas: [] });
   await tocarEtiqueta('Agregar Hamburguesa al carrito');
 
-  expect(textos()).toContain('Personalízalo');
+  // La ficha abierta: sus ingredientes se tocan para quitarlos.
+  expect(textos()).toContain('Toca uno para pedirlo sin él.');
   expect(mockAgregar).not.toHaveBeenCalled();
 });
 

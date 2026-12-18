@@ -1,9 +1,11 @@
 /**
  * Personalización de un plato, en dos partes:
- *  - Ingredientes: los que trae. Cada uno que el negocio deja quitar va con
- *    «Sin / Con»; los obligatorios (la carne de la hamburguesa) dicen «Siempre
- *    va», con un candado.
- *  - Extras: lo que se pide aparte, con − cantidad + y lo que suma cada porción.
+ *  - Ingredientes: los que trae, en pastillas como las de la vista previa de la
+ *    búsqueda. Tocar una lo quita (queda tachada, con una X roja) y tocarla de
+ *    nuevo lo vuelve a poner. Los obligatorios (la carne de la hamburguesa)
+ *    llevan un candado y no se tocan.
+ *  - Extras: lo que se pide aparte, en una tarjeta con − cantidad + y lo que
+ *    suma cada porción.
  * Se usa en la ficha del producto (antes de agregarlo al carrito) y en la hoja
  * para ajustar una línea que ya está en el carrito.
  */
@@ -13,6 +15,7 @@ import { ExtraProducto } from '../api';
 import { ExtraElegido, MAX_PORCIONES_EXTRA, precioExtra } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
+import { TituloSeccion } from './FichaDatos';
 import Icon from './Icon';
 
 type Props = {
@@ -53,95 +56,91 @@ export default function PersonalizarComida({ ingredientes, fijos = [], extrasDis
     <>
       {ingredientes.length > 0 && (
         <View style={styles.grupo}>
-          <Text style={styles.grupoTitulo}>Ingredientes</Text>
-          <Text style={styles.grupoAyuda}>
+          <TituloSeccion texto="Ingredientes" />
+          <Text style={styles.ayuda}>
             {fijos.length > 0
-              ? 'Elige «Sin» para pedirlo sin ese ingrediente. Los que dicen «Siempre va» no se pueden quitar.'
-              : 'Elige «Sin» para pedirlo sin ese ingrediente.'}
+              ? 'Toca uno para pedirlo sin él. Los del candado siempre van.'
+              : 'Toca uno para pedirlo sin él.'}
           </Text>
-          {ingredientes.map(ingrediente => {
-            const fijo = fijos.includes(ingrediente);
-            const quitado = !fijo && sin.includes(ingrediente);
-            return (
-              <View key={ingrediente} style={styles.fila}>
-                <Text style={[styles.nombre, quitado && styles.nombreQuitado]} numberOfLines={2}>
-                  {ingrediente}
-                </Text>
-                {fijo ? (
-                  <View style={styles.siempre} accessibilityLabel={`${ingrediente}: siempre va, no se puede quitar`}>
-                    <Icon name="candado" size={13} color={c.muted} />
-                    <Text style={styles.siempreTxt}>Siempre va</Text>
+          <View style={styles.chips}>
+            {ingredientes.map(ingrediente => {
+              const fijo = fijos.includes(ingrediente);
+              const quitado = !fijo && sin.includes(ingrediente);
+              if (fijo) {
+                return (
+                  <View key={ingrediente} style={styles.chip} accessibilityLabel={`${ingrediente}: siempre va, no se puede quitar`}>
+                    <View style={[styles.marca, styles.marcaFija]}>
+                      <Icon name="candado" size={10} color={c.muted} strokeWidth={2.4} />
+                    </View>
+                    <Text style={styles.chipTxt}>{ingrediente}</Text>
                   </View>
-                ) : (
-                  <View style={styles.segmento} accessibilityRole="radiogroup" accessibilityLabel={ingrediente}>
-                    {[
-                      { valor: true, texto: 'Sin' },
-                      { valor: false, texto: 'Con' },
-                    ].map(({ valor, texto }) => {
-                      const activo = quitado === valor;
-                      // Sin: rojo con una X. Con: verde con un chulo. El fondo y el
-                      // borde siempre están puestos; solo cambia su opacidad o color.
-                      const tono = valor ? c.danger : c.success;
-                      return (
-                        <Pressable
-                          key={texto}
-                          style={[styles.opcion, { borderColor: activo ? tono : 'transparent' }]}
-                          accessibilityRole="radio"
-                          accessibilityState={{ selected: activo }}
-                          accessibilityLabel={`${ingrediente}: ${texto}`}
-                          onPress={() => quitar(ingrediente, valor)}>
-                          <View
-                            pointerEvents="none"
-                            style={[styles.opcionFondo, { backgroundColor: valor ? c.dangerSoft : c.successSoft, opacity: activo ? 1 : 0 }]}
-                          />
-                          <Icon name={valor ? 'cerrar' : 'check'} size={13} color={activo ? tono : c.mutedSoft} strokeWidth={2.6} />
-                          <Text style={[styles.opcionTxt, activo && { color: tono, fontFamily: font.bold }]}>{texto}</Text>
-                        </Pressable>
-                      );
-                    })}
+                );
+              }
+              // El borde y los fondos siempre están puestos: solo cambian su color
+              // u opacidad (Android deja sin esquinas un fondo que se agrega después).
+              return (
+                <Pressable
+                  key={ingrediente}
+                  style={[styles.chip, { borderColor: quitado ? c.danger : c.border }]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !quitado }}
+                  accessibilityLabel={ingrediente}
+                  accessibilityHint={quitado ? 'Lo vuelve a poner' : 'Lo quita del pedido'}
+                  onPress={() => quitar(ingrediente, !quitado)}>
+                  <View pointerEvents="none" style={[styles.chipFondo, { opacity: quitado ? 1 : 0 }]} />
+                  <View style={[styles.marca, { backgroundColor: quitado ? c.danger : c.success }]}>
+                    <Icon name={quitado ? 'cerrar' : 'check'} size={10} color={c.onBrand} strokeWidth={3} />
                   </View>
-                )}
-              </View>
-            );
-          })}
+                  <Text style={[styles.chipTxt, quitado && styles.chipTxtQuitado]}>{ingrediente}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {sin.length > 0 && (
+            <Text style={styles.resumen}>
+              Sin {sin.filter(i => ingredientes.includes(i)).join(', ').toLowerCase()}
+            </Text>
+          )}
         </View>
       )}
 
       {extrasDisponibles.length > 0 && (
         <View style={styles.grupo}>
-          <Text style={styles.grupoTitulo}>Extras</Text>
-          {extrasDisponibles.map(extra => {
-            const n = porciones(extra.nombre);
-            return (
-              <View key={extra.nombre} style={styles.fila}>
-                <View style={styles.extraTexto}>
-                  <Text style={[styles.nombre, n > 0 && styles.nombreElegido]} numberOfLines={2}>{extra.nombre}</Text>
-                  <Text style={styles.extraPrecio}>{precioExtra(extra.precio)}</Text>
+          <TituloSeccion texto="Puedes agregarle" style={styles.tituloExtras} />
+          <View style={styles.tarjeta}>
+            {extrasDisponibles.map((extra, i) => {
+              const n = porciones(extra.nombre);
+              return (
+                <View key={extra.nombre} style={[styles.fila, i > 0 && styles.filaSeparada]}>
+                  <View style={styles.extraTexto}>
+                    <Text style={[styles.nombre, n > 0 && styles.nombreElegido]} numberOfLines={2}>{extra.nombre}</Text>
+                    <Text style={styles.extraPrecio}>{precioExtra(extra.precio)}</Text>
+                  </View>
+                  <View style={styles.contador}>
+                    <PressableScale
+                      style={[styles.contadorBtn, n === 0 && styles.contadorBtnOff]}
+                      disabled={n === 0}
+                      hitSlop={6}
+                      accessibilityLabel={`Quitar una porción de ${extra.nombre}`}
+                      onPress={() => cambiarExtra(extra.nombre, -1)}>
+                      <Icon name="menos" size={14} color={c.textStrong} strokeWidth={2.2} />
+                    </PressableScale>
+                    <Text style={[styles.contadorTxt, n > 0 && styles.contadorTxtOn]} accessibilityLabel={`${n} de ${extra.nombre}`}>
+                      {n}
+                    </Text>
+                    <PressableScale
+                      style={[styles.contadorBtn, styles.contadorMas, n >= MAX_PORCIONES_EXTRA && styles.contadorBtnOff]}
+                      disabled={n >= MAX_PORCIONES_EXTRA}
+                      hitSlop={6}
+                      accessibilityLabel={`Agregar una porción de ${extra.nombre}`}
+                      onPress={() => cambiarExtra(extra.nombre, 1)}>
+                      <Icon name="mas" size={14} color={c.onAccent} strokeWidth={2.4} />
+                    </PressableScale>
+                  </View>
                 </View>
-                <View style={styles.contador}>
-                  <PressableScale
-                    style={[styles.contadorBtn, n === 0 && styles.contadorBtnOff]}
-                    disabled={n === 0}
-                    hitSlop={6}
-                    accessibilityLabel={`Quitar una porción de ${extra.nombre}`}
-                    onPress={() => cambiarExtra(extra.nombre, -1)}>
-                    <Icon name="menos" size={14} color={c.textStrong} strokeWidth={2.2} />
-                  </PressableScale>
-                  <Text style={[styles.contadorTxt, n > 0 && styles.contadorTxtOn]} accessibilityLabel={`${n} de ${extra.nombre}`}>
-                    {n}
-                  </Text>
-                  <PressableScale
-                    style={[styles.contadorBtn, n >= MAX_PORCIONES_EXTRA && styles.contadorBtnOff]}
-                    disabled={n >= MAX_PORCIONES_EXTRA}
-                    hitSlop={6}
-                    accessibilityLabel={`Agregar una porción de ${extra.nombre}`}
-                    onPress={() => cambiarExtra(extra.nombre, 1)}>
-                    <Icon name="mas" size={14} color={c.textStrong} strokeWidth={2.2} />
-                  </PressableScale>
-                </View>
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
         </View>
       )}
     </>
@@ -149,55 +148,51 @@ export default function PersonalizarComida({ ingredientes, fijos = [], extrasDis
 }
 
 const useStyles = makeStyles(c => ({
-  grupo: { marginTop: 6, marginBottom: 6 },
-  grupoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, marginTop: 8 },
-  grupoAyuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: 2, marginBottom: 4 },
-  fila: {
+  grupo: { marginTop: 22 },
+  ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: 4, marginBottom: 10 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    minHeight: 48,
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: c.border,
-  },
-  nombre: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 15 },
-  nombreQuitado: { color: c.mutedSoft, textDecorationLine: 'line-through' },
-  nombreElegido: { color: c.textStrong, fontFamily: font.semibold },
-  siempre: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 10,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: c.surface2,
-  },
-  siempreTxt: { color: c.muted, fontFamily: font.semibold, fontSize: 13 },
-  segmento: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: 22, backgroundColor: c.surface2 },
-  opcion: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    height: 38,
+    gap: 7,
+    height: 36,
+    borderRadius: 18,
     paddingHorizontal: 12,
-    borderRadius: 19,
-    borderWidth: 2,
     overflow: 'hidden',
+    backgroundColor: c.bg,
+    borderWidth: 1,
+    borderColor: c.border,
   },
-  opcionFondo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-  opcionTxt: { color: c.muted, fontFamily: font.medium, fontSize: 14 },
+  chipFondo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: c.dangerSoft },
+  marca: { width: 16, height: 16, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  marcaFija: { backgroundColor: c.surface2 },
+  chipTxt: { color: c.text, fontFamily: font.medium, fontSize: 13.5 },
+  chipTxtQuitado: { color: c.muted, textDecorationLine: 'line-through' },
+  resumen: { color: c.danger, fontFamily: font.semibold, fontSize: 12.5, marginTop: 10 },
+  tituloExtras: { marginBottom: 10 },
+  tarjeta: {
+    borderRadius: radius.lg,
+    paddingHorizontal: 14,
+    backgroundColor: c.bg,
+    borderWidth: 1,
+    borderColor: c.border,
+  },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8 },
+  filaSeparada: { borderTopWidth: 1, borderTopColor: c.border },
+  nombre: { color: c.text, fontFamily: font.medium, fontSize: 15 },
+  nombreElegido: { color: c.textStrong, fontFamily: font.semibold },
   extraTexto: { flex: 1, gap: 1 },
-  extraPrecio: { color: c.goldText, fontFamily: font.semibold, fontSize: 12 },
+  extraPrecio: { color: c.goldText, fontFamily: font.semibold, fontSize: 12.5 },
   contador: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   contadorBtn: {
     width: 32,
     height: 32,
-    borderRadius: radius.pill,
+    borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surface2,
   },
+  contadorMas: { backgroundColor: c.accent },
   contadorBtnOff: { opacity: 0.4 },
   contadorTxt: { minWidth: 22, textAlign: 'center', color: c.muted, fontFamily: font.bold, fontSize: 15 },
   contadorTxtOn: { color: c.textStrong },

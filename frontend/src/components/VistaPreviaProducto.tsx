@@ -22,6 +22,7 @@ import { PressableScale } from './anim';
 import { DatoFicha, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
 import Icon from './Icon';
 import ImagenConCarga from './ImagenConCarga';
+import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
 
 /** Margen del modal con los bordes de la pantalla. */
 const MARGEN = 12;
@@ -102,9 +103,16 @@ export default function VistaPreviaProducto({ producto: inicial, onCerrar, onIrA
 
   const [anchoTarjeta, setAnchoTarjeta] = useState(0);
   const desplazamiento = useRef(new Animated.Value(0)).current;
+  const masAbajo = useMasAbajo();
+  const avisarDesplazamiento = masAbajo.alDesplazar;
   const alDesplazar = useRef(
-    Animated.event([{ nativeEvent: { contentOffset: { y: desplazamiento } } }], { useNativeDriver: true }),
+    Animated.event([{ nativeEvent: { contentOffset: { y: desplazamiento } } }], {
+      useNativeDriver: true,
+      listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => avisarDesplazamiento(e.nativeEvent.contentOffset.y),
+    }),
   ).current;
+  // Dónde empieza lo que no se ve al abrir (justo después de la ficha de datos).
+  const [debajoFicha, setDebajoFicha] = useState(0);
   const altoFoto = (anchoTarjeta * 3) / 4;
   const franja = desplazamiento.interpolate({
     inputRange: [Math.max(0, altoFoto - ALTO_FRANJA - 40), Math.max(1, altoFoto - ALTO_FRANJA)],
@@ -166,9 +174,13 @@ export default function VistaPreviaProducto({ producto: inicial, onCerrar, onIrA
       <Animated.View
         style={[styles.tarjeta, { top, bottom, opacity: entrada, transform: [{ translateY }] }]}
         onLayout={e => setAnchoTarjeta(e.nativeEvent.layout.width)}>
+        <View style={styles.zona}>
         <Animated.ScrollView
+          ref={masAbajo.ref}
           contentContainerStyle={styles.contenido}
           showsVerticalScrollIndicator={false}
+          onLayout={masAbajo.alMedir}
+          onContentSizeChange={masAbajo.alCrecer}
           onScroll={alDesplazar}
           scrollEventThrottle={16}>
           <View style={styles.foto}>
@@ -188,6 +200,7 @@ export default function VistaPreviaProducto({ producto: inicial, onCerrar, onIrA
             </View>
 
             <FichaDatos datos={datos} style={styles.ficha} />
+            <View onLayout={e => setDebajoFicha(e.nativeEvent.layout.y)} />
 
             {!!producto.descripcion && (
               <View style={styles.seccion}>
@@ -261,6 +274,15 @@ export default function VistaPreviaProducto({ producto: inicial, onCerrar, onIrA
             </View>
           </View>
         </Animated.ScrollView>
+        {masAbajo.mostrar && (
+          <PistaMasAbajo
+            desplazamiento={desplazamiento}
+            texto={esComida ? 'Ingredientes y quién lo vende' : 'Más detalles y quién lo vende'}
+            // La franja con el nombre tapa el borde de arriba: se deja su espacio.
+            onPress={() => masAbajo.ir(altoFoto + debajoFicha - ALTO_FRANJA + 4)}
+          />
+        )}
+        </View>
 
         <Animated.View pointerEvents="none" style={[styles.franja, { opacity: franja }]}>
           <Text style={styles.franjaTitulo} numberOfLines={1}>
@@ -297,6 +319,7 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.surface,
     ...shadow.card,
   },
+  zona: { flex: 1 },
   contenido: { paddingBottom: 18 },
   foto: { aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 },
   fotoImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
