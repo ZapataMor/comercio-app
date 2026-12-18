@@ -30,6 +30,7 @@ import MenuDesplegable, { OpcionesUnaSola } from '../components/MenuDesplegable'
 import { metaNegocio, normalizar, SinResultados, TarjetaNegocio, TarjetaProducto } from '../components/ResultadosBusqueda';
 import { messageFromError } from '../formErrors';
 import SelectorSegmentos, { OpcionSegmento } from '../components/SelectorSegmentos';
+import VistaPreviaProducto from '../components/VistaPreviaProducto';
 import { RootStackParamList } from '../navTypes';
 import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -322,17 +323,25 @@ export default function BuscarScreen({ navigation, route }: Props) {
     setSoloAbiertos(false);
   }
 
-  // La tienda y la vista previa no manejan el teclado como esta pantalla: se baja antes de ir.
+  // La tienda no maneja el teclado como esta pantalla: se baja antes de ir.
   const abrirNegocio = (n: { id: number; nombre: string }) => {
     Keyboard.dismiss();
     navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, seccion });
   };
 
-  /** Un producto abre su vista previa, no la tienda entera. */
+  /** Un producto abre su vista previa en un modal (solo para mirar), no la tienda entera. */
+  const [previa, setPrevia] = useState<ProductoConNegocio | null>(null);
   const abrirProducto = (p: ProductoConNegocio) => {
     Keyboard.dismiss();
-    const { negocio, ...producto } = p;
-    navigation.navigate('VistaProducto', { id: p.id, negocio, inicial: producto });
+    setPrevia(p);
+  };
+  /**
+   * Desde la vista previa, a la tienda con el producto resaltado. El modal se
+   * cierra antes: si no, su botón atrás seguiría atento encima de la tienda.
+   */
+  const pedirEnTienda = (n: { id: number; nombre: string }, productoId: number) => {
+    setPrevia(null);
+    navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, productoId, seccion: 'productos' });
   };
 
   const filtrosPuestos = modo !== 'todo' || soloAbiertos || filtroId != null;
@@ -517,6 +526,14 @@ export default function BuscarScreen({ navigation, route }: Props) {
           }
         }}
       />
+      {previa && (
+        <VistaPreviaProducto
+          key={previa.id}
+          producto={previa}
+          onCerrar={() => setPrevia(null)}
+          onIrATienda={pedirEnTienda}
+        />
+      )}
     </View>
   );
 }

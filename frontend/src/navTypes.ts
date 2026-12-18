@@ -1,5 +1,5 @@
 // Rutas de navegación de la app (React Navigation - native stack).
-import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Producto, Servicio, Vehiculo } from './api';
+import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Servicio, Vehiculo } from './api';
 
 /** A dónde lleva «Cómo llegar» (pantalla Ruta). */
 export type DestinoRuta = {
@@ -121,15 +121,6 @@ export type RootStackParamList = {
   // `productoId` opcional: al entrar desde una búsqueda de producto, el catálogo
   // resalta y hace scroll hasta ese producto.
   Negocio: { id: number; nombre: string; productoId?: number; seccion?: 'productos' | 'servicios' };
-  /**
-   * Vista previa de un producto hallado en la búsqueda. `inicial` es lo que ya
-   * se tenía (se muestra mientras llega lo demás); `negocio` es la tienda.
-   */
-  VistaProducto: {
-    id: number;
-    negocio: { id: number; nombre: string; abierto?: boolean; estado_texto?: string };
-    inicial?: Producto;
-  };
   // Detalle de un producto del catálogo; `abierto`: si el negocio recibe pedidos.
   // Reseñas de una tienda o, con `productoId`, de uno de sus productos.
   Resenas: { negocioId: number; titulo: string; productoId?: number };

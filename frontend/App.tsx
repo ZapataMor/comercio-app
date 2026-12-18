@@ -77,7 +77,6 @@ import ResponderConsultaScreen from './src/screens/ResponderConsultaScreen';
 import ExplorarScreen from './src/screens/ExplorarScreen';
 import EscaparateScreen from './src/screens/EscaparateScreen';
 import BuscarScreen from './src/screens/BuscarScreen';
-import VistaProductoScreen from './src/screens/VistaProductoScreen';
 import MasServiciosScreen from './src/screens/MasServiciosScreen';
 import NegocioScreen from './src/screens/NegocioScreen';
 import AdminTableroScreen from './src/screens/AdminTableroScreen';
@@ -264,8 +263,6 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={{ title: 'Vitrina', headerTitle: tituloVitrina, freezeOnBlur: true, animation: 'none', ...bordeABorde }}
             />
             <Stack.Screen name="Buscar" component={BuscarScreen} options={{ title: 'Buscar', headerShown: false, animation: 'none' }} />
-            {/* La foto llega hasta arriba: la pantalla pone sus propios márgenes. */}
-            <Stack.Screen name="VistaProducto" component={VistaProductoScreen} options={{ title: 'Producto', headerShown: false, ...bordeABorde }} />
             <Stack.Screen name="MasServicios" component={MasServiciosScreen} options={{ title: 'Más servicios' }} />
             <Stack.Screen
               name="Negocio"
@@ -317,8 +314,6 @@ function Navegacion({ listo }: { listo: boolean }) {
                   component={BuscarScreen}
                   options={{ title: 'Buscar', headerShown: false, animation: 'none' }}
                 />
-                {/* Vista previa de un producto hallado: la foto llega hasta arriba. */}
-                <Stack.Screen name="VistaProducto" component={VistaProductoScreen} options={{ title: 'Producto', headerShown: false, ...bordeABorde }} />
                 <Stack.Screen name="MasServicios" component={MasServiciosScreen} options={{ title: 'Más servicios' }} />
                 <Stack.Screen
                   name="Negocio"

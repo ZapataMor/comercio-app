@@ -10,6 +10,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import { buscarProductos, getCategoriasCatalogo, getNegocios, NegocioLista, ProductoConNegocio } from '../src/api';
 import MenuDesplegable, { CapaMenus, OpcionesUnaSola } from '../src/components/MenuDesplegable';
 import { TarjetaNegocio } from '../src/components/ResultadosBusqueda';
+import VistaPreviaProducto from '../src/components/VistaPreviaProducto';
 import BuscarScreen from '../src/screens/BuscarScreen';
 
 // Objeto fijo, como en la app: si cambiara en cada render, la pantalla recargaría sin parar.
@@ -33,7 +34,10 @@ jest.mock('../src/api', () => ({
   buscarProductos: jest.fn(),
   getTiposNegocio: jest.fn(async () => []),
   getCategoriasCatalogo: jest.fn(async () => []),
+  // La vista previa pide lo que falta del producto; aquí se queda con lo de la búsqueda.
+  getVistaProducto: jest.fn(() => new Promise(() => {})),
 }));
+jest.mock('../src/useTarifaDomicilio', () => ({ useTarifaDomicilio: () => 4000 }));
 
 // Sin navegador no hay foco: la prueba dispara el refresco cuando le conviene.
 let mockRefrescar = () => {};
@@ -175,7 +179,7 @@ test('el refresco mantiene los resultados de la búsqueda', async () => {
   expect(textos()).toEqual(expect.arrayContaining(['Empanada', 'El Rincón · Cerrado']));
 });
 
-test('un producto abre su vista previa y un negocio, su catálogo entero', async () => {
+test('un producto abre su vista previa en un modal y un negocio, su catálogo entero', async () => {
   mockNegocios.mockResolvedValue(pagina([negocio(1, 'El Arrocero')]));
   mockProductos.mockResolvedValue([producto(5, 'Arroz chino', 'El Rincón'), producto(6, 'Arroz con coco', 'El Rincón')]);
   const { navigation, buscar, tocar, veces, raiz } = await montar();
@@ -184,11 +188,15 @@ test('un producto abre su vista previa y un negocio, su catálogo entero', async
   // Títulos con su cantidad; los productos van de a dos por fila.
   expect(veces('2')).toBe(1);
   await tocar('Arroz chino, $15.000');
-  expect(navigation.navigate).toHaveBeenLastCalledWith('VistaProducto', {
-    id: 5,
-    negocio: { id: 90, nombre: 'El Rincón', abierto: true },
-    inicial: expect.objectContaining({ id: 5, nombre: 'Arroz chino' }),
-  });
+  // El modal se abre sobre la búsqueda: no se navega a ninguna parte.
+  expect(navigation.navigate).not.toHaveBeenCalled();
+  const previa = raiz.root.findByType(VistaPreviaProducto);
+  expect(previa.props.producto).toEqual(expect.objectContaining({ id: 5, nombre: 'Arroz chino' }));
+
+  // Desde el modal, a la tienda con el producto resaltado; el modal se cierra.
+  await act(async () => previa.props.onIrATienda({ id: 90, nombre: 'El Rincón' }, 5));
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 90, nombre: 'El Rincón', productoId: 5, seccion: 'productos' });
+  expect(raiz.root.findAllByType(VistaPreviaProducto)).toHaveLength(0);
 
   await act(async () => {
     raiz.root.findByType(TarjetaNegocio).props.onPress();
