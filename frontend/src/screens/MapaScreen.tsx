@@ -33,6 +33,7 @@ import MenuDesplegable, {
   useAlmacen,
 } from '../components/MenuDesplegable';
 import { RootStackParamList } from '../navTypes';
+import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo, useObjetivo } from '../tutorial/Objetivo';
 import { conservarIguales, Estado, ESTADOS, filtrarNegocios, mismoNegocio, tiposDe } from '../filtrosMapa';
@@ -74,7 +75,8 @@ export default function MapaScreen({ navigation, route }: Props) {
   // Tipos marcados (ninguno = todos). En un almacén: el menú abierto los lee en vivo.
   const [almacenTipos] = useState(() => crearAlmacen<string[]>([]));
   const tiposElegidos = useAlmacen(almacenTipos);
-  const [estado, setEstado] = useState<Estado>('todos');
+  // El filtro sobrevive a una recarga de la app de desarrollo.
+  const [estado, setEstado] = useEstadoPantalla<Estado>('estado', 'todos');
   const [casa, setCasa] = useState<ClienteDireccion | null>(null);
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [conPermiso, setConPermiso] = useState(false);

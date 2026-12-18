@@ -28,6 +28,7 @@ import ServiciosMasPedidos from '../components/ServiciosMasPedidos';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { seccionVisible, useModulos } from '../modulos';
 import { RootStackParamList } from '../navTypes';
+import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
 import { Objetivo } from '../tutorial/Objetivo';
@@ -116,7 +117,8 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   const [negocios, setNegocios] = useState<NegocioLista[]>([]);
   // Categorías de las pestañas: las globales en Productos, los tipos de negocio en Servicios.
   const [opciones, setOpciones] = useState<Opcion[]>([]);
-  const [filtroId, setFiltroId] = useState<number | null>(null);
+  // La pestaña elegida sobrevive a una recarga de la app de desarrollo.
+  const [filtroId, setFiltroId] = useEstadoPantalla<number | null>(`filtro-${seccion}`, null);
   const [cargando, setCargando] = useState(true);
   const [cargandoMas, setCargandoMas] = useState(false);
   const [refrescando, setRefrescando] = useState(false);
