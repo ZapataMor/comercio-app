@@ -1,4 +1,5 @@
 import ImagenConCarga from '../components/ImagenConCarga';
+import { abrirTienda } from '../abrirTienda';
 import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
@@ -74,7 +75,9 @@ function construirCatalogo(productos: Producto[], secciones: SeccionTienda[] | n
   const grupos = new Map<string, Producto[]>();
   productos.forEach(producto => {
     const categoria = producto.categoria?.nombre?.trim() || 'Sin categoría';
-    grupos.set(categoria, [...(grupos.get(categoria) ?? []), producto]);
+    const grupo = grupos.get(categoria);
+    if (grupo) grupo.push(producto);
+    else grupos.set(categoria, [producto]);
   });
   const totales = new Map((secciones ?? []).map(sec => [sec.nombre?.trim() || 'Sin categoría', sec.cantidad]));
   // Un negocio sin categorías no necesita un título "Sin categoría".
@@ -93,6 +96,11 @@ function construirCatalogo(productos: Producto[], secciones: SeccionTienda[] | n
     }
     return filas;
   });
+}
+
+function anexar<T extends { id: number }>(actuales: T[], siguientes: T[]) {
+  const vistos = new Set(actuales.map(item => item.id));
+  return [...actuales, ...siguientes.filter(item => !vistos.has(item.id))];
 }
 
 type TarjetaProps = {
@@ -188,7 +196,6 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const { id, nombre, productoId, servicioId, seccion = 'productos' } = route.params;
   const agregar = useAgregarAlCarrito(id, nombre);
   const exigirCuenta = useExigirCuenta();
-  const domicilio = useTarifaDomicilio();
   const [negocio, setNegocio] = useState<Negocio | null>(null);
   const [productos, setProductos] = useState<Producto[]>([]);
   // La tienda llega de PRODUCTOS_POR_PAGINA en PRODUCTOS_POR_PAGINA: se cargan más al bajar.
@@ -198,8 +205,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const cargandoMasRef = useRef(false);
   // Páginas que ya se ven: al refrescar en vivo se traen todas, para que la lista no se recorte.
   const paginasCargadas = useRef(1);
-  // Desde la búsqueda: la primera carga llega hasta la página del producto buscado.
-  const buscarProducto = useRef(productoId ?? null);
+  // Desde la búsqueda, incluye hasta la página de la coincidencia una sola vez.
+  const buscar = useRef({ productoId, servicioId });
+  const turnoCatalogo = useRef(0);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [servicioSeleccionado, setServicioSeleccionado] = useState<Servicio | null>(null);
   const [recetas, setRecetas] = useState<RecetaPreferida[]>([]);
@@ -223,9 +231,12 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const negocioAbierto = negocio?.activo !== false;
 
   const cargarCatalogo = useCallback(
-    () =>
-      getCatalogo(token, id, { paginas: paginasCargadas.current, productoId: buscarProducto.current }).then(r => {
-        buscarProducto.current = null;
+    () => {
+      const turno = ++turnoCatalogo.current;
+      const paginas = paginasCargadas.current + (cargandoMasRef.current ? 1 : 0);
+      return abrirTienda(token, id, { seccion, paginas, ...buscar.current }).then(r => {
+        if (turno !== turnoCatalogo.current) return;
+        buscar.current = { productoId: undefined, servicioId: undefined };
         paginasCargadas.current = r.paginacion?.pagina ?? 1;
         setServicios(r.servicios ?? []);
         setNegocio(r.negocio);
@@ -233,19 +244,23 @@ export default function NegocioScreen({ navigation, route }: Props) {
         setPaginacion(r.paginacion);
         setSecciones(r.secciones);
         setError(null);
-      }),
-    [token, id],
+      });
+    },
+    [token, id, seccion],
   );
 
   /** Al acercarse al final de la lista: la página que sigue. */
   const cargarMas = useCallback(() => {
-    if (seccion !== 'productos' || !paginacion || paginacion.pagina >= paginacion.ultima_pagina || cargandoMasRef.current) return;
+    if (!paginacion || paginacion.pagina >= paginacion.ultima_pagina || cargandoMasRef.current) return;
     cargandoMasRef.current = true;
     setCargandoMas(true);
-    getCatalogo(token, id, { pagina: paginacion.pagina + 1 })
+    const turno = turnoCatalogo.current;
+    getCatalogo(token, id, { seccion, pagina: paginacion.pagina + 1 })
       .then(r => {
+        if (turno !== turnoCatalogo.current) return;
         paginasCargadas.current = r.paginacion?.pagina ?? paginasCargadas.current;
-        setProductos(prev => [...prev, ...r.productos.filter(p => !prev.some(q => q.id === p.id))]);
+        if (seccion === 'servicios') setServicios(prev => anexar(prev, r.servicios));
+        else setProductos(prev => anexar(prev, r.productos));
         setPaginacion(r.paginacion);
         setSecciones(r.secciones);
       })
@@ -264,6 +279,19 @@ export default function NegocioScreen({ navigation, route }: Props) {
       .catch(() => {});
   }, [token, id, seccion]);
 
+  // La primera solicitud debe ser la que desbloquea la pantalla, también
+  // al entrar desde la búsqueda o el mapa, sin una petición adelantada.
+  useLectura(() => {
+    let vigente = true;
+    cargarCatalogo()
+      .catch(e => { if (vigente) setError(messageFromError(e)); })
+      .finally(() => { if (vigente) setCargando(false); });
+    cargarRecetas();
+    return () => { vigente = false; };
+  }, [cargarCatalogo, cargarRecetas]);
+
+  const domicilio = useTarifaDomicilio(seccion === 'productos');
+
   // Entrar a la tienda cuenta como una visita (la ve su administrador en
   // «Mi tienda»). Una sola vez por entrada: refrescar el catálogo no suma.
   // Sin cuenta no se cuenta: las visitas son de personas distintas.
@@ -272,17 +300,11 @@ export default function NegocioScreen({ navigation, route }: Props) {
     registrarVisita(token, id).catch(() => {});
   }, [token, id]);
 
-  useLectura(() => {
-    cargarCatalogo()
-      .catch(e => setError(messageFromError(e)))
-      .finally(() => setCargando(false));
-    cargarRecetas();
-  }, [cargarCatalogo, cargarRecetas]);
-
   // Si el negocio abre o cierra se nota aquí mismo (al instante con el aviso en
   // vivo; si no, con el respaldo): solo se toca su estado. Si la primera carga
   // falló no hay nada que actualizar: se reintenta hasta lograrla.
   usePolling(() => {
+    if (cargando) return;
     if (!negocio) {
       cargarCatalogo()
         .then(cargarRecetas)
@@ -290,7 +312,11 @@ export default function NegocioScreen({ navigation, route }: Props) {
       return;
     }
     getEstadoNegocio(token, id)
-      .then(estado => setNegocio(n => n && { ...n, ...estado }))
+      .then(estado => setNegocio(n => {
+        if (!n || (n.activo === estado.activo && n.estado_texto === estado.estado_texto
+          && n.abre_texto === estado.abre_texto && n.horario_hoy === estado.horario_hoy)) return n;
+        return { ...n, ...estado };
+      }))
       .catch(() => {});
   }, REFRESCO_NEGOCIOS, temasDelNegocio(['negocio'], id));
 
@@ -366,7 +392,18 @@ export default function NegocioScreen({ navigation, route }: Props) {
   }
 
   if (cargando) {
-    return <CargaMascota accion="buscar" texto="Abriendo el catálogo" />;
+    const previa = imagenUrl(route.params.imagen);
+    return (
+      <View style={styles.container}>
+        {previa && (
+          <View style={styles.portada}>
+            <ImagenConCarga source={{ uri: previa }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+          </View>
+        )}
+        <Text style={[styles.titulo, styles.nombrePrevio]} numberOfLines={2}>{nombre}</Text>
+        <CargaMascota accion="buscar" texto="Abriendo el catálogo" compacto />
+      </View>
+    );
   }
   if (error) {
     return <ErrorCarga titulo="No pudimos abrir la tienda" mensaje={error} />;
@@ -403,6 +440,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
       ref={listaRef}
       style={styles.container}
       data={catalogo}
+      initialNumToRender={4}
+      maxToRenderPerBatch={3}
+      windowSize={5}
       keyExtractor={fila => fila.key}
       // Aire abajo para los botones flotantes (Carrito / Mis pedidos), que
       // se encogen mientras la lista se desplaza.
@@ -516,7 +556,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
       renderItem={({ item, index }) =>
         item.tipo === 'servicios' ? (
           <Objetivo id="negocio.producto" activo={index === primeraFila}>
-          <FadeInView delay={Math.min(index, 6) * 45} style={styles.fila}>
+          <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.fila}>
             {item.servicios.map(servicio => (
               <PressableScale key={servicio.id} style={[styles.tarjeta, servicio.id === servicioId && styles.tarjetaDestacada]} scaleTo={0.98}
                 accessibilityLabel={`Ver servicio ${servicio.nombre}`}
@@ -547,7 +587,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
           <TituloSeccion texto={item.nombre} cantidad={item.cantidad} style={styles.seccion} />
         ) : (
           <Objetivo id="negocio.producto" activo={index === primeraFila}>
-          <FadeInView delay={Math.min(index, 6) * 45} style={styles.fila}>
+          <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.fila}>
             {item.productos.map(p => (
               <TarjetaProducto
                 key={p.id}
@@ -619,6 +659,7 @@ const useStyles = makeStyles((c, shadow) => ({
   solicitarTexto: { color: c.onBrand, fontFamily: font.semibold },
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { paddingBottom: 170 },
+  nombrePrevio: { paddingHorizontal: 20, marginBottom: 18 },
   fondoDetalle: { flex: 1, justifyContent: 'center', backgroundColor: '#0008', padding: 20 },
   detalleServicio: { flexGrow: 0, maxHeight: '90%', borderRadius: radius.lg, backgroundColor: c.bg },
   detalleContenido: { padding: 20, gap: 12 },

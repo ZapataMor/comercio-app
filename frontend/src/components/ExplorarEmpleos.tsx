@@ -27,6 +27,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useLectura } from '../useLectura';
+import { useRefrescarPaginas } from '../refrescarPaginas';
 import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
@@ -57,6 +58,7 @@ export default function ExplorarEmpleos({ navigation }: Props) {
   const [ultimaPagina, setUltimaPagina] = useState(1);
   // Solo vale la respuesta de la última petición (una búsqueda vieja no pisa la nueva).
   const turnoRef = useRef(0);
+  const refrescarPaginas = useRefrescarPaginas();
   const ultimaBusqueda = useRef('');
 
   const cargar = useCallback(
@@ -93,20 +95,20 @@ export default function ExplorarEmpleos({ navigation }: Props) {
   usePolling(() => {
     if (cargando || refrescando || cargandoMas) return;
     const turno = turnoRef.current;
-    Promise.all(Array.from({ length: pagina }, (_, i) => getEmpleos(token, { area, buscar: busqueda }, i + 1)))
-      .then(respuestas => {
-        if (turno !== turnoRef.current) return;
+    refrescarPaginas(pagina,
+      n => getEmpleos(token, { area, buscar: busqueda }, n),
+      () => turno === turnoRef.current,
+      respuestas => {
         const porId = new Map(respuestas.flatMap(r => r.empleos).map(e => [e.id, e]));
         setEmpleos(Array.from(porId.values()));
         setUltimaPagina(respuestas[0].ultimaPagina);
-      })
-      .catch(() => {});
+      });
   }, 60000, ['empleos']);
 
   function cargarMas() {
     if (cargando || refrescando || cargandoMas || pagina >= ultimaPagina) return;
     setCargandoMas(true);
-    const turno = turnoRef.current;
+    const turno = ++turnoRef.current;
     getEmpleos(token, { area, buscar: busqueda }, pagina + 1)
       .then(p => {
         if (turno !== turnoRef.current) return;
@@ -135,6 +137,9 @@ export default function ExplorarEmpleos({ navigation }: Props) {
       style={styles.container}
       showsVerticalScrollIndicator={false}
       data={empleos}
+      initialNumToRender={5}
+      maxToRenderPerBatch={4}
+      windowSize={5}
       keyExtractor={e => String(e.id)}
       // Aire abajo para la barra de catálogos, que flota encima.
       contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
@@ -263,7 +268,7 @@ export const TarjetaEmpleo = React.memo(function Tarjeta({
   const publicada = publicadaTexto(e.publicada_at);
 
   return (
-    <FadeInView delay={Math.min(index, 6) * 45}>
+    <FadeInView delay={index < 4 ? index * 20 : 0} duration={180}>
       <PressableScale
         style={styles.tarjeta}
         scaleTo={0.98}

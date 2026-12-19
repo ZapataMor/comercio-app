@@ -28,6 +28,7 @@ jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getNegocios: jest.fn(),
+  getCatalogo: jest.fn(async () => ({})),
   buscarProductos: jest.fn(),
   getTiposNegocio: jest.fn(async () => []),
   getCategoriasCatalogo: jest.fn(async () => []),
@@ -207,7 +208,7 @@ test('el catálogo inicial lista tiendas y no consulta todos los productos', asy
   const { textos } = await montar();
   expect(textos()).toContain('Mi tienda');
   expect(mockProductos).not.toHaveBeenCalled();
-  expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', SIN_FILTROS);
+  expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', SIN_FILTROS, 'tarjetas');
 });
 
 test('Servicios mantiene las tarjetas de negocios y abre su catálogo de servicios', async () => {
@@ -215,7 +216,7 @@ test('Servicios mantiene las tarjetas de negocios y abre su catálogo de servici
   const { textos, tocar, navigation } = await montar('servicios');
   expect(textos()).toContain('Taller mixto');
   expect(mockProductos).not.toHaveBeenCalled();
-  expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'servicios', SIN_FILTROS);
+  expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'servicios', SIN_FILTROS, 'tarjetas');
   await tocar('Taller mixto');
   expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'Taller mixto', seccion: 'servicios' });
 });
@@ -246,7 +247,7 @@ test('la barra de búsqueda abre la pantalla Buscar con la categoría elegida', 
 
   await tocar('Comidas rápidas');
   await esperar();
-  expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', { ...SIN_FILTROS, categoriaCatalogoId: 4 });
+  expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'productos', { ...SIN_FILTROS, categoriaCatalogoId: 4 }, 'tarjetas');
   expect(mockProductos).not.toHaveBeenCalled();
 
   await tocar('Busca negocios o productos');

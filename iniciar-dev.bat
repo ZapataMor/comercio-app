@@ -20,7 +20,7 @@ for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /c:"IPv4"') do echo     
 echo.
 
 echo   [1/6] API Laravel        -^> puerto 8000
-start "API - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan serve --host=0.0.0.0 --port=8000
+start "API - Laravel"  /D "%RAIZ%backend"  cmd /k ..\scripts\servir-api.bat 0.0.0.0:8000
 
 echo   [2/6] Cola de push       -^> queue:work
 start "Cola - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan queue:work --tries=3

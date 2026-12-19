@@ -1536,8 +1536,9 @@ export async function cerrarSesionWeb(token: string, id: number): Promise<void> 
 // ---------- Cliente: explorar negocios y ver catálogo ----------
 
 /** Página del listado de negocios (50 por página). */
-export type NegociosPagina = {
-  negocios: NegocioLista[];
+export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>;
+export type NegociosPagina<T = NegocioLista> = {
+  negocios: T[];
   pagina: number;
   ultimaPagina: number;
   total: number;
@@ -1547,15 +1548,17 @@ export type NegociosPagina = {
  * Todos los negocios registrados (abiertos y cerrados), paginados de 50 en 50.
  * Si se pasa `buscar`, filtra por nombre/descr./productos.
  */
-export async function getNegocios(
+export async function getNegocios<V extends 'tarjetas' | 'completa' = 'completa'>(
   token: string,
   buscar?: string,
   pagina = 1,
   tipoNegocioId?: number | null,
   seccion?: 'productos' | 'servicios',
   filtros?: FiltrosBusqueda,
-): Promise<NegociosPagina> {
+  vista?: V,
+): Promise<NegociosPagina<V extends 'tarjetas' ? TarjetaNegocio : NegocioLista>> {
   const params = new URLSearchParams();
+  if (vista === 'tarjetas') params.set('vista', vista);
   if (buscar && buscar.trim()) params.set('buscar', buscar.trim());
   if (pagina > 1) params.set('page', String(pagina));
   if (tipoNegocioId != null) params.set('tipo_negocio_id', String(tipoNegocioId));
@@ -1757,20 +1760,32 @@ export type SeccionTienda = { id: number | null; nombre: string | null; cantidad
  * `paginas` o `productoId` los trae por páginas de PRODUCTOS_POR_PAGINA; con
  * `ids`, solo esos (lo que hay en el carrito).
  */
+export type OpcionesCatalogo = {
+  pagina?: number;
+  paginas?: number;
+  productoId?: number | null;
+  servicioId?: number | null;
+  ids?: number[];
+  seccion?: 'productos' | 'servicios';
+};
+
 export async function getCatalogo(
   token: string,
   id: number,
-  opciones: { pagina?: number; paginas?: number; productoId?: number | null; ids?: number[] } = {},
+  opciones: OpcionesCatalogo = {},
 ): Promise<{ negocio: Negocio; productos: Producto[]; servicios: Servicio[]; paginacion: PaginacionCatalogo | null; secciones: SeccionTienda[] | null }> {
   const params = new URLSearchParams();
+  const seccion = opciones.ids ? 'productos' : opciones.seccion;
+  if (seccion) params.set('seccion', seccion);
   if (opciones.ids) {
     // Sin productos que revisar basta con uno que no existe: llega solo el negocio.
     params.set('ids', opciones.ids.length ? opciones.ids.join(',') : '0');
-  } else if (opciones.pagina != null || opciones.paginas != null || opciones.productoId != null) {
+  } else if (opciones.pagina != null || opciones.paginas != null || opciones.productoId != null || opciones.servicioId != null) {
     params.set('por_pagina', String(PRODUCTOS_POR_PAGINA));
     if (opciones.pagina != null) params.set('pagina', String(opciones.pagina));
     if (opciones.paginas != null) params.set('paginas', String(opciones.paginas));
     if (opciones.productoId != null) params.set('producto_id', String(opciones.productoId));
+    if (opciones.servicioId != null) params.set('servicio_id', String(opciones.servicioId));
   }
   const qs = params.toString();
   const data = await authGet(`/api/negocios/${id}${qs ? `?${qs}` : ''}`, token);
@@ -1778,7 +1793,7 @@ export async function getCatalogo(
     negocio: data.negocio as Negocio,
     productos: (data.productos ?? []) as Producto[],
     servicios: data.servicios ?? [],
-    paginacion: (data.productos_paginacion ?? null) as PaginacionCatalogo | null,
+    paginacion: ((seccion === 'servicios' ? data.servicios_paginacion : data.productos_paginacion) ?? null) as PaginacionCatalogo | null,
     secciones: (data.secciones ?? null) as SeccionTienda[] | null,
   };
 }

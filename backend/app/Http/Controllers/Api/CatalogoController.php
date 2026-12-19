@@ -15,6 +15,7 @@ use App\Support\Reputacion;
 use App\Support\Resenas;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -41,12 +42,16 @@ class CatalogoController extends Controller
      */
     public function index(Request $request): JsonResponse
     {
-        $query = Negocio::query()
-            // Los vetados por baja confiabilidad y los archivados (su único
-            // dueño eliminó la cuenta) no se muestran.
-            ->publicos()
-            ->with('tiposNegocio')
-            ->withCount(['productos' => fn ($q) => $q->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
+        $query = Negocio::query()->publicos();
+        // Explorar no necesita contar todo el inventario ni cargar los tipos
+        // de cada tienda. Buscar y las versiones anteriores conservan la ficha.
+        $tarjetas = $request->query('vista') === 'tarjetas';
+        if ($tarjetas) {
+            $query->select(['id', 'nombre', 'imagen', 'activo', 'horario', 'resenas_promedio', 'resenas_total']);
+        } else {
+            $query->with('tiposNegocio')
+                ->withCount(['productos' => fn ($q) => $q->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
+        }
         $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
         if ($seccion) {
             $query->whereHas($seccion, fn ($q) => $q->where('disponible', true));
@@ -102,33 +107,35 @@ class CatalogoController extends Controller
             // Primero los abiertos, y dentro de cada grupo por nombre.
             ->orderByDesc('activo')
             ->orderBy('nombre')
+            ->orderBy('id')
             ->paginate(50);
 
         $negocios = collect($pagina->items())->map(fn ($n) => [
             'id' => $n->id,
             'nombre' => $n->nombre,
+            'imagen' => $n->imagen ? '/storage/'.$n->imagen : null,
+            'abierto' => (bool) $n->activo,
+            'estado_texto' => HorarioNegocio::estadoTexto($n),
+            'abre_texto' => $n->activo ? null : HorarioNegocio::textoApertura($n, now()),
+            'resenas' => Resenas::resumen($n),
+        ] + ($tarjetas ? [] : [
             'descripcion' => $n->descripcion,
             'categoria' => $n->tiposNegocio->first()?->nombre ?? $n->categoria,
             'categorias' => $n->tiposNegocio->pluck('nombre')->values()->all(),
             'direccion' => $n->direccion,
             'barrio' => $n->barrio,
-            'imagen' => $n->imagen ? '/storage/'.$n->imagen : null,
             'productos' => $n->productos_count,
             'servicios' => $n->servicios_count,
-            'abierto' => (bool) $n->activo,
-            'estado_texto' => HorarioNegocio::estadoTexto($n),
             'horario_hoy' => HorarioNegocio::textoHoyDe($n, now()),
-            'abre_texto' => HorarioNegocio::textoApertura($n, now()),
             'tiempo_preparacion' => $n->tiempo_preparacion,
             'hace_domicilios' => (bool) ($n->hace_domicilios ?? true),
             'reputacion' => Reputacion::resumen(Reputacion::NEGOCIO, $n),
-            'resenas' => Resenas::resumen($n),
             // En una búsqueda: si coincide por su nombre o su tipo (la app lo
             // lista en "Negocios"), y no solo por lo que vende.
             'coincide_nombre' => $terminos
                 ? Busqueda::coincide(Str::before((string) $n->busqueda, '|').' '.$n->tiposNegocio->pluck('busqueda')->implode(' '), $terminos)
                 : null,
-        ]);
+        ]));
 
         return response()->json([
             'negocios' => $negocios,
@@ -437,6 +444,33 @@ class CatalogoController extends Controller
     /** Productos por página de la tienda, cuando la app los pide así. */
     public const PRODUCTOS_POR_PAGINA = 30;
 
+    private const ORDEN_PRODUCTOS = 'categorias.nombre IS NULL, categorias.nombre, productos.nombre, productos.id';
+    private const ORDEN_SERVICIOS = 'servicios.nombre, servicios.id';
+
+    /** Aplica el mismo orden a la página y al cálculo de la posición del resultado buscado. */
+    private function paginar(Request $request, HasMany $consulta, int $total, string $orden, string $clave): array
+    {
+        $porPagina = max(10, min(50, $request->integer('por_pagina', self::PRODUCTOS_POR_PAGINA)));
+        $ultima = max(1, (int) ceil($total / $porPagina));
+        $desde = 1;
+        $hasta = max(1, min($ultima, $request->integer('paginas', 1)));
+        if ($request->filled('pagina')) {
+            $desde = $hasta = min($ultima, max(1, $request->integer('pagina')));
+        } elseif ($hasta < $ultima && $request->filled($clave)) {
+            // Solo vuelve un número desde SQL, incluso con miles de productos.
+            $id = $consulta->getRelated()->getQualifiedKeyName();
+            $posiciones = (clone $consulta)->select($id)->selectRaw("ROW_NUMBER() OVER (ORDER BY {$orden}) AS posicion");
+            $posicion = DB::query()->fromSub($posiciones->toBase(), 'ordenados')
+                ->where('id', $request->integer($clave))->value('posicion');
+            if ($posicion !== null) {
+                $hasta = max($hasta, intdiv($posicion - 1, $porPagina) + 1);
+            }
+        }
+        $consulta->skip(($desde - 1) * $porPagina)->take(($hasta - $desde + 1) * $porPagina);
+
+        return ['pagina' => $hasta, 'ultima_pagina' => $ultima, 'por_pagina' => $porPagina, 'total' => $total];
+    }
+
     /**
      * Detalle de un negocio + sus productos disponibles, ordenados por sección
      * (las «Sin categoría» al final) y luego por nombre.
@@ -449,6 +483,8 @@ class CatalogoController extends Controller
      *   ?producto_id=9   -> desde la 1 hasta la página donde está ese producto
      *                       (se llegó desde la búsqueda y hay que resaltarlo)
      *   ?ids=4,8,15      -> solo esos productos (el carrito y el checkout)
+     *   ?seccion=productos|servicios -> omite el otro catálogo. En servicios
+     *                       admite la misma paginación y servicio_id.
      */
     public function show(Request $request, int $id): JsonResponse
     {
@@ -458,43 +494,24 @@ class CatalogoController extends Controller
             return response()->json(['message' => 'Negocio no encontrado.'], 404);
         }
 
+        $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
         $consulta = fn () => $negocio->productos()
             ->where('productos.disponible', true)->where('productos.precio', '>', 0);
         $ordenada = fn () => $consulta()
             ->leftJoin('categorias', 'categorias.id', '=', 'productos.categoria_id')
-            ->orderByRaw('categorias.nombre IS NULL')
-            ->orderBy('categorias.nombre')
-            ->orderBy('productos.nombre')
-            ->orderBy('productos.id')
+            ->orderByRaw(self::ORDEN_PRODUCTOS)
             ->select('productos.*')
             ->with(['categoria', 'tipoProducto']);
 
         $paginacion = null;
+        $paginacionServicios = null;
         $secciones = null;
-        if ($request->filled('ids')) {
+        if ($seccion === 'servicios') {
+            $productos = collect();
+        } elseif ($request->filled('ids')) {
             $ids = collect(explode(',', (string) $request->query('ids')))->map(fn ($v) => (int) $v)->filter()->unique()->take(100);
             $productos = $ordenada()->whereIn('productos.id', $ids)->get();
         } elseif ($request->filled('por_pagina')) {
-            $porPagina = max(10, min(50, $request->integer('por_pagina', self::PRODUCTOS_POR_PAGINA)));
-            $total = $consulta()->count();
-            $ultima = max(1, (int) ceil($total / $porPagina));
-            if ($request->filled('pagina')) {
-                // Una página sola, para seguir bajando.
-                $desde = min($ultima, max(1, $request->integer('pagina')));
-                $hasta = $desde;
-            } else {
-                // Desde la primera: lo que ya se veía, o hasta el producto buscado.
-                $desde = 1;
-                $hasta = max(1, min($ultima, $request->integer('paginas', 1)));
-                if ($request->filled('producto_id')) {
-                    $posicion = $ordenada()->pluck('productos.id')->search($request->integer('producto_id'));
-                    if ($posicion !== false) {
-                        $hasta = max($hasta, intdiv($posicion, $porPagina) + 1);
-                    }
-                }
-            }
-            $productos = $ordenada()->skip(($desde - 1) * $porPagina)->take(($hasta - $desde + 1) * $porPagina)->get();
-            $paginacion = ['pagina' => $hasta, 'ultima_pagina' => $ultima, 'por_pagina' => $porPagina, 'total' => $total];
             // Cuántos productos tiene cada sección en toda la tienda: los títulos
             // dicen el total aunque falten páginas por cargar.
             $secciones = $consulta()
@@ -505,8 +522,20 @@ class CatalogoController extends Controller
                 ->get([DB::raw('categorias.id as id'), DB::raw('categorias.nombre as nombre'), DB::raw('count(*) as cantidad')])
                 ->map(fn ($s) => ['id' => $s->id, 'nombre' => $s->nombre, 'cantidad' => (int) $s->cantidad])
                 ->values();
+            $pagina = $ordenada();
+            $paginacion = $this->paginar($request, $pagina, $secciones->sum('cantidad'), self::ORDEN_PRODUCTOS, 'producto_id');
+            $productos = $pagina->get();
         } else {
             $productos = $ordenada()->get();
+        }
+
+        $servicios = [];
+        if ($seccion !== 'productos') {
+            $pagina = $negocio->servicios()->where('disponible', true)->orderByRaw(self::ORDEN_SERVICIOS);
+            if ($seccion === 'servicios' && $request->filled('por_pagina')) {
+                $paginacionServicios = $this->paginar($request, $pagina, $pagina->count(), self::ORDEN_SERVICIOS, 'servicio_id');
+            }
+            $servicios = $pagina->get();
         }
 
         return response()->json([
@@ -544,7 +573,8 @@ class CatalogoController extends Controller
             // Solo si se pidió por páginas: dónde va y cuántas hay.
             'productos_paginacion' => $paginacion,
             'secciones' => $secciones,
-            'servicios' => $negocio->servicios()->where('disponible', true)->orderBy('nombre')->get(),
+            'servicios' => $servicios,
+            'servicios_paginacion' => $paginacionServicios,
         ]);
     }
 }

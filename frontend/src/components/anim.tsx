@@ -71,18 +71,21 @@ export function FadeInView({
   children,
   delay = 0,
   offset = 12,
-  duration = 340,
+  duration = 240,
   style,
 }: FadeInViewProps) {
   const a = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    Animated.timing(a, {
+    const entrada = Animated.timing(a, {
       toValue: 1,
       duration,
-      delay,
+      delay: Math.min(delay, 90),
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
-    }).start();
+      isInteraction: false,
+    });
+    entrada.start();
+    return () => entrada.stop();
   }, [a, delay, duration]);
 
   const translateY = a.interpolate({ inputRange: [0, 1], outputRange: [offset, 0] });
@@ -182,8 +185,8 @@ export function Skeleton({ width = '100%', height = 14, r = radius.sm, style }: 
   useEffect(() => {
     const loop = Animated.loop(
       Animated.sequence([
-        Animated.timing(a, { toValue: 1, duration: 750, useNativeDriver: true }),
-        Animated.timing(a, { toValue: 0.5, duration: 750, useNativeDriver: true }),
+        Animated.timing(a, { toValue: 1, duration: 750, useNativeDriver: true, isInteraction: false }),
+        Animated.timing(a, { toValue: 0.5, duration: 750, useNativeDriver: true, isInteraction: false }),
       ]),
     );
     loop.start();

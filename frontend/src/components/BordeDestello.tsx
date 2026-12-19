@@ -14,7 +14,8 @@
  * Ojo (RN 0.86 en Android): los transforms animados nunca se quitan y el fondo
  * del contenido va siempre puesto (ver CLAUDE.md §5).
  */
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { NavigationContext } from '@react-navigation/native';
+import React, { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
 import { useReducirMovimiento } from './escaparate/movimiento';
@@ -164,6 +165,20 @@ export function Resplandor({ id, diametro, color, opacidad }: { id: string; diam
   );
 }
 
+/** Las secciones guardadas siguen montadas, pero su destello no debe seguir girando. */
+export function useDestelloEnFoco() {
+  const navegacion = useContext(NavigationContext);
+  const [enFoco, setEnFoco] = useState(() => navegacion?.isFocused() ?? true);
+  useEffect(() => {
+    if (!navegacion) return;
+    setEnFoco(navegacion.isFocused());
+    const entrar = navegacion.addListener('focus', () => setEnFoco(true));
+    const salir = navegacion.addListener('blur', () => setEnFoco(false));
+    return () => { entrar(); salir(); };
+  }, [navegacion]);
+  return enFoco;
+}
+
 export function BordeDestello({
   radio,
   grosor = 1.5,
@@ -175,6 +190,7 @@ export function BordeDestello({
 }: Props) {
   const { c, modo } = useTheme();
   const reducido = useReducirMovimiento();
+  const enFoco = useDestelloEnFoco();
   const id = `destello${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [caja, setCaja] = useState<{ w: number; h: number } | null>(null);
   const giro = useRef(new Animated.Value(0)).current;
@@ -184,22 +200,29 @@ export function BordeDestello({
       giro.setValue(0);
       return;
     }
+    if (!enFoco) return;
+    giro.setValue(0);
     const vuelta = Animated.loop(
-      Animated.timing(giro, { toValue: 1, duration: duracion, easing: Easing.linear, useNativeDriver: true }),
+      Animated.timing(giro, { toValue: 1, duration: duracion, easing: Easing.linear, useNativeDriver: true, isInteraction: false }),
     );
     vuelta.start();
     return () => vuelta.stop();
-  }, [reducido, duracion, giro]);
+  }, [reducido, enFoco, duracion, giro]);
 
   const luz = useMemo(() => coloresLuz(c, modo), [c, modo]);
   // El cuadrado que gira cubre la caja entera en cualquier ángulo: su lado es
   // la diagonal de la caja.
   const lado = caja ? Math.ceil(Math.hypot(caja.w, caja.h)) + 2 : 0;
   const cunas = useMemo(() => (lado ? abanico(lado, luz.paleta) : []), [lado, luz]);
-  const rotate = giro.interpolate({
+  const rotate = useMemo(() => giro.interpolate({
     inputRange: [0, 1],
     outputRange: [`${desfase * 360}deg`, `${desfase * 360 + 360}deg`],
-  });
+  }), [giro, desfase]);
+  const gradiente = useMemo(() => (
+    <Svg width={lado} height={lado}>
+      {cunas.map((cuna, i) => <Polygon key={i} points={cuna.puntos} fill={cuna.color} />)}
+    </Svg>
+  ), [lado, cunas]);
 
   // Halo y chispazo siguen a la cabeza por el borde.
   const viajes = useMemo(() => {
@@ -237,11 +260,7 @@ export function BordeDestello({
               styles.luz,
               { width: lado, height: lado, left: (caja.w - lado) / 2, top: (caja.h - lado) / 2, transform: [{ rotate }] },
             ]}>
-            <Svg width={lado} height={lado}>
-              {cunas.map((cuna, i) => (
-                <Polygon key={i} points={cuna.puntos} fill={cuna.color} />
-              ))}
-            </Svg>
+            {gradiente}
           </Animated.View>
         )}
         <View

@@ -5,10 +5,12 @@ import AvisoCotizacion from '../components/AvisoCotizacion';
 import AvisoConsulta from '../components/AvisoConsulta';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { getCategoriasCatalogo, getNegocios, getTiposNegocio, imagenUrl, NegocioLista } from '../api';
+import { getCategoriasCatalogo, getNegocios, getTiposNegocio, imagenUrl, TarjetaNegocio } from '../api';
+import { adelantarTienda } from '../abrirTienda';
+import { useRefrescarPaginas } from '../refrescarPaginas';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import { BordeDestello } from '../components/BordeDestello';
@@ -44,13 +46,13 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Explorar'>;
 
 type Fila =
   | { tipo: 'titulo'; key: string; texto: string }
-  | { tipo: 'negocio'; key: string; negocio: NegocioLista };
+  | { tipo: 'negocio'; key: string; negocio: TarjetaNegocio };
 
 const titulo = (texto: string): Fila => ({ tipo: 'titulo', key: `titulo-${texto}`, texto });
 
 /** Listado normal: la API trae primero los abiertos. */
-function filasListado(negocios: NegocioLista[]): Fila[] {
-  const fila = (negocio: NegocioLista): Fila => ({ tipo: 'negocio', key: `n-${negocio.id}`, negocio });
+function filasListado(negocios: TarjetaNegocio[]): Fila[] {
+  const fila = (negocio: TarjetaNegocio): Fila => ({ tipo: 'negocio', key: `n-${negocio.id}`, negocio });
   const abiertos = negocios.filter(n => n.abierto);
   const almorzando = negocios.filter(n => !n.abierto && n.estado_texto === 'Almorzando');
   const cerrados = negocios.filter(n => !n.abierto && n.estado_texto !== 'Almorzando');
@@ -134,7 +136,8 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   // Sin cuenta también se explora (vacío = petición sin sesión).
   const token = auth?.token ?? '';
   const { alDesplazar, espacioAbajo } = useDesplazarCatalogo();
-  const [negocios, setNegocios] = useState<NegocioLista[]>([]);
+  const [negocios, setNegocios] = useState<TarjetaNegocio[]>([]);
+  const refrescarPaginas = useRefrescarPaginas();
   // Categorías de las pestañas: las globales en Productos, los tipos de negocio en Servicios.
   const [opciones, setOpciones] = useState<Opcion[]>([]);
   // La pestaña elegida sobrevive a una recarga de la app de desarrollo.
@@ -177,6 +180,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
         seccion === 'servicios' ? filtroId : null,
         seccion,
         { abierto: false, categoriaCatalogoId: seccion === 'productos' ? filtroId : null, porNombre: false },
+        'tarjetas',
       ),
     [token, seccion, filtroId],
   );
@@ -236,19 +240,27 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
     if (cargando || refrescando || cargandoMasRef.current) return;
     const turno = ultimaPeticion.current;
     const paginaVista = pagina;
-    Promise.all(Array.from({ length: paginaVista }, (_, i) => pedirPagina(i + 1)))
-      .then(respuestas => {
-        // Si mientras tanto cambió la lista (otra pestaña, otra página), esto ya es viejo.
-        if (turno !== ultimaPeticion.current || cargandoMasRef.current || paginaRef.current !== paginaVista) return;
+    refrescarPaginas(paginaVista, pedirPagina,
+      () => turno === ultimaPeticion.current && !cargandoMasRef.current && paginaRef.current === paginaVista,
+      respuestas => {
         // Un negocio puede salir en dos páginas si cambió de lugar entre peticiones.
         const porId = new Map(respuestas.flatMap(p => p.negocios).map(n => [n.id, n]));
-        setNegocios(Array.from(porId.values()));
+        setNegocios(prev => {
+          const nuevos = Array.from(porId.values(), (n, i) => {
+            const a = prev[i];
+            // Conservar las referencias impide redibujar fotos y estrellas sin cambios.
+            return a && a.id === n.id && a.nombre === n.nombre && a.imagen === n.imagen
+              && a.abierto === n.abierto && a.estado_texto === n.estado_texto && a.abre_texto === n.abre_texto
+              && a.resenas?.total === n.resenas?.total && a.resenas?.promedio === n.resenas?.promedio ? a : n;
+          });
+          return nuevos.length === prev.length && nuevos.every((n, i) => n === prev[i]) ? prev : nuevos;
+        });
         setUltimaPagina(respuestas[0]?.ultimaPagina ?? 1);
-      })
-      .catch(() => {});
+      });
   }, REFRESCO_NEGOCIOS, ['negocio', 'catalogo', 'resenas']);
 
-  useEffect(() => {
+  // Poner primero el listado en la cola, antes de los avisos secundarios.
+  useLayoutEffect(() => {
     cargar();
   }, [cargar]);
 
@@ -261,8 +273,11 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   }
 
   const abrirNegocio = useCallback(
-    (n: NegocioLista) => navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, seccion }),
-    [navigation, seccion],
+    (n: TarjetaNegocio) => {
+      adelantarTienda(token, n.id, seccion);
+      navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, imagen: n.imagen, seccion });
+    },
+    [navigation, seccion, token],
   );
 
   const nombre = auth?.user.name.trim().split(/\s+/)[0];
@@ -276,6 +291,9 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
       // Al abrirse, la barrita se veía como una línea en la unión de las dos vistas.
       showsVerticalScrollIndicator={false}
       data={filas}
+      initialNumToRender={4}
+      maxToRenderPerBatch={3}
+      windowSize={5}
       keyExtractor={fila => fila.key}
       // Aire abajo para la barra de catálogos y, encima, los botones
       // flotantes (Carrito / Mis pedidos).
@@ -419,16 +437,16 @@ const CardNegocio = React.memo(function CardNegocio({
   index,
   onAbrir,
 }: {
-  item: NegocioLista;
+  item: TarjetaNegocio;
   index: number;
-  onAbrir: (n: NegocioLista) => void;
+  onAbrir: (n: TarjetaNegocio) => void;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
   const img = imagenUrl(item.imagen);
 
   return (
-    <FadeInView delay={Math.min(index, 6) * 45} style={styles.negocio}>
+    <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.negocio}>
       <PressableScale
         scaleTo={0.98}
         accessibilityRole="button"

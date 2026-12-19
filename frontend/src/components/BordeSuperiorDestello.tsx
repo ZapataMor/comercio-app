@@ -18,7 +18,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { coloresLuz, Resplandor } from './BordeDestello';
+import { coloresLuz, Resplandor, useDestelloEnFoco } from './BordeDestello';
 import { useReducirMovimiento } from './escaparate/movimiento';
 import { useTheme } from '../theme';
 
@@ -82,6 +82,7 @@ export function BordeSuperiorDestello({
 }: Props) {
   const { c, modo } = useTheme();
   const reducido = useReducirMovimiento();
+  const enFoco = useDestelloEnFoco();
   const id = `superior${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [ancho, setAncho] = useState(0);
   const avance = useRef(new Animated.Value(0)).current;
@@ -94,12 +95,14 @@ export function BordeSuperiorDestello({
       avance.setValue(0);
       return;
     }
+    if (!enFoco) return;
     const tramo = (hasta: number) =>
       Animated.timing(avance, {
         toValue: hasta,
         duration: duracion,
         easing: Easing.inOut(Easing.sin),
         useNativeDriver: true,
+        isInteraction: false,
       });
     const vaiven = Animated.loop(
       Animated.sequence([tramo(1), Animated.delay(pausa), tramo(2), Animated.delay(pausa)]),
@@ -107,7 +110,7 @@ export function BordeSuperiorDestello({
     avance.setValue(0);
     vaiven.start();
     return () => vaiven.stop();
-  }, [reducido, duracion, pausa, avance]);
+  }, [reducido, enFoco, duracion, pausa, avance]);
 
   // El recorrido de cada resplandor, medido en px desde el comienzo del borde
   // (abajo a la izquierda). La cabeza arranca y termina oculta bajo el marco;

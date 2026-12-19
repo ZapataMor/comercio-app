@@ -122,7 +122,7 @@ export type RootStackParamList = {
   EditarPropiedad: { id?: number } | undefined;
   // `productoId` opcional: al entrar desde una búsqueda de producto, el catálogo
   // resalta y hace scroll hasta ese producto.
-  Negocio: { id: number; nombre: string; productoId?: number; servicioId?: number; seccion?: 'productos' | 'servicios' };
+  Negocio: { id: number; nombre: string; imagen?: string | null; productoId?: number; servicioId?: number; seccion?: 'productos' | 'servicios' };
   // Detalle de un producto del catálogo; `abierto`: si el negocio recibe pedidos.
   // Reseñas de una tienda o, con `productoId`, de uno de sus productos.
   Resenas: { negocioId: number; titulo: string; productoId?: number };

@@ -9,18 +9,19 @@ import { useEnVivo } from './usePolling';
  * mostrarlo desde la tienda y el carrito y no solo al confirmar. null mientras
  * carga o si no se pudo consultar: entonces no se muestra nada (nunca $0).
  */
-export function useTarifaDomicilio(): number | null {
+export function useTarifaDomicilio(activa = true): number | null {
   const { auth } = useAuth();
   // Sin cuenta también se consulta (vacío = petición sin sesión).
   const token = auth?.token ?? '';
   const [tarifa, setTarifa] = useState<number | null>(null);
   const cargar = useCallback(() => {
+    if (!activa) return;
     getTarifaDomicilio(token)
       .then(setTarifa)
       .catch(() => setTarifa(null));
-  }, [token]);
+  }, [token, activa]);
   useLectura(cargar, [cargar]);
   // El administrador la cambia: se ve al instante.
   useEnVivo(['ajustes'], cargar);
-  return tarifa;
+  return activa ? tarifa : null;
 }

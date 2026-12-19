@@ -89,7 +89,7 @@ REM los cambios en vivo se pierden; un segundo Metro falla con el 8081 ocupado.
 echo   [2/4] API Laravel        -^> puerto 8000 ^(+ cola y tareas^)
 %ESTADO% -Puerto 8000
 if errorlevel 1 (
-    start "API - Laravel"  /D "%RAIZ%backend"  cmd /k php artisan serve --port=8000
+    start "API - Laravel"  /D "%RAIZ%backend"  cmd /k ..\scripts\servir-api.bat 127.0.0.1:8000
 ) else (
     echo         La API ya estaba corriendo en el 8000.
 )

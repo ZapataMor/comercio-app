@@ -17,15 +17,13 @@
  * de una vista viva cierra la app en Android).
  */
 import { NavigationContext } from '@react-navigation/native';
-import React, { memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useReducirMovimiento } from './escaparate/movimiento';
 
 /** Arranca suave, pasa rápido y frena suave: se siente ágil, no lento. */
-const DURACION_PASE = 340;
+const DURACION_PASE = 240;
 const CURVA_PASE = Easing.bezier(0.3, 0.1, 0.15, 1);
-/** Cuadros que se esperan para que Android termine de poner la vista que entra. */
-const CUADROS_MONTAJE = 3;
 /** Cuántas vistas quedan montadas, contando la que se ve (las que caben en la barra). */
 const MAX_GUARDADAS = 3;
 
@@ -80,36 +78,31 @@ export default function PaseSecciones<T extends string>({ activa, orden, pintar 
   if (riel.valor !== activa) setRiel(pasarA(riel, activa, orden));
 
   const posicion = useRef(new Animated.Value(0)).current;
-  const lugarAnterior = useRef(riel.lugar);
-  const sinMovimiento = useRef(reducido);
-  sinMovimiento.current = reducido;
-  useEffect(() => {
-    if (lugarAnterior.current === riel.lugar) return;
-    lugarAnterior.current = riel.lugar;
-    const deslizar = () => {
-      if (sinMovimiento.current) {
-        posicion.setValue(riel.lugar);
-        setRiel(alLlegar);
-        return;
-      }
+  const enPase = riel.capas.some(c => !c.guardada && c.valor !== riel.valor);
+  useLayoutEffect(() => {
+    if (!enPase) return;
+    if (reducido) {
+      posicion.setValue(riel.lugar);
+      setRiel(alLlegar);
+      return;
+    }
+    // Tras confirmar el montaje solo hace falta el siguiente cuadro.
+    // Un toque nuevo invalida también el final del pase anterior.
+    let vigente = true;
+    const cuadro = requestAnimationFrame(() => {
       Animated.timing(posicion, {
         toValue: riel.lugar,
         duration: DURACION_PASE,
         easing: CURVA_PASE,
         useNativeDriver: true,
-      }).start(({ finished }) => finished && setRiel(alLlegar));
-    };
-    // La animación nativa arranca de una vez, pero la vista nueva llega a la
-    // pantalla unos cuadros después. Sin la espera, la que sale deja un hueco
-    // y la que entra aparece de golpe, ya casi en su sitio.
-    let faltan = CUADROS_MONTAJE;
-    let cuadro = requestAnimationFrame(function esperar() {
-      faltan -= 1;
-      if (faltan > 0) cuadro = requestAnimationFrame(esperar);
-      else deslizar();
+        isInteraction: false,
+      }).start(({ finished }) => vigente && finished && setRiel(alLlegar));
     });
-    return () => cancelAnimationFrame(cuadro);
-  }, [riel.lugar, posicion]);
+    return () => {
+      vigente = false;
+      cancelAnimationFrame(cuadro);
+    };
+  }, [riel.lugar, posicion, reducido, enPase]);
 
   return (
     <View style={styles.riel}>
@@ -120,6 +113,7 @@ export default function PaseSecciones<T extends string>({ activa, orden, pintar 
           lugar={capa.lugar}
           activa={capa.valor === riel.valor}
           guardada={capa.guardada}
+          enPase={enPase && !capa.guardada}
           ancho={width}
           posicion={posicion}
           pintar={pintar as (valor: string) => React.ReactNode}
@@ -134,12 +128,13 @@ type PropsCapa = {
   lugar: number;
   activa: boolean;
   guardada: boolean;
+  enPase: boolean;
   ancho: number;
   posicion: Animated.Value;
   pintar: (valor: string) => React.ReactNode;
 };
 
-const CapaSeccion = memo(({ valor, lugar, activa, guardada, ancho, posicion, pintar }: PropsCapa) => {
+const CapaSeccion = memo(({ valor, lugar, activa, guardada, enPase, ancho, posicion, pintar }: PropsCapa) => {
   // Las listas no se vuelven a dibujar al empezar ni al terminar el paso.
   const contenido = useMemo(() => pintar(valor), [pintar, valor]);
   const x = useMemo(
@@ -149,6 +144,7 @@ const CapaSeccion = memo(({ valor, lugar, activa, guardada, ancho, posicion, pin
   return (
     <Animated.View
       collapsable={false}
+      renderToHardwareTextureAndroid={enPase}
       pointerEvents={activa ? 'auto' : 'none'}
       importantForAccessibility={activa ? 'auto' : 'no-hide-descendants'}
       accessibilityElementsHidden={!activa}

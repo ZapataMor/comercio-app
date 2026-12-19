@@ -1,6 +1,7 @@
 import ImagenConCarga from './ImagenConCarga';
 import CargaMascota from './mascota/CargaMascota';
 import { useLectura } from '../useLectura';
+import { useRefrescarPaginas } from '../refrescarPaginas';
 /**
  * Catálogo de Propiedades del cliente (Explorar → «Propiedades»): casas en
  * venta, casas en alquiler y patios para eventos, con búsqueda, pestañas por
@@ -56,6 +57,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   const [ultimaPagina, setUltimaPagina] = useState(1);
   // Solo vale la respuesta de la última petición (una búsqueda vieja no pisa la nueva).
   const turnoRef = useRef(0);
+  const refrescarPaginas = useRefrescarPaginas();
   const ultimaBusqueda = useRef('');
 
   const cargar = useCallback(
@@ -92,20 +94,20 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   usePolling(() => {
     if (cargando || refrescando || cargandoMas) return;
     const turno = turnoRef.current;
-    Promise.all(Array.from({ length: pagina }, (_, i) => getPropiedades(token, { tipo, buscar: busqueda }, i + 1)))
-      .then(respuestas => {
-        if (turno !== turnoRef.current) return;
+    refrescarPaginas(pagina,
+      n => getPropiedades(token, { tipo, buscar: busqueda }, n),
+      () => turno === turnoRef.current,
+      respuestas => {
         const porId = new Map(respuestas.flatMap(r => r.propiedades).map(p => [p.id, p]));
         setPropiedades(Array.from(porId.values()));
         setUltimaPagina(respuestas[0].ultimaPagina);
-      })
-      .catch(() => {});
+      });
   }, 30000, ['propiedades']);
 
   function cargarMas() {
     if (cargando || refrescando || cargandoMas || pagina >= ultimaPagina) return;
     setCargandoMas(true);
-    const turno = turnoRef.current;
+    const turno = ++turnoRef.current;
     getPropiedades(token, { tipo, buscar: busqueda }, pagina + 1)
       .then(p => {
         if (turno !== turnoRef.current) return;
@@ -135,6 +137,9 @@ export default function ExplorarPropiedades({ navigation }: Props) {
       style={styles.container}
       showsVerticalScrollIndicator={false}
       data={propiedades}
+      initialNumToRender={5}
+      maxToRenderPerBatch={4}
+      windowSize={5}
       keyExtractor={p => String(p.id)}
       // Aire abajo para la barra de catálogos, que flota encima.
       contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
@@ -258,7 +263,7 @@ export const TarjetaPropiedad = React.memo(function TarjetaPropiedad({
   const datos = datosClave(p);
 
   return (
-    <FadeInView delay={Math.min(index, 6) * 45} style={styles.tarjeta}>
+    <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.tarjeta}>
       <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}, ${pesos(p.precio)}`} onPress={onPress}>
         <View style={styles.portada}>
           {uri ? (

@@ -173,10 +173,15 @@ export default function BarraCatalogo({
 
   // Panel de todos los catálogos.
   const [abierto, setAbierto] = useState(false);
+  // Cerrado, el desenfoque nativo solo necesita la altura de la píldora.
+  // Dejar el área grande hasta que termine el resorte evita cortar el cierre.
+  const [extendido, setExtendido] = useState(false);
   const cambiarPanel = useCallback((valor: boolean) => {
     setAbierto(valor);
+    if (valor) setExtendido(true);
     avisarPanelCatalogos(valor);
-    Animated.spring(aperturaPanel, { toValue: valor ? 1 : 0, ...RESORTE, useNativeDriver: true }).start();
+    Animated.spring(aperturaPanel, { toValue: valor ? 1 : 0, ...RESORTE, useNativeDriver: true })
+      .start(({ finished }) => { if (finished && !valor) setExtendido(false); });
   }, []);
   const cerrar = useCallback(() => cambiarPanel(false), [cambiarPanel]);
   useEffect(() => {
@@ -217,20 +222,22 @@ export default function BarraCatalogo({
   useEffect(() => {
     if (indiceAnterior.current === indice) return;
     indiceAnterior.current = indice;
-    Animated.parallel([
-      Animated.spring(posicion, { toValue: indice, speed: 13, bounciness: 6, useNativeDriver: true }),
+    const animacion = Animated.parallel([
+      Animated.spring(posicion, { toValue: indice, speed: 22, bounciness: 5, useNativeDriver: true }),
       // Crece al salir, viaja grande y, al llegar, vuelve con un rebote.
       Animated.sequence([
         Animated.timing(movimiento, {
           toValue: 1,
-          duration: 130,
+          duration: 95,
           easing: Easing.out(Easing.quad),
           useNativeDriver: true,
         }),
-        Animated.delay(90),
-        Animated.spring(movimiento, { toValue: 0, speed: 14, bounciness: 9, useNativeDriver: true }),
+        Animated.delay(40),
+        Animated.spring(movimiento, { toValue: 0, speed: 22, bounciness: 8, useNativeDriver: true }),
       ]),
-    ]).start();
+    ]);
+    animacion.start();
+    return () => animacion.stop();
   }, [indice, posicion, movimiento]);
   // Con un solo catálogo encendido no hay a dónde cambiar.
   if (!visible) return null;
@@ -253,7 +260,7 @@ export default function BarraCatalogo({
   // Contenido de la píldora: se achica y se desvanece al empezar a abrir.
   const pildoraOpacidad = aperturaPanel.interpolate({ inputRange: [0, 0.3], outputRange: [1, 0], extrapolate: 'clamp' });
   const pildoraEscala = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [1, 0.9], extrapolate: 'clamp' });
-  const alto = hayMas ? altoPanel(todas.length) : ALTO_BARRA_CATALOGO;
+  const alto = hayMas && (extendido || !vidrioNativoDisponible) ? altoPanel(todas.length) : ALTO_BARRA_CATALOGO;
 
   const elegir = (s: SeccionCatalogo) => {
     if (s !== seccion) onCambiar(s);
