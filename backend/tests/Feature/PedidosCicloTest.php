@@ -283,15 +283,15 @@ test('ciclo completo: pedir, aceptar, listo, tomar, recoger con código, en cami
         ->assertJsonPath('puede_cancelar', false);
 });
 
-test('el domiciliario promete recoger en 1 a 20 minutos', function () {
+test('el domiciliario promete recoger en 1 a 15 minutos', function () {
     [, $negocio, $producto] = negocioConProducto();
     $id = pedirComo(conRol('usuario'), $negocio, $producto)->json('id');
     Pedido::whereKey($id)->update(['estado' => 'listo']);
 
     Sanctum::actingAs(tap(conRol('domiciliario'), fn ($u) => $u->forceFill(['en_turno' => true])->save()));
-    $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 21])->assertUnprocessable();
+    $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 16])->assertUnprocessable();
     $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 0])->assertUnprocessable();
-    $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 20])->assertOk();
+    $this->putJson("/api/domiciliario/pedidos/{$id}/tomar", ['minutos_recogida' => 15])->assertOk();
 });
 
 test('la entrega que acabo de tomar va primero en mis entregas', function () {

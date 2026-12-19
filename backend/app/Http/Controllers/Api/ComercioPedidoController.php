@@ -289,17 +289,21 @@ class ComercioPedidoController extends Controller
         }
 
         // En cuántos minutos lo tendrá listo: la app lo pide siempre. Sin él
-        // (una versión vieja de la app) queda lo que suelen tardar sus productos.
+        // (una versión vieja de la app) se conserva la sugerencia, con el mismo tope.
+        $maximo = 60;
         $datos = $request->validate([
-            'minutos_preparacion' => ['sometimes', 'required', 'integer', 'min:'.Producto::MINUTOS_MIN, 'max:'.Producto::MINUTOS_MAX],
+            'minutos_preparacion' => ['sometimes', 'required', 'integer', 'min:'.Producto::MINUTOS_MIN, 'max:'.$maximo],
         ], [
-            'minutos_preparacion.*' => 'Elige en cuántos minutos lo tendrás listo, entre '.Producto::MINUTOS_MIN.' y '.Producto::MINUTOS_MAX.'.',
+            'minutos_preparacion.*' => 'Elige en cuántos minutos lo tendrás listo, entre '.Producto::MINUTOS_MIN.' y '.$maximo.'.',
         ]);
 
+        $minutos = $datos['minutos_preparacion'] ?? DB::raw(
+            "CASE WHEN minutos_preparacion > {$maximo} THEN {$maximo} ELSE minutos_preparacion END"
+        );
         $afectados = $negocio->pedidos()
             ->where('id', $id)
             ->where('estado', 'pendiente')
-            ->update(['estado' => 'aceptado', 'aceptado_at' => now()] + $datos);
+            ->update(['estado' => 'aceptado', 'aceptado_at' => now(), 'minutos_preparacion' => $minutos]);
 
         if (! $afectados) {
             return response()->json(['message' => 'Ese pedido ya no está en espera.'], 409);

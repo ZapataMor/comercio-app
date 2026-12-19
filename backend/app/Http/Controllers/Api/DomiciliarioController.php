@@ -189,7 +189,7 @@ class DomiciliarioController extends Controller
         }
 
         $datos = $request->validate([
-            'minutos_recogida' => ['required', 'integer', 'min:1', 'max:20'],
+            'minutos_recogida' => ['required', 'integer', 'min:1', 'max:15'],
         ]);
 
         // Update condicional: evita choques si dos lo toman a la vez.
