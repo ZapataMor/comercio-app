@@ -1,6 +1,6 @@
 /**
  * Modal para tomar un pedido: el domiciliario elige en una rueda en cuántos
- * minutos (1 a 20) lo recoge y confirma con "Aceptar". La rueda está en
+ * minutos (1 a 15) lo recoge y confirma. La rueda está en
  * RuedaMinutos.
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -8,11 +8,12 @@ import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-na
 import { Pedido } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon from './Icon';
+import FondoMinutos from './FondoMinutos';
 import RuedaMinutos, { rango } from './RuedaMinutos';
 
 /** Rango permitido (coincide con la validación del backend). */
 export const MIN_MINUTOS = 1;
-export const MAX_MINUTOS = 20;
+export const MAX_MINUTOS = 15;
 const MINUTOS = rango(MIN_MINUTOS, MAX_MINUTOS);
 /** Con cuántos minutos abre la rueda. */
 const POR_DEFECTO = 10;
@@ -45,7 +46,8 @@ export default function MinutosRecogida({ pedido, enviando, onCerrar, onAceptar 
   return (
     <Modal visible={!!pedido} transparent animationType="fade" onRequestClose={cerrar}>
       <View style={styles.fondo}>
-        <View style={styles.caja}>
+        <View style={styles.caja} accessibilityViewIsModal>
+          <FondoMinutos />
           <View style={styles.cabecera}>
             <Icon name="reloj" size={20} color={c.accent} />
             <Text style={styles.titulo}>¿En cuántos minutos lo recoges?</Text>
@@ -62,20 +64,21 @@ export default function MinutosRecogida({ pedido, enviando, onCerrar, onAceptar 
             valores={MINUTOS}
             inicial={POR_DEFECTO}
             onCambio={setMinutos}
+            deshabilitada={enviando}
             etiqueta="Minutos para recoger el pedido"
           />
 
           <Text style={styles.nota}>
-            Desliza hasta dejar en el cuadro los minutos que tardarás (máximo {MAX_MINUTOS}). Si tardas más de lo que
-            prometes, puede bajar tu confiabilidad.
+            Máximo {MAX_MINUTOS} min. Si tardas más de lo prometido, puede bajar tu confiabilidad.
           </Text>
 
           <TouchableOpacity
             style={[styles.boton, enviando && styles.botonDeshabilitado]}
             onPress={() => onAceptar(minutos)}
             disabled={enviando}
-            accessibilityLabel={`Aceptar: recoger en ${minutos} minutos`}>
-            {enviando ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.botonTxt}>Aceptar</Text>}
+            accessibilityRole="button"
+            accessibilityLabel={`Confirmar: recoger en ${minutos} minutos`}>
+            {enviando ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.botonTxt}>Confirmar</Text>}
           </TouchableOpacity>
           <TouchableOpacity onPress={cerrar} disabled={enviando}>
             <Text style={styles.cancelar}>Cancelar</Text>
@@ -88,13 +91,13 @@ export default function MinutosRecogida({ pedido, enviando, onCerrar, onAceptar 
 
 const useStyles = makeStyles((c, shadow) => ({
   fondo: { flex: 1, backgroundColor: c.scrim, justifyContent: 'center', padding: 24 },
-  caja: { backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, ...shadow.card },
+  caja: { borderRadius: radius.xl, padding: 22 },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titulo: { flex: 1, fontSize: 18, fontFamily: font.display, color: c.textStrong },
   sub: { fontSize: 13, fontFamily: font.regular, color: c.muted, lineHeight: 19, marginTop: 6 },
   nota: { fontSize: 12, fontFamily: font.regular, color: c.muted, lineHeight: 17, textAlign: 'center' },
   boton: {
-    backgroundColor: c.accent, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', marginTop: 16,
+    backgroundColor: c.accent, borderRadius: 28, paddingVertical: 14, alignItems: 'center', marginTop: 16,
     ...shadow.gold,
   },
   botonDeshabilitado: { opacity: 0.7 },

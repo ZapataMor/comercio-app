@@ -12,10 +12,47 @@
 // «Entrar con Google» (GoogleAcceso) todavía no existe en iOS: el botón no
 // aparece (src/google.ts).
 
+@import AudioToolbox;
 #import <React/RCTBridgeModule.h>
 #import <UIKit/UIKit.h>
 
 @interface EnvironmentConfig : NSObject <RCTBridgeModule>
+@end
+
+@interface FeedbackMinutos : NSObject <RCTBridgeModule>
+@end
+
+@implementation FeedbackMinutos {
+  UISelectionFeedbackGenerator *_generador;
+}
+
+RCT_EXPORT_MODULE(FeedbackMinutos)
+
++ (BOOL)requiresMainQueueSetup
+{
+  return NO;
+}
+
+- (dispatch_queue_t)methodQueue
+{
+  return dispatch_get_main_queue();
+}
+
+RCT_EXPORT_METHOD(tic : (NSInteger)pasos)
+{
+  if (!_generador) {
+    _generador = [UISelectionFeedbackGenerator new];
+  }
+  for (NSInteger paso = 0; paso < MIN(pasos, 59); paso++) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, paso * 24 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+      const SystemSoundID clicDeSeleccion = 1104;
+      AudioServicesPlaySystemSound(clicDeSeleccion);
+      [self->_generador selectionChanged];
+      [self->_generador prepare];
+    });
+  }
+}
+
 @end
 
 @implementation EnvironmentConfig

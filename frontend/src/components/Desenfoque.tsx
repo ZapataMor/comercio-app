@@ -17,6 +17,7 @@ import { Animated, Easing, Platform, StyleProp, View, ViewStyle } from 'react-na
 
 /** Radio del desenfoque. */
 const RADIO = 6;
+export const FONDO_APP = 'fondo-vidrio-app';
 
 const oyentes = new Set<(activo: boolean) => void>();
 
@@ -55,7 +56,7 @@ export function AppDesenfocable({ style, children }: Props) {
   return (
     // collapsable={false}: la vista existe siempre en Android, así ponerle o
     // quitarle el filtro no reacomoda la jerarquía nativa (pantallas, mapa).
-    <View collapsable={false} style={[style, radio > 0 && { filter: [{ blur: radio }] }]}>
+    <View nativeID={FONDO_APP} collapsable={false} style={[style, radio > 0 && { filter: [{ blur: radio }] }]}>
       {children}
     </View>
   );

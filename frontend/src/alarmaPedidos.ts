@@ -49,6 +49,7 @@ const VIBRACION = [300, 300, 300, 9100];
  */
 const ESPERA_MISMA_ALARMA_MS = 15000;
 const ultimoAviso = new Map<number, number>();
+const eligiendoMinutos = new Set<number>();
 
 /** Pedido por aceptar con la hora en que vence, para contar lo que le queda. */
 export type PedidoEnEspera = PedidoPorAceptar & { vence: number };
@@ -64,9 +65,20 @@ export type DatosAlarma = {
 
 const idAlarma = (pedidoId: number) => `${PREFIJO}${pedidoId}`;
 
+/** Deja que se oigan las marcas del selector mientras se atiende este aviso. */
+export function pausarAlarmaPedido(pedidoId: number): () => void {
+  eligiendoMinutos.add(pedidoId);
+  ultimoAviso.delete(pedidoId);
+  notifee.cancelNotification(idAlarma(pedidoId)).catch(() => {});
+  return () => {
+    eligiendoMinutos.delete(pedidoId);
+  };
+}
+
 /** `repique`: la alarma ya existe y hay que hacerla sonar de nuevo a propósito. */
 export async function sonarAlarma(alarma: DatosAlarma, repique = false): Promise<void> {
-  if (alarma.segundos <= 0) return;
+  const enPausa = () => AppState.currentState === 'active' && eligiendoMinutos.has(alarma.pedidoId);
+  if (alarma.segundos <= 0 || enPausa()) return;
 
   const ahora = Date.now();
   const anterior = ultimoAviso.get(alarma.pedidoId);
@@ -83,6 +95,8 @@ export async function sonarAlarma(alarma: DatosAlarma, repique = false): Promise
     vibrationPattern: VIBRACION,
     visibility: AndroidVisibility.PUBLIC,
   });
+
+  if (enPausa()) return;
 
   await notifee.displayNotification({
     id: idAlarma(alarma.pedidoId),

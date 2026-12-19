@@ -21,7 +21,10 @@ jest.mock('../src/api', () => ({
   getPedidoNegocio: jest.fn(),
 }));
 
-jest.mock('../src/alarmaPedidos', () => ({ detenerAlarma: jest.fn(async () => {}) }));
+jest.mock('../src/alarmaPedidos', () => ({
+  detenerAlarma: jest.fn(async () => {}),
+  pausarAlarmaPedido: jest.fn(() => () => {}),
+}));
 
 jest.mock('../src/RootNavigation', () => ({
   navigationRef: { isReady: () => true, dispatch: jest.fn() },
@@ -74,7 +77,8 @@ async function tocar(texto: string) {
 /** Aceptar pide en cuántos minutos estará listo: se confirma lo que propone la rueda. */
 async function aceptarCon(minutos: number) {
   await tocar('Aceptar pedido');
-  await tocar(`Aceptar · listo en ${minutos} min`);
+  expect(raiz.root.findAllByProps({ accessibilityLabel: `Confirmar: listo en ${minutos} minutos` }).length).toBeGreaterThan(0);
+  await tocar('Confirmar');
 }
 
 beforeEach(() => {

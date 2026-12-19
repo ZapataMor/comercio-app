@@ -4,7 +4,7 @@
  * - 'mas': se pasó del tiempo que dijo. Confirma que lo sigue preparando y
  *   cuántos minutos más necesita; se le cuenta al cliente.
  *
- * Los rangos coinciden con la validación del backend (1 a 240 al aceptar,
+ * Los rangos coinciden con la validación del backend (1 a 60 al aceptar,
  * 1 a 60 de más).
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -12,12 +12,12 @@ import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-na
 import { horaTexto } from '../actividades';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon from './Icon';
+import FondoMinutos from './FondoMinutos';
 import RuedaMinutos, { masCercano, rango } from './RuedaMinutos';
 
-/** De 1 en 1 hasta 30; luego de 5 en 5 hasta 90 y saltos más largos hasta 4 horas. */
-export const MINUTOS_ACEPTAR = [...rango(1, 30), ...rango(35, 90, 5), 100, 110, 120, 150, 180, 210, 240];
+export const MINUTOS_ACEPTAR = rango(1, 60);
 /** Lo que puede pedir de más cada vez. */
-export const MINUTOS_MAS = [...rango(1, 30), ...rango(35, 60, 5)];
+export const MINUTOS_MAS = rango(1, 60);
 /** Sin sugerencia (productos sin tiempo): con cuánto abre. */
 const POR_DEFECTO_ACEPTAR = 20;
 const POR_DEFECTO_MAS = 10;
@@ -43,11 +43,14 @@ type Props = {
   enviando: boolean;
   /** Si falla, se muestra aquí (los Toast quedan detrás del Modal). */
   error?: string | null;
+  dentroDelAviso?: boolean;
   onCerrar: () => void;
   onConfirmar: (minutos: number) => void;
 };
 
-export default function MinutosPreparacion({ pedido, modo, enviando, error, onCerrar, onConfirmar }: Props) {
+export default function MinutosPreparacion({
+  pedido, modo, enviando, error, dentroDelAviso, onCerrar, onConfirmar,
+}: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   // Mientras el modal se desvanece al cerrar, sigue mostrando el último pedido.
@@ -71,85 +74,93 @@ export default function MinutosPreparacion({ pedido, modo, enviando, error, onCe
 
   const aceptar = modo === 'aceptar';
 
+  const contenido = (
+    <View style={styles.fondo}>
+      <View style={styles.caja} accessibilityViewIsModal>
+        <FondoMinutos />
+        <View style={styles.cabecera}>
+          <Icon name="reloj" size={20} color={c.accent} />
+          <Text style={styles.titulo}>
+            {aceptar ? '¿En cuántos minutos lo tienes listo?' : '¿Cuánto más vas a tardar?'}
+          </Text>
+        </View>
+        {!!p && (
+          <Text style={styles.sub}>
+            Pedido #{p.codigo}
+            {aceptar
+              ? p.minutos
+                ? ` · Tus productos suelen tardar ${p.minutos} min`
+                : ''
+              : p.atrasado === false
+                ? // La hora ya termina en «a. m.» o «p. m.»: no lleva otro punto.
+                  `\nDijiste que estaría listo ${p.listoA ? `a las ${horaListo(p.listoA)}` : `en ${p.minutos ?? 0} min.`} ¿Cuántos minutos más necesitas?`
+                : `\n${p.listoA ? `Dijiste que estaría listo a las ${horaListo(p.listoA)} y ya pasó la hora` : `Pasaron los ${p.minutos ?? 0} min que dijiste`}. Confirma que lo estás preparando y cuántos minutos más necesitas.`}
+          </Text>
+        )}
+
+        <RuedaMinutos
+          key={`${modo}-${pedido?.id ?? 0}`}
+          valores={valores}
+          inicial={inicial}
+          onCambio={setMinutos}
+          deshabilitada={enviando}
+          etiqueta={aceptar ? 'Minutos para tener listo el pedido' : 'Minutos más que necesitas'}
+        />
+
+        <Text style={styles.nota}>
+          {aceptar
+            ? 'Máximo 60 min. El cliente verá para cuándo estará listo.'
+            : 'Le contamos al cliente que sigue en preparación y cuánto más tardará.'}
+        </Text>
+
+        {!!error && (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        )}
+
+        <TouchableOpacity
+          style={[styles.boton, enviando && styles.botonDeshabilitado]}
+          onPress={() => onConfirmar(minutos)}
+          disabled={enviando}
+          accessibilityRole="button"
+          accessibilityLabel={
+            aceptar ? `Confirmar: listo en ${minutos} minutos` : `Lo estoy preparando: ${minutos} minutos más`
+          }>
+          {enviando ? (
+            <ActivityIndicator color={c.onAccent} />
+          ) : (
+            <Text style={styles.botonTxt}>
+              {aceptar ? 'Confirmar' : `Sí, lo estoy preparando · ${minutos} min más`}
+            </Text>
+          )}
+        </TouchableOpacity>
+        <TouchableOpacity onPress={cerrar} disabled={enviando} accessibilityRole="button">
+          <Text style={styles.cancelar}>{aceptar ? 'Cancelar' : 'Ahora no'}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+
+  if (dentroDelAviso) return pedido ? contenido : null;
+
   return (
     <Modal visible={!!pedido} transparent animationType="fade" statusBarTranslucent onRequestClose={cerrar}>
-      <View style={styles.fondo}>
-        <View style={styles.caja} accessibilityViewIsModal>
-          <View style={styles.cabecera}>
-            <Icon name="reloj" size={20} color={c.accent} />
-            <Text style={styles.titulo}>
-              {aceptar ? '¿En cuántos minutos lo tienes listo?' : '¿Cuánto más vas a tardar?'}
-            </Text>
-          </View>
-          {!!p && (
-            <Text style={styles.sub}>
-              Pedido #{p.codigo}
-              {aceptar
-                ? p.minutos
-                  ? ` · Tus productos suelen tardar ${p.minutos} min`
-                  : ''
-                : p.atrasado === false
-                  ? // La hora ya termina en «a. m.» o «p. m.»: no lleva otro punto.
-                    `\nDijiste que estaría listo ${p.listoA ? `a las ${horaListo(p.listoA)}` : `en ${p.minutos ?? 0} min.`} ¿Cuántos minutos más necesitas?`
-                  : `\n${p.listoA ? `Dijiste que estaría listo a las ${horaListo(p.listoA)} y ya pasó la hora` : `Pasaron los ${p.minutos ?? 0} min que dijiste`}. Confirma que lo estás preparando y cuántos minutos más necesitas.`}
-            </Text>
-          )}
-
-          <RuedaMinutos
-            key={`${modo}-${pedido?.id ?? 0}`}
-            valores={valores}
-            inicial={inicial}
-            onCambio={setMinutos}
-            etiqueta={aceptar ? 'Minutos para tener listo el pedido' : 'Minutos más que necesitas'}
-          />
-
-          <Text style={styles.nota}>
-            {aceptar
-              ? 'El cliente verá para cuándo estará listo. Si te pasas, te pediremos confirmar cuánto más tardarás.'
-              : 'Le contamos al cliente que sigue en preparación y cuánto más tardará.'}
-          </Text>
-
-          {!!error && (
-            <Text style={styles.error} accessibilityLiveRegion="polite">
-              {error}
-            </Text>
-          )}
-
-          <TouchableOpacity
-            style={[styles.boton, enviando && styles.botonDeshabilitado]}
-            onPress={() => onConfirmar(minutos)}
-            disabled={enviando}
-            accessibilityRole="button"
-            accessibilityLabel={
-              aceptar ? `Aceptar pedido: listo en ${minutos} minutos` : `Lo estoy preparando: ${minutos} minutos más`
-            }>
-            {enviando ? (
-              <ActivityIndicator color={c.onAccent} />
-            ) : (
-              <Text style={styles.botonTxt}>
-                {aceptar ? `Aceptar · listo en ${minutos} min` : `Sí, lo estoy preparando · ${minutos} min más`}
-              </Text>
-            )}
-          </TouchableOpacity>
-          <TouchableOpacity onPress={cerrar} disabled={enviando} accessibilityRole="button">
-            <Text style={styles.cancelar}>{aceptar ? 'Cancelar' : 'Ahora no'}</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      {contenido}
     </Modal>
   );
 }
 
 const useStyles = makeStyles((c, shadow) => ({
   fondo: { flex: 1, backgroundColor: c.scrim, justifyContent: 'center', padding: 24 },
-  caja: { backgroundColor: c.surface, borderRadius: radius.xl, padding: 22, ...shadow.card },
+  caja: { borderRadius: radius.xl, padding: 22 },
   cabecera: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   titulo: { flex: 1, fontSize: 18, fontFamily: font.display, color: c.textStrong },
   sub: { fontSize: 13, fontFamily: font.regular, color: c.muted, lineHeight: 19, marginTop: 6 },
   nota: { fontSize: 12, fontFamily: font.regular, color: c.muted, lineHeight: 17, textAlign: 'center' },
   error: { fontSize: 13, fontFamily: font.semibold, color: c.danger, textAlign: 'center', marginTop: 10 },
   boton: {
-    backgroundColor: c.accent, borderRadius: radius.md, paddingVertical: 14, paddingHorizontal: 12,
+    backgroundColor: c.accent, borderRadius: 28, paddingVertical: 14, paddingHorizontal: 12,
     alignItems: 'center', marginTop: 16, ...shadow.gold,
   },
   botonDeshabilitado: { opacity: 0.7 },
