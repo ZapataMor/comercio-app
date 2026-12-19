@@ -40,6 +40,7 @@ import {
   iconoCercano,
   textoCuadras,
 } from '../lugaresCercanos';
+import SuperficieVidrio, { useTintaVidrio } from '../components/SuperficieVidrio';
 import { RootStackParamList } from '../navTypes';
 import {
   datosClave,
@@ -59,6 +60,12 @@ import { usePolling } from '../usePolling';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MapaPropiedades'>;
 
+/** nativeID del mapa: lo que se ve a través de los botones y la tarjeta de vidrio. */
+const FONDO_VIDRIO_PROPIEDADES = 'fondo-vidrio-propiedades';
+/** Botón redondo «Ir a mi ubicación». */
+const TAMANO_BOTON = 48;
+/** Alto del aviso «Nada registrado…» (su radio es la mitad). */
+const ALTO_AVISO = 36;
 /** Alto de la tarjeta de abajo: los botones flotantes suben por encima. */
 const ALTO_TARJETA = 190;
 /** La fila de «¿Qué hay cerca?», encima de la tarjeta. */
@@ -67,6 +74,7 @@ const ALTO_CERCA = 50;
 export default function MapaPropiedadesScreen({ navigation }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
+  const tinta = useTintaVidrio();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { auth } = useAuth();
@@ -254,6 +262,7 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
       <MapaVitrina
         ref={mapa}
         style={styles.lleno}
+        fondoVidrio={FONDO_VIDRIO_PROPIEDADES}
         miUbicacion={conPermiso}
         creditos={{ bottom: abajo + sobreTarjeta, left: 12 }}
         onPress={tocarMapa}>
@@ -296,6 +305,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
       <View style={styles.arriba} pointerEvents="box-none">
         <View style={styles.filaArriba} pointerEvents="box-none">
           <MenuDesplegable
+            vidrio
+            fuenteVidrio={FONDO_VIDRIO_PROPIEDADES}
             icono={tipoActual.icono}
             texto={tipo ? tipoActual.texto : 'Tipo'}
             etiqueta="Filtrar por tipo de propiedad"
@@ -315,6 +326,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
           />
           {!!tipo && (
             <MenuDesplegable
+              vidrio
+              fuenteVidrio={FONDO_VIDRIO_PROPIEDADES}
               key={`precio-${tipo}`}
               icono="efectivo"
               texto={precioMax ? `Hasta ${precioCorto(precioMax)}` : 'Precio'}
@@ -336,6 +349,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
           )}
           {tipo !== 'eventos' && (
             <MenuDesplegable
+              vidrio
+              fuenteVidrio={FONDO_VIDRIO_PROPIEDADES}
               icono="cama"
               texto={habitaciones ? `${habitaciones}+ hab` : 'Habitaciones'}
               etiqueta="Filtrar por habitaciones"
@@ -358,13 +373,15 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
         </View>
         {!cargando && propiedades.length === 0 && (
           <View style={styles.vacio}>
-            <Icon name="casa" size={20} color={c.muted} />
+            <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDADES} radio={radius.md} />
+            <Icon name="casa" size={20} color={tinta} />
             <Text style={styles.vacioTxt}>Aún no hay propiedades publicadas. Publica la tuya desde «Mis propiedades».</Text>
           </View>
         )}
         {!cargando && propiedades.length > 0 && visibles.length === 0 && (
           <View style={styles.vacio}>
-            <Icon name="casa" size={20} color={c.muted} />
+            <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDADES} radio={radius.md} />
+            <Icon name="casa" size={20} color={tinta} />
             <Text style={styles.vacioTxt}>Ninguna propiedad cumple esos filtros.</Text>
             {filtrando && (
               <TouchableOpacity hitSlop={8} onPress={() => { elegirTipo(null); setHabitaciones(0); }}>
@@ -380,12 +397,15 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
         onPress={centrarEnMi}
         disabled={ubicando}
         accessibilityLabel="Ir a mi ubicación">
-        {ubicando ? <ActivityIndicator color={c.accent} /> : <Icon name="ubicacion" size={20} color={c.accent} />}
+        <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDADES} radio={TAMANO_BOTON / 2} />
+        {ubicando ? <ActivityIndicator color={tinta} /> : <Icon name="ubicacion" size={20} color={tinta} strokeWidth={2} />}
       </TouchableOpacity>
 
       {!!seleccion && (
         <View style={[styles.filaCerca, { bottom: abajo + ALTO_TARJETA + 8 }]} pointerEvents="box-none">
           <MenuDesplegable
+            vidrio
+            fuenteVidrio={FONDO_VIDRIO_PROPIEDADES}
             key={`cuadras-${cuadras}`}
             icono="ubicacion"
             texto={cuadras ? textoCuadras(cuadras) : '¿Qué hay cerca?'}
@@ -411,6 +431,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
           />
           {mirandoCerca && !!datosCerca && (
             <MenuDesplegable
+              vidrio
+              fuenteVidrio={FONDO_VIDRIO_PROPIEDADES}
               key={`categoria-${categoria}-${conNegocios}-${cuadras}`}
               icono={categoria ? iconoCercano(categoria) : 'lista'}
               texto={categoria ? categorias.find(c2 => c2.categoria === categoria)?.texto ?? 'Todo' : cuantosLugares(lugares.length)}
@@ -450,6 +472,7 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
           {buscandoCerca && <ActivityIndicator size="small" color={c.accent} />}
           {mirandoCerca && !!datosCerca && lugares.length === 0 && (
             <View style={styles.nadaCerca}>
+              <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDADES} radio={ALTO_AVISO / 2} />
               <Text style={styles.nadaCercaTxt}>Nada registrado a {cuadras === 1 ? '1 cuadra' : `${cuadras} cuadras`}</Text>
             </View>
           )}
@@ -458,6 +481,7 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
 
       {!!seleccion && (
         <FadeInView key={seleccion.id} style={[styles.tarjeta, { bottom: abajo }]}>
+          <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDADES} radio={radius.lg} />
           <TarjetaMapa
             propiedad={seleccion}
             onVer={() => navigation.navigate('Propiedad', { id: seleccion.id, titulo: seleccion.titulo })}
@@ -471,6 +495,7 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
 function TarjetaMapa({ propiedad: p, onVer }: { propiedad: PropiedadResumen; onVer: () => void }) {
   const { c } = useTheme();
   const styles = useStyles();
+  const tinta = useTintaVidrio();
   const uri = imagenUrl(p.foto);
   const tipo = tipoPropiedad(p.tipo);
   return (
@@ -502,10 +527,12 @@ function TarjetaMapa({ propiedad: p, onVer }: { propiedad: PropiedadResumen; onV
               { elegirModo: true },
             )
           }>
-          <Icon name="ubicacion" size={15} color={c.text} />
+          <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDADES} radio={radius.md} />
+          <Icon name="ubicacion" size={15} color={tinta} />
           <Text style={styles.secundarioTxt}>Cómo llegar</Text>
         </PressableScale>
         <PressableScale style={styles.primario} onPress={onVer}>
+          <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDADES} radio={radius.md} color={c.brand} />
           <Icon name={tipo.icono} size={15} color={c.onBrand} />
           <Text style={styles.primarioTxt}>Ver detalles</Text>
         </PressableScale>
@@ -514,47 +541,45 @@ function TarjetaMapa({ propiedad: p, onVer }: { propiedad: PropiedadResumen; onV
   );
 }
 
-const useStyles = makeStyles((c, shadow) => ({
+const useStyles = makeStyles(c => ({
   container: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   arriba: { position: 'absolute', top: 12, left: 0, right: 0, gap: 8 },
   filaArriba: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   vacio: {
     marginHorizontal: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10,
-    backgroundColor: c.surface, borderRadius: radius.md, padding: 14, ...shadow.card,
+    padding: 14,
   },
   vacioTxt: { flex: 1, color: c.text, fontFamily: font.regular, fontSize: 13 },
   vacioAccion: { color: c.goldText, fontFamily: font.semibold, fontSize: 13 },
+  // Tarjeta, avisos y botones de vidrio: sin fondo, borde ni sombra propios (los pone SuperficieVidrio).
   miUbicacion: {
-    position: 'absolute', right: 16, width: 48, height: 48, borderRadius: 24, backgroundColor: c.surface,
-    alignItems: 'center', justifyContent: 'center', ...shadow.card,
+    position: 'absolute', right: 16, width: TAMANO_BOTON, height: TAMANO_BOTON,
+    alignItems: 'center', justifyContent: 'center',
   },
   filaCerca: {
     position: 'absolute', left: 12, right: 12, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8,
   },
-  nadaCerca: { backgroundColor: c.surface, borderRadius: radius.pill, paddingHorizontal: 12, paddingVertical: 8, ...shadow.soft },
-  nadaCercaTxt: { color: c.muted, fontFamily: font.medium, fontSize: 12.5 },
-  tarjeta: {
-    position: 'absolute', left: 12, right: 12, backgroundColor: c.surface, borderRadius: radius.lg,
-    padding: 14, ...shadow.card,
-  },
+  nadaCerca: { height: ALTO_AVISO, justifyContent: 'center', paddingHorizontal: 14 },
+  nadaCercaTxt: { color: c.text, fontFamily: font.medium, fontSize: 12.5 },
+  tarjeta: { position: 'absolute', left: 12, right: 12, padding: 14 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   foto: { width: 84, height: 84, borderRadius: radius.md, backgroundColor: c.surface2 },
   fotoVacia: { alignItems: 'center', justifyContent: 'center' },
-  tipoTxt: { color: c.muted, fontFamily: font.semibold, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.5 },
+  tipoTxt: { color: c.text, fontFamily: font.semibold, fontSize: 11.5, textTransform: 'uppercase', letterSpacing: 0.5 },
   precio: { color: c.textStrong, fontFamily: font.display, fontSize: 18, marginTop: 1 },
-  periodo: { color: c.muted, fontFamily: font.medium, fontSize: 12.5 },
+  periodo: { color: c.text, fontFamily: font.medium, fontSize: 12.5 },
   nombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14, marginTop: 1 },
-  sub: { color: c.muted, fontFamily: font.regular, fontSize: 12, marginTop: 2 },
+  sub: { color: c.text, fontFamily: font.regular, fontSize: 12, marginTop: 2 },
   botones: { flexDirection: 'row', gap: 10, marginTop: 12 },
   secundario: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingVertical: 11,
+    paddingVertical: 12,
   },
-  secundarioTxt: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  secundarioTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
   primario: {
     flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6,
-    backgroundColor: c.brand, borderRadius: radius.md, paddingVertical: 11,
+    paddingVertical: 12,
   },
   primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 14 },
 }));
