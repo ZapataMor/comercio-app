@@ -27,6 +27,7 @@ import { useCompartirUbicacion } from '../ubicacion';
 import { alCambiarEnVivo } from '../enVivo';
 import { alCambiarDesdePush, avisarCambioDesdePush, RESPALDO_EN_VIVO_URGENTE, respaldoEnVivo } from '../usePolling';
 import { PressableScale } from './anim';
+import FondoModalPedido from './FondoModalPedido';
 import Icon from './Icon';
 import MinutosRecogida from './MinutosRecogida';
 
@@ -177,6 +178,7 @@ export default function OfertaPedido() {
         {pedido && (
           <View style={styles.fondo}>
             <View style={styles.tarjeta} accessibilityViewIsModal>
+              <FondoModalPedido />
               <View style={styles.icono}>
                 <Icon name="moto" size={28} color={c.goldText} />
               </View>
@@ -221,8 +223,8 @@ export default function OfertaPedido() {
 }
 
 const useStyles = makeStyles((c, shadow) => ({
-  fondo: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 24 },
-  tarjeta: { backgroundColor: c.surface, borderRadius: radius.xl, padding: 24, ...shadow.card },
+  fondo: { flex: 1, backgroundColor: c.scrim, justifyContent: 'center', padding: 24 },
+  tarjeta: { padding: 24 },
   icono: {
     alignSelf: 'center',
     width: 60,

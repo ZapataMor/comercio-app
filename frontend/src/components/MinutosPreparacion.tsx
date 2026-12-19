@@ -12,7 +12,7 @@ import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-na
 import { horaTexto } from '../actividades';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon from './Icon';
-import FondoMinutos from './FondoMinutos';
+import FondoModalPedido from './FondoModalPedido';
 import RuedaMinutos, { masCercano, rango } from './RuedaMinutos';
 
 export const MINUTOS_ACEPTAR = rango(1, 60);
@@ -77,7 +77,7 @@ export default function MinutosPreparacion({
   const contenido = (
     <View style={styles.fondo}>
       <View style={styles.caja} accessibilityViewIsModal>
-        <FondoMinutos />
+        <FondoModalPedido />
         <View style={styles.cabecera}>
           <Icon name="reloj" size={20} color={c.accent} />
           <Text style={styles.titulo}>

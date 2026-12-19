@@ -8,7 +8,7 @@ import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-na
 import { Pedido } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon from './Icon';
-import FondoMinutos from './FondoMinutos';
+import FondoModalPedido from './FondoModalPedido';
 import RuedaMinutos, { rango } from './RuedaMinutos';
 
 /** Rango permitido (coincide con la validación del backend). */
@@ -47,7 +47,7 @@ export default function MinutosRecogida({ pedido, enviando, onCerrar, onAceptar 
     <Modal visible={!!pedido} transparent animationType="fade" onRequestClose={cerrar}>
       <View style={styles.fondo}>
         <View style={styles.caja} accessibilityViewIsModal>
-          <FondoMinutos />
+          <FondoModalPedido />
           <View style={styles.cabecera}>
             <Icon name="reloj" size={20} color={c.accent} />
             <Text style={styles.titulo}>¿En cuántos minutos lo recoges?</Text>
