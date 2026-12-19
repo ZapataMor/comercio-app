@@ -26,6 +26,7 @@ import {
   LayoutChangeEvent,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  PixelRatio,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -53,7 +54,9 @@ import { Degradado, Revelar, useReducirMovimiento } from '../components/escapara
 import ErrorCarga from '../components/ErrorCarga';
 import Icon, { IconName } from '../components/Icon';
 import { BordeDestello } from '../components/BordeDestello';
+import LucesVidrio, { Luz } from '../components/LucesVidrio';
 import { marca } from '../components/Logo';
+import SuperficieVidrio from '../components/SuperficieVidrio';
 import { areaEmpleo, jornadaTexto, salarioTexto } from '../empleos';
 import { ANUNCIO_BIENVENIDA, Anuncio, armarAnuncios, DestinoAnuncio, escaparateVacio } from '../escaparate';
 import { messageFromError } from '../formErrors';
@@ -63,6 +66,17 @@ import { datosClave, periodoPrecio, precioCorto, tipoPropiedad } from '../propie
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Escaparate'>;
+
+/** nativeID de las luces de atrás: lo que se ve a través de los accesos de vidrio. */
+const FONDO_VIDRIO_ATAJOS = 'fondo-vidrio-atajos';
+const LUCES_ATAJOS: Luz[] = [
+  { x: 0.2, y: 0.42, rx: 0.2, ry: 0.4, tono: 'acento' },
+  { x: 0.55, y: 0.42, rx: 0.34, ry: 0.4, tono: 'frio' },
+  { x: 0.8, y: 0.6, rx: 0.2, ry: 0.38, tono: 'acento' },
+  { x: 0.32, y: 0.64, rx: 0.3, ry: 0.34, tono: 'frio' },
+];
+/** Espacio entre los accesos: deja ver la sombra del vidrio. */
+const ESPACIO_ATAJOS = 10;
 
 /** Atajos a cada parte de la app (en el orden de la barra de Explorar). */
 const ATAJOS: { seccion: SeccionCatalogo; texto: string; icono: IconName }[] = [
@@ -219,6 +233,7 @@ export default function EscaparateScreen({ navigation }: Props) {
 
         {atajos.length > 1 && (
           <View style={styles.atajos}>
+            <LucesVidrio id={FONDO_VIDRIO_ATAJOS} luces={LUCES_ATAJOS} style={styles.atajosLuces} />
             {atajos.map(a => (
               <Atajo key={a.seccion} texto={a.texto} icono={a.icono} columnas={atajos.length > 4 ? 3 : atajos.length} ancho={width} onPress={() => verTodo(a.seccion)} />
             ))}
@@ -420,9 +435,12 @@ function Saludo({ palabras, onBuscar }: { palabras: string[]; onBuscar?: () => v
 function Atajo({ texto, icono, columnas, ancho, onPress }: { texto: string; icono: IconName; columnas: number; ancho: number; onPress: () => void }) {
   const styles = useStyles();
   const { c } = useTheme();
-  const w = (ancho - 40 - (columnas - 1) * 8) / columnas;
+  // Hacia abajo al píxel: con un decimal de más, el último de la fila salta a la siguiente.
+  const px = PixelRatio.get();
+  const w = Math.floor(((ancho - 40 - (columnas - 1) * ESPACIO_ATAJOS) / columnas) * px) / px;
   return (
     <PressableScale onPress={onPress} style={[styles.atajo, { width: w }]} accessibilityRole="button" accessibilityLabel={`Ver ${texto}`}>
+      <SuperficieVidrio fuente={FONDO_VIDRIO_ATAJOS} radio={radius.md} />
       <Icon name={icono} size={20} color={c.goldText} strokeWidth={1.8} />
       <Text style={styles.atajoTexto} numberOfLines={1} maxFontSizeMultiplier={1.2}>
         {texto}
@@ -768,8 +786,11 @@ const useStyles = makeStyles(c => ({
   buscarToque: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 17 },
   buscarTexto: { flex: 1, fontFamily: font.regular, fontSize: 15, color: c.mutedSoft },
 
-  atajos: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: 20, marginTop: 16 },
-  atajo: { height: 64, borderRadius: radius.md, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', gap: 6 },
+  atajos: { flexDirection: 'row', flexWrap: 'wrap', gap: ESPACIO_ATAJOS, paddingHorizontal: 20, marginTop: 16 },
+  // Más alta que los accesos, para que las luces se apaguen sin cortarse.
+  atajosLuces: { top: -28, bottom: -28 },
+  // Sin fondo ni sombra propios: los pone SuperficieVidrio.
+  atajo: { height: 64, alignItems: 'center', justifyContent: 'center', gap: 6 },
   atajoTexto: { fontFamily: font.semibold, fontSize: 12.5, color: c.textStrong },
 
   destacados: { marginTop: 28 },
