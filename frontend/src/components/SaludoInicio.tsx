@@ -2,13 +2,31 @@
  * Lo que comparten las dos pantallas de arranque, el Inicio y "Mis entregas":
  * el saludo y el acceso a Explorar.
  */
-import React from 'react';
+import React, { useId } from 'react';
 import { Text, View } from 'react-native';
 import { useAuth } from '../AuthContext';
 import { navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
 import Icon from './Icon';
+import LucesVidrio, { Luz } from './LucesVidrio';
+import SuperficieVidrio from './SuperficieVidrio';
+
+const luces: Luz[] = [
+  { x: 0.2, y: 0.5, rx: 0.2, ry: 0.5, tono: 'acento' },
+  { x: 0.8, y: 0.5, rx: 0.2, ry: 0.5, tono: 'frio' },
+];
+
+/** Sobre el fondo liso de Mis entregas, las luces dan color al vidrio del mapa. */
+export function FondoAccesoEntregas() {
+  const fuente = useId();
+  return (
+    <>
+      <LucesVidrio id={fuente} luces={luces} />
+      <SuperficieVidrio fuente={fuente} radio={radius.lg} />
+    </>
+  );
+}
 
 export function Saludo() {
   const styles = useStyles();
@@ -27,7 +45,7 @@ export function Saludo() {
  * además trabaja en un negocio) va aparte, al final del Inicio y con otro
  * aspecto: es su lado de comprador, no una herramienta del trabajo.
  */
-export function IrAExplorar({ comoCliente = false }: { comoCliente?: boolean }) {
+export function IrAExplorar({ comoCliente = false, enEntregas = false }: { comoCliente?: boolean; enEntregas?: boolean }) {
   const { c } = useTheme();
   const styles = useStyles();
   const { auth } = useAuth();
@@ -58,7 +76,8 @@ export function IrAExplorar({ comoCliente = false }: { comoCliente?: boolean }) 
 
   return (
     <FadeInView delay={60}>
-      <PressableScale style={styles.item} onPress={() => navigationRef.navigate('Explorar')}>
+      <PressableScale style={[styles.item, !enEntregas && styles.tarjeta]} onPress={() => navigationRef.navigate('Explorar')}>
+        {enEntregas && <FondoAccesoEntregas />}
         <Icon name="bolsa" size={26} color={c.accent} style={styles.itemIcono} />
         <View style={styles.itemTexto}>
           <Text style={styles.itemTitulo}>Explorar negocios</Text>
@@ -72,10 +91,8 @@ export function IrAExplorar({ comoCliente = false }: { comoCliente?: boolean }) 
 
 const useStyles = makeStyles((c, shadow) => ({
   saludo: { fontSize: 24, fontFamily: font.display, color: c.textStrong, marginTop: 8, marginBottom: 24 },
-  item: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface,
-    borderRadius: radius.lg, padding: 16, marginBottom: 12, ...shadow.soft,
-  },
+  item: { flexDirection: 'row', alignItems: 'center', padding: 16, marginBottom: 12 },
+  tarjeta: { backgroundColor: c.surface, borderRadius: radius.lg, ...shadow.soft },
   itemIcono: { marginRight: 14 },
   itemTexto: { flex: 1 },
   itemTitulo: { fontSize: 16, fontFamily: font.bold, color: c.textStrong },

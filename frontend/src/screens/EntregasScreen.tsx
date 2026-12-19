@@ -57,7 +57,7 @@ export default function EntregasScreen({ navigation }: Props) {
         />
       </View>
       {/* Explorar va al final: lo primero es el trabajo del domiciliario. */}
-      <IrAExplorar />
+      <IrAExplorar enEntregas />
     </ScrollView>
   );
 }
