@@ -45,6 +45,10 @@ test('el comando crea Grumar completo y con --rehacer lo vuelve a crear', functi
         ->and(Gestion::tieneModulo($grumar, 'sedes'))->toBeTrue();
     Storage::disk('public')->assertExists($grumar->imagen);
     Storage::disk('public')->assertExists($grumar->productos()->first()->imagen);
+    foreach ($grumar->servicios->pluck('galeria')->flatten() as $foto) {
+        expect($foto)->toStartWith('/storage/servicios/');
+        Storage::disk('public')->assertExists(substr($foto, strlen('/storage/')));
+    }
 
     // Cada sede tiene 7 trabajadores.
     foreach ($grumar->sedes as $sede) {

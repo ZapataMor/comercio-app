@@ -489,7 +489,8 @@ class GrumarDePrueba extends Command
                 'nombre' => $nombre, 'descripcion' => $descripcion, 'duracion_minutos' => $minutos,
                 'precio' => $precio ?: null, 'permite_citas' => true, 'disponible' => true,
             ]);
-            $s->forceFill(['galeria' => array_map(fn ($f) => $this->imagen($f, 'servicios/grumar/'.$f), $fotos)])->save();
+            // La galería, a diferencia de las demás fotos, guarda la ruta pública.
+            $s->forceFill(['galeria' => array_map(fn ($f) => '/storage/'.$this->imagen($f, 'servicios/grumar/'.$f), $fotos)])->save();
         }
     }
 
