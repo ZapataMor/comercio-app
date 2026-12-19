@@ -298,7 +298,8 @@ export default function BarraCatalogo({
                         accessibilityRole="tab"
                         accessibilityLabel={s.titulo}
                         accessibilityState={{ selected: activa }}
-                        onPress={() => !activa && onCambiar(s.valor)}>
+                        // También si parece la activa: con toques seguidos, `activa` puede ir atrasada.
+                        onPress={() => onCambiar(s.valor)}>
                         <MarcaPestana lugar={i} icono={s.icono} texto={s.titulo} clara={tintaPildora.claras[i]} />
                       </Pressable>
                     );

@@ -133,6 +133,7 @@ export default function ExplorarEmpleos({ navigation }: Props) {
   return (
     <FlatList
       style={styles.container}
+      showsVerticalScrollIndicator={false}
       data={empleos}
       keyExtractor={e => String(e.id)}
       // Aire abajo para la barra de catálogos, que flota encima.

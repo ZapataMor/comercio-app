@@ -17,6 +17,7 @@ import BarraCatalogo, {
   FONDO_VIDRIO_EXPLORAR,
   MARGEN_BARRA_CATALOGO,
   ProveedorDesplazamiento,
+  SECCIONES,
   useDesplazarCatalogo,
 } from '../components/BarraCatalogo';
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from '../components/BarraCliente';
@@ -26,12 +27,13 @@ import ExplorarEmpleos from '../components/ExplorarEmpleos';
 import ExplorarPropiedades from '../components/ExplorarPropiedades';
 import ExplorarTransporte from '../components/ExplorarTransporte';
 import Icon from '../components/Icon';
+import PaseSecciones from '../components/PaseSecciones';
 import { PuntajeResenas } from '../components/Resenas';
 import { SinResultados } from '../components/ResultadosBusqueda';
 import ServiciosMasPedidos from '../components/ServiciosMasPedidos';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { seccionVisible, useModulos } from '../modulos';
-import { RootStackParamList } from '../navTypes';
+import { RootStackParamList, SeccionCatalogo } from '../navTypes';
 import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
@@ -62,11 +64,15 @@ function filasListado(negocios: NegocioLista[]): Fila[] {
   ];
 }
 
+/** El orden de los botones de la barra: dice hacia qué lado se desliza la vista. */
+const ORDEN_SECCIONES = SECCIONES.map(s => s.valor);
+
 /**
  * Explorar del cliente: el catálogo elegido en la barra inferior.
  * Productos y Servicios listan negocios; Propiedades, casas y patios;
  * Actividades, planes para reunirse; Transporte, pedir viajes al estilo
  * «propón tu precio»; y Empleos, vacantes de trabajo para postularse.
+ * Al cambiar de catálogo la vista se desliza hacia el lado de su botón.
  */
 export default function ExplorarScreen({ navigation, route }: Props) {
   const styles = useStyles();
@@ -79,22 +85,29 @@ export default function ExplorarScreen({ navigation, route }: Props) {
     () => ({ alDesplazar: avisarDesplazamiento, espacioAbajo: abajo + ALTO_BARRA_CATALOGO }),
     [abajo],
   );
+  const pintar = useCallback(
+    (valor: SeccionCatalogo) => {
+      switch (valor) {
+        case 'propiedades':
+          return <ExplorarPropiedades navigation={navigation} />;
+        case 'empleos':
+          return <ExplorarEmpleos navigation={navigation} />;
+        case 'transporte':
+          return <ExplorarTransporte navigation={navigation} />;
+        case 'actividades':
+          return <ExplorarActividades navigation={navigation} />;
+        default:
+          return <ExplorarNegocios navigation={navigation} seccion={valor} />;
+      }
+    },
+    [navigation],
+  );
   return (
     <ProveedorDesplazamiento value={desplazamiento}>
       <View style={styles.container}>
         {/* Lo que se ve a través del vidrio de la barra (VidrioNativo). */}
         <View nativeID={FONDO_VIDRIO_EXPLORAR} collapsable={false} style={styles.fondoVidrio}>
-          {seccion === 'propiedades' ? (
-            <ExplorarPropiedades navigation={navigation} />
-          ) : seccion === 'empleos' ? (
-            <ExplorarEmpleos navigation={navigation} />
-          ) : seccion === 'transporte' ? (
-            <ExplorarTransporte navigation={navigation} />
-          ) : seccion === 'actividades' ? (
-            <ExplorarActividades navigation={navigation} />
-          ) : (
-            <ExplorarNegocios key={seccion} navigation={navigation} seccion={seccion} />
-          )}
+          <PaseSecciones activa={seccion} orden={ORDEN_SECCIONES} pintar={pintar} />
         </View>
         <BarraCatalogo
           seccion={seccion}
@@ -260,6 +273,8 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   return (
     <FlatList<Fila>
       style={styles.container}
+      // Al abrirse, la barrita se veía como una línea en la unión de las dos vistas.
+      showsVerticalScrollIndicator={false}
       data={filas}
       keyExtractor={fila => fila.key}
       // Aire abajo para la barra de catálogos y, encima, los botones

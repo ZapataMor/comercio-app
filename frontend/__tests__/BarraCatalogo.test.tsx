@@ -80,7 +80,7 @@ test('adapta cada tinta al fondo y la mantiene estable en tonos intermedios', as
   act(() => raiz.unmount());
 });
 
-test('tocar otra pestaña cambia el catálogo; la activa no hace nada', async () => {
+test('tocar una pestaña pide su catálogo, también la activa: con toques seguidos manda el último', async () => {
   const cambiar = jest.fn();
   const raiz = await montar('productos', cambiar);
   const tocar = (titulo: string) =>
@@ -88,8 +88,9 @@ test('tocar otra pestaña cambia el catálogo; la activa no hace nada', async ()
 
   tocar('Servicios');
   expect(cambiar).toHaveBeenLastCalledWith('servicios');
+  // La barra aún no se entera del cambio y cree que Productos es la activa.
   tocar('Productos');
-  expect(cambiar).toHaveBeenCalledTimes(1);
+  expect(cambiar).toHaveBeenLastCalledWith('productos');
   act(() => raiz.unmount());
 });
 

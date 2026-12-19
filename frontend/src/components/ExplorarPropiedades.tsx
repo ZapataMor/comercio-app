@@ -133,6 +133,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   return (
     <FlatList
       style={styles.container}
+      showsVerticalScrollIndicator={false}
       data={propiedades}
       keyExtractor={p => String(p.id)}
       // Aire abajo para la barra de catálogos, que flota encima.

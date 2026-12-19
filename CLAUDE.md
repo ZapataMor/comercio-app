@@ -163,6 +163,12 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Animación nativa condicional:** con `useNativeDriver`, quitar un `transform` u
   `opacity` animado de una vista viva (`cond && {transform…}`) cierra la app en Android
   (RN 0.86). Dejarlos siempre puestos o cambiar la `key`.
+- **Animación nativa al montar una vista:** `Animated…start()` corre en Android antes de que la
+  vista nueva llegue a la pantalla (sale un hueco y la vista aparece de golpe). Esperar unos
+  cuadros (`requestAnimationFrame`), como en `PaseSecciones.tsx`: el deslizamiento entre los
+  catálogos de Explorar hacia el lado del botón. Guarda montadas las 3 últimas secciones, sin foco
+  (no refrescan); dentro de una sección, usar `useFocusEffect`/`usePolling`, no el `navigation` de
+  la pantalla, para saber si se ve.
 - **Fondos y bordes condicionales:** agregar `backgroundColor` o `borderWidth` a una vista
   ya montada con `borderRadius` la deja con esquinas rectas. Fondo en vista aparte siempre
   montada y cambiar su `opacity`; `borderWidth` siempre puesto. Radio = mitad del alto, no

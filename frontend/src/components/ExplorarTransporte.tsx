@@ -88,6 +88,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
   return (
     <ScrollView
       style={styles.container}
+      showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
       onScroll={alDesplazar}
       scrollEventThrottle={16}>
