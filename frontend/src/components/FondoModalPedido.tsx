@@ -6,7 +6,7 @@ import SuperficieVidrio from './SuperficieVidrio';
 import { vidrioNativoDisponible } from './VidrioNativo';
 
 /** Como en Ruta, con más desenfoque para que no se lean los pedidos de atrás. */
-export default function FondoMinutos() {
+export default function FondoModalPedido() {
   const { c } = useTheme();
   return (
     <>
