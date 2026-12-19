@@ -75,7 +75,7 @@ test('al aceptar el comerciante dice en cuántos minutos lo tendrá listo', func
 
     $this->putJson(atrasoRuta($pedido, 'aceptar'), ['minutos_preparacion' => 0])->assertUnprocessable()
         ->assertJsonValidationErrors('minutos_preparacion');
-    $this->putJson(atrasoRuta($pedido, 'aceptar'), ['minutos_preparacion' => 241])->assertUnprocessable();
+    $this->putJson(atrasoRuta($pedido, 'aceptar'), ['minutos_preparacion' => 61])->assertUnprocessable();
 
     $this->putJson(atrasoRuta($pedido, 'aceptar'), ['minutos_preparacion' => 15])->assertOk();
     $pedido->refresh();
