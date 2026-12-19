@@ -45,6 +45,7 @@ import { comoLlegar } from '../comoLlegar';
 import { MapaSeguimiento } from './Mapa';
 import { useMiPosicion } from '../ubicacion';
 import MinutosRecogida from './MinutosRecogida';
+import { FondoAccesoEntregas } from './SaludoInicio';
 import ReportarPedido from './ReportarPedido';
 import { Objetivo } from '../tutorial/Objetivo';
 
@@ -524,6 +525,7 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
       <PressableScale
         style={styles.entregados}
         onPress={() => navigationRef.isReady() && navigationRef.navigate('PedidosEntregados')}>
+        <FondoAccesoEntregas />
         <Icon name="check" size={22} color={c.success} />
         <View style={{ flex: 1 }}>
           <Text style={styles.entregadosTitulo}>Pedidos entregados</Text>
@@ -810,8 +812,7 @@ const useStyles = makeStyles((c, shadow) => ({
   btnTxt: { color: c.onBrand, fontFamily: font.bold },
   vacio: { color: c.muted, fontSize: 14, fontFamily: font.regular },
   entregados: {
-    flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: c.surface,
-    borderRadius: radius.lg, padding: 16, marginTop: 22, ...shadow.soft,
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, marginTop: 22, marginBottom: 12,
   },
   entregadosTitulo: { fontSize: 15, fontFamily: font.bold, color: c.textStrong },
   entregadosSub: { color: c.muted, fontSize: 13, marginTop: 2, fontFamily: font.regular },
