@@ -12,7 +12,8 @@ import { FadeInView, PressableScale } from '../components/anim';
 import BotonMantener from '../components/BotonMantener';
 import { PedirCodigo } from '../components/CodigoPedido';
 import HeaderPerfil from '../components/HeaderPerfil';
-import FondoVidrio from '../components/FondoVidrio';
+import LucesVidrio, { Luz } from '../components/LucesVidrio';
+import SuperficieVidrio from '../components/SuperficieVidrio';
 import Icon, { IconName } from '../components/Icon';
 import { IrAExplorar, Saludo } from '../components/SaludoInicio';
 import { messageFromError } from '../formErrors';
@@ -168,6 +169,13 @@ type Acceso = { icono: IconName; titulo: string; abrir: () => void };
 
 /** Cuántos cuadros de acceso van por fila. */
 const COLUMNAS = 3;
+const FONDO_VIDRIO_ACCESOS = 'fondo-vidrio-accesos-negocio';
+const LUCES_ACCESOS: Luz[] = [
+  { x: 0.2, y: 0.42, rx: 0.3, ry: 0.34, tono: 'acento' },
+  { x: 0.62, y: 0.42, rx: 0.34, ry: 0.34, tono: 'frio' },
+  { x: 0.82, y: 0.7, rx: 0.28, ry: 0.3, tono: 'acento' },
+  { x: 0.28, y: 0.72, rx: 0.32, ry: 0.28, tono: 'frio' },
+];
 
 /**
  * Accesos del negocio en cuadros iguales, para que los pedidos queden a la vista.
@@ -182,6 +190,7 @@ function CuadrosAcceso({ accesos }: { accesos: Acceso[] }) {
 
   return (
     <Objetivo id="home.accesos" style={styles.cuadros}>
+      <LucesVidrio id={FONDO_VIDRIO_ACCESOS} luces={LUCES_ACCESOS} style={styles.cuadrosLuces} />
       {filas.map((fila, f) => (
         <View key={fila[0].titulo} style={styles.cuadrosFila}>
           {fila.map(({ icono, titulo, abrir }, i) => (
@@ -191,8 +200,8 @@ function CuadrosAcceso({ accesos }: { accesos: Acceso[] }) {
                 accessibilityRole="button"
                 accessibilityLabel={titulo}
                 onPress={abrir}>
-                <FondoVidrio radio={radius.lg} sinSombra />
-                <Icon name={icono} size={26} color={c.accent} />
+                <SuperficieVidrio fuente={FONDO_VIDRIO_ACCESOS} radio={radius.lg} />
+                <Icon name={icono} size={26} color={c.goldText} />
                 <Text style={styles.cuadroTxt} numberOfLines={2}>{titulo}</Text>
               </PressableScale>
             </FadeInView>
@@ -685,6 +694,7 @@ const useStyles = makeStyles((c, shadow) => ({
   itemSub: { color: c.muted, fontSize: 13, marginTop: 2, fontFamily: font.regular },
   // Accesos del negocio
   cuadros: { gap: 10, marginBottom: 12 },
+  cuadrosLuces: { left: -16, right: -16, top: -24, bottom: -24 },
   cuadrosFila: { flexDirection: 'row', gap: 10 },
   celda: { flex: 1 },
   cuadro: {
@@ -693,7 +703,6 @@ const useStyles = makeStyles((c, shadow) => ({
     justifyContent: 'center',
     gap: 8,
     paddingHorizontal: 6,
-    borderRadius: radius.lg,
   },
   cuadroTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 13, lineHeight: 17, textAlign: 'center' },
   // Topbar: Abierto/Cerrado
