@@ -3,7 +3,7 @@
  * clave ni cuenta de Google; el estilo vive en estiloMapa.ts).
  *
  *  - <MapaVitrina>: el mapa con el estilo del modo (día/noche), centrado en
- *    Maicao por defecto. Se mueve con su ref: irA() y encuadrar().
+ *    Maicao por defecto. Se mueve con su ref: irA(), acercarA() y encuadrar().
  *  - <PinNegocio> / <PinDomiciliario>: marcadores con el look de la app.
  *  - <PinPropiedad>: el precio de una casa o un patio en una píldora.
  *  - <PinCercano> / <NubeCercano> / <CirculoCercania>: «¿Qué hay cerca?» de una propiedad.
@@ -19,6 +19,7 @@ import {
   LogManager,
   Map as MapaNativo,
   MapProps,
+  MapRef,
   Marker,
   NativeUserLocation,
 } from '@maplibre/maplibre-react-native';
@@ -62,6 +63,12 @@ export type MapaRef = {
   /** Lleva el centro a un punto, con animación. */
   irA(p: Coordenadas, zoom?: number): void;
   /**
+   * Acerca el mapa a un pin hasta verlo bien (si ya se ve más de cerca, no lo
+   * aleja). `tapado` es el alto de lo que cubre la parte de abajo (la tarjeta
+   * del pin): el pin queda en el centro de lo que se alcanza a ver.
+   */
+  acercarA(p: Coordenadas, tapado?: number): void;
+  /**
    * Mueve solo el centro hasta `p` en `duracion` ms, a velocidad pareja (sin
    * tocar el zoom): para ir detrás de algo que se desliza al mismo ritmo.
    */
@@ -69,6 +76,16 @@ export type MapaRef = {
   /** Encuadra varios puntos a la vez. */
   encuadrar(puntos: Coordenadas[], margen?: Margen): void;
 };
+
+/** Metros por punto de pantalla en el ecuador con zoom 0 (teselas de 512). */
+const METROS_POR_PUNTO = 78271.517;
+const METROS_POR_GRADO = 111319.49;
+
+/** El centro que deja a `p` `puntos` de pantalla por encima de la mitad del mapa. */
+export function centroBajo(p: Coordenadas, puntos: number, zoom: number): Coordenadas {
+  const metros = (puntos * METROS_POR_PUNTO * Math.cos((p.lat * Math.PI) / 180)) / 2 ** zoom;
+  return { lat: p.lat - metros / METROS_POR_GRADO, lng: p.lng };
+}
 
 const lngLat = (p: Coordenadas): [number, number] => [p.lng, p.lat];
 
@@ -132,9 +149,15 @@ export function MapaVitrina({
   const [estiloListo, setEstiloListo] = useState<typeof modo | null>(null);
   const mostrarCarga = useCargaDemorada(estiloListo !== modo);
   const camara = useRef<CameraRef>(null);
+  const nativo = useRef<MapRef>(null);
 
   useImperativeHandle(ref, () => ({
     irA: (p, zoom) => camara.current?.easeTo({ center: lngLat(p), zoom, duration: 600 }),
+    acercarA: async (p, tapado = 0) => {
+      const actual = await nativo.current?.getZoom().catch(() => 0);
+      const zoom = Math.max(actual ?? 0, ZOOM.puerta);
+      camara.current?.easeTo({ center: lngLat(centroBajo(p, tapado / 2, zoom)), zoom, duration: 700, easing: 'ease' });
+    },
     seguir: (p, duracion) => camara.current?.easeTo({ center: lngLat(p), duration: duracion, easing: 'linear' }),
     encuadrar: (puntos, margen) => {
       if (puntos.length === 0) return;
@@ -153,6 +176,7 @@ export function MapaVitrina({
   return (
     <View style={style} nativeID={fondoVidrio} collapsable={fondoVidrio ? false : undefined}>
       <MapaNativo
+        ref={nativo}
         style={styles.mapaInterior}
         onDidFinishLoadingStyle={() => setEstiloListo(modo)}
         onDidFinishLoadingMap={() => setEstiloListo(modo)}

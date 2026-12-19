@@ -10,6 +10,7 @@ import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import Icon, { IconName } from '../components/Icon';
 import { abrirEnGoogleMaps, MapaRef, MapaVitrina, PinEntrega, PinNegocio, vistaDe, ZOOM } from '../components/Mapa';
+import SuperficieVidrio, { useTintaVidrio } from '../components/SuperficieVidrio';
 import { RootStackParamList } from '../navTypes';
 import { estadoRuta, hayQueRecalcular, puntosDe, textoDistancia, textoMinutos } from '../ruta';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -24,6 +25,8 @@ import { miUbicacion, pedirPermisoUbicacion } from '../ubicacion';
  * mueve con el dedo deja de seguirla y aparece «Seguirme»). Si se sale del
  * camino, se pide una ruta nueva desde donde va. Google Maps queda como
  * opción por si la ruta no carga o la persona lo prefiere.
+ *
+ * Todo lo que flota es de vidrio (SuperficieVidrio): se ve el mapa a través.
  */
 type Props = NativeStackScreenProps<RootStackParamList, 'Ruta'>;
 
@@ -36,6 +39,16 @@ const ICONO_PASO: Record<IconoPaso, IconName> = {
   vuelta: 'vuelta-u',
   glorieta: 'glorieta',
 };
+
+/** nativeID del mapa: lo que se ve a través de las tarjetas y botones de vidrio. */
+const FONDO_VIDRIO_RUTA = 'fondo-vidrio-ruta';
+/** Botón redondo «Ver toda la ruta». */
+const TAMANO_REDONDO = 46;
+/** Alto de las píldoras de modo y de «Seguirme» (su radio es la mitad). */
+const ALTO_MODO = 36;
+const ALTO_SEGUIR = 40;
+/** Aire entre la tarjeta de abajo y el borde de la pantalla. */
+const AIRE_ABAJO = 12;
 
 /** Al cargar la ruta se ve completa este rato antes de ir detrás de la persona. */
 const VER_RUTA_MS = 1800;
@@ -50,8 +63,16 @@ export default function RutaScreen({ route, navigation }: Props) {
   const token = auth!.token;
   const { c } = useTheme();
   const styles = useStyles();
+  const tinta = useTintaVidrio();
   const insets = useSafeAreaInsets();
   const mapa = useRef<MapaRef>(null);
+
+  // Lo que flota va encima de la tarjeta de abajo, que crece según lo que muestre.
+  const [altoTarjeta, setAltoTarjeta] = useState(205);
+  const sobreTarjeta = insets.bottom + AIRE_ABAJO + altoTarjeta + 12;
+  // En una ref: si la tarjeta cambia de alto no se vuelve a encuadrar (ni se corta el paso a seguir a la persona).
+  const sobreTarjetaRef = useRef(sobreTarjeta);
+  sobreTarjetaRef.current = sobreTarjeta;
 
   const [modo, setModo] = useState<ModoRuta>(route.params.modo ?? 'moto');
   const [permiso, setPermiso] = useState<'pidiendo' | 'si' | 'no'>('pidiendo');
@@ -157,13 +178,12 @@ export default function RutaScreen({ route, navigation }: Props) {
   }, [yo, ruta, modo, error, estado, pedirRuta]);
 
   // Cámara: al llegar la ruta se ve completa; después, detrás de la persona.
-  const margen = useMemo(() => ({ top: 150, right: 50, bottom: 250 + insets.bottom, left: 50 }), [insets.bottom]);
   const verRutaCompleta = useCallback(() => {
     if (!ruta) return;
     const puntos = puntosDe(ruta.linea);
     if (yoRef.current) puntos.push(yoRef.current);
-    mapa.current?.encuadrar(puntos, margen);
-  }, [ruta, margen]);
+    mapa.current?.encuadrar(puntos, { top: 150, right: 50, bottom: sobreTarjetaRef.current + 10, left: 50 });
+  }, [ruta]);
 
   useEffect(() => {
     if (!ruta || yaEncuadro.current) return;
@@ -225,9 +245,10 @@ export default function RutaScreen({ route, navigation }: Props) {
       <MapaVitrina
         ref={mapa}
         style={styles.lleno}
+        fondoVidrio={FONDO_VIDRIO_RUTA}
         vistaInicial={vistaDe(destino.punto, ZOOM.zona)}
         miUbicacion={permiso === 'si'}
-        creditos={{ bottom: 240 + insets.bottom, left: 8 }}
+        creditos={{ bottom: sobreTarjeta, left: 12 }}
         onArrastrar={dejarDeSeguir}>
         {!!linea && (
           <GeoJSONSource id="ruta" data={linea}>
@@ -274,19 +295,21 @@ export default function RutaScreen({ route, navigation }: Props) {
       {/* Ver toda la ruta / volver a seguirme. */}
       {!!ruta && (
         <PressableScale
-          style={[styles.redondo, { bottom: 250 + insets.bottom }]}
+          style={[styles.redondo, { bottom: sobreTarjeta }]}
           onPress={() => {
             dejarDeSeguir();
             verRutaCompleta();
           }}
           accessibilityRole="button"
           accessibilityLabel="Ver toda la ruta">
-          <Icon name="mapa" size={20} color={c.text} />
+          <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={TAMANO_REDONDO / 2} />
+          <Icon name="mapa" size={20} color={tinta} strokeWidth={2} />
         </PressableScale>
       )}
       {!siguiendo && !!yo && (
-        <View style={[styles.seguirFila, { bottom: 252 + insets.bottom }]} pointerEvents="box-none">
+        <View style={[styles.seguirFila, { bottom: sobreTarjeta + 3 }]} pointerEvents="box-none">
           <PressableScale onPress={seguirme} style={styles.seguir} accessibilityRole="button" accessibilityLabel="Seguirme">
+            <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={ALTO_SEGUIR / 2} color={c.brand} />
             <Icon name="ubicacion" size={16} color={c.onBrand} />
             <Text style={styles.seguirTxt}>Seguirme</Text>
           </PressableScale>
@@ -294,7 +317,10 @@ export default function RutaScreen({ route, navigation }: Props) {
       )}
 
       {/* Abajo: a dónde voy, cuánto falta, el modo y Google Maps. */}
-      <View style={[styles.hoja, { paddingBottom: 16 + insets.bottom }]}>
+      <View
+        style={[styles.hoja, { bottom: insets.bottom + AIRE_ABAJO }]}
+        onLayout={e => setAltoTarjeta(Math.round(e.nativeEvent.layout.height))}>
+        <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={radius.xl} />
         <View style={styles.destinoFila}>
           <View style={styles.destinoIcono}>
             <Icon name={destino.tipo === 'negocio' ? 'tienda' : destino.tipo === 'actividad' ? 'correr' : 'casa'} size={20} color={c.goldText} />
@@ -332,11 +358,12 @@ export default function RutaScreen({ route, navigation }: Props) {
               return (
                 <PressableScale
                   key={m}
-                  style={[styles.modo, activo && styles.modoActivo]}
+                  style={styles.modo}
                   onPress={() => cambiarModo(m)}
                   accessibilityRole="radio"
                   accessibilityState={{ selected: activo }}>
-                  <Icon name={m === 'moto' ? 'moto' : 'usuario'} size={15} color={activo ? c.onBrand : c.text} />
+                  <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={ALTO_MODO / 2} color={activo ? c.brand : undefined} />
+                  <Icon name={m === 'moto' ? 'moto' : 'usuario'} size={15} color={activo ? c.onBrand : tinta} />
                   <Text style={[styles.modoTxt, activo && styles.modoTxtActivo]}>{m === 'moto' ? 'En moto' : 'A pie'}</Text>
                 </PressableScale>
               );
@@ -346,11 +373,13 @@ export default function RutaScreen({ route, navigation }: Props) {
 
         <View style={styles.botones}>
           <PressableScale style={styles.secundario} onPress={() => abrirEnGoogleMaps(destino.punto, modo)}>
-            <Icon name="mapa" size={15} color={c.text} />
+            <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={radius.md} />
+            <Icon name="mapa" size={15} color={tinta} />
             <Text style={styles.secundarioTxt}>Abrir en Google Maps</Text>
           </PressableScale>
           {estado?.llegado && (
             <PressableScale style={styles.primario} onPress={() => navigation.goBack()}>
+              <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={radius.md} color={c.brand} />
               <Icon name="check" size={15} color={c.onBrand} />
               <Text style={styles.primarioTxt}>Listo</Text>
             </PressableScale>
@@ -386,6 +415,7 @@ function Indicacion({
 
   const aviso = (icono: IconName, titulo: string, texto: string, boton?: string) => (
     <View style={styles.tarjeta}>
+      <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={radius.lg} />
       <View style={[styles.pasoIcono, styles.pasoIconoAviso]}>
         <Icon name={icono} size={24} color={c.warning} />
       </View>
@@ -394,6 +424,7 @@ function Indicacion({
         <Text style={styles.pasoTexto}>{texto}</Text>
         {!!boton && (
           <PressableScale onPress={onReintentar} style={styles.reintentar} accessibilityRole="button">
+            <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={ALTO_MODO / 2} color={c.brand} />
             <Text style={styles.reintentarTxt}>{boton}</Text>
           </PressableScale>
         )}
@@ -409,6 +440,7 @@ function Indicacion({
   if (!ruta || !estado) {
     return (
       <View style={[styles.tarjeta, styles.centrarCarga]}>
+        <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={radius.lg} />
         <CargaMascota compacto accion="ruta" texto={cargando || permiso === 'si' ? 'Buscando la ruta…' : 'Pidiendo tu ubicación…'} />
       </View>
     );
@@ -416,6 +448,7 @@ function Indicacion({
   if (estado.llegado) {
     return (
       <View style={styles.tarjeta}>
+        <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={radius.lg} />
         <View style={[styles.pasoIcono, styles.pasoIconoLlegada]}>
           <Icon name="bandera" size={26} color={c.onAccent} />
         </View>
@@ -432,6 +465,7 @@ function Indicacion({
   const paso = estado.paso;
   return (
     <View style={styles.tarjeta} accessibilityLiveRegion="polite">
+      <SuperficieVidrio fuente={FONDO_VIDRIO_RUTA} radio={radius.lg} />
       <View style={styles.pasoIcono}>
         <Icon name={paso ? ICONO_PASO[paso.icono] : 'recto'} size={28} color={c.onBrand} strokeWidth={2.4} />
       </View>
@@ -447,20 +481,13 @@ function Indicacion({
   );
 }
 
-const useStyles = makeStyles((c, shadow) => ({
+const useStyles = makeStyles(c => ({
   container: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
   arriba: { position: 'absolute', top: 12, left: 12, right: 12 },
   centrarCarga: { justifyContent: 'center' },
-  tarjeta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-    backgroundColor: c.surface,
-    borderRadius: radius.lg,
-    padding: 14,
-    ...shadow.card,
-  },
+  // Tarjetas y botones de vidrio: sin fondo, borde ni sombra propios (los pone SuperficieVidrio).
+  tarjeta: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14 },
   pasoIcono: {
     width: 52,
     height: 52,
@@ -477,46 +504,33 @@ const useStyles = makeStyles((c, shadow) => ({
   reintentar: {
     alignSelf: 'flex-start',
     marginTop: 8,
+    height: ALTO_MODO,
+    justifyContent: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    backgroundColor: c.brand,
   },
   reintentarTxt: { color: c.onBrand, fontFamily: font.semibold, fontSize: 13 },
   redondo: {
     position: 'absolute',
     right: 16,
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: c.surface,
+    width: TAMANO_REDONDO,
+    height: TAMANO_REDONDO,
     alignItems: 'center',
     justifyContent: 'center',
-    ...shadow.card,
   },
   seguirFila: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   seguir: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    height: ALTO_SEGUIR,
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: radius.pill,
-    backgroundColor: c.brand,
-    ...shadow.card,
   },
   seguirTxt: { color: c.onBrand, fontFamily: font.semibold, fontSize: 14 },
   hoja: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: c.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    ...shadow.card,
+    left: 12,
+    right: 12,
+    padding: 16,
   },
   destinoFila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   destinoIcono: {
@@ -528,24 +542,20 @@ const useStyles = makeStyles((c, shadow) => ({
     justifyContent: 'center',
   },
   destinoNombre: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
-  destinoDetalle: { color: c.muted, fontFamily: font.regular, fontSize: 12, marginTop: 2 },
+  destinoDetalle: { color: c.text, fontFamily: font.regular, fontSize: 12, marginTop: 2 },
   resumen: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 12 },
   resumenMin: { color: c.success, fontFamily: font.display, fontSize: 22 },
-  resumenKm: { color: c.muted, fontFamily: font.semibold, fontSize: 15 },
+  resumenKm: { color: c.text, fontFamily: font.semibold, fontSize: 15 },
   recalculando: { marginLeft: 6, alignSelf: 'center' },
   modos: { flexDirection: 'row', gap: 8, marginTop: 12 },
   modo: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    height: ALTO_MODO,
     paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
   },
-  modoActivo: { backgroundColor: c.brand, borderColor: c.brand },
-  modoTxt: { color: c.text, fontFamily: font.semibold, fontSize: 13 },
+  modoTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 13 },
   modoTxtActivo: { color: c.onBrand },
   botones: { flexDirection: 'row', gap: 10, marginTop: 14 },
   secundario: {
@@ -554,21 +564,16 @@ const useStyles = makeStyles((c, shadow) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    borderRadius: radius.md,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
-  secundarioTxt: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  secundarioTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
   primario: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: c.brand,
-    borderRadius: radius.md,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
   primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 14 },
 }));

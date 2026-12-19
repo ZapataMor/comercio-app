@@ -195,6 +195,8 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
   function elegirPropiedad(p: PropiedadResumen) {
     setSeleccion(p);
     setLugarSel(null);
+    // Mirando lo de cerca manda el encuadre del círculo: no se acerca.
+    if (!mirandoCerca) mapa.current?.acercarA(p, ALTO_TARJETA + ALTO_CERCA + abajoBase);
   }
 
   function tocarMapa() {

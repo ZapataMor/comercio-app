@@ -6,6 +6,7 @@ import { ActivityIndicator, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ClienteDireccion,
+  Coordenadas,
   DomiciliarioMapa,
   getClienteDirecciones,
   getDomiciliariosMapa,
@@ -49,6 +50,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Mapa'>;
 const FONDO_VIDRIO_MAPA = 'fondo-vidrio-mapa';
 /** Botones redondos (mi casa, mi ubicación). */
 const TAMANO_BOTON = 48;
+/** Lo que ocupa la tarjeta de abajo: los botones flotantes suben por encima. */
+const ALTO_TARJETA = 170;
 
 type Seleccion =
   | { tipo: 'negocio'; item: NegocioMapa }
@@ -132,8 +135,16 @@ export default function MapaScreen({ navigation, route }: Props) {
   }, REFRESCO_NEGOCIOS, ['negocio']);
 
   // Estable: así cada pin solo se redibuja si cambia su negocio o su selección.
-  const elegirNegocio = useCallback((n: NegocioMapa) => setSeleccion({ tipo: 'negocio', item: n }), []);
-  const creditos = useMemo(() => ({ bottom: insets.bottom + 20 + (seleccion ? 170 : 0), left: 12 }), [insets.bottom, seleccion]);
+  // Al tocar un pin el mapa se acerca a él y sale su tarjeta (que tapa la parte de abajo).
+  const elegirPin = useCallback(
+    (s: NonNullable<Seleccion>, punto: Coordenadas) => {
+      setSeleccion(s);
+      mapa.current?.acercarA(punto, insets.bottom + 20 + ALTO_TARJETA);
+    },
+    [insets.bottom],
+  );
+  const elegirNegocio = useCallback((n: NegocioMapa) => elegirPin({ tipo: 'negocio', item: n }, n), [elegirPin]);
+  const creditos = useMemo(() => ({ bottom: insets.bottom + 20 + (seleccion ? ALTO_TARJETA : 0), left: 12 }), [insets.bottom, seleccion]);
 
   // Admin: los domiciliarios se mueven; se refrescan con cada posición que mandan.
   const cargarDomiciliarios = useCallback(() => {
@@ -205,7 +216,7 @@ export default function MapaScreen({ navigation, route }: Props) {
           <PinEntrega
             punto={{ lat: casa.lat!, lng: casa.lng! }}
             nombre="Mi casa"
-            onPress={() => setSeleccion({ tipo: 'casa', item: casa })}
+            onPress={() => elegirPin({ tipo: 'casa', item: casa }, { lat: casa.lat!, lng: casa.lng! })}
           />
         )}
         {domiciliarios.map(d => (
@@ -214,7 +225,7 @@ export default function MapaScreen({ navigation, route }: Props) {
             punto={d.ubicacion}
             nombre={d.nombre}
             apagado={!d.en_entrega}
-            onPress={() => setSeleccion({ tipo: 'domiciliario', item: d })}
+            onPress={() => elegirPin({ tipo: 'domiciliario', item: d }, d.ubicacion)}
           />
         ))}
       </MapaVitrina>
@@ -280,7 +291,7 @@ export default function MapaScreen({ navigation, route }: Props) {
 
       {!!casa && (
         <TouchableOpacity
-          style={[styles.miUbicacion, { bottom: abajo + (seleccion ? 170 : 0) + 58 }]}
+          style={[styles.miUbicacion, { bottom: abajo + (seleccion ? ALTO_TARJETA : 0) + 58 }]}
           onPress={() => {
             mapa.current?.irA({ lat: casa.lat!, lng: casa.lng! }, ZOOM.barrio);
             setSeleccion({ tipo: 'casa', item: casa });
@@ -292,7 +303,7 @@ export default function MapaScreen({ navigation, route }: Props) {
       )}
       <TouchableOpacity
         ref={refMiUbicacion}
-        style={[styles.miUbicacion, { bottom: abajo + (seleccion ? 170 : 0) }]}
+        style={[styles.miUbicacion, { bottom: abajo + (seleccion ? ALTO_TARJETA : 0) }]}
         onPress={centrarEnMi}
         disabled={ubicando}
         accessibilityLabel="Ir a mi ubicación">
@@ -302,6 +313,7 @@ export default function MapaScreen({ navigation, route }: Props) {
 
       {seleccion?.tipo === 'negocio' && (
         <FadeInView key={`n-${seleccion.item.id}`} style={[styles.tarjeta, { bottom: abajo }]}>
+          <SuperficieVidrio fuente={FONDO_VIDRIO_MAPA} radio={radius.lg} />
           <TarjetaNegocio
             negocio={seleccion.item}
             onVerTienda={
@@ -314,6 +326,7 @@ export default function MapaScreen({ navigation, route }: Props) {
       )}
       {seleccion?.tipo === 'casa' && (
         <FadeInView key="casa" style={[styles.tarjeta, { bottom: abajo }]}>
+          <SuperficieVidrio fuente={FONDO_VIDRIO_MAPA} radio={radius.lg} />
           <View style={styles.fila}>
             <Icon name="casa" size={22} color={c.accent} />
             <View style={styles.lleno}>
@@ -327,6 +340,7 @@ export default function MapaScreen({ navigation, route }: Props) {
       )}
       {seleccion?.tipo === 'domiciliario' && (
         <FadeInView key={`d-${seleccion.item.id}`} style={[styles.tarjeta, { bottom: abajo }]}>
+          <SuperficieVidrio fuente={FONDO_VIDRIO_MAPA} radio={radius.lg} />
           <View style={styles.fila}>
             <Icon name="moto" size={22} color={c.accent} />
             <View style={styles.lleno}>
@@ -390,6 +404,7 @@ function FilaTipo({ tipo, almacen }: { tipo: string; almacen: Almacen<string[]> 
 function TarjetaNegocio({ negocio, onVerTienda }: { negocio: NegocioMapa; onVerTienda?: () => void }) {
   const { c } = useTheme();
   const styles = useStyles();
+  const tinta = useTintaVidrio();
   const uri = imagenUrl(negocio.imagen);
 
   return (
@@ -434,11 +449,13 @@ function TarjetaNegocio({ negocio, onVerTienda }: { negocio: NegocioMapa; onVerT
               { elegirModo: true },
             )
           }>
-          <Icon name="ubicacion" size={15} color={c.text} />
+          <SuperficieVidrio fuente={FONDO_VIDRIO_MAPA} radio={radius.md} />
+          <Icon name="ubicacion" size={15} color={tinta} />
           <Text style={styles.secundarioTxt}>Cómo llegar</Text>
         </PressableScale>
         {!!onVerTienda && (
           <PressableScale style={styles.primario} onPress={onVerTienda}>
+            <SuperficieVidrio fuente={FONDO_VIDRIO_MAPA} radio={radius.md} color={c.brand} />
             <Icon name="tienda" size={15} color={c.onBrand} />
             <Text style={styles.primarioTxt}>Ver tienda</Text>
           </PressableScale>
@@ -473,20 +490,13 @@ const useStyles = makeStyles((c, shadow) => ({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  tarjeta: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    backgroundColor: c.surface,
-    borderRadius: radius.lg,
-    padding: 14,
-    ...shadow.card,
-  },
+  // Tarjeta y botones de vidrio: sin fondo, borde ni sombra propios (los pone SuperficieVidrio).
+  tarjeta: { position: 'absolute', left: 12, right: 12, padding: 14 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   foto: { width: 52, height: 52, borderRadius: radius.sm, backgroundColor: c.surface2 },
   fotoVacia: { alignItems: 'center', justifyContent: 'center' },
   nombre: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
-  sub: { color: c.muted, fontFamily: font.regular, fontSize: 12, marginTop: 2 },
+  sub: { color: c.text, fontFamily: font.regular, fontSize: 12, marginTop: 2 },
   estado: {
     fontSize: 11,
     fontFamily: font.bold,
@@ -505,21 +515,16 @@ const useStyles = makeStyles((c, shadow) => ({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    borderRadius: radius.md,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
-  secundarioTxt: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  secundarioTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
   primario: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    backgroundColor: c.brand,
-    borderRadius: radius.md,
-    paddingVertical: 11,
+    paddingVertical: 12,
   },
   primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 14 },
 }));
