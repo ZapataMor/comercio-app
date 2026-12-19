@@ -30,6 +30,7 @@ import {
 } from '../formErrors';
 import FieldError from './FieldError';
 import SelectorImagen from './SelectorImagen';
+import SeccionesServicio from './SeccionesServicio';
 import { EspacioTecladoModal } from './EspacioTeclado';
 import Icon from './Icon';
 import {
@@ -67,6 +68,7 @@ export default function CatalogoServicios({
   const [menuUnidad, setMenuUnidad] = useState(false);
   const [precio, setPrecio] = useState('');
   const [permiteCitas, setPermiteCitas] = useState(true);
+  const [secciones, setSecciones] = useState<number[]>([]);
   const [galeria, setGaleria] = useState<string[]>([]);
   const [nuevasImagenes, setNuevasImagenes] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
@@ -95,6 +97,7 @@ export default function CatalogoServicios({
     setMenuUnidad(false);
     setPrecio(servicio?.precio != null ? String(servicio.precio) : '');
     setPermiteCitas(servicio?.permite_citas ?? true);
+    setSecciones((servicio?.secciones ?? []).map(s => s.id));
     setGaleria(servicio?.galeria ?? []);
     setNuevasImagenes([]);
     setErrores({});
@@ -116,7 +119,7 @@ export default function CatalogoServicios({
       const servicio = await guardarServicio(
         token,
         negocioId,
-        { nombre: nombre.trim(), descripcion: descripcion.trim(), disponible, duracion_minutos: minutos, precio: precio ? Number(precio) : null, permite_citas: permiteCitas, galeria },
+        { nombre: nombre.trim(), descripcion: descripcion.trim(), disponible, duracion_minutos: minutos, precio: precio ? Number(precio) : null, permite_citas: permiteCitas, galeria, secciones },
         editando?.id,
         nuevasImagenes,
       );
@@ -189,6 +192,11 @@ export default function CatalogoServicios({
               <Text style={styles.detalle}>{textoDuracion(servicio.duracion_minutos)}</Text>
               <Text style={styles.detalle}>{servicio.descripcion}</Text>
               <Text style={styles.detalle}>
+                {servicio.secciones?.length
+                  ? `Sale en: ${servicio.secciones.map(s => s.nombre).join(', ')}`
+                  : 'Sin secciones: elígelas para que te encuentren más fácil'}
+              </Text>
+              <Text style={styles.detalle}>
                 {servicio.disponible ? 'Visible para clientes' : 'Oculto'} ·
                 Toca para editar
               </Text>
@@ -243,6 +251,8 @@ export default function CatalogoServicios({
               placeholderTextColor={c.muted}
             />
             <FieldError mensaje={errores.descripcion} />
+            <SeccionesServicio token={token} elegidas={secciones} onCambiar={setSecciones} disabled={guardando} />
+            <FieldError mensaje={errores.secciones} />
             <Text style={styles.nombre}>Duración del servicio *</Text>
             <View style={styles.duracionCaja}>
               <TextInput accessibilityLabel="Duración del servicio" style={styles.duracionInput} value={duracion} onChangeText={setDuracion} keyboardType="number-pad" editable={!guardando} />

@@ -26,7 +26,7 @@ class ServicioController extends Controller
     {
         $this->autorizar($request, $negocio);
 
-        return response()->json(['servicios' => $negocio->servicios()->orderBy('nombre')->get()]);
+        return response()->json(['servicios' => $negocio->servicios()->with('secciones:id,nombre')->orderBy('nombre')->get()]);
     }
 
     public function store(Request $request, Negocio $negocio): JsonResponse

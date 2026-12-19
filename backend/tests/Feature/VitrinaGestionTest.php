@@ -723,13 +723,17 @@ test('un servicio se edita, se pausa y se elimina desde la web', function () {
     entrarAlPanel($this, $this->dueno);
     $this->post('/negocio/catalogo/servicios', [
         '_servicio' => 'nuevo', 'nombre' => 'Pintura', 'descripcion' => 'Puerta completa', 'duracion_minutos' => 60,
+        'secciones' => App\Models\ServicioGeneral::whereIn('nombre', ['Pintura de casas', 'Latonería y pintura'])->pluck('id')->all(),
         'disponible' => '1', 'imagenes' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
     ])->assertSessionHas('ok');
     $s = $this->negocio->servicios()->firstOrFail();
     [$foto1, $foto2] = $s->galeria;
+    expect($s->secciones->pluck('nombre')->all())->toBe(['Latonería y pintura', 'Pintura de casas']);
 
     // La tarjeta trae su modal de edición con los datos actuales.
     $this->get('/negocio/catalogo?pestana=servicios')->assertSee('id="servicio-'.$s->id.'"', false)
+        ->assertSee('¿En qué secciones de Vitrina sale?')
+        ->assertSee('value="'.$s->secciones[0]->id.'" checked', false)
         ->assertSee('Editar «Pintura»', false)->assertSee($foto1, false);
 
     // Editar: cambia los datos, quita una foto y suma otra.
@@ -739,6 +743,8 @@ test('un servicio se edita, se pausa y se elimina desde la web', function () {
         'conservar_imagenes' => [$foto2], 'imagenes' => [UploadedFile::fake()->image('c.jpg')],
     ])->assertRedirect('/negocio/catalogo?pestana=servicios')->assertSessionHas('ok');
     $s->refresh();
+    // Sin casillas marcadas sale de todas las secciones.
+    expect($s->secciones()->count())->toBe(0);
     expect($s->only(['nombre', 'precio', 'duracion_minutos', 'permite_citas']))
         ->toBe(['nombre' => 'Pintura electrostática', 'precio' => 120000, 'duracion_minutos' => 90, 'permite_citas' => false])
         ->and($s->galeria)->toHaveCount(2)->and($s->galeria[0])->toBe($foto2);

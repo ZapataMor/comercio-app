@@ -20,6 +20,7 @@
                     <span class="producto-precio">{{ $s->precio ? '$ '.number_format($s->precio, 0, ',', '.') : 'Precio a convenir' }}</span>
                     <span class="chip">{{ $s->duracion_minutos }} min</span>
                     @if($s->permite_citas)<span class="chip chip-acento">Con citas</span>@endif
+                    @foreach($s->secciones as $seccion)<span class="chip">{{ $seccion->nombre }}</span>@endforeach
                 </div>
                 @if($puedeEditar)
                     <div class="servicio-acciones">

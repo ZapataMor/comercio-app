@@ -117,6 +117,12 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Categorías:** tres conceptos: `categorias` (secciones del menú de un negocio),
   `tipos_negocio` (Restaurante, Barbería…) y `categorias_catalogo` (globales del admin).
   Productos, negocios y categorías tienen `nombres_alternos` para la búsqueda.
+- **Secciones de servicios:** los `servicios_generales` (Técnico de aires, Electricistas…) son
+  secciones. El negocio elige hasta 5 para cada servicio (tabla `servicio_seccion`; app en
+  `SeccionesServicio`, web en `_servicio_form`). Al tocar una en «Servicios más pedidos» o «Más
+  servicios» sale la lista de servicios (`ServiciosSeccion`), no la búsqueda, y tocar uno abre la
+  tienda en él (`Negocio` con `servicioId`). Los servicios sin ninguna sección salen si su nombre o
+  el tipo de su negocio traen la palabra `buscar`; la descripción no cuenta.
 - **Fotos del catálogo demo:** reales, nunca hechas con IA. Están en
   `database/seeders/imagenes/catalogo/` (Wikimedia Commons, autor y licencia en
   `FUENTES.md`; `catalogo.json` las asigna por nombre de producto y tipo de negocio).
@@ -175,7 +181,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Vidrio líquido nativo** (`VidrioNativo`, Android 13+, barra de Explorar): graba la vista con
   `nativeID` de atrás en un RenderNode y le aplica un sombreador AGSL. `transformMatrixToGlobal`
   compone sobre la matriz (reiniciarla); un RenderNode vacío no se dibuja. El `BlurView` no va
-  fuera del login y los modales (dejó Explorar de un color liso).
+  fuera del login y los modales (dejó Explorar de un color liso). Sobre un fondo liso, poner
+  `LucesVidrio` de hermana de atrás y usar su `id` como `fuente`: la fuente nunca puede ser un
+  ancestro del vidrio.
 - **Pantallas restauradas:** `MainActivity.kt` usa `RNScreensFragmentFactory` (si no, la app
   se cae al abrir desde una notificación con el proceso muerto).
 - **Probar push con la app cerrada:** HOME + `adb shell am kill com.comercioapp` (no
@@ -208,7 +216,8 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   culpar un cambio.
 - **Conducir la app por adb:** preferir capturas (`uiautomator dump` se cuelga en pantallas
   con animación continua). En Git Bash, `MSYS_NO_PATHCONV=1` antes de rutas como `/sdcard`.
-  Gboard: `settings put secure stylus_handwriting_enabled 0`.
+  Gboard: `settings put secure stylus_handwriting_enabled 0`. En el APK debug, `input text` con
+  «rr» recarga la app (es el atajo de React Native): usar textos sin doble r.
 - **Backend:** suite completa con `php -d memory_limit=-1 vendor/bin/pest` («Premature end
   of PHP process» = memoria). No aplicar Pint a archivos ajenos.
 - **Frontend:** `npx tsc --noEmit`, `npx jest`, `npx eslint`.

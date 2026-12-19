@@ -6,6 +6,7 @@
     $clave = $s ? (string) $s->id : 'nuevo';
     $sOld = old('_servicio') === $clave;
     $valor = fn (string $campo, $porDefecto = '') => $sOld ? old($campo, $porDefecto) : $porDefecto;
+    $marcadas = array_map('intval', $sOld ? (array) old('secciones', []) : ($s ? $s->secciones->pluck('id')->all() : []));
     $fotos = $s ? array_values(array_filter((array) ($s->galeria ?? []), 'is_string')) : [];
 @endphp
 <form method="POST" enctype="multipart/form-data" class="formulario producto-form"
@@ -20,6 +21,20 @@
     <label class="campo-panel ancho">Descripción<textarea name="descripcion" rows="3" required maxlength="5000" placeholder="Qué incluye el servicio">{{ $valor('descripcion', $s?->descripcion) }}</textarea></label>
     <label class="campo-panel">Precio (pesos)<input name="precio" inputmode="numeric" value="{{ $valor('precio', $s && $s->precio !== null ? number_format($s->precio, 0, ',', '.') : '') }}" placeholder="Vacío = a convenir"></label>
     <label class="campo-panel">Duración (minutos)<input name="duracion_minutos" type="number" min="5" max="480" step="5" required value="{{ $valor('duracion_minutos', $s?->duracion_minutos ?? 30) }}"></label>
+    <fieldset class="ancho producto-categorias">
+        <legend>¿En qué secciones de Vitrina sale? <span class="ayuda">Hasta {{ \App\Support\EditorServicio::MAX_SECCIONES }}. Los clientes lo encuentran al tocar esas secciones en Servicios.</span></legend>
+        @foreach(\App\Models\ServicioGeneral::GRUPOS as $claveGrupo => $nombreGrupo)
+            @php $delGrupo = $seccionesServicio->get($claveGrupo, collect())->filter(fn ($g) => $g->activo || in_array($g->id, $marcadas, true)); @endphp
+            @if($delGrupo->isNotEmpty())
+                <p class="ayuda">{{ $nombreGrupo }}</p>
+                <div>
+                    @foreach($delGrupo as $g)
+                        <label class="chip-casilla"><input type="checkbox" name="secciones[]" value="{{ $g->id }}" @checked(in_array($g->id, $marcadas, true))><span>{{ $g->nombre }}</span></label>
+                    @endforeach
+                </div>
+            @endif
+        @endforeach
+    </fieldset>
     @if($fotos)
         <fieldset class="ancho servicio-fotos-editar">
             <legend>Fotos actuales <span class="ayuda">Desmarca las que quieras quitar.</span></legend>

@@ -8,7 +8,9 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon from '../components/Icon';
+import LucesVidrio, { Luz } from '../components/LucesVidrio';
 import { iconoServicio } from '../components/ServiciosMasPedidos';
+import SuperficieVidrio from '../components/SuperficieVidrio';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -16,10 +18,19 @@ import { useLectura } from '../useLectura';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MasServicios'>;
 
+/** nativeID de las luces de atrás: quietas, las filas de vidrio pasan por encima. */
+const FONDO_VIDRIO_LISTA = 'fondo-vidrio-mas-servicios';
+const LUCES: Luz[] = [
+  { x: 0.1, y: 0.2, rx: 0.6, ry: 0.22, tono: 'acento' },
+  { x: 0.92, y: 0.42, rx: 0.6, ry: 0.22, tono: 'frio' },
+  { x: 0.15, y: 0.66, rx: 0.6, ry: 0.2, tono: 'frio' },
+  { x: 0.85, y: 0.9, rx: 0.6, ry: 0.22, tono: 'acento' },
+];
+
 /**
  * «Más servicios»: todos los servicios generales de la ciudad (latonería,
  * electricistas, arreglo de bicicletas…), por grupo, no los de una tienda.
- * Tocar uno busca los negocios que lo hacen. La lista la arma el
+ * Tocar uno abre los que ofrecen los negocios en esa sección. La lista la arma el
  * administrador en la web.
  */
 export default function MasServiciosScreen({ navigation }: Props) {
@@ -48,16 +59,18 @@ export default function MasServiciosScreen({ navigation }: Props) {
     setRevision(v => v + 1);
   }, []);
 
-  const buscar = useCallback(
-    (s: ServicioGeneral) => navigation.navigate('Buscar', { seccion: 'servicios', consulta: s.buscar }),
+  const abrir = useCallback(
+    (s: ServicioGeneral) => navigation.navigate('ServiciosSeccion', { id: s.id, nombre: s.nombre, buscar: s.buscar }),
     [navigation],
   );
 
   const secciones = (datos?.grupos ?? []).map(g => ({ key: g.clave, titulo: g.nombre, data: g.servicios }));
 
   return (
+    <View style={styles.container}>
+    <LucesVidrio id={FONDO_VIDRIO_LISTA} luces={LUCES} />
     <SectionList
-      style={styles.container}
+      style={styles.lista}
       sections={secciones}
       keyExtractor={s => String(s.id)}
       stickySectionHeadersEnabled={false}
@@ -65,7 +78,7 @@ export default function MasServiciosScreen({ navigation }: Props) {
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={recargar} colors={[c.accent]} tintColor={c.accent} />}
       ListHeaderComponent={
         <View style={styles.cabecera}>
-          <Text style={styles.bajada}>Elige lo que necesitas y te mostramos los negocios de Maicao que lo hacen.</Text>
+          <Text style={styles.bajada}>Elige lo que necesitas y te mostramos quién lo ofrece en Maicao.</Text>
           {!datos && !error && <CargaMascota accion="buscar" texto="Buscando servicios" />}
           {error ? <ErrorCarga titulo="No pudimos cargar los servicios" mensaje={error} reintentar={recargar} /> : null}
         </View>
@@ -78,7 +91,8 @@ export default function MasServiciosScreen({ navigation }: Props) {
             style={[styles.fila, index === section.data.length - 1 && styles.filaUltima]}
             accessibilityRole="button"
             accessibilityLabel={item.nombre}
-            onPress={() => buscar(item)}>
+            onPress={() => abrir(item)}>
+            <SuperficieVidrio fuente={FONDO_VIDRIO_LISTA} radio={radius.md} />
             <View style={styles.icono}>
               <Icon name={iconoServicio(item.icono)} size={20} color={c.goldText} />
             </View>
@@ -88,11 +102,13 @@ export default function MasServiciosScreen({ navigation }: Props) {
         </FadeInView>
       )}
     />
+    </View>
   );
 }
 
 const useStyles = makeStyles(c => ({
   container: { flex: 1, backgroundColor: c.bg },
+  lista: { flex: 1 },
   cabecera: { paddingHorizontal: 20, paddingTop: 18 },
   bajada: { color: c.muted, fontFamily: font.regular, fontSize: 15, lineHeight: 21 },
   grupo: {
@@ -103,6 +119,7 @@ const useStyles = makeStyles(c => ({
     marginTop: 24,
     marginBottom: 10,
   },
+  // Sin fondo, borde ni sombra propios: los pone SuperficieVidrio.
   fila: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -110,11 +127,7 @@ const useStyles = makeStyles(c => ({
     marginHorizontal: 20,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    backgroundColor: c.surface,
-    borderWidth: 1,
-    borderColor: c.border,
-    borderRadius: radius.md,
-    marginBottom: 8,
+    marginBottom: 10,
   },
   filaUltima: { marginBottom: 0 },
   icono: {

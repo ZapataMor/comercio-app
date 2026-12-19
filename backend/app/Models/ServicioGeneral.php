@@ -4,13 +4,15 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * Servicio general de la ciudad (plomería, latonería, aires acondicionados…),
  * no el de una tienda. Se ve en la sección Servicios de la app: los
  * «destacados» en la cuadrícula «Servicios más pedidos» y todos en «Más
- * servicios». Tocarlo busca en la app los negocios que lo hacen, con la
- * palabra de `buscar`. Los maneja el administrador desde el panel web.
+ * servicios». Es una sección: los negocios ponen en ella sus servicios y al
+ * tocarla la app los lista. La palabra de `buscar` solo encuentra los que aún
+ * no están en ninguna sección. Las maneja el administrador desde el panel web.
  */
 class ServicioGeneral extends Model
 {
@@ -101,6 +103,8 @@ class ServicioGeneral extends Model
 
     protected $fillable = ['nombre', 'icono', 'grupo', 'buscar', 'destacado', 'orden', 'activo'];
 
+    protected $hidden = ['pivot'];
+
     protected $attributes = ['activo' => true, 'destacado' => false, 'orden' => 0];
 
     protected function casts(): array
@@ -113,7 +117,13 @@ class ServicioGeneral extends Model
         return $q->where('activo', true)->orderBy('orden')->orderBy('nombre');
     }
 
-    /** Lo que se escribe en la búsqueda de la app al tocarlo. */
+    /** Servicios que los negocios pusieron en esta sección. */
+    public function servicios(): BelongsToMany
+    {
+        return $this->belongsToMany(Servicio::class, 'servicio_seccion');
+    }
+
+    /** Con qué se encuentran los servicios que no están en ninguna sección. */
     public function textoBusqueda(): string
     {
         return $this->buscar ?: $this->nombre;

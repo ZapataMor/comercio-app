@@ -142,6 +142,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/ajustes', [AjusteController::class, 'publicos']);
     // Servicios generales (plomería, latonería…): «Servicios más pedidos» y «Más servicios».
     Route::get('/servicios-generales', [ServicioGeneralController::class, 'index'])->middleware('modulo:servicios');
+    // Los servicios de los negocios en una de esas secciones.
+    Route::get('/servicios-generales/{id}/servicios', [ServicioGeneralController::class, 'servicios'])->whereNumber('id')->middleware('modulo:servicios');
     // Vitrina pública: anuncios para quien abre la app sin cuenta.
     Route::get('/escaparate', [EscaparateController::class, 'index']);
 });

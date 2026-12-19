@@ -1647,7 +1647,8 @@ export type ProductoConNegocio = Producto & {
 
 /**
  * Servicio general de la ciudad (plomería, latonería…), no el de una tienda.
- * `buscar` es lo que se escribe en la búsqueda al tocarlo.
+ * Es una sección: al tocarla salen los servicios que los negocios pusieron en ella.
+ * `buscar` es lo que se escribe si se quiere buscar en los negocios.
  */
 export type ServicioGeneral = { id: number; nombre: string; icono: string; buscar: string };
 export type ServiciosGenerales = {
@@ -1660,6 +1661,28 @@ export type ServiciosGenerales = {
 export async function getServiciosGenerales(token: string): Promise<ServiciosGenerales> {
   const data = await authGet('/api/servicios-generales', token);
   return { destacados: data.destacados ?? [], grupos: data.grupos ?? [] };
+}
+
+/** Servicio de un negocio en la lista de una sección. */
+export type ServicioDeSeccion = {
+  id: number;
+  nombre: string;
+  descripcion: string;
+  precio: number | null;
+  duracion_minutos: number;
+  imagen: string | null;
+  negocio: { id: number; nombre: string; barrio: string | null; abierto: boolean; estado_texto?: string; resenas?: ResumenResenas };
+};
+
+/** Los servicios que los negocios ofrecen en una sección, por páginas (primero los abiertos). */
+export async function getServiciosDeSeccion(
+  token: string,
+  id: number,
+  pagina = 1,
+): Promise<{ servicios: ServicioDeSeccion[]; ultimaPagina: number; total: number }> {
+  const data = await authGet(`/api/servicios-generales/${id}/servicios${pagina > 1 ? `?page=${pagina}` : ''}`, token);
+  const servicios = (data.servicios ?? []) as ServicioDeSeccion[];
+  return { servicios, ultimaPagina: data.meta?.ultima_pagina ?? 1, total: data.meta?.total ?? servicios.length };
 }
 
 export async function getTiposNegocio(token: string, seccion?: 'productos' | 'servicios'): Promise<TipoNegocio[]> {
@@ -2774,7 +2797,10 @@ export async function calificarPedido(token: string, id: number, body: NuevaCali
   return d.message as string;
 }
 
-export type Servicio = { id: number; nombre: string; descripcion: string; disponible?: boolean; duracion_minutos?: number; precio?: number | null; permite_citas?: boolean; galeria?: string[] | null };
+export type Servicio = { id: number; nombre: string; descripcion: string; disponible?: boolean; duracion_minutos?: number; precio?: number | null; permite_citas?: boolean; galeria?: string[] | null;
+  /** Secciones de la ciudad donde el negocio lo puso (solo en las listas del negocio). */
+  secciones?: { id: number; nombre: string }[];
+};
 /** Tarea que el negocio me asignó desde el panel web (Inicio de la app). */
 export type TareaAsignada = {
   id: number;
@@ -2965,9 +2991,9 @@ export async function cancelarProduccion(token: string, negocioId: number, id: n
 export async function getServicios(token: string, negocioId: number): Promise<Servicio[]> {
   return (await authGet(`/api/negocios/${negocioId}/servicios`, token)).servicios;
 }
-export async function guardarServicio(token: string, negocioId: number, datos: Omit<Servicio, 'id'>, id?: number, nuevasImagenes?: string[]): Promise<Servicio> {
-  const { galeria, ...campos } = datos;
-  return (await authUpload(id ? 'PUT' : 'POST', `/api/negocios/${negocioId}/servicios${id ? `/${id}` : ''}`, token, { ...campos, conservar_imagenes: JSON.stringify(galeria ?? []) }, undefined, nuevasImagenes)).servicio;
+export async function guardarServicio(token: string, negocioId: number, datos: Omit<Servicio, 'id' | 'secciones'> & { secciones: number[] }, id?: number, nuevasImagenes?: string[]): Promise<Servicio> {
+  const { galeria, secciones, ...campos } = datos;
+  return (await authUpload(id ? 'PUT' : 'POST', `/api/negocios/${negocioId}/servicios${id ? `/${id}` : ''}`, token, { ...campos, secciones: JSON.stringify(secciones), conservar_imagenes: JSON.stringify(galeria ?? []) }, undefined, nuevasImagenes)).servicio;
 }
 export async function eliminarServicio(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('DELETE', `/api/negocios/${negocioId}/servicios/${id}`, token);

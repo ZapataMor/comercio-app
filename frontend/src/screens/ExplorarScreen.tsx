@@ -319,7 +319,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
             {/* Servicios: los más pedidos en Maicao (los elige el administrador en la web). */}
             {seccion === 'servicios' && (
               <ServiciosMasPedidos
-                onBuscar={s => navigation.navigate('Buscar', { seccion, consulta: s.buscar })}
+                onElegir={s => navigation.navigate('ServiciosSeccion', { id: s.id, nombre: s.nombre, buscar: s.buscar })}
                 onMas={() => navigation.navigate('MasServicios')}
                 recarga={recarga}
               />

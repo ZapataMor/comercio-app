@@ -6,6 +6,7 @@ use App\Models\Concerns\Buscable;
 use App\Support\Busqueda;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Servicio extends Model
 {
@@ -23,6 +24,12 @@ class Servicio extends Model
     public function negocio(): BelongsTo
     {
         return $this->belongsTo(Negocio::class);
+    }
+
+    /** Secciones de la ciudad («Técnico de aires», «Electricistas»…) donde el negocio lo puso. */
+    public function secciones(): BelongsToMany
+    {
+        return $this->belongsToMany(ServicioGeneral::class, 'servicio_seccion')->orderBy('servicios_generales.nombre');
     }
 
     /** Texto para la búsqueda tolerante a errores. */

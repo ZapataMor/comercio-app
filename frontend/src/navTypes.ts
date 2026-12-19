@@ -71,10 +71,12 @@ export type RootStackParamList = {
   Explorar: { seccion?: SeccionCatalogo } | undefined;
   // Búsqueda en pantalla aparte. `filtroId`: la categoría (Productos) o el
   // tipo de negocio (Servicios) que estaba elegido en Explorar.
-  // consulta: texto que llega ya escrito (p. ej. al tocar un servicio de «Servicios más pedidos»).
+  // consulta: texto que llega ya escrito (p. ej. desde una sección de servicios que aún está vacía).
   Buscar: { seccion: 'productos' | 'servicios'; filtroId?: number | null; consulta?: string };
   // Todos los servicios generales de la ciudad, por grupo.
   MasServicios: undefined;
+  // Los servicios de los negocios en una de esas secciones. `buscar`: su palabra para la búsqueda.
+  ServiciosSeccion: { id: number; nombre: string; buscar?: string };
   // Mapa de negocios; `admin` suma a los domiciliarios en vivo.
   Mapa: { admin?: boolean } | undefined;
   // Propiedades: mapa con sus propios filtros, detalle, y las que publico.
@@ -120,7 +122,7 @@ export type RootStackParamList = {
   EditarPropiedad: { id?: number } | undefined;
   // `productoId` opcional: al entrar desde una búsqueda de producto, el catálogo
   // resalta y hace scroll hasta ese producto.
-  Negocio: { id: number; nombre: string; productoId?: number; seccion?: 'productos' | 'servicios' };
+  Negocio: { id: number; nombre: string; productoId?: number; servicioId?: number; seccion?: 'productos' | 'servicios' };
   // Detalle de un producto del catálogo; `abierto`: si el negocio recibe pedidos.
   // Reseñas de una tienda o, con `productoId`, de uno de sus productos.
   Resenas: { negocioId: number; titulo: string; productoId?: number };

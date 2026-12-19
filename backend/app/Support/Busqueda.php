@@ -327,6 +327,27 @@ class Busqueda
     }
 
     /**
+     * Como contieneAlguna(), pero mirando solo el nombre (lo que va antes de la
+     * «|» de la columna), no la descripción ni lo demás.
+     */
+    public static function nombreContiene(Builder|Relation $q, string $columna, array $alternativas): Builder|Relation
+    {
+        return $q->where(function ($w) use ($columna, $alternativas) {
+            if ($alternativas === []) {
+                return $w->whereRaw('1 = 0');
+            }
+            foreach ($alternativas as $alternativa) {
+                foreach (self::patrones($alternativa) as $patron) {
+                    if (str_starts_with($patron, '%|')) {
+                        continue; // Empieza después del nombre.
+                    }
+                    $w->orWhere($columna, 'like', str_ends_with($patron, '|%') ? $patron : $patron.'|%');
+                }
+            }
+        });
+    }
+
+    /**
      * Exige que cada término aparezca (con alguna de sus alternativas) en la
      * columna. Sin términos (consulta sin letras ni números) no encuentra nada.
      */

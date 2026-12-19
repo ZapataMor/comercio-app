@@ -27,7 +27,7 @@ test('toda subida de fotos de la app va achicada', async () => {
   // En Node el FormData convierte el {uri, name, type} de React Native en texto: se mira lo que se adjunta.
   const adjuntar = jest.spyOn(FormData.prototype, 'append');
 
-  await guardarServicio('t', 3, { nombre: 'Corte', descripcion: 'x', galeria: [] }, undefined, ['content://a', 'content://b']);
+  await guardarServicio('t', 3, { nombre: 'Corte', descripcion: 'x', galeria: [], secciones: [4, 7] }, undefined, ['content://a', 'content://b']);
 
   const uris = adjuntar.mock.calls.map(([, valor]) => valor as any).filter(v => v && typeof v === 'object' && 'uri' in v).map(v => v.uri);
   expect(uris).toEqual(['content://a-chica.jpg', 'content://b-chica.jpg']);

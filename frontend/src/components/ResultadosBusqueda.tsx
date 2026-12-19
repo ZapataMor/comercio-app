@@ -6,10 +6,11 @@
 import ImagenConCarga from './ImagenConCarga';
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
-import { imagenUrl, NegocioLista, Producto, ResumenResenas } from '../api';
+import { imagenUrl, NegocioLista, Producto, ResumenResenas, ServicioDeSeccion } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
-import { precioDe } from '../opcionesProducto';
+import { cop, precioDe } from '../opcionesProducto';
+import { textoDuracion } from '../duracion';
 import Icon from './Icon';
 import { PuntajeResenas } from './Resenas';
 
@@ -91,6 +92,52 @@ export function TarjetaProducto({
             </View>
           )}
           <PuntajeResenas resenas={producto.resenas} size={11.5} style={styles.puntaje} />
+        </View>
+      </PressableScale>
+    </FadeInView>
+  );
+}
+
+/** Servicio en cuadrícula (la lista de una sección): como la de un producto, con su duración y quién lo ofrece. */
+export function TarjetaServicio({ servicio, index, onPress }: { servicio: ServicioDeSeccion; index: number; onPress: () => void }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const uri = imagenUrl(servicio.imagen);
+  const precio = servicio.precio == null ? 'Consultar precio' : cop(servicio.precio);
+  const { negocio } = servicio;
+  return (
+    <FadeInView delay={Math.min(index, 6) * 35} offset={8} style={styles.celda}>
+      <PressableScale
+        style={styles.tarjeta}
+        scaleTo={0.97}
+        accessibilityRole="button"
+        accessibilityLabel={`${servicio.nombre}, ${precio}, de ${negocio.nombre}`}
+        onPress={onPress}>
+        <View style={styles.tarjetaFoto}>
+          {uri ? (
+            <ImagenConCarga source={{ uri }} resizeMethod="resize" style={[styles.foto, { opacity: negocio.abierto ? 1 : 0.55 }]} resizeMode="cover" />
+          ) : (
+            <Icon name="herramientas" size={30} color={c.mutedSoft} />
+          )}
+          {!negocio.abierto && (
+            <View style={styles.sello}>
+              <Icon name="reloj" size={11} color={c.muted} strokeWidth={2.2} />
+              <Text style={styles.selloTxt}>{negocio.estado_texto ?? 'Cerrado'}</Text>
+            </View>
+          )}
+        </View>
+        <View style={styles.tarjetaTexto}>
+          <Text style={styles.tarjetaNombre} numberOfLines={2}>{servicio.nombre}</Text>
+          <Text style={styles.tarjetaPrecio} numberOfLines={1}>{precio}</Text>
+          <View style={styles.tarjetaTienda}>
+            <Icon name="reloj" size={12} color={c.muted} strokeWidth={2} />
+            <Text style={styles.tarjetaTiendaTxt} numberOfLines={1}>{textoDuracion(servicio.duracion_minutos)}</Text>
+          </View>
+          <View style={styles.tarjetaTienda}>
+            <Icon name="tienda" size={12} color={c.muted} strokeWidth={2} />
+            <Text style={styles.tarjetaTiendaTxt} numberOfLines={1}>{negocio.nombre}</Text>
+          </View>
+          <PuntajeResenas resenas={negocio.resenas} size={11.5} style={styles.puntaje} />
         </View>
       </PressableScale>
     </FadeInView>

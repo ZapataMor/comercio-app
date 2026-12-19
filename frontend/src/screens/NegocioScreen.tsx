@@ -185,7 +185,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const toast = useToast();
   // Sin cuenta también se mira la tienda (vacío = petición sin sesión).
   const token = auth?.token ?? '';
-  const { id, nombre, productoId, seccion = 'productos' } = route.params;
+  const { id, nombre, productoId, servicioId, seccion = 'productos' } = route.params;
   const agregar = useAgregarAlCarrito(id, nombre);
   const exigirCuenta = useExigirCuenta();
   const domicilio = useTarifaDomicilio();
@@ -300,14 +300,17 @@ export default function NegocioScreen({ navigation, route }: Props) {
     cargarCatalogo().catch(() => {});
   });
 
-  // Si llegamos desde una búsqueda de producto, hacemos scroll hasta él una vez
+  // Si llegamos desde una búsqueda de producto (o la lista de una sección de
+  // servicios), hacemos scroll hasta él una vez
   // que el catálogo cargó, para mostrarlo resaltado dentro de la lista. Solo la
   // primera vez: si el catálogo se actualiza en vivo, la lista no salta.
   const yaResaltado = useRef(false);
   useEffect(() => {
-    if (productoId == null || catalogo.length === 0 || yaResaltado.current) return;
+    if ((productoId == null && servicioId == null) || catalogo.length === 0 || yaResaltado.current) return;
     const indice = catalogo.findIndex(
-      fila => fila.tipo === 'productos' && fila.productos.some(p => p.id === productoId),
+      fila =>
+        (fila.tipo === 'productos' && fila.productos.some(p => p.id === productoId)) ||
+        (fila.tipo === 'servicios' && fila.servicios.some(s => s.id === servicioId)),
     );
     if (indice < 0) return;
     const t = setTimeout(() => {
@@ -315,7 +318,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
       listaRef.current?.scrollToIndex({ index: indice, viewPosition: 0.3, animated: true });
     }, 350);
     return () => clearTimeout(t);
-  }, [productoId, catalogo]);
+  }, [productoId, servicioId, catalogo]);
 
   function verProducto(p: Producto, medir?: MedirTarjeta) {
     setMedirFicha(() => medir);
@@ -515,13 +518,19 @@ export default function NegocioScreen({ navigation, route }: Props) {
           <Objetivo id="negocio.producto" activo={index === primeraFila}>
           <FadeInView delay={Math.min(index, 6) * 45} style={styles.fila}>
             {item.servicios.map(servicio => (
-              <PressableScale key={servicio.id} style={styles.tarjeta} scaleTo={0.98}
+              <PressableScale key={servicio.id} style={[styles.tarjeta, servicio.id === servicioId && styles.tarjetaDestacada]} scaleTo={0.98}
                 accessibilityLabel={`Ver servicio ${servicio.nombre}`}
                 onPress={() => setServicioSeleccionado(servicio)}>
                 <View style={styles.foto}>
                   {servicio.galeria?.[0] ? (
                     <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
                   ) : <Icon name="tienda" size={30} color={c.mutedSoft} />}
+                  {servicio.id === servicioId && (
+                    <View style={[styles.sello, styles.selloBuscado]}>
+                      <Icon name="lupa" size={11} color={c.onBrand} strokeWidth={2.4} />
+                      <Text style={styles.selloBuscadoTxt}>Lo buscaste</Text>
+                    </View>
+                  )}
                 </View>
                 <View style={styles.tarjetaTexto}>
                   <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>

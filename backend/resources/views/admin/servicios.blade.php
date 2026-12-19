@@ -8,7 +8,7 @@
     $visiblesDestacados = $destacados->where('activo', true)->take($maximo);
 @endphp
 <h1>Servicios de la app</h1>
-<p class="muted">Son los servicios generales de la ciudad (plomería, latonería, aires acondicionados…), no los de una tienda. En la app, dentro de Servicios, los marcados como «más pedidos» salen en la cuadrícula de debajo del buscador (hasta {{ $maximo }}, en el orden que les pongas); todos salen en «Más servicios», por grupo. Al tocar uno, la app busca los negocios que lo hacen con la palabra para buscar.</p>
+<p class="muted">Son los servicios generales de la ciudad (plomería, latonería, aires acondicionados…), no los de una tienda. En la app, dentro de Servicios, los marcados como «más pedidos» salen en la cuadrícula de debajo del buscador (hasta {{ $maximo }}, en el orden que les pongas); todos salen en «Más servicios», por grupo. Cada uno es una sección: los negocios ponen ahí sus servicios y, al tocarla, la app los lista.</p>
 
 <section class="card">
 <h2>Así se ve «Servicios más pedidos»</h2>
@@ -37,7 +37,7 @@
 @endif
 </div>
 <label class="check servicios-check"><input type="hidden" name="destacado" value="0"><input type="checkbox" name="destacado" value="1" @checked($valor('destacado', false))> <span>Mostrarlo en «Servicios más pedidos»</span></label>
-<p class="muted">La palabra para buscar es lo que la app escribe en el buscador al tocarlo: mejor una sola palabra que los negocios usen en su nombre o en sus servicios (si la dejas vacía, se busca el nombre). El orden manda en la cuadrícula y en «Más servicios» va por nombre.</p>
+<p class="muted">La palabra para buscar suma a la sección los servicios que su negocio todavía no puso en ninguna: mejor una sola palabra que usen en el nombre del servicio o en el tipo de negocio (si la dejas vacía, se busca el nombre). El orden manda en la cuadrícula y en «Más servicios» va por nombre.</p>
 @error('destacado')<p class="error-text">{{ $message }}</p>@enderror
 <div class="inline-actions"><button>{{ $e ? 'Guardar cambios' : 'Agregar servicio' }}</button>@if($e)<a href="{{ route('admin.servicios') }}" class="button transporte-secundario">Cancelar</a>@endif</div>
 </form>

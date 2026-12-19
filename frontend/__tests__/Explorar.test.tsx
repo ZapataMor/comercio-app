@@ -220,13 +220,13 @@ test('Servicios mantiene las tarjetas de negocios y abre su catálogo de servici
   expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'Taller mixto', seccion: 'servicios' });
 });
 
-test('Servicios muestra los más pedidos: uno busca sus negocios y la última casilla abre Más servicios', async () => {
+test('Servicios muestra los más pedidos: uno abre los servicios de su sección y la última casilla abre Más servicios', async () => {
   mockNegocios.mockResolvedValue(pagina([negocio(1, 'Taller mixto')]));
   const { textos, tocar, navigation } = await montar('servicios');
   expect(textos()).toEqual(expect.arrayContaining(['Servicios más pedidos', 'Aires acondicionados', 'Plomería', 'Más servicios']));
 
   await tocar('Plomería');
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Buscar', { seccion: 'servicios', consulta: 'plomeria' });
+  expect(navigation.navigate).toHaveBeenLastCalledWith('ServiciosSeccion', { id: 2, nombre: 'Plomería', buscar: 'plomeria' });
   await tocar('Más servicios');
   expect(navigation.navigate).toHaveBeenLastCalledWith('MasServicios');
 });

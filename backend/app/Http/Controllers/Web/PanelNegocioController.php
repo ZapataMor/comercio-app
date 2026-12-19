@@ -15,6 +15,7 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\Resena;
 use App\Models\Sede;
+use App\Models\ServicioGeneral;
 use App\Models\TipoProducto;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
@@ -267,7 +268,7 @@ class PanelNegocioController extends Controller
         }
 
         $totalProductos = $negocio->productos()->count();
-        $servicios = $negocio->servicios()->orderBy('nombre')->get();
+        $servicios = $negocio->servicios()->with('secciones:id,nombre,activo')->orderBy('nombre')->get();
         // Primero los productos; los servicios si no hay productos o si los piden.
         $pestana = $request->query('pestana') === 'servicios' || ($totalProductos === 0 && $servicios->isNotEmpty()) ? 'servicios' : 'productos';
         if ($buscar !== '' || $estado) {
@@ -295,6 +296,7 @@ class PanelNegocioController extends Controller
             'tipos' => TipoProducto::orderBy('orden')->orderBy('nombre')->get(),
             'categoriasCatalogo' => CategoriaCatalogo::orderBy('nombre')->get(['id', 'nombre']),
             'modelosActivos' => $modelos,
+            'seccionesServicio' => ServicioGeneral::orderBy('nombre')->get(['id', 'nombre', 'grupo', 'activo'])->groupBy('grupo'),
         ], [
             'resultados' => 'negocio._catalogo_productos',
             'servicios' => 'negocio._catalogo_servicios',
@@ -349,6 +351,8 @@ class PanelNegocioController extends Controller
             'precio' => $precio === '' ? null : (int) $precio,
             'disponible' => $request->boolean('disponible'),
             'permite_citas' => $request->boolean('permite_citas'),
+            // Sin ninguna casilla marcada el campo no llega: se quitan todas.
+            'secciones' => array_values((array) $request->input('secciones', [])),
         ]);
         if ($modelo) {
             // Las casillas desmarcadas no llegan: sin ninguna, no se conserva ninguna foto.

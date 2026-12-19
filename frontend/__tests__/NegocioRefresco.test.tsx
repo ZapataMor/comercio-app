@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { Text } from 'react-native';
+import { FlatList, Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { getCatalogo, getEstadoNegocio, getRecetasPreferidas, Negocio, Producto, registrarVisita } from '../src/api';
 import NegocioScreen from '../src/screens/NegocioScreen';
@@ -49,8 +49,8 @@ const productos = [{ id: 1, nombre: 'Pollo asado', precio: 20000, categoria: nul
 
 let raiz: ReactTestRenderer.ReactTestRenderer;
 
-async function montar(seccion: 'productos' | 'servicios' = 'productos') {
-  const props = { navigation: { navigate: jest.fn() }, route: { params: { id: 3, nombre: 'Asadero', seccion } } };
+async function montar(seccion: 'productos' | 'servicios' = 'productos', extra: object = {}) {
+  const props = { navigation: { navigate: jest.fn() }, route: { params: { id: 3, nombre: 'Asadero', seccion, ...extra } } };
   await act(async () => {
     raiz = ReactTestRenderer.create(<NegocioScreen {...(props as any)} />);
   });
@@ -156,4 +156,18 @@ test('en vivo: si el negocio cambia un precio, el catálogo se actualiza sin sal
   expect(mockCatalogo).toHaveBeenCalledTimes(2);
   expect(textos()).toContain('$18.000');
   expect(textos()).not.toContain('$20.000');
+});
+
+test('desde una sección de servicios lleva la pantalla hasta el servicio y lo señala', async () => {
+  jest.useFakeTimers();
+  const bajar = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
+  const servicios = [1, 2, 3, 4, 5].map(id => ({ id, nombre: `Servicio ${id}`, descripcion: 'x', precio: null, duracion_minutos: 30 }));
+  mockCatalogo.mockResolvedValue({ negocio, productos: [], servicios, paginacion: null, secciones: null });
+  await montar('servicios', { servicioId: 5 });
+  expect(textos().filter(t => t === 'Lo buscaste')).toHaveLength(1);
+  act(() => { jest.advanceTimersByTime(400); });
+  // De a dos por fila: el quinto está en la tercera.
+  expect(bajar).toHaveBeenCalledWith(expect.objectContaining({ index: 2 }));
+  bajar.mockRestore();
+  jest.useRealTimers();
 });
