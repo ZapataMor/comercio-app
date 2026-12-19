@@ -1,66 +1,58 @@
-/**
- * Rueda vertical de minutos: la lista de números de arriba hacia abajo; al
- * deslizarla cada número encaja en el cuadro del centro, y el que queda dentro
- * del cuadro es el elegido. Tocar un número también lo lleva al cuadro.
- *
- * La usan el domiciliario (en cuántos minutos recoge) y el comerciante (en
- * cuántos lo tiene listo y cuántos más necesita si se atrasa).
- */
 import React, { useMemo, useRef, useState } from 'react';
-import { Animated, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View } from 'react-native';
-import { font, makeStyles, radius } from '../theme';
+import {
+  Animated, NativeModules, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, Text, View,
+} from 'react-native';
+import { font, makeStyles } from '../theme';
 
-/** Alto de cada número y cuántos se ven a la vez (el del centro es el elegido). */
-const ALTO_ITEM = 52;
-const VISIBLES = 5;
-const RELLENO = ALTO_ITEM * Math.floor(VISIBLES / 2);
+const PASO = 24;
 
-/** El valor de la lista más cercano a `minutos` (para abrir en una sugerencia). */
 export function masCercano(valores: number[], minutos: number): number {
   return valores.reduce((mejor, v) => (Math.abs(v - minutos) < Math.abs(mejor - minutos) ? v : mejor), valores[0]);
 }
 
-/** De `desde` a `hasta` de `paso` en `paso`. */
-export function rango(desde: number, hasta: number, paso = 1): number[] {
-  return Array.from({ length: Math.floor((hasta - desde) / paso) + 1 }, (_, i) => desde + i * paso);
+export function rango(desde: number, hasta: number): number[] {
+  return Array.from({ length: hasta - desde + 1 }, (_, i) => desde + i);
 }
 
 type Props = {
-  /** Los minutos que se pueden elegir, de menor a mayor. */
   valores: number[];
-  /** Con cuál abre (debe estar en `valores`). Para volver a abrir en otro, cambiar la `key`. */
   inicial: number;
   onCambio: (minutos: number) => void;
-  /** Para lectores de pantalla: «Minutos para recoger el pedido». */
   etiqueta: string;
+  deshabilitada?: boolean;
 };
 
-export default function RuedaMinutos({ valores, inicial, onCambio, etiqueta }: Props) {
+export default function RuedaMinutos({ valores, inicial, onCambio, etiqueta, deshabilitada }: Props) {
   const styles = useStyles();
   const lista = useRef<ScrollView>(null);
-  const indiceInicial = Math.max(0, valores.indexOf(inicial));
-  const y = useRef(new Animated.Value(indiceInicial * ALTO_ITEM)).current;
-  const indiceRef = useRef(indiceInicial);
+  const indiceInicial = useRef(Math.max(0, valores.indexOf(inicial))).current;
+  const indiceActual = useRef(indiceInicial);
   const [indice, setIndice] = useState(indiceInicial);
+  const [ancho, setAncho] = useState(0);
+  const x = useRef(new Animated.Value(indiceInicial * PASO)).current;
+  const posicionInicial = useMemo(() => ({ x: indiceInicial * PASO, y: 0 }), [indiceInicial]);
 
-  // El número elegido se decide en vivo con la posición: el que está en el centro.
   const onScroll = useMemo(
-    () =>
-      Animated.event([{ nativeEvent: { contentOffset: { y } } }], {
-        useNativeDriver: true,
-        listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-          const i = Math.max(0, Math.min(valores.length - 1, Math.round(e.nativeEvent.contentOffset.y / ALTO_ITEM)));
-          if (i !== indiceRef.current) {
-            indiceRef.current = i;
-            setIndice(i);
-            onCambio(valores[i]);
-          }
-        },
-      }),
-    [y, onCambio, valores],
+    () => Animated.event([{ nativeEvent: { contentOffset: { x } } }], {
+      useNativeDriver: true,
+      listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+        const siguiente = Math.max(0, Math.min(valores.length - 1, Math.round(e.nativeEvent.contentOffset.x / PASO)));
+        if (deshabilitada || siguiente === indiceActual.current) return;
+        const pasos = Math.abs(siguiente - indiceActual.current);
+        indiceActual.current = siguiente;
+        setIndice(siguiente);
+        onCambio(valores[siguiente]);
+        NativeModules.FeedbackMinutos?.tic(pasos);
+      },
+    }),
+    [deshabilitada, onCambio, valores, x],
   );
 
-  const irA = (i: number, animado = true) => lista.current?.scrollTo({ y: i * ALTO_ITEM, animated: animado });
+  const irA = (i: number) => {
+    if (!deshabilitada && i >= 0 && i < valores.length) {
+      lista.current?.scrollTo({ x: i * PASO, animated: true });
+    }
+  };
 
   return (
     <View
@@ -68,6 +60,7 @@ export default function RuedaMinutos({ valores, inicial, onCambio, etiqueta }: P
       accessible
       accessibilityRole="adjustable"
       accessibilityLabel={etiqueta}
+      accessibilityState={{ disabled: deshabilitada }}
       accessibilityValue={{
         min: valores[0],
         max: valores[valores.length - 1],
@@ -76,60 +69,62 @@ export default function RuedaMinutos({ valores, inicial, onCambio, etiqueta }: P
       }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={e => {
-        const i = indiceRef.current + (e.nativeEvent.actionName === 'increment' ? 1 : -1);
-        if (i >= 0 && i < valores.length) irA(i);
+        const accion = e.nativeEvent.actionName;
+        if (accion === 'increment' || accion === 'decrement') {
+          irA(indiceActual.current + (accion === 'increment' ? 1 : -1));
+        }
       }}>
-      {/* Cuadro del centro: el número que queda aquí es el elegido. */}
-      <View pointerEvents="none" style={styles.cuadro}>
-        <Text style={styles.cuadroUnidad}>min</Text>
+      <Text style={styles.minutos}>{valores[indice]} min</Text>
+      <View style={styles.regla} onLayout={e => setAncho(e.nativeEvent.layout.width)}>
+        {ancho > 0 && (
+          <Animated.ScrollView
+            ref={lista}
+            horizontal
+            bounces={false}
+            overScrollMode="never"
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={PASO}
+            decelerationRate="fast"
+            disableIntervalMomentum
+            scrollEnabled={!deshabilitada}
+            scrollEventThrottle={16}
+            onScroll={onScroll}
+            contentOffset={posicionInicial}
+            onLayout={() => lista.current?.scrollTo({ x: indiceActual.current * PASO, animated: false })}
+            contentContainerStyle={{ paddingHorizontal: (ancho - PASO) / 2 }}>
+            {valores.map((minuto, i) => {
+              const posicion = i * PASO;
+              const opacity = x.interpolate({
+                inputRange: [posicion - ancho / 2, posicion, posicion + ancho / 2],
+                outputRange: [0.12, 0.8, 0.12],
+                extrapolate: 'clamp',
+              });
+              return (
+                <Pressable key={minuto} accessible={false} disabled={deshabilitada} style={styles.item} onPress={() => irA(i)}>
+                  <Animated.View style={[styles.marca, minuto % 5 === 0 && styles.marcaMayor, { opacity }]} />
+                </Pressable>
+              );
+            })}
+          </Animated.ScrollView>
+        )}
+        <View pointerEvents="none" style={styles.indicador} />
       </View>
-
-      <Animated.ScrollView
-        ref={lista}
-        showsVerticalScrollIndicator={false}
-        snapToInterval={ALTO_ITEM}
-        decelerationRate="fast"
-        scrollEventThrottle={16}
-        onScroll={onScroll}
-        contentOffset={{ x: 0, y: indiceInicial * ALTO_ITEM }}
-        onLayout={() => irA(indiceInicial, false)}
-        contentContainerStyle={{ paddingVertical: RELLENO }}>
-        {valores.map((m, i) => {
-          // Cuanto más lejos del centro, más pequeño y tenue.
-          const cerca = [-2, -1, 0, 1, 2].map(d => (i + d) * ALTO_ITEM);
-          const opacity = y.interpolate({
-            inputRange: cerca,
-            outputRange: [0.2, 0.5, 1, 0.5, 0.2],
-            extrapolate: 'clamp',
-          });
-          const scale = y.interpolate({
-            inputRange: cerca,
-            outputRange: [0.75, 0.88, 1.15, 0.88, 0.75],
-            extrapolate: 'clamp',
-          });
-          return (
-            <Pressable key={m} style={styles.item} onPress={() => irA(i)}>
-              <Animated.Text
-                style={[styles.numero, i === indice && styles.numeroElegido, { opacity, transform: [{ scale }] }]}>
-                {m}
-              </Animated.Text>
-            </Pressable>
-          );
-        })}
-      </Animated.ScrollView>
     </View>
   );
 }
 
 const useStyles = makeStyles(c => ({
-  rueda: { height: ALTO_ITEM * VISIBLES, marginTop: 12, marginBottom: 4 },
-  cuadro: {
-    position: 'absolute', top: RELLENO, left: 36, right: 36, height: ALTO_ITEM,
-    borderRadius: radius.md, borderWidth: 2, borderColor: c.accent, backgroundColor: c.accentSoft,
-    justifyContent: 'center', alignItems: 'flex-end', paddingRight: 14,
+  rueda: { marginTop: 18, marginBottom: 12 },
+  minutos: {
+    textAlign: 'center', fontSize: 38, fontFamily: font.display, color: c.textStrong,
+    fontVariant: ['tabular-nums'],
   },
-  cuadroUnidad: { fontSize: 13, fontFamily: font.semibold, color: c.goldText },
-  item: { height: ALTO_ITEM, alignItems: 'center', justifyContent: 'center' },
-  numero: { fontSize: 24, fontFamily: font.display, color: c.textStrong },
-  numeroElegido: { color: c.goldText },
+  regla: { height: 48, justifyContent: 'center' },
+  item: { width: PASO, height: 48, alignItems: 'center', justifyContent: 'center' },
+  marca: { width: 2, height: 12, borderRadius: 1, backgroundColor: c.textStrong },
+  marcaMayor: { height: 19 },
+  indicador: {
+    position: 'absolute', alignSelf: 'center', width: 4, height: 30,
+    borderRadius: 2, backgroundColor: c.accent,
+  },
 }));

@@ -46,8 +46,8 @@ test('al aceptar abre en lo que suelen tardar los productos (el valor más cerca
   });
 
   expect(textos()).toContain('Pedido #ABC · Tus productos suelen tardar 33 min');
-  await tocar('Aceptar · listo en 35 min');
-  expect(onConfirmar).toHaveBeenCalledWith(35);
+  await tocar('Confirmar');
+  expect(onConfirmar).toHaveBeenCalledWith(33);
 });
 
 test('si se pasó, pide confirmar que lo prepara y cuántos minutos más', async () => {
@@ -106,9 +106,9 @@ test('al pedir más tiempo muestra la hora que dijo, no la suma de minutos', asy
 
 test('los rangos coinciden con el servidor', () => {
   expect(MINUTOS_ACEPTAR[0]).toBe(1);
-  expect(MINUTOS_ACEPTAR[MINUTOS_ACEPTAR.length - 1]).toBe(240);
+  expect(MINUTOS_ACEPTAR[MINUTOS_ACEPTAR.length - 1]).toBe(60);
   expect(MINUTOS_MAS[MINUTOS_MAS.length - 1]).toBe(60);
-  expect(masCercano(MINUTOS_ACEPTAR, 500)).toBe(240);
+  expect(masCercano(MINUTOS_ACEPTAR, 500)).toBe(60);
 });
 
 test('hora y minutos que faltan para tenerlo listo', () => {

@@ -14,7 +14,7 @@ import CargaMascota from './mascota/CargaMascota';
 import { StackActions } from '@react-navigation/native';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, Text, View } from 'react-native';
-import { detenerAlarma, PedidoEnEspera } from '../alarmaPedidos';
+import { detenerAlarma, pausarAlarmaPedido, PedidoEnEspera } from '../alarmaPedidos';
 import { aceptarPedido, cancelarPedidoNegocio, ComercioPedido, getPedidoNegocio } from '../api';
 import { textoCantidad } from '../cantidades';
 import { useAuth } from '../AuthContext';
@@ -85,6 +85,10 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
     return () => clearInterval(t);
   }, [pedidoId]);
 
+  useEffect(() => {
+    if (preguntandoMinutos && pedidoId != null) return pausarAlarmaPedido(pedidoId);
+  }, [pedidoId, preguntandoMinutos]);
+
   /** Lo saca del aviso y pone al día la alarma y las pantallas que hay detrás. */
   async function terminar(id: number) {
     setAtendidos(lista => [...lista, id]);
@@ -148,8 +152,15 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
   const otros = vigentes.length - 1;
 
   return (
-    <Modal visible={!!pedido} transparent animationType="fade" statusBarTranslucent onRequestClose={() => {}}>
-      {pedido && (
+    <Modal
+      visible={!!pedido}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => {
+        if (preguntandoMinutos && !ocupado) setPreguntandoMinutos(false);
+      }}>
+      {pedido && !preguntandoMinutos && (
         <View style={styles.fondo}>
           <View style={styles.tarjeta} accessibilityViewIsModal>
             <View style={styles.icono}>
@@ -234,6 +245,7 @@ export default function AvisoPedidoNuevo({ pedidos }: { pedidos: PedidoEnEspera[
       )}
 
       <MinutosPreparacion
+        dentroDelAviso
         pedido={preguntandoMinutos && pedido
           ? { id: pedido.id, codigo: pedido.codigo, minutos: detalle?.minutos_preparacion ?? pedido.minutos_preparacion }
           : null}

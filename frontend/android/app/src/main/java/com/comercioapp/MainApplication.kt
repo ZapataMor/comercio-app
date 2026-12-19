@@ -18,6 +18,7 @@ class MainApplication : Application(), ReactApplication {
           add(GoogleAccesoPackage())
           add(PortapapelesPackage())
           add(VidrioPackage())
+          add(FeedbackMinutosPackage())
           // Packages that cannot be autolinked yet can be added manually here, for example:
           // add(MyReactNativePackage())
         },

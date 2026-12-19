@@ -1,0 +1,19 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { radius, useTheme } from '../theme';
+import { FONDO_APP } from './Desenfoque';
+import SuperficieVidrio from './SuperficieVidrio';
+import { vidrioNativoDisponible } from './VidrioNativo';
+
+/** Como en Ruta, con más desenfoque para que no se lean los pedidos de atrás. */
+export default function FondoMinutos() {
+  const { c } = useTheme();
+  return (
+    <>
+      {!vidrioNativoDisponible && (
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.xl, backgroundColor: c.bg }]} />
+      )}
+      <SuperficieVidrio fuente={FONDO_APP} radio={radius.xl} desenfoque={12} />
+    </>
+  );
+}
