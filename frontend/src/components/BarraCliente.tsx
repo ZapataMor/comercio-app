@@ -19,6 +19,8 @@
  *  - En el Mapa tampoco: ahí estorba ver los negocios.
  *  - El botón Carrito es, además, el DESTINO de la animación del paquete:
  *    registra su posición y rebota cuando un paquete aterriza.
+ *  - Mis pedidos es de vidrio: se ve a través la lista que pasa detrás
+ *    (Explorar o la tienda). Carrito, el principal, sigue sólido.
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import { Animated, Easing, Text, View } from 'react-native';
@@ -32,7 +34,9 @@ import { navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import { PressableScale } from './anim';
-import { ALTO_BARRA_CATALOGO, MARGEN_BARRA_CATALOGO } from './BarraCatalogo';
+import { ALTO_BARRA_CATALOGO, FONDO_VIDRIO_EXPLORAR, MARGEN_BARRA_CATALOGO } from './BarraCatalogo';
+import { FONDO_VIDRIO_NEGOCIO } from '../fondosVidrio';
+import SuperficieVidrio, { useTintaVidrio } from './SuperficieVidrio';
 import { useFlyToCart } from './FlyToCart';
 import Icon from './Icon';
 
@@ -102,6 +106,9 @@ function Barra({ ruta }: { ruta: string }) {
   const insets = useSafeAreaInsets();
   const cart = useCart();
   const { registrarDestino, registrarAterrizaje, registrarTapas } = useFlyToCart();
+  const tinta = useTintaVidrio();
+  // Lo que pasa detrás de los botones; en el Seguimiento no hay: vidrio de respaldo.
+  const fuente = ruta === 'Explorar' ? FONDO_VIDRIO_EXPLORAR : ruta === 'Negocio' ? FONDO_VIDRIO_NEGOCIO : undefined;
 
   const enSeguimiento = ruta === 'PedidoDetalle';
   const mostrarCarrito = !enSeguimiento || cart.count > 0;
@@ -240,13 +247,14 @@ function Barra({ ruta }: { ruta: string }) {
         {mostrarPedidos && (
           <Objetivo id="barra.pedidos">
             <PressableScale
-              style={[styles.boton, styles.botonPedidos]}
+              style={styles.boton}
               scaleTo={0.9}
               accessibilityRole="button"
               accessibilityLabel="Mis pedidos"
               onPress={() => navigationRef.isReady() && navigationRef.navigate('MisPedidos')}>
-              <Icon name="lista" size={22} color={c.onBrand} strokeWidth={2} />
-              <NombreBoton texto="Mis pedidos" color={c.onBrand} />
+              <SuperficieVidrio fuente={fuente} radio={RADIO_BOTON} />
+              <Icon name="lista" size={22} color={tinta} strokeWidth={2} />
+              <NombreBoton texto="Mis pedidos" color={tinta} />
             </PressableScale>
           </Objetivo>
         )}
@@ -296,6 +304,7 @@ const useStyles = makeStyles((c, shadow) => ({
   esquina: { transformOrigin: 'right bottom' },
   fila: { flexDirection: 'column', gap: SEPARACION_BOTONES },
   // Radio = mitad del alto: con radius.pill algunos teléfonos dibujan esquinas rectas.
+  // Sin fondo ni sombra propios: el Carrito los suma; Mis pedidos los toma de SuperficieVidrio.
   boton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -306,8 +315,8 @@ const useStyles = makeStyles((c, shadow) => ({
     borderRadius: ALTO_BARRA_CLIENTE / 2,
   },
   nombre: { flexShrink: 1, fontFamily: font.bold, fontSize: 15 },
+  // Sólido: el botón principal queda firme; el vidrio va solo en Mis pedidos.
   botonCarrito: { backgroundColor: c.accent, ...shadow.gold },
-  botonPedidos: { backgroundColor: c.brand, ...shadow.card },
   // Bisagras en los extremos del borde recto de arriba (donde termina la curva).
   tapa: {
     position: 'absolute',

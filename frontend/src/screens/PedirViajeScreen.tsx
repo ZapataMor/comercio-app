@@ -22,6 +22,7 @@ import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
 import Icon, { iconoSeguro, IconName } from '../components/Icon';
 import { MAICAO, MapaRef, MapaVitrina, vistaDe, ZOOM } from '../components/Mapa';
 import { AvisoPago, ControlPrecio, LineaViaje, PinViaje } from '../components/PiezasViaje';
+import SuperficieVidrio from '../components/SuperficieVidrio';
 import { casaEn, guardarCasa, SIN_NOMBRE, textoDestino, useDestinosViaje } from '../destinosViaje';
 import { telefonoValido } from '../direccion';
 import { messageFromError } from '../formErrors';
@@ -41,6 +42,12 @@ const MARGEN_MAX_M = 100;
 
 /** Más cerca que esto el destino es casi el mismo punto de recogida. */
 const MIN_VIAJE_M = 150;
+
+/** nativeID del mapa: lo que se ve a través de la hoja de vidrio. */
+const FONDO_VIDRIO_VIAJE = 'fondo-vidrio-pedir-viaje';
+
+/** Aire entre la hoja flotante y el borde de abajo. */
+const AIRE_ABAJO = 12;
 
 export default function PedirViajeScreen({ navigation, route }: Props) {
   const { c } = useTheme();
@@ -270,6 +277,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       <MapaVitrina
         ref={mapa}
         style={styles.lleno}
+        fondoVidrio={FONDO_VIDRIO_VIAJE}
         vistaInicial={vistaDe(MAICAO.centro, ZOOM.zona)}
         miUbicacion={conPermiso}
         quieto={!enMapa}
@@ -293,7 +301,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       )}
 
       {enMapa && (
-        <View style={[styles.hoja, { paddingBottom: 16 + insets.bottom }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height)}>
+        <View style={[styles.hoja, { bottom: insets.bottom + AIRE_ABAJO }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height + AIRE_ABAJO + insets.bottom)}>
+          <SuperficieVidrio fuente={FONDO_VIDRIO_VIAJE} radio={radius.xl} />
           <Text style={styles.titulo}>{fase === 'origen' ? (quien ? `¿Dónde recogemos a ${quien}?` : '¿Dónde te recogemos?') : marcandoCasa ? '¿Dónde queda tu casa?' : '¿A dónde vas?'}</Text>
           <Text style={styles.ayuda}>Mueve el mapa con el dedo hasta que el pin quede en el sitio.</Text>
           {!(fase === 'mapa' && marcandoCasa) && (
@@ -324,7 +333,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       )}
 
       {fase === 'vehiculo' && !!destino && (
-        <View style={[styles.hoja, { paddingBottom: 16 + insets.bottom }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height)}>
+        <View style={[styles.hoja, { bottom: insets.bottom + AIRE_ABAJO }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height + AIRE_ABAJO + insets.bottom)}>
+          <SuperficieVidrio fuente={FONDO_VIDRIO_VIAJE} radio={radius.xl} />
           <ScrollView style={{ maxHeight: height * 0.62 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
             <View style={styles.resumen}>
               <Punto icono="ubicacion" texto={origenEnMapa ? (quien ? `Recogida: ${origenTexto.trim() || 'en el mapa'}` : origenTexto.trim() || 'Te recogemos en el mapa') : 'Te recogemos donde estás'} onCambiar={marcarOrigen} etiqueta="Cambiar dónde te recogen" />
@@ -647,17 +657,14 @@ const useStyles = makeStyles((c, shadow) => ({
     borderTopColor: c.accent,
   },
   pinPuntaDestino: { borderTopColor: c.brand },
+  // Hoja flotante de vidrio: sin fondo, borde ni sombra propios (los pone SuperficieVidrio).
   hoja: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: c.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
+    left: 12,
+    right: 12,
     paddingHorizontal: 16,
     paddingTop: 18,
-    ...shadow.card,
+    paddingBottom: 16,
   },
   tituloGrande: { color: c.textStrong, fontFamily: font.display, fontSize: 28, lineHeight: 35 },
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 23 },

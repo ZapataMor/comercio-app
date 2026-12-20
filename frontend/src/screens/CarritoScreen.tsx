@@ -1,4 +1,5 @@
 import ImagenConCarga from '../components/ImagenConCarga';
+import SuperficieVidrio from '../components/SuperficieVidrio';
 import { useConfirmar } from '../components/Confirmacion';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,6 +16,11 @@ import { detalleOpciones, precioLinea } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
+
+/** Lo que se ve a través del vidrio del pie: la lista del carrito. */
+const FONDO_VIDRIO_CARRITO = 'fondo-vidrio-carrito';
+/** Aire entre el pie flotante y el borde de abajo. */
+const AIRE_PIE = 12;
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Carrito'>;
 
@@ -178,6 +184,8 @@ export default function CarritoScreen({ navigation }: Props) {
   // Línea en la hoja de ajustes. Se guarda la clave y no la línea: así la hoja
   // se cierra sola si la línea sale mientras está abierta.
   const [hoja, setHoja] = useState<{ linea: string; modo: ModoHoja } | null>(null);
+  // Alto del pie flotante: la lista deja ese espacio al final para que lo último no quede debajo.
+  const [altoPie, setAltoPie] = useState(0);
 
   if (lineas.length === 0) {
     return (
@@ -193,7 +201,9 @@ export default function CarritoScreen({ navigation }: Props) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 24 }}>
+      {/* La lista pasa por detrás del pie de vidrio y se ve a través. */}
+      <View nativeID={FONDO_VIDRIO_CARRITO} collapsable={false} style={styles.container}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: altoPie + AIRE_PIE * 2 }}>
         {!!negocioNombre && (
           <View style={[styles.fila, { marginBottom: 12 }]}>
             <Icon name="tienda" size={15} color={c.text} />
@@ -230,8 +240,10 @@ export default function CarritoScreen({ navigation }: Props) {
           <Text style={styles.vaciar}>Vaciar carrito</Text>
         </TouchableOpacity>
       </ScrollView>
+      </View>
 
-      <View style={styles.footer}>
+      <View style={styles.footer} onLayout={e => setAltoPie(e.nativeEvent.layout.height)}>
+        <SuperficieVidrio fuente={FONDO_VIDRIO_CARRITO} radio={radius.xl} />
         <Objetivo id="carrito.total">
         <View style={styles.subRow}>
           <Text style={styles.subLabel}>Productos</Text>
@@ -364,7 +376,8 @@ const useStyles = makeStyles((c, shadow) => ({
   seguirTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, flexShrink: 1 },
   vaciarBoton: { marginTop: 18, paddingVertical: 8 },
   vaciar: { color: c.danger, textAlign: 'center', fontFamily: font.semibold },
-  footer: { padding: 16, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border },
+  // Pie flotante de vidrio (sin fondo propio: lo pone SuperficieVidrio).
+  footer: { position: 'absolute', left: 12, right: 12, bottom: AIRE_PIE, padding: 16 },
   subRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 },
   subLabel: { color: c.text, fontSize: 15, fontFamily: font.regular },
   subValor: { color: c.text, fontSize: 15, fontFamily: font.semibold },

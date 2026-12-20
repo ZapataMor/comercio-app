@@ -25,6 +25,7 @@ import { PressableScale } from '../components/anim';
 import { telefonoInternacional } from '../components/BotonesContacto';
 import Icon, { IconName } from '../components/Icon';
 import { colorPropiedad, MapaVitrina, PinPropiedad, vistaDe, ZOOM } from '../components/Mapa';
+import SuperficieVidrio from '../components/SuperficieVidrio';
 import { comoLlegar } from '../comoLlegar';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
@@ -34,6 +35,9 @@ import { useToast } from '../Toast';
 import { usePolling } from '../usePolling';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Propiedad'>;
+
+/** nativeID del detalle: lo que se ve a través de la barra de contacto de vidrio. */
+const FONDO_VIDRIO_PROPIEDAD = 'fondo-vidrio-propiedad';
 
 const TITULO_CONDICIONES = {
   venta: 'Condiciones de la venta',
@@ -112,6 +116,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.container}>
+      <View nativeID={FONDO_VIDRIO_PROPIEDAD} collapsable={false} style={styles.lleno}>
       <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
         <Galeria fotos={p.galeria} icono={tipo.icono} />
 
@@ -217,9 +222,11 @@ export default function PropiedadScreen({ navigation, route }: Props) {
           </View>
         </View>
       </ScrollView>
+      </View>
 
-      {/* Contacto siempre a la vista. */}
-      <View style={[styles.barra, { paddingBottom: insets.bottom + 12 }]}>
+      {/* Contacto siempre a la vista, en vidrio: el detalle pasa por detrás. */}
+      <View style={[styles.barra, { bottom: insets.bottom + 12 }]}>
+        <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDAD} radio={radius.xl} />
         <PressableScale
           style={styles.llamar}
           onPress={() => abrir(`tel:${p.contacto_telefono}`, 'el marcador')}
@@ -355,10 +362,9 @@ const useStyles = makeStyles((c, shadow) => ({
   avatarTxt: { color: c.onAccent, fontFamily: font.displayExtra, fontSize: 17 },
   contactoNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
   contactoTel: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 1 },
+  // Flota sobre el detalle; sin fondo ni sombra propios (los pone SuperficieVidrio).
   barra: {
-    position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', gap: 10,
-    paddingHorizontal: 16, paddingTop: 12, backgroundColor: c.surface,
-    borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl, ...shadow.card,
+    position: 'absolute', left: 12, right: 12, flexDirection: 'row', gap: 10, padding: 12,
   },
   llamar: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18,

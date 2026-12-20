@@ -14,8 +14,13 @@ export default function HeaderVitrina({ navigation, route, options, back }: Nati
   // debajo de sus íconos. Los botones deben quedar fuera de esa zona.
   const barraEstado = insets.top;
   const { headerLeft, headerRight, headerStyle, ...resto } = options;
-  // headerStyle del native-stack solo trae el color de fondo.
-  const fondo = headerStyle && 'backgroundColor' in headerStyle ? headerStyle.backgroundColor : undefined;
+  // headerStyle del native-stack solo trae el color de fondo. Transparente: se
+  // ve la pantalla de detrás (la portada de la tienda).
+  const fondo = options.headerTransparent
+    ? 'transparent'
+    : headerStyle && 'backgroundColor' in headerStyle
+      ? headerStyle.backgroundColor
+      : undefined;
 
   return (
     <Header
