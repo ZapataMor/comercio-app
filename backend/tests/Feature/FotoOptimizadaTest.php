@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use App\Support\FotoOptimizada;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -101,6 +102,34 @@ it('evita las miniaturas de fotografías pequeñas o privadas', function () {
         ->and(FotoOptimizada::prepararTarjeta('productos/../otra/foto.png'))->toBeFalse();
     Storage::disk('public')->assertMissing($privada);
 });
+
+it('prepara el catálogo existente y sirve las miniaturas sin perder la foto de detalle', function () {
+    $tienda = User::factory()->create()->negocio()->create(['nombre' => 'Mercado', 'activo' => true]);
+    $producto = $tienda->productos()->create(['nombre' => 'Arroz', 'precio' => 2200]);
+    $tienda->forceFill(['imagen' => 'negocios/demo/mercado.jpg'])->save();
+    $producto->forceFill(['imagen' => 'productos/demo/arroz.jpg'])->save();
+    $original = jpegDePrueba(1500, 1050)->get();
+    $disco = Storage::disk('public');
+    $disco->put($tienda->imagen, $original);
+    $disco->put($producto->imagen, $original);
+    $listado = '/api/negocios?seccion=productos&vista=tarjetas';
+    $detalle = "/api/negocios/{$tienda->id}?por_pagina=30&seccion=productos";
+    $this->getJson($listado)->assertOk()->assertJsonPath('negocios.0.imagen', '/storage/'.$tienda->imagen);
+    $this->getJson($detalle)->assertOk()->assertJsonPath('productos.0.imagen_tarjeta', null);
+
+    $this->artisan('vitrina:preparar-tarjetas')->assertSuccessful();
+    $portada = FotoOptimizada::tarjeta($tienda->imagen);
+    $foto = FotoOptimizada::tarjeta($producto->imagen);
+    expect($portada)->not->toBeNull()->and($foto)->not->toBeNull();
+    $this->getJson($listado)->assertOk()->assertJsonPath('negocios.0.imagen', $portada);
+    $this->getJson($detalle)->assertOk()
+        ->assertJsonPath('negocio.imagen_tarjeta', $portada)
+        ->assertJsonPath('negocio.imagen', '/storage/'.$tienda->imagen)
+        ->assertJsonPath('productos.0.imagen_tarjeta', $foto)
+        ->assertJsonPath('productos.0.imagen', '/storage/'.$producto->imagen);
+    $this->getJson('/api/negocios')->assertOk()->assertJsonPath('negocios.0.imagen', '/storage/'.$tienda->imagen);
+    expect($disco->get($producto->imagen))->toBe($original);
+})->skip(! function_exists('imagewebp'), 'GD sin WebP');
 
 it('lee la orientación EXIF y deja la foto derecha', function () {
     $foto = jpegDePrueba(2400, 1600, 6);

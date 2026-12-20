@@ -1,5 +1,13 @@
 # Perfil de carga aislado para 1000 clientes, con HTTPS y fotos sin caché.
 services:
+  migrate:
+    image: vitrina-backend:carga-fotos
+  queue:
+    image: vitrina-backend:carga-fotos
+  scheduler:
+    image: vitrina-backend:carga-fotos
+  reverb:
+    image: vitrina-backend:carga-fotos
   redis:
     image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     cpus: 1

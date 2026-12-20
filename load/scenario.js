@@ -9,12 +9,19 @@ const stores = new SharedArray('stores', () => JSON.parse(open('/results/fixture
 const vus = Number(__ENV.USERS || 10);
 const profile = __ENV.PROFILE || 'mixed';
 const conFotos = profile === 'tiendas-fotos';
+const medirMeseta = conFotos && __ENV.MEDIR_MESETA === '1';
+const meseta = new Trend('steady_screen_duration', true);
+const subidaMs = parseInt(__ENV.RAMP || '15s', 10) * 1000;
+const finMesetaMs = subidaMs + parseInt(__ENV.HOLD || '60s', 10) * 1000;
 const photoDuration = new Trend('photo_duration', true);
 const screenDuration = new Trend('screen_duration', true);
 const photoCount = new Counter('photos_downloaded');
 const photoBytes = new Counter('photo_bytes');
 const photoErrors = new Rate('photo_errors');
 const screens = new Counter('screens_loaded');
+const clientesConFotos = new Counter('users_with_photos');
+const erroresPantalla = new Rate('screen_errors');
+let primeraPantalla = true; // k6 mantiene una copia por usuario virtual.
 const businessErrors = new Rate('business_errors');
 const apiDuration = new Trend('api_duration', true);
 const ordersCreated = new Counter('orders_created');
@@ -56,9 +63,11 @@ export const options = {
   },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
   thresholds: {
+    ...(medirMeseta ? { steady_screen_duration: ['p(95)<500', 'p(99)<1000'], checks: ['rate==1'] } : {}),
     ...(conFotos ? {
       photo_errors: ['rate<0.01'], photos_downloaded: ['count>0'], screens_loaded: ['count>0'],
       photo_duration: ['p(95)<1000'], screen_duration: ['p(95)<1500'],
+      screen_errors: [medirMeseta ? 'rate==0' : 'rate<0.01'], users_with_photos: [`count>=${vus}`],
     } : {}),
     ...(profile === 'polling-open' ? { dropped_iterations: ['count<1'] } : {}),
     http_req_failed: [{ threshold: 'rate<0.01', abortOnFail: true, delayAbortEval: '40s' }],
@@ -113,7 +122,8 @@ export function setup() {
       ultima = body.meta.ultima_pagina;
     }
     if (!ids.tiendas.length) throw new Error('No hay tiendas públicas para medir');
-    if (conFotos && ids.tiendas.length < 4) throw new Error('Faltan tiendas con fotos para medir');
+    if (conFotos && (ids.tiendas.length < 4 || users.length < vus)) throw new Error('Faltan tiendas o usuarios distintos para medir');
+    ids.paginas = ultima;
     return ids;
   }
   for (const modulo of ['propiedades', 'actividades', 'empleos']) {
@@ -143,16 +153,27 @@ function nuevas(token, n, ids) {
   }
 }
 
-// Pantalla sin caché. Una tanda representa la primera zona de la lista o
-// de la ficha. Las rutas provienen del JSON servido a ese usuario.
+// Rotar las filas para que el ensayo no se limite a las mismas cuatro portadas.
+function filasVisibles(filas, cantidad) {
+  const inicio = (__VU + 7 * Math.floor(__ITER / 2)) % Math.max(1, filas.length - cantidad + 1);
+  return filas.slice(inicio, inicio + cantidad);
+}
+
+// Cada pantalla descarga las imágenes sin caché, desde las URL que recibió.
 function descargarPantalla(r, lista, inicio) {
-  const datos = r.json();
+  let datos;
+  try {
+    datos = r.json();
+  } catch (_) {
+    return false;
+  }
+  if (lista ? !Array.isArray(datos?.negocios) : !datos?.negocio || !Array.isArray(datos.productos)) return false;
   const rutas = lista
-    ? datos.negocios.slice(0, 4).map(n => n.imagen)
-    : [datos.negocio.imagen_tarjeta || datos.negocio.imagen, ...datos.productos.slice(0, 6).map(p => p.imagen_tarjeta || p.imagen)];
+    ? filasVisibles(datos.negocios, 4).map(n => n.imagen)
+    : [datos.negocio.imagen_tarjeta || datos.negocio.imagen, ...filasVisibles(datos.productos, 6).map(p => p.imagen_tarjeta || p.imagen)];
   if (rutas.length !== (lista ? 4 : 7) || rutas.some(p => !p || !p.startsWith('/storage/'))) {
     photoErrors.add(true);
-    return;
+    return false;
   }
   // responseType none descarta el cuerpo una vez transferido. No se envían
   // credenciales al servidor de archivos ni se abren enlaces externos.
@@ -174,9 +195,17 @@ function descargarPantalla(r, lista, inicio) {
     }
   }
   if (completa) {
+    if (primeraPantalla) {
+      clientesConFotos.add(1);
+      primeraPantalla = false;
+    }
     screens.add(1);
-    screenDuration.add(Date.now() - inicio);
+    const ms = Date.now() - inicio;
+    screenDuration.add(ms);
+    const desdeInicio = inicio - execution.scenario.startTime;
+    if (medirMeseta && desdeInicio >= subidaMs && desdeInicio < finMesetaMs) meseta.add(ms);
   }
+  return completa;
 }
 
 export default function (ids) {
@@ -191,13 +220,14 @@ export default function (ids) {
   if (conFotos || profile === 'tiendas' || profile === 'tiendas-anterior') {
     const actual = profile !== 'tiendas-anterior';
     const lista = (__ITER + __VU) % 2 === 0;
-    const path = lista
+    let path = lista
       ? '/api/negocios?seccion=productos' + (actual ? '&vista=tarjetas' : '')
       : '/api/negocios/' + ids.tiendas[(identity + __ITER) % ids.tiendas.length]
         + '?por_pagina=30&paginas=1' + (actual ? '&seccion=productos' : '');
+    if (conFotos && lista) path += '&page=' + (1 + (identity + Math.floor(__ITER / 2)) % ids.paginas);
     const inicio = Date.now();
     const respuesta = request('GET', path, token, null, 200, conFotos);
-    if (conFotos && respuesta.status === 200) descargarPantalla(respuesta, lista, inicio);
+    if (conFotos) erroresPantalla.add(respuesta.status !== 200 || !descargarPantalla(respuesta, lista, inicio));
     sleep(Number(__ENV.PAUSE || 3));
     return;
   }
