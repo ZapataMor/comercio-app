@@ -13,7 +13,7 @@ import { adelantarTienda } from '../abrirTienda';
 import { useRefrescarPaginas } from '../refrescarPaginas';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
-import { BordeDestello } from '../components/BordeDestello';
+import { BordeDestello, useRelojDestello } from '../components/BordeDestello';
 import BarraCatalogo, {
   ALTO_BARRA_CATALOGO,
   FONDO_VIDRIO_EXPLORAR,
@@ -132,6 +132,8 @@ type Opcion = { id: number; nombre: string };
 function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigation']; seccion: 'productos' | 'servicios' }) {
   const { c } = useTheme();
   const styles = useStyles();
+  // Un solo reloj para el destello de la barra de búsqueda y el del mapa.
+  const relojDestello = useRelojDestello();
   const { auth } = useAuth();
   // Sin cuenta también se explora (vacío = petición sin sesión).
   const token = auth?.token ?? '';
@@ -321,9 +323,10 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
 
             <View style={styles.buscadorFila}>
               {/* Se ve como la barra, pero abre la pantalla de búsqueda. */}
-              {/* Los dos llevan un destello que recorre el borde (BordeDestello). */}
+              {/* Los dos llevan un destello que recorre el borde (BordeDestello),
+                  con el mismo reloj: las dos luces giran juntas. */}
               <Objetivo id="explorar.buscador" style={styles.buscadorObjetivo}>
-                <BordeDestello radio={24} style={styles.buscador}>
+                <BordeDestello radio={24} reloj={relojDestello} style={styles.buscador}>
                   <Pressable
                     style={styles.buscadorToque}
                     accessibilityRole="search"
@@ -341,8 +344,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
                 scaleTo={0.92}
                 onPress={() => navigation.navigate('Mapa')}
                 accessibilityLabel="Ver negocios en el mapa">
-                {/* Media vuelta corrida: las dos luces no van juntas. */}
-                <BordeDestello radio={24} desfase={0.5} style={styles.botonMapaBorde} contenidoStyle={styles.botonMapaCentro}>
+                <BordeDestello radio={24} reloj={relojDestello} style={styles.botonMapaBorde} contenidoStyle={styles.botonMapaCentro}>
                   <Icon name="mapa" size={20} color={c.textStrong} />
                 </BordeDestello>
               </PressableScale>

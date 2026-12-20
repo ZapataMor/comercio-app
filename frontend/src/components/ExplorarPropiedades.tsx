@@ -30,7 +30,7 @@ import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import Icon from './Icon';
-import { BordeDestello } from './BordeDestello';
+import { BordeDestello, useRelojDestello } from './BordeDestello';
 import { colorPropiedad } from './Mapa';
 
 /** Espera tras dejar de teclear antes de buscar (ms). */
@@ -39,6 +39,8 @@ const ESPERA_BUSQUEDA = 350;
 type Props = { navigation: NativeStackNavigationProp<RootStackParamList> };
 
 export default function ExplorarPropiedades({ navigation }: Props) {
+  // Un solo reloj para el destello de la barra de búsqueda y el del mapa.
+  const relojDestello = useRelojDestello();
   const { c } = useTheme();
   const styles = useStyles();
   const { alDesplazar, espacioAbajo } = useDesplazarCatalogo();
@@ -157,7 +159,8 @@ export default function ExplorarPropiedades({ navigation }: Props) {
             <Text style={styles.saludo}>Propiedades en Maicao</Text>
             <Text style={styles.titular}>¿Buscas casa o un patio para tu evento?</Text>
             <View style={styles.buscadorFila}>
-              <BordeDestello radio={24} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
+              {/* La barra y el botón del mapa comparten reloj: sus luces giran juntas. */}
+              <BordeDestello radio={24} reloj={relojDestello} style={styles.buscador} contenidoStyle={styles.buscadorContenido}>
                 <Icon name="lupa" size={18} color={c.muted} />
                 <TextInput
                   style={styles.buscadorTexto}
@@ -179,8 +182,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
                 scaleTo={0.92}
                 onPress={() => navigation.navigate('MapaPropiedades')}
                 accessibilityLabel="Ver propiedades en el mapa">
-                {/* Media vuelta corrida: las dos luces no van juntas. */}
-                <BordeDestello radio={24} desfase={0.5} style={styles.botonMapaBorde} contenidoStyle={styles.botonMapaCentro}>
+                <BordeDestello radio={24} reloj={relojDestello} style={styles.botonMapaBorde} contenidoStyle={styles.botonMapaCentro}>
                   <Icon name="mapa" size={20} color={c.textStrong} />
                 </BordeDestello>
               </PressableScale>

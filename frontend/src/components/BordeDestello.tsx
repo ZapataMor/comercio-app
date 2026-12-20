@@ -32,6 +32,12 @@ type Props = {
   duracion?: number;
   /** Dónde arranca la luz, en fracción de vuelta (0 = arriba, 0,5 = abajo). */
   desfase?: number;
+  /**
+   * Reloj compartido (useRelojDestello): los destellos con el mismo reloj
+   * giran juntos, al mismo ritmo y en la misma fase (la barra de búsqueda y
+   * el botón del mapa). Sin él, cada uno lleva el suyo con `duracion`.
+   */
+  reloj?: Animated.Value;
   /** Caja de afuera: tamaño, márgenes y flex. */
   style?: StyleProp<ViewStyle>;
   /** El contenido: alineación y relleno (el fondo ya viene puesto). */
@@ -183,23 +189,20 @@ export function useDestelloEnFoco() {
   return enFoco && !desenfocada;
 }
 
-export function BordeDestello({
-  radio,
-  grosor = 1.5,
-  duracion = 5200,
-  desfase = 0,
-  style,
-  contenidoStyle,
-  children,
-}: Props) {
-  const { c, modo } = useTheme();
+/**
+ * El reloj de un destello: de 0 a 1 por vuelta, en bucle, con el driver
+ * nativo. Se detiene sin foco o con la app borrosa detrás de un menú, y con
+ * movimiento reducido queda quieto. Para que varios destellos vayan
+ * sincronizados, quien los contiene crea uno y se lo pasa a todos en `reloj`.
+ * Con `activo` en false no corre (el destello que recibe un reloj ajeno).
+ */
+export function useRelojDestello(duracion = 5200, activo = true): Animated.Value {
   const reducido = useReducirMovimiento();
   const enFoco = useDestelloEnFoco();
-  const id = `destello${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  const [caja, setCaja] = useState<{ w: number; h: number } | null>(null);
   const giro = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (!activo) return;
     if (reducido) {
       giro.setValue(0);
       return;
@@ -211,7 +214,25 @@ export function BordeDestello({
     );
     vuelta.start();
     return () => vuelta.stop();
-  }, [reducido, enFoco, duracion, giro]);
+  }, [activo, reducido, enFoco, duracion, giro]);
+  return giro;
+}
+
+export function BordeDestello({
+  radio,
+  grosor = 1.5,
+  duracion = 5200,
+  desfase = 0,
+  reloj,
+  style,
+  contenidoStyle,
+  children,
+}: Props) {
+  const { c, modo } = useTheme();
+  const id = `destello${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const [caja, setCaja] = useState<{ w: number; h: number } | null>(null);
+  const propio = useRelojDestello(duracion, !reloj);
+  const giro = reloj ?? propio;
 
   const luz = useMemo(() => coloresLuz(c, modo), [c, modo]);
   // El cuadrado que gira cubre la caja entera en cualquier ángulo: su lado es
