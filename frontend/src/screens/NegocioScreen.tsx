@@ -4,7 +4,8 @@ import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { HeaderHeightContext } from '@react-navigation/elements';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -48,6 +49,8 @@ import { Objetivo } from '../tutorial/Objetivo';
 import { useAgregarAlCarrito } from '../useAgregarAlCarrito';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
+import { FONDO_VIDRIO_NEGOCIO } from '../fondosVidrio';
+import { VeloBarraEstado } from '../components/BarraVidrioNegocio';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
 import { textoDuracion } from '../duracion';
@@ -185,9 +188,15 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, on
   );
 }
 
+/** Alto de la foto que se ve debajo de la barra. */
+const ALTO_PORTADA = 210;
+
 export default function NegocioScreen({ navigation, route }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
+  // La barra es transparente: la portada empieza detrás de ella.
+  const altoBarra = useContext(HeaderHeightContext) ?? 0;
+  const portadaAlta = { height: ALTO_PORTADA + altoBarra, paddingTop: altoBarra };
   const { auth } = useAuth();
   const { volar } = useFlyToCart();
   const toast = useToast();
@@ -394,9 +403,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
   if (cargando) {
     const previa = imagenUrl(route.params.imagen);
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, !previa && { paddingTop: altoBarra }]}>
         {previa && (
-          <View style={styles.portada}>
+          <View style={[styles.portada, portadaAlta]}>
             <ImagenConCarga source={{ uri: previa }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
           </View>
         )}
@@ -406,7 +415,11 @@ export default function NegocioScreen({ navigation, route }: Props) {
     );
   }
   if (error) {
-    return <ErrorCarga titulo="No pudimos abrir la tienda" mensaje={error} />;
+    return (
+      <View style={[styles.container, { paddingTop: altoBarra }]}>
+        <ErrorCarga titulo="No pudimos abrir la tienda" mensaje={error} />
+      </View>
+    );
   }
 
   const portada = imagenUrl(negocio?.imagen);
@@ -436,6 +449,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
 
   return (
     <>
+    {/* Lo que se ve a través de la barra de arriba y de los botones flotantes (vidrio). */}
+    <View nativeID={FONDO_VIDRIO_NEGOCIO} collapsable={false} style={styles.container}>
     <FlatList
       ref={listaRef}
       style={styles.container}
@@ -470,7 +485,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
       ListHeaderComponent={
         negocio ? (
           <View>
-            <View style={styles.portada}>
+            <View style={[styles.portada, portadaAlta]}>
               {portada ? (
                 <ImagenConCarga source={{ uri: portada }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
               ) : (
@@ -606,6 +621,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
         )
       }
     />
+    </View>
+    {/* Detrás de la barra (transparente): velo para que la barra de estado se lea sobre la foto. */}
+    <VeloBarraEstado />
     {ficha && (
       <FichaProducto
         key={ficha.id}
@@ -668,13 +686,14 @@ const useStyles = makeStyles((c, shadow) => ({
   cerrarDetalle: { flexShrink: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   galeriaServicio: { gap: 10 },
   fotoTrabajo: { width: 220, height: 220, borderRadius: radius.md },
+  // Alto y aire de arriba según la barra: portadaAlta.
   portada: {
-    height: 210,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surface2,
   },
-  portadaImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
+  // Sin width/height en %: con el aire de arriba (la barra) el 100 % no llega al borde de abajo.
+  portadaImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   // La hoja con los datos sube un poco sobre la portada, como en la vista previa.
   hoja: {
     marginTop: -24,

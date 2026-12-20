@@ -80,6 +80,7 @@ import BuscarScreen from './src/screens/BuscarScreen';
 import MasServiciosScreen from './src/screens/MasServiciosScreen';
 import ServiciosSeccionScreen from './src/screens/ServiciosSeccionScreen';
 import NegocioScreen from './src/screens/NegocioScreen';
+import { AtrasLogoVidrio } from './src/components/BarraVidrioNegocio';
 import AdminTableroScreen from './src/screens/AdminTableroScreen';
 import AdminUsuariosScreen from './src/screens/AdminUsuariosScreen';
 import AdminNegociosScreen from './src/screens/AdminNegociosScreen';
@@ -122,6 +123,11 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const tituloVitrina = () => <VitrinaHeaderLogo />;
 // Barra superior propia (ver HeaderVitrina).
 const barraVitrina = (props: NativeStackHeaderProps) => <HeaderVitrina {...props} />;
+// Tienda: barra transparente, la portada sube detrás. Sin franja: atrás y el
+// logo van en una píldora de vidrio (un solo botón) y Mi perfil en su círculo.
+const atrasLogoVidrio = () => <AtrasLogoVidrio />;
+const sinTitulo = () => null;
+const barraVidrioNegocio = { headerTransparent: true, headerLeft: atrasLogoVidrio, headerTitle: sinTitulo };
 // Arriba a la derecha de la vitrina pública.
 const botonIniciarSesion = () => <BotonEntrar texto="Iniciar sesión o registrarse" />;
 
@@ -269,7 +275,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen
               name="Negocio"
               component={NegocioScreen}
-              options={({ route }) => ({ title: route.params.nombre, headerTitle: tituloVitrina })}
+              options={({ route }) => ({ title: route.params.nombre, ...barraVidrioNegocio })}
             />
             <Stack.Screen name="Resenas" component={ResenasScreen} options={{ title: 'Reseñas' }} />
             <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
@@ -323,7 +329,7 @@ function Navegacion({ listo }: { listo: boolean }) {
                   component={NegocioScreen}
                   // El nombre de la tienda va en el título grande de la
                   // pantalla; arriba, la marca, como en Explorar.
-                  options={({ route }) => ({ title: route.params.nombre, headerTitle: tituloVitrina })}
+                  options={({ route }) => ({ title: route.params.nombre, ...barraVidrioNegocio })}
                 />
                 <Stack.Screen name="Carrito" component={CarritoScreen} options={{ title: 'Carrito' }} />
                 <Stack.Screen name="MisDirecciones" component={MisDireccionesScreen} options={{ title: 'Mis direcciones' }} />
