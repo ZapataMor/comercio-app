@@ -8,24 +8,13 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon from '../components/Icon';
-import LucesVidrio, { Luz } from '../components/LucesVidrio';
 import { iconoServicio } from '../components/ServiciosMasPedidos';
-import SuperficieVidrio from '../components/SuperficieVidrio';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLectura } from '../useLectura';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MasServicios'>;
-
-/** nativeID de las luces de atrás: quietas, las filas de vidrio pasan por encima. */
-const FONDO_VIDRIO_LISTA = 'fondo-vidrio-mas-servicios';
-const LUCES: Luz[] = [
-  { x: 0.1, y: 0.2, rx: 0.6, ry: 0.22, tono: 'acento' },
-  { x: 0.92, y: 0.42, rx: 0.6, ry: 0.22, tono: 'frio' },
-  { x: 0.15, y: 0.66, rx: 0.6, ry: 0.2, tono: 'frio' },
-  { x: 0.85, y: 0.9, rx: 0.6, ry: 0.22, tono: 'acento' },
-];
 
 /**
  * «Más servicios»: todos los servicios generales de la ciudad (latonería,
@@ -67,10 +56,8 @@ export default function MasServiciosScreen({ navigation }: Props) {
   const secciones = (datos?.grupos ?? []).map(g => ({ key: g.clave, titulo: g.nombre, data: g.servicios }));
 
   return (
-    <View style={styles.container}>
-    <LucesVidrio id={FONDO_VIDRIO_LISTA} luces={LUCES} />
     <SectionList
-      style={styles.lista}
+      style={styles.container}
       sections={secciones}
       keyExtractor={s => String(s.id)}
       stickySectionHeadersEnabled={false}
@@ -92,7 +79,6 @@ export default function MasServiciosScreen({ navigation }: Props) {
             accessibilityRole="button"
             accessibilityLabel={item.nombre}
             onPress={() => abrir(item)}>
-            <SuperficieVidrio fuente={FONDO_VIDRIO_LISTA} radio={radius.md} />
             <View style={styles.icono}>
               <Icon name={iconoServicio(item.icono)} size={20} color={c.goldText} />
             </View>
@@ -102,13 +88,11 @@ export default function MasServiciosScreen({ navigation }: Props) {
         </FadeInView>
       )}
     />
-    </View>
   );
 }
 
 const useStyles = makeStyles(c => ({
   container: { flex: 1, backgroundColor: c.bg },
-  lista: { flex: 1 },
   cabecera: { paddingHorizontal: 20, paddingTop: 18 },
   bajada: { color: c.muted, fontFamily: font.regular, fontSize: 15, lineHeight: 21 },
   grupo: {
@@ -119,7 +103,6 @@ const useStyles = makeStyles(c => ({
     marginTop: 24,
     marginBottom: 10,
   },
-  // Sin fondo, borde ni sombra propios: los pone SuperficieVidrio.
   fila: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -127,7 +110,11 @@ const useStyles = makeStyles(c => ({
     marginHorizontal: 20,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    marginBottom: 10,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
+    borderRadius: radius.md,
+    marginBottom: 8,
   },
   filaUltima: { marginBottom: 0 },
   icono: {

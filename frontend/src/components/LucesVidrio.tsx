@@ -1,6 +1,6 @@
 /**
  * Luces suaves detrás de botones de vidrio que van sobre un fondo liso (los
- * servicios de Explorar, «Más servicios»): sin nada detrás, el vidrio no
+ * accesos del panel, la vista pública): sin nada detrás, el vidrio no
  * tendría qué dejar ver. Son manchas de color del modo que se apagan hacia los
  * bordes; el vidrio (SuperficieVidrio con `fuente` = `id`) las curva y desenfoca.
  * Va de primera hija de la vista que contiene los botones. No recibe toques.

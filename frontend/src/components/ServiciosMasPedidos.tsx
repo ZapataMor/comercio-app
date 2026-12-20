@@ -6,21 +6,10 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLectura } from '../useLectura';
 import { useEnVivo } from '../usePolling';
 import { PressableScale, Skeleton } from './anim';
-import LucesVidrio, { Luz } from './LucesVidrio';
-import SuperficieVidrio from './SuperficieVidrio';
 import Icon, { IconName, iconoSeguro } from './Icon';
 
 /** Casillas por fila: siete servicios y, de octava, «Más servicios». */
 const POR_FILA = 4;
-
-/** nativeID de las luces de atrás: lo que se ve a través de las casillas de vidrio. */
-const FONDO_VIDRIO_SERVICIOS = 'fondo-vidrio-servicios';
-const LUCES: Luz[] = [
-  { x: 0.2, y: 0.42, rx: 0.3, ry: 0.34, tono: 'acento' },
-  { x: 0.62, y: 0.42, rx: 0.34, ry: 0.34, tono: 'frio' },
-  { x: 0.82, y: 0.7, rx: 0.28, ry: 0.3, tono: 'acento' },
-  { x: 0.28, y: 0.72, rx: 0.32, ry: 0.28, tono: 'frio' },
-];
 
 /** El ícono que manda el servidor; si esta versión de la app no lo tiene, herramientas. */
 export function iconoServicio(nombre: string): IconName {
@@ -81,7 +70,6 @@ export default function ServiciosMasPedidos({
 
   return (
     <View style={styles.contenedor}>
-      <LucesVidrio id={FONDO_VIDRIO_SERVICIOS} luces={LUCES} style={styles.luces} />
       <Text style={styles.titulo} accessibilityRole="header">Servicios más pedidos</Text>
       {filas.map((fila, i) => (
         <View key={i} style={styles.fila}>
@@ -99,7 +87,6 @@ function Casilla({ nombre, icono, onPress }: { nombre: string; icono: IconName; 
   const styles = useStyles();
   return (
     <PressableScale style={styles.casilla} scaleTo={0.94} accessibilityRole="button" accessibilityLabel={nombre} onPress={onPress}>
-      <SuperficieVidrio fuente={FONDO_VIDRIO_SERVICIOS} radio={radius.lg} />
       <View style={styles.icono}>
         <Icon name={icono} size={22} color={c.goldText} />
       </View>
@@ -118,9 +105,7 @@ const useStyles = makeStyles(c => ({
   titulo: { color: c.textStrong, fontFamily: font.displaySemi, fontSize: 17, marginBottom: 12 },
   fila: { flexDirection: 'row', gap: 10, marginBottom: 10 },
   casillaHueco: { flex: 1 },
-  // Hasta los bordes de la pantalla, para que las luces se apaguen sin cortarse.
-  luces: { left: -20, right: -20, bottom: -24 },
-  // Sin fondo, borde ni sombra propios: los pone SuperficieVidrio.
+  // Tarjeta sólida: el vidrio queda para la barra de Explorar, donde sí suma.
   casilla: {
     flex: 1,
     minHeight: 92,
@@ -129,6 +114,10 @@ const useStyles = makeStyles(c => ({
     paddingHorizontal: 4,
     paddingTop: 14,
     paddingBottom: 10,
+    borderRadius: radius.lg,
+    backgroundColor: c.surface,
+    borderWidth: 1,
+    borderColor: c.border,
   },
   icono: {
     width: 40,
@@ -139,5 +128,5 @@ const useStyles = makeStyles(c => ({
     backgroundColor: c.accentSoft,
   },
   nombreCaja: { height: 30, justifyContent: 'center', alignSelf: 'stretch' },
-  nombre: { color: c.textStrong, fontFamily: font.medium, fontSize: 12, lineHeight: 15, textAlign: 'center' },
+  nombre: { color: c.text, fontFamily: font.medium, fontSize: 12, lineHeight: 15, textAlign: 'center' },
 }));
