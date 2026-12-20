@@ -8,7 +8,11 @@ export async function leerPaginas<T>(cantidad: number, pedir: (pagina: number) =
     if (!vigente()) return null;
     const lote = [pedir(primera)];
     if (primera < cantidad) lote.push(pedir(primera + 1));
-    respuestas.push(...await Promise.all(lote));
+    // Si falla una, esperar también la otra antes de admitir otro lote.
+    for (const resultado of await Promise.allSettled(lote)) {
+      if (resultado.status === 'rejected') return null;
+      respuestas.push(resultado.value);
+    }
   }
   return vigente() ? respuestas : null;
 }

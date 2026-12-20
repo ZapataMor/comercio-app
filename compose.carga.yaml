@@ -37,6 +37,10 @@ services:
     environment: *load-env
     volumes: !override
       - storage:/var/www/html/storage
+  reverb:
+    environment: *load-env
+    volumes: !override
+      - storage:/var/www/html/storage
   web:
     cpus: 0.5
     mem_limit: 256m

@@ -8,7 +8,6 @@ use App\Models\Pedido;
 use App\Models\ReputacionEvento;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class EliminarNegocio
 {
@@ -40,7 +39,7 @@ class EliminarNegocio
             // soft delete), carritos, citas, reseñas, equipo e invitaciones, y
             // desligan los pedidos.
             $negocio->delete();
-            DB::afterCommit(fn () => Storage::disk('public')->delete($imagenes));
+            DB::afterCommit(fn () => FotoOptimizada::eliminarCatalogo($imagenes));
         });
     }
 }

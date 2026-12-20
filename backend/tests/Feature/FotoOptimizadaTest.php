@@ -80,6 +80,28 @@ it('guarda en WebP cuando el servidor lo soporta', function () {
         ->and(getimagesizefromstring(guardadaPublica($ruta))[2])->toBe(IMAGETYPE_WEBP);
 })->skip(! function_exists('imagewebp'), 'GD sin WebP');
 
+it('crea una tarjeta ligera al subir y elimina las dos versiones juntas', function (string $carpeta, int $lado) {
+    $ruta = FotoOptimizada::guardarEn(jpegDePrueba(1500, 1050), $carpeta);
+    $tarjeta = FotoOptimizada::tarjeta($ruta);
+    expect($tarjeta)->toStartWith('/storage/miniaturas/')
+        ->and(medidasGuardada($tarjeta)[0])->toBe($lado)
+        ->and(medidasGuardada('/storage/'.$ruta)[0])->toBe(1500)
+        ->and(strlen(guardadaPublica($tarjeta)))->toBeLessThan(Storage::disk('public')->size($ruta))
+        ->and(FotoOptimizada::prepararTarjeta($ruta))->toBeFalse();
+    FotoOptimizada::eliminarCatalogo($ruta);
+    Storage::disk('public')->assertMissing([$ruta, substr($tarjeta, strlen('/storage/'))]);
+})->with([['negocios', 800], ['productos', 480]])->skip(! function_exists('imagewebp'), 'GD sin WebP');
+
+it('evita las miniaturas de fotografías pequeñas o privadas', function () {
+    Storage::fake('local');
+    $pequena = FotoOptimizada::guardarEn(jpegDePrueba(320, 240), 'productos');
+    $privada = FotoOptimizada::guardarEn(jpegDePrueba(1200, 900), 'productos', 'local');
+    expect(FotoOptimizada::tarjeta($pequena))->toBeNull()
+        ->and(FotoOptimizada::tarjeta($privada))->toBeNull()
+        ->and(FotoOptimizada::prepararTarjeta('productos/../otra/foto.png'))->toBeFalse();
+    Storage::disk('public')->assertMissing($privada);
+});
+
 it('lee la orientación EXIF y deja la foto derecha', function () {
     $foto = jpegDePrueba(2400, 1600, 6);
     expect(FotoOptimizada::orientacion($foto->getRealPath()))->toBe(6);

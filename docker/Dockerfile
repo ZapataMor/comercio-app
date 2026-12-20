@@ -37,6 +37,11 @@ USER www-data
 ENTRYPOINT ["vitrina-entrypoint"]
 CMD ["php-fpm"]
 
+FROM runtime AS runtime-redis
+USER root
+RUN pecl install redis-6.2.0 && docker-php-ext-enable redis
+USER www-data
+
 FROM nginx:1.28-alpine AS web
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=runtime /var/www/html/public /var/www/html/public

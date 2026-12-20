@@ -19,6 +19,7 @@ import {
   getCatalogo,
   getEstadoNegocio,
   getRecetasPreferidas,
+  imagenTarjetaUrl,
   imagenUrl,
   Negocio,
   PaginacionCatalogo,
@@ -122,7 +123,7 @@ type TarjetaProps = {
 function TarjetaProducto({ producto, destacado, abierto, textoCerrado, onVer, onAgregar }: TarjetaProps) {
   const { c } = useTheme();
   const styles = useStyles();
-  const uri = imagenUrl(producto.imagen);
+  const uri = imagenTarjetaUrl(producto);
   const tarjetaRef = useRef<View>(null);
   const medir = useCallback<MedirTarjeta>(cb => {
     const vista = tarjetaRef.current;
@@ -208,6 +209,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
   // Desde la búsqueda, incluye hasta la página de la coincidencia una sola vez.
   const buscar = useRef({ productoId, servicioId });
   const turnoCatalogo = useRef(0);
+  const leyendoCatalogo = useRef(false);
+  const avisoPendiente = useRef(false);
   const [servicios, setServicios] = useState<Servicio[]>([]);
   const [servicioSeleccionado, setServicioSeleccionado] = useState<Servicio | null>(null);
   const [recetas, setRecetas] = useState<RecetaPreferida[]>([]);
@@ -233,7 +236,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const cargarCatalogo = useCallback(
     () => {
       const turno = ++turnoCatalogo.current;
-      const paginas = paginasCargadas.current + (cargandoMasRef.current ? 1 : 0);
+      leyendoCatalogo.current = true;
+      const paginas = paginasCargadas.current;
       return abrirTienda(token, id, { seccion, paginas, ...buscar.current }).then(r => {
         if (turno !== turnoCatalogo.current) return;
         buscar.current = { productoId: undefined, servicioId: undefined };
@@ -244,6 +248,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
         setPaginacion(r.paginacion);
         setSecciones(r.secciones);
         setError(null);
+      }).finally(() => {
+        if (turno === turnoCatalogo.current) leyendoCatalogo.current = false;
       });
     },
     [token, id, seccion],
@@ -254,7 +260,11 @@ export default function NegocioScreen({ navigation, route }: Props) {
     if (!paginacion || paginacion.pagina >= paginacion.ultima_pagina || cargandoMasRef.current) return;
     cargandoMasRef.current = true;
     setCargandoMas(true);
-    const turno = turnoCatalogo.current;
+    // Si el cliente baja durante un refresco, invalidar esa respuesta corta
+    // y repetir el refresco incluyendo la página que acaba de pedir.
+    if (leyendoCatalogo.current) avisoPendiente.current = true;
+    leyendoCatalogo.current = false;
+    const turno = ++turnoCatalogo.current;
     getCatalogo(token, id, { seccion, pagina: paginacion.pagina + 1 })
       .then(r => {
         if (turno !== turnoCatalogo.current) return;
@@ -323,8 +333,17 @@ export default function NegocioScreen({ navigation, route }: Props) {
   // El negocio cambia un precio, agota un producto o le llega una reseña: el
   // catálogo que mira el cliente se pone al día solo.
   useEnVivo(temasDelNegocio(['catalogo', 'resenas'], id), () => {
+    if (cargando || cargandoMasRef.current) {
+      avisoPendiente.current = true;
+      return;
+    }
     cargarCatalogo().catch(() => {});
   });
+  useEffect(() => {
+    if (cargando || cargandoMas || !avisoPendiente.current) return;
+    avisoPendiente.current = false;
+    cargarCatalogo().catch(() => {});
+  }, [cargando, cargandoMas, cargarCatalogo]);
 
   // Si llegamos desde una búsqueda de producto (o la lista de una sección de
   // servicios), hacemos scroll hasta él una vez
@@ -374,7 +393,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
       return;
     }
     const desde = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
-    agregar(p, { alAgregar: () => volar(desde, imagenUrl(p.imagen), { medirTarjeta: medir }) });
+    agregar(p, { alAgregar: () => volar(desde, imagenTarjetaUrl(p), { medirTarjeta: medir }) });
   }
 
   /**
@@ -409,7 +428,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
     return <ErrorCarga titulo="No pudimos abrir la tienda" mensaje={error} />;
   }
 
-  const portada = imagenUrl(negocio?.imagen);
+  const portada = imagenTarjetaUrl(negocio);
   const fichaVigente = ficha ? productos.find(p => p.id === ficha.id) : undefined;
 
   /** La ficha de la tienda: cuánto tarda, cómo llega y qué tal está (las reseñas se tocan). */

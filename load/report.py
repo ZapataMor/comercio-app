@@ -44,6 +44,7 @@ for index in OUT.glob('*-runs.json'):
             'prueba': run['run'], 'usuarios_objetivo': run['users'],
             'usuarios_maximos': metric('vus', 'max'),
             'solicitudes': metric('http_reqs', 'count'), 'rps': round(metric('http_reqs', 'rate'), 2),
+            'bytes_por_solicitud': round(metric('data_received', 'count') / max(1, metric('http_reqs', 'count'))),
             'p95_ms': round(metric('api_duration', 'p(95)'), 2),
             'p99_ms': round(metric('api_duration', 'p(99)'), 2),
             'errores_pct': round(metric('business_errors', 'rate') * 100, 3),
@@ -87,11 +88,11 @@ lines = [
     '- Criterios propuestos: menos de 1% de errores y p95 inferior a 1000 ms.',
     '- Las pruebas se interrumpen si superan 1% de errores despues de 40 s.', '',
     '## Resultados', '',
-    '| Prueba | Usuarios objetivo / maximo observado | Solicitudes/s | p95 ms | p99 ms | Errores % | Pedidos creados | Resultado |',
-    '|---|---:|---:|---:|---:|---:|---:|---|',
+    '| Prueba | Usuarios objetivo / maximo observado | Solicitudes/s | Bytes/solicitud | p95 ms | p99 ms | Errores % | Pedidos creados | Resultado |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---|',
 ]
 for r in rows:
-    lines.append(f"| {r['prueba']} | {r['usuarios_objetivo']} / {r['usuarios_maximos']} | {r['rps']} | {r['p95_ms']} | {r['p99_ms']} | {r['errores_pct']} | {r['pedidos_creados']} | {r['resultado']} |")
+    lines.append(f"| {r['prueba']} | {r['usuarios_objetivo']} / {r['usuarios_maximos']} | {r['rps']} | {r['bytes_por_solicitud']} | {r['p95_ms']} | {r['p99_ms']} | {r['errores_pct']} | {r['pedidos_creados']} | {r['resultado']} |")
 lines += ['', '## Tiempos por operacion', '', *details, '', '## Recursos (maximos muestreados)', '',
           '| Prueba | CPU PHP % | CPU MySQL % | RAM PHP MiB | RAM MySQL MiB | CPU k6 % | RAM k6 MiB |',
           '|---|---:|---:|---:|---:|---:|---:|']
@@ -101,6 +102,7 @@ lines += ['', '## Interpretacion y limites', '',
     '- 200% de CPU en Docker equivale a dos nucleos. Se muestrea aproximadamente cada cinco segundos; no es el pico exacto.',
     '- Mixed: 40% de ciclos lista negocios, 20% busqueda, 20% detalle, 10% historial y 10% creacion/consulta/cancelacion de pedido; pausa de 3 s. La mezcla efectiva puede variar durante rampas o saturacion.',
     '- Balanced distribuye esas mismas operaciones entre los usuarios desde el comienzo para incluir pedidos aun cuando la navegacion sea muy lenta.',
+    '- Tiendas y tiendas-anterior alternan el listado y la primera pagina. Los bytes por solicitud se calculan con data_received / http_reqs e incluyen el transporte.',
     '- Polling: consulta seguida de una pausa de 5 s. Polling-open: llegadas independientes de la respuesta, 200 solicitudes/s para representar 1000 pantallas con refresco cada 5 s. En ese perfil los VU son capacidad de ejecucion preasignada, no personas observadas.',
     '- Login: ingreso con bcrypt y pausa de 15 s. Las solicitudes que el generador no pudo iniciar se registran como iteraciones_no_iniciadas en el CSV.',
     '- Los percentiles incluyen rampa, meseta y descenso; las solicitudes/s son el promedio del ensayo completo.',

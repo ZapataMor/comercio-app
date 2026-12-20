@@ -9,23 +9,27 @@ let pendiente: {
   id: number;
   seccion: Seccion;
   lectura: ReturnType<typeof getCatalogo>;
+  caducidad: ReturnType<typeof setTimeout>;
 } | null = null;
 
 export function adelantarTienda(token: string, id: number, seccion: Seccion) {
   const lectura = getCatalogo(token, id, { seccion, paginas: 1 });
-  pendiente = { token, id, seccion, lectura };
   const olvidar = () => {
-    if (pendiente?.lectura === lectura) pendiente = null;
+    if (pendiente?.lectura !== lectura) return;
+    clearTimeout(pendiente.caducidad);
+    pendiente = null;
   };
   // Si se canceló la navegación no retenemos ni datos ni errores.
+  if (pendiente) clearTimeout(pendiente.caducidad);
+  pendiente = { token, id, seccion, lectura, caducidad: setTimeout(olvidar, 1500) };
   lectura.catch(olvidar);
-  setTimeout(olvidar, 1500);
 }
 
 export function abrirTienda(token: string, id: number, opciones: OpcionesCatalogo) {
   if (pendiente && pendiente.token === token && pendiente.id === id && pendiente.seccion === opciones.seccion
     && opciones.paginas === 1 && opciones.productoId == null && opciones.servicioId == null) {
     const { lectura } = pendiente;
+    clearTimeout(pendiente.caducidad);
     pendiente = null;
     return lectura;
   }

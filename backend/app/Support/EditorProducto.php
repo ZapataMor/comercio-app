@@ -8,7 +8,6 @@ use App\Models\User;
 use App\Notifications\PrecioProductoActualizado;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 /**
@@ -201,7 +200,7 @@ class EditorProducto
         }
 
         if ($producto->imagen) {
-            Storage::disk('public')->delete($producto->imagen);
+            FotoOptimizada::eliminarCatalogo($producto->imagen);
         }
 
         $producto->imagen = FotoOptimizada::guardarEn($imagen, 'productos');

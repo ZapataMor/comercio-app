@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
 use App\Support\PrecioCarrito;
 use App\Support\Resenas;
@@ -34,6 +35,8 @@ class ProductoResource extends JsonResource
             'precio_formateado' => $this->precioFormateado(),
             // Ruta relativa (ej "/storage/productos/x.jpg") o null; la app le antepone la API_URL.
             'imagen' => $this->imagen ? '/storage/'.$this->imagen : null,
+            'imagen_tarjeta' => $this->when($request->query('seccion') === 'productos' && $request->filled('por_pagina'),
+                fn () => FotoOptimizada::tarjeta($this->imagen)),
             'disponible' => $this->disponible,
             // false = solo se pide para recoger en la tienda.
             'domicilio' => $this->domicilio ?? true,

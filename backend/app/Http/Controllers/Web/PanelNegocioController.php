@@ -190,7 +190,7 @@ class PanelNegocioController extends Controller
             $negocio->imagen = FotoOptimizada::guardarEn($request->file('imagen'), 'negocios');
             $negocio->save();
             if ($anterior) {
-                Storage::disk('public')->delete($anterior);
+                FotoOptimizada::eliminarCatalogo($anterior);
             }
         }
 

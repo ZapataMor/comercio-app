@@ -147,6 +147,7 @@ export type Negocio = {
   desactivado?: boolean;
   estado_texto?: 'Abierto' | 'Cerrado' | 'Almorzando';
   imagen?: string | null; // ruta relativa "/storage/negocios/x.jpg"
+  imagen_tarjeta?: string | null;
   /** Minutos que el negocio promete tardar en tener listo un pedido. */
   tiempo_preparacion?: number;
   /** ¿Lleva pedidos a domicilio? false = solo para recoger en la tienda. */
@@ -229,6 +230,7 @@ export type Producto = {
   unidad_medida?: string; // 'unidad' | 'kg' | 'libra' | ...
   precio_formateado?: string; // ej. "$3.200 c/u" o "$8.900 / kg"
   imagen?: string | null; // ruta relativa "/storage/productos/x.jpg"
+  imagen_tarjeta?: string | null;
   disponible: boolean;
   /** ¿Se lleva a domicilio? false = solo para recoger en la tienda. */
   domicilio?: boolean;
@@ -291,6 +293,11 @@ export function imagenUrl(path?: string | null): string | undefined {
   if (!path) return undefined;
   if (path.startsWith('http')) return path;
   return `${API_URL}${path}`;
+}
+
+/** Las tarjetas y el vuelo al carrito comparten la descarga. La ficha conserva la foto grande. */
+export function imagenTarjetaUrl(item?: Pick<Producto, 'imagen_tarjeta' | 'imagen'> | null): string | undefined {
+  return imagenUrl(item?.imagen_tarjeta ?? item?.imagen);
 }
 
 /** Error de API que conserva el código HTTP (para distinguir 404, 422, etc.). */

@@ -5,6 +5,82 @@ e imagenes de preproduccion. No usan datos ni tokens de desarrollo o de la app
 instalada. El proyecto Docker es `vitrina-carga`, la BD `vitrina_load` y los
 volumenes son exclusivos de ese proyecto. Firebase queda deshabilitado.
 
+## Catálogo y apertura de tiendas, 19 y 20 de diciembre de 2026
+
+Los perfiles `tiendas-anterior` y `tiendas` alternan el listado de negocios de
+Productos y la primera página de una tienda, con 3 s de pausa por usuario.
+Ambos usan el mismo servidor e índices. El primer perfil reproduce las
+peticiones de la versión anterior. El segundo pide `vista=tarjetas` en el
+listado y solo la sección de productos en la ficha. El generador elige entre
+los negocios visibles para que una tienda vetada en un ensayo previo no
+produzca un 404 artificial.
+
+Entorno local de carga con 100 negocios (95 visibles), 2000 productos y
+1000 cuentas sintéticas. PHP tuvo 2 CPU y 5 procesos FPM. MySQL tuvo 2 CPU.
+Cada ensayo incluyó 10 s de subida, 35 s a la concurrencia indicada y 10 s
+de bajada, salvo donde se indica otra duración. Todos dieron 0 % de errores
+HTTP. El p95 es el tiempo dentro del cual respondió el 95 % de las
+solicitudes a la API. El objetivo es menos de 1000 ms.
+
+| Peticiones | Usuarios | Solicitudes | Bytes/solicitud | Mediana | p95 |
+|---|---:|---:|---:|---:|---:|
+| Anteriores | 150 | 2292 | 21 538 | 35 ms | 84 ms |
+| Actuales | 150 | 2165 | 12 396 | 44 ms | 2315 ms |
+| Anteriores, repetición | 150 | 2206 | 21 536 | 70 ms | 583 ms |
+| Actuales, repetición | 150 | 2262 | 12 390 | 41 ms | 338 ms |
+| Anteriores | 300 | 3893 | 21 559 | 275 ms | 2432 ms |
+| Actuales | 300 | 3758 | 12 414 | 601 ms | 2409 ms |
+| Actuales, repetición | 300 | 4353 | 12 386 | 88 ms | 909 ms |
+| Actuales con gzip | 300 | 4526 | 3061 | 43 ms | 305 ms |
+| Actuales con gzip, 100 s de carga estable | 300 | 10 563 | 2951 | 67 ms | 707 ms |
+
+La reducción de datos resultó estable en estas muestras. Sin compresión,
+las solicitudes actuales transfirieron un 42 % menos en promedio. Caddy
+comprime las respuestas grandes del listado, el mapa y la ficha si el
+cliente admite gzip. Los datos sintéticos son repetitivos, especialmente
+los nombres. El ahorro con gzip variará con los catálogos reales.
+
+En la prueba de 100 s, el p95 fue de 680 ms para el listado y 718 ms para
+la ficha. PHP llegó a usar las dos CPU asignadas. Los tiempos variaron
+incluso repitiendo el mismo perfil. El generador, los emuladores y el
+servidor compartían equipo y PHP llegó al límite de cinco procesos.
+Estas pruebas no aíslan el efecto de la compresión en la latencia.
+Tampoco incluyen descargar imágenes, dibujar la pantalla ni simular la
+red de un celular. Para dimensionar el servidor conviene repetirlas desde
+otro equipo, durante más tiempo y con el tráfico de pedidos y búsquedas.
+
+### Pantalla de Explorar en Android
+
+En un emulador de desarrollo, con Productos y Servicios ya visitados, se
+alternaron los dos módulos cinco veces con 1,3 s entre toques. Se reiniciaron
+las estadísticas de `dumpsys gfxinfo com.comercioapp` antes de cada serie.
+
+| Serie | Cuadros fuera de plazo | Tiempo por cuadro, p95 |
+|---|---:|---:|
+| Inicial | 68 de 324 (21,0 %) | 73 ms |
+| Tras ajustar transiciones y listas | 6 de 408 (1,5 %) | 34 ms |
+| Repetición con la versión final | 35 de 375 (9,3 %) | 53 ms |
+
+La transición programada pasó de 340 a 240 ms. La tabla incluye los cuadros
+entre toques. La carga del equipo, la caché y otros cambios visuales entre
+series afectan la medición. Falta verificar en teléfonos físicos con la
+versión de distribución.
+
+### Reproducir la comparación
+
+Usar imágenes de Docker construidas con el código actual. El script levanta
+el entorno con `--no-build`. Si Caddy ya estaba activo con la configuración
+anterior, recargar el Caddyfile en el contenedor del proyecto de carga.
+El CSV y el informe calculan los bytes medios con `data_received / http_reqs`.
+
+```powershell
+.\probar-carga.ps1 -Users 150,300 -Profile tiendas-anterior -Hold 35s -Ramp 10s -CatalogEncoding identity -Prefix previo
+.\probar-carga.ps1 -Users 150,300 -Profile tiendas -Hold 35s -Ramp 10s -CatalogEncoding identity -Prefix actual
+.\probar-carga.ps1 -Users 300 -Profile tiendas -Hold 35s -Ramp 10s -CatalogEncoding gzip -Prefix comprimido
+.\probar-carga.ps1 -Users 300 -Profile tiendas -Hold 100s -Ramp 10s -CatalogEncoding gzip -Prefix larga
+python .\load\report.py
+```
+
 ## Resultado del 9 de diciembre de 2026
 
 Mismos limites que en noviembre (PHP 2 CPU/512 MiB con 5 procesos FPM, MySQL

@@ -26,6 +26,7 @@ jest.mock('../src/NegocioContext', () => ({ useNegocio: () => ({ negocio: { id: 
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
 jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ goBack: mockGoBack, navigate: jest.fn(), addListener: () => () => {} }),
   useRoute: () => ({ params: { produccion: mockProduccion, materiales: mockMateriales } }),
 }));

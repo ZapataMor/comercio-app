@@ -8,6 +8,14 @@ https://localhost {
         reverse_proxy reverb:8080
     }
     handle {
+        # Solo lecturas del catálogo público. Las fotos ya vienen comprimidas.
+        @catalogo {
+            method GET
+            path_regexp ^/api/negocios(/([0-9]+|mapa))?$
+        }
+        encode @catalogo gzip {
+            minimum_length 1024
+        }
         reverse_proxy web:80
     }
 }

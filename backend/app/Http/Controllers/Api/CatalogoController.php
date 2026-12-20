@@ -10,12 +10,13 @@ use App\Models\Producto;
 use App\Models\TipoNegocio;
 use App\Models\TipoProducto;
 use App\Support\Busqueda;
+use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
 use App\Support\Reputacion;
 use App\Support\Resenas;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -113,7 +114,7 @@ class CatalogoController extends Controller
         $negocios = collect($pagina->items())->map(fn ($n) => [
             'id' => $n->id,
             'nombre' => $n->nombre,
-            'imagen' => $n->imagen ? '/storage/'.$n->imagen : null,
+            'imagen' => ($tarjetas ? FotoOptimizada::tarjeta($n->imagen) : null) ?? ($n->imagen ? '/storage/'.$n->imagen : null),
             'abierto' => (bool) $n->activo,
             'estado_texto' => HorarioNegocio::estadoTexto($n),
             'abre_texto' => $n->activo ? null : HorarioNegocio::textoApertura($n, now()),
@@ -459,7 +460,7 @@ class CatalogoController extends Controller
         } elseif ($hasta < $ultima && $request->filled($clave)) {
             // Solo vuelve un número desde SQL, incluso con miles de productos.
             $id = $consulta->getRelated()->getQualifiedKeyName();
-            $posiciones = (clone $consulta)->select($id)->selectRaw("ROW_NUMBER() OVER (ORDER BY {$orden}) AS posicion");
+            $posiciones = (clone $consulta)->reorder()->select($id)->selectRaw("ROW_NUMBER() OVER (ORDER BY {$orden}) AS posicion");
             $posicion = DB::query()->fromSub($posiciones->toBase(), 'ordenados')
                 ->where('id', $request->integer($clave))->value('posicion');
             if ($posicion !== null) {
@@ -551,6 +552,7 @@ class CatalogoController extends Controller
                 'activo' => (bool) $negocio->activo,
                 'estado_texto' => HorarioNegocio::estadoTexto($negocio),
                 'imagen' => $negocio->imagen ? '/storage/'.$negocio->imagen : null,
+                'imagen_tarjeta' => $seccion ? FotoOptimizada::tarjeta($negocio->imagen) : null,
                 'tiempo_preparacion' => $negocio->tiempo_preparacion,
                 // false = solo se le pide para recoger en la tienda.
                 'hace_domicilios' => (bool) ($negocio->hace_domicilios ?? true),

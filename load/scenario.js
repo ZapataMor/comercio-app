@@ -8,6 +8,13 @@ const users = new SharedArray('tokens', () => JSON.parse(open('/results/fixtures
 const stores = new SharedArray('stores', () => JSON.parse(open('/results/fixtures.json')).stores);
 const vus = Number(__ENV.USERS || 10);
 const profile = __ENV.PROFILE || 'mixed';
+const conFotos = profile === 'tiendas-fotos';
+const photoDuration = new Trend('photo_duration', true);
+const screenDuration = new Trend('screen_duration', true);
+const photoCount = new Counter('photos_downloaded');
+const photoBytes = new Counter('photo_bytes');
+const photoErrors = new Rate('photo_errors');
+const screens = new Counter('screens_loaded');
 const businessErrors = new Rate('business_errors');
 const apiDuration = new Trend('api_duration', true);
 const ordersCreated = new Counter('orders_created');
@@ -49,6 +56,10 @@ export const options = {
   },
   summaryTrendStats: ['avg', 'med', 'p(90)', 'p(95)', 'p(99)', 'max'],
   thresholds: {
+    ...(conFotos ? {
+      photo_errors: ['rate<0.01'], photos_downloaded: ['count>0'], screens_loaded: ['count>0'],
+      photo_duration: ['p(95)<1000'], screen_duration: ['p(95)<1500'],
+    } : {}),
     ...(profile === 'polling-open' ? { dropped_iterations: ['count<1'] } : {}),
     http_req_failed: [{ threshold: 'rate<0.01', abortOnFail: true, delayAbortEval: '40s' }],
     business_errors: ['rate<0.01'],
@@ -57,15 +68,19 @@ export const options = {
 };
 
 function request(method, path, token, body, expected = 200, readBody = false) {
+  const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' };
+  if (conFotos || profile === 'tiendas' || profile === 'tiendas-anterior') {
+    headers['Accept-Encoding'] = __ENV.CATALOG_ENCODING || 'gzip';
+  }
   const response = http.request(method, `https://localhost${path}`, body ? JSON.stringify(body) : null, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers,
     tags: { name: `${method} ${path.replace(/\/[0-9]+/g, '/:id')}` },
     timeout: '15s', responseType: readBody ? 'text' : 'none',
   });
   apiDuration.add(response.timings.duration);
   const category = /^\/api\/(escaparate|propiedades|actividades|empleos|viajes)/.test(path) ? 'nuevas'
     : path === '/api/login' ? 'login' : method === 'POST' ? 'checkout' : path.includes('/estado') ? 'polling'
-    : path.includes('/productos?') ? 'search' : path === '/api/negocios' ? 'catalog'
+    : path.includes('/productos?') ? 'search' : /^\/api\/negocios(?:\?|$)/.test(path) ? 'catalog'
     : path === '/api/pedidos' ? 'history' : 'detail';
   durations[category].add(response.timings.duration);
   businessErrors.add(response.status !== expected);
@@ -78,6 +93,29 @@ function request(method, path, token, body, expected = 200, readBody = false) {
 // Ids reales de los modulos nuevos, leidos una vez antes de la carga.
 export function setup() {
   const ids = {};
+  if (conFotos || profile === 'tiendas' || profile === 'tiendas-anterior') {
+    // Pruebas de pedidos anteriores pueden haber vetado tiendas de las
+    // fixtures. Un cliente solo entra a las que aparecen en el catálogo.
+    ids.tiendas = [];
+    let ultima = 1;
+    for (let pagina = 1; pagina <= ultima; pagina++) {
+      const vista = profile !== 'tiendas-anterior' ? '&vista=tarjetas' : '';
+      const r = http.get(`https://localhost/api/negocios?seccion=productos&page=${pagina}${vista}`, {
+        headers: { Authorization: `Bearer ${users[0]}`, Accept: 'application/json', 'Accept-Encoding': __ENV.CATALOG_ENCODING || 'gzip' },
+        responseType: 'text',
+      });
+      if (r.status !== 200) throw new Error(`No se pudo leer el catálogo de carga (HTTP ${r.status})`);
+      const body = r.json();
+      if (vista && body.negocios.some(n => 'productos' in n)) {
+        throw new Error('La imagen del servidor aún no admite vista=tarjetas. Reconstrúyela antes de medir.');
+      }
+      ids.tiendas.push(...body.negocios.map(n => n.id));
+      ultima = body.meta.ultima_pagina;
+    }
+    if (!ids.tiendas.length) throw new Error('No hay tiendas públicas para medir');
+    if (conFotos && ids.tiendas.length < 4) throw new Error('Faltan tiendas con fotos para medir');
+    return ids;
+  }
   for (const modulo of ['propiedades', 'actividades', 'empleos']) {
     const r = http.get(`https://localhost/api/${modulo}`, { headers: { Accept: 'application/json' }, responseType: 'text' });
     const body = r.status === 200 ? r.json() : {};
@@ -105,6 +143,42 @@ function nuevas(token, n, ids) {
   }
 }
 
+// Pantalla sin caché. Una tanda representa la primera zona de la lista o
+// de la ficha. Las rutas provienen del JSON servido a ese usuario.
+function descargarPantalla(r, lista, inicio) {
+  const datos = r.json();
+  const rutas = lista
+    ? datos.negocios.slice(0, 4).map(n => n.imagen)
+    : [datos.negocio.imagen_tarjeta || datos.negocio.imagen, ...datos.productos.slice(0, 6).map(p => p.imagen_tarjeta || p.imagen)];
+  if (rutas.length !== (lista ? 4 : 7) || rutas.some(p => !p || !p.startsWith('/storage/'))) {
+    photoErrors.add(true);
+    return;
+  }
+  // responseType none descarta el cuerpo una vez transferido. No se envían
+  // credenciales al servidor de archivos ni se abren enlaces externos.
+  const fotos = http.batch(rutas.map(p => ({
+    method: 'GET', url: 'https://localhost' + p,
+    params: { responseType: 'none', timeout: '15s', redirects: 0, tags: { name: 'GET /storage/foto' } },
+  })));
+  let completa = true;
+  for (const foto of fotos) {
+    const bytes = Number(foto.headers['Content-Length']);
+    const ok = foto.status === 200 && /^image\//.test(foto.headers['Content-Type']) && bytes > 0 && !foto.error;
+    photoErrors.add(!ok);
+    photoDuration.add(foto.timings.duration);
+    if (ok) {
+      photoCount.add(1);
+      photoBytes.add(bytes);
+    } else {
+      completa = false;
+    }
+  }
+  if (completa) {
+    screens.add(1);
+    screenDuration.add(Date.now() - inicio);
+  }
+}
+
 export default function (ids) {
   const identity = profile === 'polling-open' ? execution.scenario.iterationInTest : __VU - 1;
   const token = users[identity % users.length];
@@ -112,6 +186,21 @@ export default function (ids) {
   // balanced distribuye usuarios entre pantallas desde el primer segundo;
   // mixed recorre el catalogo antes de llegar al pedido.
   const step = profile === 'balanced' || profile === 'todo' ? (__ITER + __VU) % 10 : __ITER % 10;
+  // Misma mezcla y mismos datos en ambas corridas. Solo varía la forma
+  // en que la app pide el listado y la primera página de cada tienda.
+  if (conFotos || profile === 'tiendas' || profile === 'tiendas-anterior') {
+    const actual = profile !== 'tiendas-anterior';
+    const lista = (__ITER + __VU) % 2 === 0;
+    const path = lista
+      ? '/api/negocios?seccion=productos' + (actual ? '&vista=tarjetas' : '')
+      : '/api/negocios/' + ids.tiendas[(identity + __ITER) % ids.tiendas.length]
+        + '?por_pagina=30&paginas=1' + (actual ? '&seccion=productos' : '');
+    const inicio = Date.now();
+    const respuesta = request('GET', path, token, null, 200, conFotos);
+    if (conFotos && respuesta.status === 200) descargarPantalla(respuesta, lista, inicio);
+    sleep(Number(__ENV.PAUSE || 3));
+    return;
+  }
   if (profile === 'login') {
     request('POST', '/api/login', token, {
       email: `usuario-${(__VU - 1) % users.length}@carga.invalid`, password: 'Carga-local-2026',

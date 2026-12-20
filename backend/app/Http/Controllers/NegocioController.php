@@ -22,7 +22,6 @@ use App\Support\Reputacion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -484,7 +483,7 @@ class NegocioController extends Controller
         }
 
         if ($negocio->imagen) {
-            Storage::disk('public')->delete($negocio->imagen);
+            FotoOptimizada::eliminarCatalogo($negocio->imagen);
         }
 
         $negocio->imagen = FotoOptimizada::guardarEn($request->file('imagen'), 'negocios');

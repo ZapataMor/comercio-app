@@ -69,6 +69,48 @@ test('desde la búsqueda llega hasta la página del producto buscado', function 
         ->assertJsonPath('productos_paginacion.pagina', 2);
 });
 
+test('una tienda mixta pagina solo la sección solicitada, también al buscar un servicio', function () {
+    $negocio = tiendaGrande();
+    foreach (range(1, 23) as $i) {
+        $ultimo = $negocio->servicios()->create(['nombre' => sprintf('Servicio %02d', $i), 'descripcion' => 'Descripción']);
+    }
+    $negocio->servicios()->create(['nombre' => 'Agotado', 'descripcion' => 'No visible', 'disponible' => false]);
+    $url = "/api/negocios/{$negocio->id}?por_pagina=10";
+
+    $this->getJson($url.'&seccion=productos')->assertOk()
+        ->assertJsonCount(10, 'productos')->assertJsonCount(0, 'servicios')
+        ->assertJsonPath('productos_paginacion.total', 55);
+
+    $this->getJson($url.'&seccion=servicios&pagina=2')->assertOk()
+        ->assertJsonCount(0, 'productos')->assertJsonPath('secciones', null)
+        ->assertJsonCount(10, 'servicios')->assertJsonPath('servicios.0.nombre', 'Servicio 11')
+        ->assertJsonPath('servicios_paginacion', ['pagina' => 2, 'ultima_pagina' => 3, 'por_pagina' => 10, 'total' => 23]);
+
+    $this->getJson($url."&seccion=servicios&servicio_id={$ultimo->id}")->assertOk()
+        ->assertJsonCount(23, 'servicios')->assertJsonPath('servicios_paginacion.pagina', 3);
+
+    // El cliente anterior sigue recibiendo ambos catálogos.
+    $this->getJson($url)->assertOk()->assertJsonCount(10, 'productos')->assertJsonCount(23, 'servicios');
+});
+
+test('las tarjetas de explorar mantienen filtros y visibilidad sin adjuntar fichas ni conteos', function () {
+    $negocio = tiendaGrande();
+    $negocio->forceFill(['activo' => false, 'imagen' => 'negocios/foto.webp'])->save();
+    $url = '/api/negocios?vista=tarjetas&seccion=productos';
+    $this->getJson($url)->assertOk()->assertJsonCount(1, 'negocios')
+        ->assertJsonPath('negocios.0.id', $negocio->id)
+        ->assertJsonPath('negocios.0.imagen', '/storage/negocios/foto.webp')
+        ->assertJsonPath('negocios.0.abierto', false)
+        ->assertJsonPath('negocios.0.estado_texto', 'Cerrado')
+        ->assertJsonMissingPath('negocios.0.descripcion')
+        ->assertJsonMissingPath('negocios.0.productos')
+        ->assertJsonMissingPath('negocios.0.servicios')
+        ->assertJsonStructure(['negocios' => [['nombre', 'abre_texto', 'resenas']], 'meta' => ['pagina', 'ultima_pagina', 'total']]);
+    $this->getJson($url.'&abierto=1')->assertOk()->assertJsonCount(0, 'negocios');
+    $negocio->forceFill(['vetado_at' => now()])->save();
+    $this->getJson($url)->assertOk()->assertJsonCount(0, 'negocios');
+});
+
 test('el carrito pide solo sus productos y sin opciones llegan todos como antes', function () {
     $negocio = tiendaGrande();
     $ids = $negocio->productos()->where('disponible', true)->take(3)->pluck('id');

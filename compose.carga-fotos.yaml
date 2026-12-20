@@ -1,0 +1,34 @@
+# Perfil de carga aislado para 1000 clientes, con HTTPS y fotos sin caché.
+services:
+  redis:
+    image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    cpus: 1
+    mem_limit: 128m
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+  app:
+    image: vitrina-backend:carga-fotos
+    build:
+      target: runtime-redis
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      CACHE_LIMITER: redis
+      REDIS_HOST: redis
+      REDIS_PERSISTENT: "true"
+    cpus: 5
+    mem_limit: 1536m
+    volumes:
+      - ./docker/php-fpm-catalogo.conf:/usr/local/etc/php-fpm.d/zz-catalogo.conf:ro
+  db:
+    cpus: 3
+    mem_limit: 1536m
+  https:
+    cpus: 2
+    mem_limit: 768m
+  web:
+    cpus: 1

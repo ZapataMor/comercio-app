@@ -29,6 +29,9 @@ class FotoOptimizada
 
     private const CALIDAD_WEBP = 80;
 
+    // Tamaños de las tarjetas a densidad alta, sin alterar la foto de detalle.
+    private const TARJETAS = ['negocios' => 800, 'productos' => 480];
+
     /** Una foto ya en buen formato, derecha y de este peso o menos, no se toca. */
     private const PESO_LIVIANO = 200 * 1024;
 
@@ -59,6 +62,10 @@ class FotoOptimizada
             if ($resultado) {
                 $ruta = trim($carpeta, '/').'/'.Str::random(40).'.'.self::extension();
                 if (Storage::disk($disco)->put($ruta, $resultado)) {
+                    if ($disco === 'public') {
+                        self::prepararTarjeta($ruta);
+                    }
+
                     return $ruta;
                 }
             }
@@ -66,7 +73,77 @@ class FotoOptimizada
             // Se guarda la original.
         }
 
-        return (string) $foto->store($carpeta, $disco);
+        $ruta = (string) $foto->store($carpeta, $disco);
+        if ($disco === 'public') {
+            self::prepararTarjeta($ruta);
+        }
+
+        return $ruta;
+    }
+
+    private static function miniatura(string $ruta): string
+    {
+        return 'miniaturas/'.$ruta.'.webp';
+    }
+
+    private static function ladoTarjeta(string $ruta): ?int
+    {
+        // También admite subcarpetas de las fotos importadas del catálogo.
+        if (! preg_match('~^(negocios|productos)/(?:[\w-]+/)*[\w.-]+\.(?:jpe?g|png|webp)$~iD', $ruta, $partes)) {
+            return null;
+        }
+
+        return self::TARJETAS[strtolower($partes[1])];
+    }
+
+    /** Solo se ejecuta al subir una foto o preparar el catálogo existente. */
+    public static function prepararTarjeta(string $ruta): bool
+    {
+        $lado = self::ladoTarjeta($ruta);
+        if (! $lado || ! function_exists('imagewebp')) {
+            return false;
+        }
+        try {
+            $disco = Storage::disk('public');
+            $destino = self::miniatura($ruta);
+            if ($disco->exists($destino) || ! $disco->exists($ruta)) {
+                return false;
+            }
+            $archivo = $disco->path($ruta);
+            $info = @getimagesize($archivo);
+            if (! $info || max($info[0], $info[1]) <= $lado || $info[2] === IMAGETYPE_GIF) {
+                return false;
+            }
+            $peso = $disco->size($ruta);
+            $bytes = self::comprimir($archivo, $peso, 'webp', lado: $lado);
+
+            return $bytes && strlen($bytes) < $peso && $disco->put($destino, $bytes);
+        } catch (Throwable) {
+            // En un servidor sin soporte de lectura local queda la original.
+            return false;
+        }
+    }
+
+    /** El cliente puede seguir usando la original en catálogos sin preparar. */
+    public static function tarjeta(?string $ruta): ?string
+    {
+        if (! $ruta || ! self::ladoTarjeta($ruta)) {
+            return null;
+        }
+        $miniatura = self::miniatura($ruta);
+
+        return is_file(Storage::disk('public')->path($miniatura)) ? '/storage/'.$miniatura : null;
+    }
+
+    public static function eliminarCatalogo(string|array $rutas): void
+    {
+        $archivos = (array) $rutas;
+        foreach ((array) $rutas as $ruta) {
+            if (self::ladoTarjeta($ruta)) {
+                $archivos[] = self::miniatura($ruta);
+            }
+        }
+        Storage::disk('public')->delete($archivos);
     }
 
     /**
@@ -105,7 +182,7 @@ class FotoOptimizada
      * Devuelve null si ya estaba bien (liviana, derecha y del tamaño justo),
      * si no se puede leer o si el resultado pesaría más que el original.
      */
-    private static function comprimir(string $archivo, int $peso, string $formato, bool $nitida = false): ?string
+    private static function comprimir(string $archivo, int $peso, string $formato, bool $nitida = false, int $lado = self::LADO_MAXIMO): ?string
     {
         $info = @getimagesize($archivo);
         if (! $info || ! function_exists('imagecreatetruecolor')) {
@@ -125,7 +202,7 @@ class FotoOptimizada
             return null;
         }
         $orientacion = $tipo === IMAGETYPE_JPEG ? self::orientacion($archivo) : 1;
-        $grande = max($ancho, $alto) > self::LADO_MAXIMO;
+        $grande = max($ancho, $alto) > $lado;
         // Ya en el formato de destino, liviana, derecha y del tamaño justo: no se toca.
         $mismoFormato = match ($formato) {
             'webp' => $tipo === IMAGETYPE_WEBP,
@@ -141,7 +218,7 @@ class FotoOptimizada
         if (! $original) {
             return null;
         }
-        $escala = min(1, self::LADO_MAXIMO / max($ancho, $alto));
+        $escala = min(1, $lado / max($ancho, $alto));
         $nuevoAncho = max(1, (int) round($ancho * $escala));
         $nuevoAlto = max(1, (int) round($alto * $escala));
         $imagen = imagecreatetruecolor($nuevoAncho, $nuevoAlto);

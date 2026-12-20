@@ -7,7 +7,7 @@
 import React from 'react';
 import { FlatList, Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { getCatalogo, getEstadoNegocio, getRecetasPreferidas, Negocio, Producto, registrarVisita } from '../src/api';
+import { getCatalogo, getEstadoNegocio, getRecetasPreferidas, imagenTarjetaUrl, imagenUrl, Negocio, Producto, registrarVisita } from '../src/api';
 import NegocioScreen from '../src/screens/NegocioScreen';
 
 jest.mock('../src/useTarifaDomicilio', () => ({ useTarifaDomicilio: () => 3000 }));
@@ -67,7 +67,15 @@ const textos = () => raiz.root.findAllByType(Text).map(t => [t.props.children].f
 beforeEach(() => jest.clearAllMocks());
 
 afterEach(() => {
-  act(() => raiz.unmount());
+  if (raiz) act(() => raiz.unmount());
+});
+
+test('las tarjetas prefieren la miniatura y admiten fotos anteriores o ausentes', () => {
+  const imagen = '/storage/productos/ejemplo.jpg';
+  const imagen_tarjeta = '/storage/miniaturas/productos/ejemplo.jpg.webp';
+  expect(imagenTarjetaUrl({ imagen, imagen_tarjeta })).toBe(imagenUrl(imagen_tarjeta));
+  expect(imagenTarjetaUrl({ imagen })).toBe(imagenUrl(imagen));
+  expect(imagenTarjetaUrl(null)).toBeUndefined();
 });
 
 test('si la primera carga falla, el refresco la reintenta y la pantalla se recupera', async () => {
@@ -141,6 +149,40 @@ test('desde Productos no muestra los servicios de una tienda mixta', async () =>
   await montar();
   expect(textos()).toContain('Pollo asado');
   expect(textos()).not.toContain('Instalación de internet');
+});
+
+test('al bajar en Servicios solo pide la página que sigue y no repite tarjetas', async () => {
+  const servicio = { id: 8, nombre: 'Instalación', descripcion: 'Descripción', precio: null, duracion_minutos: 30 };
+  const primera = { negocio, productos: [], servicios: [servicio], paginacion: { pagina: 1, ultima_pagina: 2 } };
+  mockCatalogo.mockResolvedValueOnce(primera).mockResolvedValueOnce({
+    ...primera, servicios: [servicio, { ...servicio, id: 9, nombre: 'Reparación' }], paginacion: { pagina: 2, ultima_pagina: 2 },
+  });
+  await montar('servicios');
+  expect(mockCatalogo).toHaveBeenCalledWith('t', 3, expect.objectContaining({ seccion: 'servicios', paginas: 1 }));
+  const bajar = () => act(async () => { raiz.root.findByType(FlatList).props.onEndReached(); });
+  await bajar();
+  await bajar();
+  expect(mockCatalogo).toHaveBeenCalledTimes(2);
+  expect(mockCatalogo).toHaveBeenLastCalledWith('t', 3, { seccion: 'servicios', pagina: 2 });
+  expect(textos().filter(t => t === 'Instalación')).toHaveLength(1);
+  expect(textos()).toContain('Reparación');
+});
+
+test('agrupa los avisos que llegan mientras se abre la tienda y aplica el precio nuevo', async () => {
+  let terminar!: () => void;
+  mockCatalogo.mockImplementationOnce(() => new Promise(resolve => {
+    terminar = () => resolve({ negocio, productos });
+  })).mockResolvedValueOnce({ negocio, productos: [{ ...productos[0], precio: 18000 }] });
+  await montar();
+  await act(async () => {
+    mockAlCambiarCatalogo();
+    mockAlCambiarCatalogo();
+  });
+  expect(mockCatalogo).toHaveBeenCalledTimes(1);
+  await act(async () => { terminar(); });
+  expect(mockCatalogo).toHaveBeenCalledTimes(2);
+  expect(textos()).toContain('$18.000');
+  expect(textos()).not.toContain('$20.000');
 });
 
 test('en vivo: si el negocio cambia un precio, el catálogo se actualiza sin salir', async () => {

@@ -1,11 +1,15 @@
 param(
     [ValidateRange(1, 1000)][int[]]$Users = @(10, 50, 100, 300, 500, 1000),
-    [ValidateSet('mixed', 'balanced', 'polling', 'polling-open', 'login', 'nuevas', 'todo')][string]$Profile = 'mixed',
+    [ValidateSet('mixed', 'balanced', 'polling', 'polling-open', 'login', 'nuevas', 'todo', 'tiendas', 'tiendas-anterior', 'tiendas-fotos')][string]$Profile = 'mixed',
     [string]$Hold = '60s', [string]$Ramp = '15s', [int]$Pause = 3,
-    [ValidatePattern('^[a-z0-9-]+$')][string]$Prefix = 'base'
+    [ValidatePattern('^[a-z0-9-]+$')][string]$Prefix = 'base',
+    [ValidateSet('gzip', 'identity')][string]$CatalogEncoding = 'gzip'
 )
 . "$PSScriptRoot\scripts\preproduccion-common.ps1"
 $LoadArgs = @('compose', '--env-file', "$Root\.env.preproduccion", '-f', "$Root\compose.preproduccion.yaml", '-f', "$Root\compose.carga.yaml", '-p', 'vitrina-carga')
+if ($Profile -eq 'tiendas-fotos') {
+    $LoadArgs += @('-f', "$Root\compose.carga-fotos.yaml")
+}
 $OutputDir = "$Root\artifacts\carga"
 New-Item -ItemType Directory -Force $OutputDir | Out-Null
 & $Docker @LoadArgs up -d --no-build --wait --wait-timeout 180
@@ -17,6 +21,12 @@ if (-not (Test-Path "$OutputDir\fixtures.json")) {
 # Modulos nuevos (propiedades, actividades, vacantes) y aprobacion de negocios; no duplica.
 & $Docker @LoadArgs exec -T app php /load/fixtures-nuevas.php
 if ($LASTEXITCODE -ne 0) { throw 'Fallo la preparacion de datos de los modulos nuevos.' }
+if ($Profile -eq 'tiendas-fotos') {
+    & $Docker @LoadArgs exec -T app php /load/fixtures-fotos.php
+    if ($LASTEXITCODE -ne 0) { throw 'Fallo la preparacion de las fotos del catalogo.' }
+    & $Docker @LoadArgs exec -T app php artisan vitrina:preparar-tarjetas
+    if ($LASTEXITCODE -ne 0) { throw 'Fallo la preparacion de las miniaturas del catalogo.' }
+}
 & $Docker cp vitrina-carga-https-1:/data/caddy/pki/authorities/local/root.crt "$OutputDir\root.crt"
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo exportar la CA de carga.' }
 $image = 'grafana/k6@sha256:3e4186aea62e11a45560bfc51e19eeafe82fc07ce069c78aff44b7ff893d9a5e'
@@ -29,7 +39,7 @@ foreach ($count in $Users) {
     & $Docker run -d --name $container --network vitrina-carga_default --cpus 2 --memory 2g --user 0:0 `
         -v "${Root}/load:/scripts:ro" -v "${OutputDir}:/results" `
         -e SSL_CERT_FILE=/results/root.crt -e "TARGET_IP=$targetIp" -e "USERS=$count" -e "PROFILE=$Profile" `
-        -e "HOLD=$Hold" -e "RAMP=$Ramp" -e "PAUSE=$Pause" -e "RUN_NAME=$name" `
+        -e "HOLD=$Hold" -e "RAMP=$Ramp" -e "PAUSE=$Pause" -e "RUN_NAME=$name" -e "CATALOG_ENCODING=$CatalogEncoding" `
         $image run --quiet /scripts/scenario.js | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar k6.' }
     $samples = @()
