@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import MenuDesplegable, { CapaMenus, OpcionesUnaSola, OpcionMenu } from '../src/components/MenuDesplegable';
+import FondoVidrio from '../src/components/FondoVidrio';
 import VidrioLiquido from '../src/components/VidrioLiquido';
 import { PressableScale } from '../src/components/anim';
 
@@ -40,8 +41,10 @@ test.each([true, false])('botón, panel y opciones con vidrio=%s', async vidrio 
     const copia = raiz.root.findAllByType(PressableScale).find(n => n.props.accessibilityState?.expanded);
     expect(copia?.props.pointerEvents).toBe('box-only');
   }
-  // Botón original y copia nítida, panel y dos renglones.
-  expect(vidrios()).toHaveLength(vidrio ? 5 : 0);
+  // Botón original y copia nítida y el panel; los dos renglones, con el vidrio ligero.
+  expect(vidrios()).toHaveLength(vidrio ? 3 : 0);
+  const ligeros = raiz.root.findAllByType(FondoVidrio).filter(n => n.props.ligero);
+  expect(ligeros).toHaveLength(vidrio ? 2 : 0);
   await act(async () => raiz.unmount());
 });
 

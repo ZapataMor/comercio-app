@@ -157,6 +157,23 @@ export default function MenuDesplegable(props: Props) {
   const ultimas = useRef(props);
   ultimas.current = props;
 
+  // Abre al apoyar el dedo (no al soltarlo): armar el menú lleva unos cientos
+  // de ms y así no se suman a lo que dura el toque. El onPress de ese mismo
+  // toque ya no lo vuelve a abrir; sin onPressIn (lector de pantalla), abre
+  // el onPress.
+  const abiertoAlApoyar = useRef(false);
+  function alApoyar() {
+    abiertoAlApoyar.current = true;
+    abrir();
+  }
+  function alTocar() {
+    if (abiertoAlApoyar.current) {
+      abiertoAlApoyar.current = false;
+      return;
+    }
+    abrir();
+  }
+
   function abrir() {
     const n = ++aperturas;
     const nodo = boton.current;
@@ -205,7 +222,7 @@ export default function MenuDesplegable(props: Props) {
       {props.boton ? (
         props.boton(!!ancla, abrir)
       ) : (
-        <BotonMenu vidrio={props.vidrio} fuenteVidrio={props.fuenteVidrio} icono={icono} etiqueta={etiqueta} texto={props.texto} enTopbar={props.enTopbar} abierto={!!ancla} onPress={abrir} />
+        <BotonMenu vidrio={props.vidrio} fuenteVidrio={props.fuenteVidrio} icono={icono} etiqueta={etiqueta} texto={props.texto} enTopbar={props.enTopbar} abierto={!!ancla} onPressIn={alApoyar} onPress={alTocar} />
       )}
     </View>
   );
@@ -221,6 +238,7 @@ function BotonMenu({
   enTopbar,
   abierto,
   onPress,
+  onPressIn,
 }: {
   icono: IconName;
   etiqueta: string;
@@ -230,6 +248,8 @@ function BotonMenu({
   fuenteVidrio?: string;
   abierto: boolean;
   onPress: () => void;
+  /** Al apoyar el dedo (el botón de la topbar abre el menú ahí). */
+  onPressIn?: () => void;
 }) {
   const { c, modo } = useTheme();
   const styles = useStyles();
@@ -242,6 +262,7 @@ function BotonMenu({
         accessibilityRole="button"
         accessibilityLabel={etiqueta}
         accessibilityState={{ expanded: abierto }}
+        onPressIn={onPressIn}
         onPress={onPress}>
         <SuperficieVidrio fuente={fuenteVidrio} radio={ALTO_PILDORA_VIDRIO / 2} />
         <Icon name={icono} size={16} color={tinta} strokeWidth={2} />
@@ -263,6 +284,7 @@ function BotonMenu({
         accessibilityRole="button"
         accessibilityLabel={etiqueta}
         accessibilityState={{ expanded: abierto }}
+        onPressIn={onPressIn}
         onPress={onPress}>
         <Icon name={icono} size={15} color={c.onHeader} strokeWidth={2} />
         <Text style={styles.pildoraTopbarTxt} numberOfLines={1}>
@@ -281,6 +303,7 @@ function BotonMenu({
         accessibilityRole="button"
         accessibilityLabel={etiqueta}
         accessibilityState={{ expanded: abierto }}
+        onPressIn={onPressIn}
         onPress={onPress}>
         <Icon name={icono} size={16} color={c.accent} strokeWidth={2} />
         <Text style={styles.pildoraTxt} numberOfLines={1}>
@@ -302,6 +325,7 @@ function BotonMenu({
         accessibilityRole="button"
         accessibilityLabel={etiqueta}
         accessibilityState={{ expanded: abierto }}
+        onPressIn={onPressIn}
         onPress={onPress}>
         <View style={[styles.boton, styles.sinFondo]}>
           <FondoVidrio radio={17} />
@@ -317,6 +341,7 @@ function BotonMenu({
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
       accessibilityState={{ expanded: abierto }}
+      onPressIn={onPressIn}
       onPress={onPress}>
       <Icon name={icono} size={18} color={c.onHeader} strokeWidth={2} />
     </PressableScale>
@@ -332,9 +357,15 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
   // Fijos mientras el menú está abierto.
   const [contenido] = useState(() => renglones(elegir).filter(Boolean));
   const a = useRef(new Animated.Value(0)).current;
-  // Alto real de la lista (medido) y cuánto lleva desplegada la caja.
-  const [alto, setAlto] = useState(0);
+  // Alto real de la lista (medido, hasta altoMax) y cuánto lleva desplegada la
+  // caja. El alto va en un valor animado y no en el estado: guardarlo
+  // re-renderizaba el menú entero justo cuando arranca la animación (~50 ms
+  // de tirón en los primeros cuadros).
+  const altoLista = useRef(new Animated.Value(0)).current;
   const despliegue = useRef(new Animated.Value(0)).current;
+  const altoVisible = useMemo(() => Animated.multiply(despliegue, altoLista), [despliegue, altoLista]);
+  // Solo una lista más alta que la pantalla (los tipos de negocio) se desliza.
+  const [desliza, setDesliza] = useState(false);
   // Un valor por renglón para la cascada.
   const filas = useRef(contenido.map(() => new Animated.Value(0))).current;
   const empezado = useRef(false);
@@ -377,18 +408,20 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
       Animated.timing(a, { toValue: 1, duration: 160, easing: suave, useNativeDriver: true }),
       Animated.timing(despliegue, {
         toValue: 1,
-        duration: 500,
+        duration: 360,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
-      // Los renglones arrancan cuando la caja ya asoma, cada uno 60 ms después
-      // (hacia arriba, desde el más cercano al botón).
+      // Los renglones arrancan cuando la caja ya asoma, uno tras otro (hacia
+      // arriba, desde el más cercano al botón). La cascada entera dura lo
+      // mismo con 3 renglones que con 13: con 60 ms fijos, Mi perfil tardaba
+      // más de un segundo en mostrar el último.
       Animated.sequence([
-        Animated.delay(80),
+        Animated.delay(60),
         Animated.stagger(
-          60,
+          pasoCascada(filas.length, 60, 240),
           (haciaArriba ? [...filas].reverse() : filas).map(v =>
-            Animated.timing(v, { toValue: 1, duration: 300, easing: suave, useNativeDriver: true }),
+            Animated.timing(v, { toValue: 1, duration: 240, easing: suave, useNativeDriver: true }),
           ),
         ),
       ]),
@@ -412,11 +445,11 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
     const unico = filas.length === 1;
     Animated.parallel([
       Animated.stagger(
-        40,
+        pasoCascada(filas.length, 40, 120),
         (haciaArriba ? filas : [...filas].reverse()).map(v =>
           Animated.timing(v, {
             toValue: 0,
-            duration: unico ? 380 : 200,
+            duration: unico ? 320 : 180,
             easing: unico ? Easing.inOut(Easing.cubic) : rapido,
             useNativeDriver: true,
           }),
@@ -424,13 +457,13 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
       ),
       Animated.timing(despliegue, {
         toValue: 0,
-        duration: 400,
+        duration: 320,
         easing: Easing.inOut(Easing.cubic),
         useNativeDriver: false,
       }),
       Animated.sequence([
-        Animated.delay(300),
-        Animated.timing(a, { toValue: 0, duration: 120, easing: rapido, useNativeDriver: true }),
+        Animated.delay(240),
+        Animated.timing(a, { toValue: 0, duration: 110, easing: rapido, useNativeDriver: true }),
       ]),
     ]).start(() => {
       onCerrado();
@@ -469,7 +502,6 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
   const altoMax = Math.max(120, haciaArriba ? y - 90 : height - top - 40);
   const translateY = a.interpolate({ inputRange: [0, 1], outputRange: [haciaArriba ? 8 : -8, 0] });
   const scale = a.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] });
-  const altoVisible = despliegue.interpolate({ inputRange: [0, 1], outputRange: [0, Math.min(alto, altoMax)] });
 
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents={saliendo ? 'none' : 'box-none'}>
@@ -512,10 +544,13 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
             <ScrollView
               style={[styles.listaScroll, haciaArriba && styles.listaScrollAbajo, { maxHeight: altoMax }]}
               contentContainerStyle={styles.listaContenido}
-              scrollEnabled={alto > altoMax}
-              showsVerticalScrollIndicator={alto > altoMax}
+              scrollEnabled={desliza}
+              showsVerticalScrollIndicator={desliza}
               onContentSizeChange={(_, h) => {
-                setAlto(h);
+                altoLista.setValue(Math.min(h, altoMax));
+                if (h > altoMax !== desliza) {
+                  setDesliza(h > altoMax);
+                }
                 // Si se cerró antes de medirse, ya no entra.
                 if (h > 0 && !empezado.current && !cerrando.current) {
                   empezado.current = true;
@@ -524,8 +559,7 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
               }}>
               <VidrioContext.Provider value={vidrio}>
                 {contenido.map((renglon, i) => (
-                  <Cascada key={i} v={filas[i]} desde={haciaArriba ? 12 : -12}>
-                    {vidrio && <FondoVidrio radio={radius.md} sinSombra />}
+                  <Cascada key={i} v={filas[i]} desde={haciaArriba ? 12 : -12} vidrio={vidrio}>
                     {renglon}
                   </Cascada>
                 ))}
@@ -538,11 +572,38 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
   );
 }
 
-/** Renglón del menú que cae a su lugar con un fundido (entrada en cascada). */
-function Cascada({ v, desde, children }: { v: Animated.Value; desde: number; children: React.ReactNode }) {
-  const translateY = v.interpolate({ inputRange: [0, 1], outputRange: [desde, 0] });
-  return <Animated.View style={{ opacity: v, transform: [{ translateY }] }}>{children}</Animated.View>;
+/**
+ * Espera entre renglones de la cascada: `maximo` ms con pocos renglones y
+ * menos con muchos, para que la cascada entera no pase de `total` ms.
+ */
+function pasoCascada(renglones: number, maximo: number, total: number): number {
+  return renglones > 1 ? Math.min(maximo, total / (renglones - 1)) : 0;
 }
+
+/**
+ * Renglón del menú que cae a su lugar con un fundido (entrada en cascada).
+ * Memorizado: los renglones se arman una vez al abrir y no se vuelven a
+ * dibujar cuando el menú cambia de estado (al medirse o al recogerse).
+ */
+const Cascada = React.memo(function CascadaRenglon({
+  v,
+  desde,
+  vidrio,
+  children,
+}: {
+  v: Animated.Value;
+  desde: number;
+  vidrio: boolean;
+  children: React.ReactNode;
+}) {
+  const translateY = useMemo(() => v.interpolate({ inputRange: [0, 1], outputRange: [desde, 0] }), [v, desde]);
+  return (
+    <Animated.View style={{ opacity: v, transform: [{ translateY }] }}>
+      {vidrio && <FondoVidrio radio={radius.md} sinSombra ligero />}
+      {children}
+    </Animated.View>
+  );
+});
 
 type OpcionProps = {
   icono: IconName;

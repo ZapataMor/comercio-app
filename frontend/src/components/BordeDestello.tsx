@@ -18,6 +18,7 @@ import { NavigationContext } from '@react-navigation/native';
 import React, { useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, LayoutChangeEvent, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, Polygon, RadialGradient, Stop } from 'react-native-svg';
+import { useAppDesenfocada } from './Desenfoque';
 import { useReducirMovimiento } from './escaparate/movimiento';
 import { ModoVitrina } from './Logo';
 import { Colores, useTheme } from '../theme';
@@ -176,7 +177,10 @@ export function useDestelloEnFoco() {
     const salir = navegacion.addListener('blur', () => setEnFoco(false));
     return () => { entrar(); salir(); };
   }, [navegacion]);
-  return enFoco;
+  // Detrás de un menú abierto la app está borrosa: la luz no se ve y, si
+  // siguiera, obligaría a desenfocar la app entera en cada cuadro.
+  const desenfocada = useAppDesenfocada();
+  return enFoco && !desenfocada;
 }
 
 export function BordeDestello({
