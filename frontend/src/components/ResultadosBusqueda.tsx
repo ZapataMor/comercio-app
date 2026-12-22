@@ -4,13 +4,14 @@
  * vista previa de un producto y Explorar (el aviso).
  */
 import ImagenConCarga from './ImagenConCarga';
-import React from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import React, { useRef } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { imagenUrl, NegocioLista, Producto, ResumenResenas, ServicioDeSeccion } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
 import { cop, precioDe } from '../opcionesProducto';
 import { textoDuracion } from '../duracion';
+import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import { PuntajeResenas } from './Resenas';
 
@@ -38,6 +39,7 @@ export function TarjetaProducto({
   tienda,
   cerrada,
   index,
+  fotoFuera = false,
   onPress,
 }: {
   producto: Producto;
@@ -45,11 +47,19 @@ export function TarjetaProducto({
   tienda?: string | null;
   cerrada?: boolean;
   index: number;
-  onPress: () => void;
+  /** Su foto está en la vista previa (FotoViajera): aquí queda el puesto vacío. */
+  fotoFuera?: boolean;
+  /** Recibe su foto, para que viaje a la vista previa. */
+  onPress: (foto: FotoOrigen) => void;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
   const uri = imagenUrl(producto.imagen);
+  const caja = useRef<View>(null);
+  const aspecto = useRef<number | null>(null);
+  const opacidad = cerrada && uri ? 0.55 : 1;
+  const medir: FotoOrigen['medir'] = listo =>
+    caja.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto }));
   return (
     <FadeInView delay={Math.min(index, 6) * 35} offset={8} style={styles.celda}>
       <PressableScale
@@ -57,17 +67,23 @@ export function TarjetaProducto({
         scaleTo={0.97}
         accessibilityRole="button"
         accessibilityLabel={`${producto.nombre}, ${precioDe(producto)}`}
-        onPress={onPress}>
-        <View style={styles.tarjetaFoto}>
+        onPress={() => onPress({ medir, aspecto: aspecto.current, opacidad })}>
+        <View ref={caja} collapsable={false} style={styles.tarjetaFoto}>
           {uri ? (
             <ImagenConCarga
               source={{ uri }}
               resizeMethod="resize"
-              style={[styles.foto, { opacity: cerrada ? 0.55 : 1 }]}
+              style={[styles.foto, { opacity: fotoFuera ? 0 : opacidad }]}
               resizeMode="cover"
+              onLoad={e => {
+                const { width, height } = e.nativeEvent?.source ?? {};
+                if (width && height) aspecto.current = width / height;
+              }}
             />
           ) : (
-            <Icon name="caja" size={30} color={c.mutedSoft} />
+            <View style={[styles.sinFoto, { opacity: fotoFuera ? 0 : 1 }]}>
+              <Icon name="caja" size={30} color={c.mutedSoft} />
+            </View>
           )}
           {cerrada && (
             <View style={styles.sello}>
@@ -251,6 +267,7 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   tarjetaFoto: { aspectRatio: 1, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' },
   foto: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
+  sinFoto: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   sello: {
     position: 'absolute',
     top: 8,

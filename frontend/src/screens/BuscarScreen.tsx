@@ -24,6 +24,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import { useTecladoPropio } from '../components/EspacioTeclado';
+import { FotoOrigen } from '../components/FotoViajera';
 import Icon from '../components/Icon';
 import { BordeDestello } from '../components/BordeDestello';
 import MenuDesplegable, { OpcionesUnaSola } from '../components/MenuDesplegable';
@@ -330,17 +331,23 @@ export default function BuscarScreen({ navigation, route }: Props) {
   };
 
   /** Un producto abre su vista previa en un modal (solo para mirar), no la tienda entera. */
-  const [previa, setPrevia] = useState<ProductoConNegocio | null>(null);
-  const abrirProducto = (p: ProductoConNegocio) => {
+  const [previa, setPrevia] = useState<{ producto: ProductoConNegocio; foto: FotoOrigen } | null>(null);
+  // La foto de la tarjeta tocada está en el modal: viaja hasta él y regresa al cerrarlo.
+  const [fotoFuera, setFotoFuera] = useState(false);
+  const abrirProducto = (producto: ProductoConNegocio, foto: FotoOrigen) => {
     Keyboard.dismiss();
-    setPrevia(p);
+    setPrevia({ producto, foto });
+  };
+  const cerrarPrevia = () => {
+    setPrevia(null);
+    setFotoFuera(false);
   };
   /**
    * Desde la vista previa, a la tienda con el producto resaltado. El modal se
    * cierra antes: si no, su botón atrás seguiría atento encima de la tienda.
    */
   const pedirEnTienda = (n: { id: number; nombre: string }, productoId: number) => {
-    setPrevia(null);
+    cerrarPrevia();
     navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, productoId, seccion: 'productos' });
   };
 
@@ -517,7 +524,8 @@ export default function BuscarScreen({ navigation, route }: Props) {
                       tienda={p.negocio.abierto ? p.negocio.nombre : `${p.negocio.nombre} · ${p.negocio.estado_texto ?? 'Cerrado'}`}
                       cerrada={!p.negocio.abierto}
                       index={index}
-                      onPress={() => abrirProducto(p)}
+                      fotoFuera={fotoFuera && previa?.producto.id === p.id}
+                      onPress={foto => abrirProducto(p, foto)}
                     />
                   ))}
                   {item.productos.length < 2 && <View style={styles.celdaVacia} />}
@@ -528,9 +536,11 @@ export default function BuscarScreen({ navigation, route }: Props) {
       />
       {previa && (
         <VistaPreviaProducto
-          key={previa.id}
-          producto={previa}
-          onCerrar={() => setPrevia(null)}
+          key={previa.producto.id}
+          producto={previa.producto}
+          foto={previa.foto}
+          onFotoFuera={() => setFotoFuera(true)}
+          onCerrar={cerrarPrevia}
           onIrATienda={pedirEnTienda}
         />
       )}

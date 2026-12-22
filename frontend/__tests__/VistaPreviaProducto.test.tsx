@@ -10,6 +10,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { getVistaProducto, NegocioVistaPrevia, Producto, ProductoConNegocio } from '../src/api';
+import FotoViajera, { cubrir } from '../src/components/FotoViajera';
 import VistaPreviaProducto from '../src/components/VistaPreviaProducto';
 
 const mockSesion = { auth: { token: 't', user: { id: 7, name: 'Ana', roles: ['usuario'] } } };
@@ -155,4 +156,79 @@ test('si no carga lo demás, se queda con lo de la búsqueda; la X lo cierra', a
   });
   expect(onCerrar).toHaveBeenCalled();
   jest.useRealTimers();
+});
+
+describe('la foto viaja de la tarjeta al modal y regresa', () => {
+  const tarjeta = { x: 20, y: 600, ancho: 180, alto: 180 };
+  const arroz = hallado(producto(5, 'Arroz chino', { imagen: '/storage/arroz.webp' }));
+
+  /** Monta el modal con una capa que sí se deja medir (en Jest no hay pantalla). */
+  async function volar(medir: jest.Mock) {
+    jest.useFakeTimers();
+    mockVista.mockReturnValue(new Promise(() => {}));
+    const onCerrar = jest.fn();
+    const onFotoFuera = jest.fn();
+    let raiz: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      raiz = ReactTestRenderer.create(
+        <VistaPreviaProducto
+          producto={arroz}
+          foto={{ medir, aspecto: 1, opacidad: 1 }}
+          onFotoFuera={onFotoFuera}
+          onCerrar={onCerrar}
+          onIrATienda={jest.fn()}
+        />,
+      );
+    });
+    desmontar = () => {
+      act(() => raiz.unmount());
+      jest.useRealTimers();
+    };
+    const capa = raiz!.root.findAll(n => n.props.accessibilityViewIsModal && !!n.props.onLayout)[0];
+    const nodo = capa.instance ?? capa.findAll(n => !!n.instance?.measureInWindow)[0]?.instance;
+    nodo.measureInWindow = (listo: (...r: number[]) => void) => listo(0, 0, 400, 800);
+    const medidas = { nativeEvent: { layout: { x: 0, y: 0, width: 376, height: 700 } } };
+    await act(async () => raiz.root.findAll(n => typeof n.type === 'string' && !!n.props.onLayout).forEach(n => n.props.onLayout(medidas)));
+    const pasar = (ms: number) => act(async () => void jest.advanceTimersByTime(ms));
+    const cerrar = () =>
+      act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Cerrar el producto' && !!n.props.onPress)[0].props.onPress());
+    return { raiz: raiz!, onCerrar, onFotoFuera, pasar, cerrar };
+  }
+
+  test('sale de donde está la tarjeta, le deja el puesto a la del modal y vuelve a medir para regresar', async () => {
+    const medir = jest.fn(listo => listo(tarjeta));
+    const { raiz, onCerrar, onFotoFuera, pasar, cerrar } = await volar(medir);
+    const viajera = () => raiz.root.findByType(FotoViajera).props;
+    expect(viajera().ruta).toMatchObject({ origen: tarjeta, destino: { x: 12, ancho: 376, alto: 282 }, tapado: 0 });
+    expect(onFotoFuera).not.toHaveBeenCalled();
+
+    await act(async () => viajera().onLista());
+    expect(onFotoFuera).toHaveBeenCalledTimes(1);
+    expect(viajera().visible).toBe(true);
+    await pasar(3000);
+    expect(viajera().visible).toBe(false);
+
+    // La lista se movió mientras tanto: regresa a donde está ahora.
+    medir.mockImplementation(listo => listo({ ...tarjeta, y: 450 }));
+    await cerrar();
+    expect(viajera()).toMatchObject({ visible: true, ruta: { origen: { y: 450 } } });
+    expect(onCerrar).not.toHaveBeenCalled();
+    await pasar(500);
+    expect(onCerrar).toHaveBeenCalledTimes(1);
+  });
+
+  test('si la tarjeta ya no está, abre y cierra con el fundido', async () => {
+    const { raiz, onCerrar, onFotoFuera, pasar, cerrar } = await volar(jest.fn());
+    await pasar(400);
+    expect(raiz.root.findAllByType(FotoViajera)).toHaveLength(0);
+    expect(onFotoFuera).not.toHaveBeenCalled();
+    await cerrar();
+    await pasar(500);
+    expect(onCerrar).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('la foto llena la caja sin deformarse', () => {
+  expect(cubrir(1, 400, 300)).toEqual({ ancho: 400, alto: 400 });
+  expect(cubrir(2, 400, 300)).toEqual({ ancho: 600, alto: 300 });
 });

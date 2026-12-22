@@ -1,0 +1,115 @@
+/**
+ * La foto que viaja de una tarjeta a su ficha y de vuelta (shared element). Es
+ * una sola capa sobre las dos: mientras vuela, la foto de la tarjeta y la de la
+ * ficha están ocultas, así que se ve como la misma foto que crece.
+ *
+ * El recorte pasa del cuadrado de la tarjeta al 4:3 de la ficha, y la foto de
+ * adentro solo se escala (nunca se deforma): su tamaño queda fijo porque en
+ * Android cambiarlo la vuelve a descargar.
+ *
+ * `avance` va de 0 (en la tarjeta) a 1 (en la ficha), en el hilo de la interfaz.
+ */
+import React from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import Animated, { SharedValue, useAnimatedStyle } from 'react-native-reanimated';
+import { radius, useTheme } from '../theme';
+import Icon from './Icon';
+
+export type Rect = { x: number; y: number; ancho: number; alto: number };
+
+/** De dónde sale la foto: lo da la tarjeta al tocarla. */
+export type FotoOrigen = {
+  /** Dónde está ahora en la ventana. No responde si la tarjeta ya no existe. */
+  medir: (listo: (r: Rect) => void) => void;
+  /** Ancho / alto de la foto; null si aún no cargaba. */
+  aspecto: number | null;
+  /** La de una tienda cerrada se ve apagada en la tarjeta. */
+  opacidad: number;
+};
+
+/** Los dos extremos, relativos a la capa. `tapado`: lo que ya se desplazó de la foto de la ficha. */
+export type Ruta = { origen: Rect; destino: Rect; tapado: number };
+
+const ICONO_FICHA = 56;
+const ICONO_TARJETA = 30;
+
+type Props = {
+  uri?: string;
+  ruta: Ruta;
+  aspecto: number;
+  opacidad: number;
+  avance: SharedValue<number>;
+  visible: boolean;
+  onLista: () => void;
+};
+
+/** Tamaño con el que una foto de ese aspecto llena la caja (resizeMode "cover"). */
+export function cubrir(aspecto: number, ancho: number, alto: number) {
+  return aspecto > ancho / alto ? { ancho: alto * aspecto, alto } : { ancho, alto: ancho / aspecto };
+}
+
+export default function FotoViajera({ uri, ruta, aspecto, opacidad, avance, visible, onLista }: Props) {
+  const { c } = useTheme();
+  const { origen: o, destino: d, tapado } = ruta;
+  const foto = uri ? cubrir(aspecto, d.ancho, d.alto) : { ancho: d.ancho, alto: d.alto };
+  const escala = uri ? cubrir(aspecto, o.ancho, o.alto).ancho / foto.ancho : ICONO_TARJETA / ICONO_FICHA;
+
+  const recorte = useAnimatedStyle(() => {
+    const p = avance.value;
+    const entre = (a: number, b: number) => a + (b - a) * p;
+    return {
+      left: entre(o.x, d.x),
+      top: entre(o.y, d.y),
+      width: entre(o.ancho, d.ancho),
+      height: entre(o.alto, d.alto - tapado),
+      borderTopLeftRadius: entre(radius.lg, radius.xl),
+      borderTopRightRadius: entre(radius.lg, radius.xl),
+    };
+  });
+  const adentro = useAnimatedStyle(() => {
+    const p = avance.value;
+    const entre = (a: number, b: number) => a + (b - a) * p;
+    return {
+      opacity: entre(opacidad, 1),
+      transform: [
+        // El centro de la foto, medido desde la esquina del recorte.
+        { translateX: entre(o.ancho / 2, d.ancho / 2) - foto.ancho / 2 },
+        { translateY: entre(o.alto / 2, d.alto / 2 - tapado) - foto.alto / 2 },
+        { scale: entre(escala, 1) },
+      ],
+    };
+  });
+
+  return (
+    <View
+      style={[StyleSheet.absoluteFill, visible ? styles.visible : styles.oculta]}
+      pointerEvents="none"
+      importantForAccessibility="no-hide-descendants"
+      accessibilityElementsHidden>
+      <Animated.View style={[styles.recorte, { backgroundColor: c.surface2 }, recorte]}>
+        <Animated.View style={[styles.adentro, { width: foto.ancho, height: foto.alto }, adentro]}>
+          {uri ? (
+            <Image
+              source={{ uri }}
+              resizeMethod="resize"
+              resizeMode="cover"
+              fadeDuration={0}
+              style={StyleSheet.absoluteFill}
+              onLoad={onLista}
+            />
+          ) : (
+            <Icon name="caja" size={ICONO_FICHA} color={c.mutedSoft} />
+          )}
+        </Animated.View>
+      </Animated.View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Oculta sigue montada: su foto queda lista para el regreso.
+  visible: { opacity: 1 },
+  oculta: { opacity: 0 },
+  recorte: { position: 'absolute', overflow: 'hidden' },
+  adentro: { position: 'absolute', top: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+});

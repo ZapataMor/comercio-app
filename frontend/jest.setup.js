@@ -59,7 +59,7 @@ jest.mock('react-native-reanimated', () => ({
     return valor;
   },
   cancelAnimation: () => {},
-  Easing: { linear: x => x, quad: x => x * x, inOut: curva => curva },
+  Easing: { linear: x => x, quad: x => x * x, bezier: () => x => x, inOut: curva => curva },
 }));
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn, ...args) => fn(...args),
