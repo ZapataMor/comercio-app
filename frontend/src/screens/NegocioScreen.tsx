@@ -59,6 +59,7 @@ import {
   avisarPortada,
   EscenaTienda,
   HOJA_SOBRE_PORTADA,
+  ICONO_TIENDA,
   SeVaAlVolver,
 } from '../components/VueloPortada';
 import { usePortadaViajera } from '../components/usePortadaViajera';
@@ -298,7 +299,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const styles = useStyles();
   // La barra es transparente: la portada empieza detrás de ella.
   const altoBarra = useContext(HeaderHeightContext) ?? 0;
-  const portadaAlta = { height: ALTO_PORTADA + altoBarra, paddingTop: altoBarra };
+  const portadaAlta = { height: ALTO_PORTADA + altoBarra };
   const { auth } = useAuth();
   const { volar } = useFlyToCart();
   const toast = useToast();
@@ -337,7 +338,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   // Desde Explorar la foto llega volando y, al volver, regresa a su tarjeta (VueloPortada).
   const desplazado = useRef(0);
   const conFicha = useRef(false);
-  conFicha.current = !!ficha;
+  conFicha.current = !!ficha || !!servicioSeleccionado;
   const { enVuelo: portadaEnVuelo, enMovimiento: escenaEnMovimiento, cerrando } = usePortadaViajera(navigation, id, {
     desplazado,
     sinRegreso: conFicha,
@@ -575,22 +576,16 @@ export default function NegocioScreen({ navigation, route }: Props) {
   // Desde Explorar ya se sabe lo de la cabecera: la tienda sale completa y solo faltan sus productos.
   if (cargando && !negocio) {
     const previa = imagenUrl(route.params.imagen);
-    if (!previa) {
-      return (
-        <View style={[styles.container, { paddingTop: altoBarra }]}>
-          <Text style={[styles.titulo, styles.nombrePrevio]} numberOfLines={2}>{nombre}</Text>
-          <CargaMascota accion="buscar" texto="Abriendo el catálogo" compacto />
-        </View>
-      );
-    }
     return (
       <>
         {escena(
           <View>
             <View style={[styles.portada, portadaAlta, portadaEnVuelo && styles.sinFondo]}>
-              {!portadaEnVuelo && (
+              {!portadaEnVuelo && (previa ? (
                 <ImagenConCarga source={{ uri: previa }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
-              )}
+              ) : (
+                <Icon name={ICONO_TIENDA.nombre} size={ICONO_TIENDA.ficha} color={c.mutedSoft} />
+              ))}
             </View>
             <BordeSuperiorDestello radio={HOJA_SOBRE_PORTADA} style={styles.hoja}>
               <Text style={[styles.titulo, styles.nombreCargando]} numberOfLines={2}>{nombre}</Text>
@@ -684,7 +679,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
                   onError={() => avisarPortada(id)}
                 />
               ) : (
-                <Icon name="tienda" size={44} color={c.mutedSoft} />
+                <View style={{ opacity: portadaEnVuelo ? 0 : 1 }}>
+                  <Icon name={ICONO_TIENDA.nombre} size={ICONO_TIENDA.ficha} color={c.mutedSoft} />
+                </View>
               )}
             </View>
             {/* Borde de arriba con el destello de la barra de búsqueda. */}
@@ -852,14 +849,12 @@ const useStyles = makeStyles((c, shadow) => ({
   velo: { position: 'absolute', top: 0, left: 0, right: 0 },
   sinFondo: { backgroundColor: 'transparent' },
   nombreCargando: { marginTop: 0, marginBottom: 18 },
-  nombrePrevio: { paddingHorizontal: 20, marginBottom: 18 },
-  // Alto y aire de arriba según la barra: portadaAlta.
+  // Alto según la barra: portadaAlta.
   portada: {
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.surface2,
   },
-  // Sin width/height en %: con el aire de arriba (la barra) el 100 % no llega al borde de abajo.
   portadaImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   // La hoja con los datos sube un poco sobre la portada, como en la vista previa.
   hoja: {

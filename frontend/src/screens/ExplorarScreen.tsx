@@ -37,7 +37,7 @@ import PaseSecciones from '../components/PaseSecciones';
 import { PuntajeResenas } from '../components/Resenas';
 import { SinResultados } from '../components/ResultadosBusqueda';
 import ServiciosMasPedidos from '../components/ServiciosMasPedidos';
-import { useFotoFuera, volarPortada } from '../components/VueloPortada';
+import { ICONO_TIENDA, useFotoFuera, volarPortada } from '../components/VueloPortada';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { seccionVisible, useModulos } from '../modulos';
 import { RootStackParamList, SeccionCatalogo } from '../navTypes';
@@ -176,7 +176,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
       const abrir = (vuelo: boolean) =>
         navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, imagen: n.imagen, seccion, previa: previaTienda(n), ...(vuelo && { vuelo }) });
       if (reducido) abrir(false);
-      else volarPortada({ id: n.id, uri: imagenUrl(n.imagen), foto, altoBarra, abrir });
+      else volarPortada({ id: n.id, uri: imagenUrl(n.imagen), icono: ICONO_TIENDA, foto, altoBarra, abrir });
     },
     [navigation, seccion, token, altoBarra, reducido],
   );
@@ -517,7 +517,7 @@ const CardNegocio = React.memo(function CardNegocio({
               }}
             />
           ) : (
-            <Icon name="tienda" size={38} color={c.mutedSoft} />
+            <Icon name={ICONO_TIENDA.nombre} size={ICONO_TIENDA.tarjeta} color={c.mutedSoft} />
           )}
           {/* Cerrado: se ve en la foto, sin tener que entrar a la tienda. */}
           {!item.abierto && (
