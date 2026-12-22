@@ -13,7 +13,7 @@ import React from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, { SharedValue, useAnimatedStyle } from 'react-native-reanimated';
 import { radius, useTheme } from '../theme';
-import Icon from './Icon';
+import Icon, { IconName } from './Icon';
 
 export type Rect = { x: number; y: number; ancho: number; alto: number };
 
@@ -41,11 +41,13 @@ export type Ruta = {
 
 const RADIOS_FICHA: NonNullable<Ruta['radios']> = { origen: [radius.lg, 0], destino: [radius.xl, 0] };
 
-const ICONO_FICHA = 56;
-const ICONO_TARJETA = 30;
+/** Lo que se ve cuando no hay foto, con su tamaño en cada extremo. */
+export type IconoSinFoto = { nombre: IconName; tarjeta: number; ficha: number };
+const ICONO_PRODUCTO: IconoSinFoto = { nombre: 'caja', tarjeta: 30, ficha: 56 };
 
 type Props = {
   uri?: string;
+  icono?: IconoSinFoto;
   ruta: Ruta;
   aspecto: number;
   opacidad: number;
@@ -59,11 +61,11 @@ export function cubrir(aspecto: number, ancho: number, alto: number) {
   return aspecto > ancho / alto ? { ancho: alto * aspecto, alto } : { ancho, alto: ancho / aspecto };
 }
 
-export default function FotoViajera({ uri, ruta, aspecto, opacidad, avance, visible, onLista }: Props) {
+export default function FotoViajera({ uri, icono = ICONO_PRODUCTO, ruta, aspecto, opacidad, avance, visible, onLista }: Props) {
   const { c } = useTheme();
   const { origen: o, destino: d, tapado, tapadoOrigen = 0, radios = RADIOS_FICHA } = ruta;
   const foto = uri ? cubrir(aspecto, d.ancho, d.alto) : { ancho: d.ancho, alto: d.alto };
-  const escala = uri ? cubrir(aspecto, o.ancho, o.alto).ancho / foto.ancho : ICONO_TARJETA / ICONO_FICHA;
+  const escala = uri ? cubrir(aspecto, o.ancho, o.alto).ancho / foto.ancho : icono.tarjeta / icono.ficha;
 
   const recorte = useAnimatedStyle(() => {
     const p = avance.value;
@@ -111,7 +113,7 @@ export default function FotoViajera({ uri, ruta, aspecto, opacidad, avance, visi
               onLoad={onLista}
             />
           ) : (
-            <Icon name="caja" size={ICONO_FICHA} color={c.mutedSoft} />
+            <Icon name={icono.nombre} size={icono.ficha} color={c.mutedSoft} />
           )}
         </Animated.View>
       </Animated.View>

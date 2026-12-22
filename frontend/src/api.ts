@@ -3166,8 +3166,12 @@ export type Propiedad = PropiedadResumen & {
   actualizada_at: string | null;
 };
 
+/** En la lista va casi todo el detalle, menos el contacto (un servidor anterior solo manda el resumen). */
+export type PropiedadLista = PropiedadResumen
+  & Partial<Pick<Propiedad, 'descripcion' | 'estrato' | 'caracteristicas' | 'condiciones' | 'galeria' | 'disponible' | 'es_mia'>>;
+
 export type FiltrosPropiedades = { tipo?: TipoPropiedad | null; buscar?: string; precioMax?: number | null; habitaciones?: number | null };
-export type PaginaPropiedades = { propiedades: PropiedadResumen[]; pagina: number; ultimaPagina: number; total: number };
+export type PaginaPropiedades = { propiedades: PropiedadLista[]; pagina: number; ultimaPagina: number; total: number };
 
 export async function getPropiedades(token: string, filtros: FiltrosPropiedades = {}, pagina = 1): Promise<PaginaPropiedades> {
   const params = new URLSearchParams();
@@ -3178,7 +3182,7 @@ export async function getPropiedades(token: string, filtros: FiltrosPropiedades 
   if (pagina > 1) params.set('page', String(pagina));
   const q = params.toString();
   const d = await authGet(`/api/propiedades${q ? `?${q}` : ''}`, token);
-  const propiedades = (d.propiedades ?? []) as PropiedadResumen[];
+  const propiedades = (d.propiedades ?? []) as PropiedadLista[];
   return {
     propiedades,
     pagina: d.meta?.pagina ?? 1,

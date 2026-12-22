@@ -6,3 +6,6 @@
 
 /** La tienda (NegocioScreen): la portada sube detrás de la barra de vidrio. */
 export const FONDO_VIDRIO_NEGOCIO = 'fondo-vidrio-negocio';
+
+/** El detalle de una propiedad (PropiedadScreen), con la misma barra de vidrio. */
+export const FONDO_VIDRIO_PROPIEDAD = 'fondo-vidrio-propiedad';

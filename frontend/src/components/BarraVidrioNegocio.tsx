@@ -3,7 +3,7 @@
  * transparente y la foto sube detrás: no hay franja, solo piezas sueltas de
  * vidrio. A la izquierda, atrás y el logo en una sola píldora (un botón); a la
  * derecha, Mi perfil, que ya es su propio círculo de vidrio. Lo que se ve a
- * través del vidrio es la tienda (FONDO_VIDRIO_NEGOCIO).
+ * través del vidrio es la tienda (FONDO_VIDRIO_NEGOCIO) o la propiedad (`fuente`).
  */
 import { useNavigation } from '@react-navigation/native';
 import React, { useContext } from 'react';
@@ -28,7 +28,7 @@ export function VeloBarraEstado() {
 const ALTO_PILDORA = 38;
 
 /** Atrás y el logo en una píldora de vidrio: todo el botón vuelve atrás. */
-export function AtrasLogoVidrio() {
+export function AtrasLogoVidrio({ fuente = FONDO_VIDRIO_NEGOCIO }: { fuente?: string }) {
   const navigation = useNavigation();
   const tinta = useTintaVidrio();
   return (
@@ -39,7 +39,7 @@ export function AtrasLogoVidrio() {
       accessibilityRole="button"
       accessibilityLabel="Atrás"
       onPress={() => navigation.goBack()}>
-      <SuperficieVidrio fuente={FONDO_VIDRIO_NEGOCIO} radio={ALTO_PILDORA / 2} />
+      <SuperficieVidrio fuente={fuente} radio={ALTO_PILDORA / 2} />
       <Icon name="atras" size={18} color={tinta} strokeWidth={2.2} />
       <VitrinaHeaderLogo />
     </PressableScale>

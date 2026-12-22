@@ -8,7 +8,8 @@ import { useRefrescarPaginas } from '../refrescarPaginas';
  * tipo y el botón de su propio mapa. Un toque abre el detalle.
  */
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import React, { useCallback, useRef, useState } from 'react';
+import { HeaderHeightContext } from '@react-navigation/elements';
+import React, { useCallback, useContext, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -20,19 +21,22 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { getPropiedades, imagenUrl, PropiedadResumen, TipoPropiedad } from '../api';
+import { getPropiedades, imagenUrl, PropiedadLista, TipoPropiedad } from '../api';
 import { useAuth } from '../AuthContext';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { RootStackParamList } from '../navTypes';
-import { datosClave, haceCuantoPublicada, periodoPrecio, pesos, TIPOS_PROPIEDAD, tipoPropiedad } from '../propiedades';
+import { ALTO_FOTO_PROPIEDAD, datosClave, haceCuantoPublicada, ICONO_SIN_FOTO, periodoPrecio, pesos, previaPropiedad, TIPOS_PROPIEDAD, tipoPropiedad } from '../propiedades';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import { FilaCruce, useCruceLista } from './CruceLista';
+import { useReducirMovimiento } from './escaparate/movimiento';
+import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import { BordeDestello, useRelojDestello } from './BordeDestello';
 import { colorPropiedad } from './Mapa';
+import { useFotoFuera, volarPortada } from './VueloPortada';
 
 /** Espera tras dejar de teclear antes de buscar (ms). */
 const ESPERA_BUSQUEDA = 350;
@@ -49,7 +53,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   // Sin cuenta también se ve (vacío = petición sin sesión).
   const token = auth?.token ?? '';
   const exigirCuenta = useExigirCuenta();
-  const [propiedades, setPropiedades] = useState<PropiedadResumen[]>([]);
+  const [propiedades, setPropiedades] = useState<PropiedadLista[]>([]);
   const [tipo, setTipo] = useState<TipoPropiedad | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [cargando, setCargando] = useState(true);
@@ -63,15 +67,26 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   const refrescarPaginas = useRefrescarPaginas();
   const ultimaBusqueda = useRef('');
 
-  const pintarFila = (item: PropiedadResumen, index: number) => (
+  const altoBarra = useContext(HeaderHeightContext) ?? 0;
+  const reducido = useReducirMovimiento();
+  /** La foto de la tarjeta viaja al detalle, que abre con sus datos puestos. */
+  const abrirPropiedad = (p: PropiedadLista, foto: FotoOrigen) => {
+    const abrir = (vuelo: boolean) =>
+      navigation.navigate('Propiedad', { id: p.id, titulo: p.titulo, previa: previaPropiedad(p), ...(vuelo && { vuelo }) });
+    // Sin sus datos no hay cabecera adonde llevarla.
+    if (reducido || !previaPropiedad(p)) abrir(false);
+    else volarPortada({ id: `propiedad-${p.id}`, uri: imagenUrl(p.foto), icono: { nombre: tipoPropiedad(p.tipo).icono, ...ICONO_SIN_FOTO }, foto, altoBarra, alto: ALTO_FOTO_PROPIEDAD, abrir });
+  };
+
+  const pintarFila = (item: PropiedadLista, index: number) => (
     <TarjetaPropiedad
       propiedad={item}
       index={index}
-      onPress={() => navigation.navigate('Propiedad', { id: item.id, titulo: item.titulo })}
+      onPress={foto => abrirPropiedad(item, foto)}
     />
   );
   // Entre categorías las listas se cruzan (crossfade).
-  const { salir, entrar, ...cruce } = useCruceLista<PropiedadResumen>({ pintar: pintarFila, alDesplazar });
+  const { salir, entrar, ...cruce } = useCruceLista<PropiedadLista>({ pintar: pintarFila, alDesplazar });
 
   const cargar = useCallback(
     (refresco = false) => {
@@ -271,24 +286,42 @@ export const TarjetaPropiedad = React.memo(function TarjetaPropiedad({
   index,
   onPress,
 }: {
-  propiedad: PropiedadResumen;
+  propiedad: PropiedadLista;
   index: number;
-  onPress: () => void;
+  /** `foto`: dónde está la suya, que viaja hasta el detalle. */
+  onPress: (foto: FotoOrigen) => void;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
   const uri = imagenUrl(p.foto);
   const tipo = tipoPropiedad(p.tipo);
   const datos = datosClave(p);
+  const portada = useRef<View>(null);
+  const aspecto = useRef<number | null>(null);
+  const fotoFuera = useFotoFuera(`propiedad-${p.id}`);
+  const foto = (): FotoOrigen => ({
+    medir: listo => portada.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto })),
+    aspecto: aspecto.current,
+    opacidad: 1,
+  });
 
   return (
     <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.tarjeta}>
-      <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}, ${pesos(p.precio)}`} onPress={onPress}>
-        <View style={styles.portada}>
+      <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}, ${pesos(p.precio)}`} onPress={() => onPress(foto())}>
+        <View ref={portada} collapsable={false} style={[styles.portada, { opacity: fotoFuera ? 0 : 1 }]}>
           {uri ? (
-            <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+            <ImagenConCarga
+              source={{ uri }}
+              resizeMethod="resize"
+              style={styles.portadaImagen}
+              resizeMode="cover"
+              onLoad={e => {
+                const { width, height } = e.nativeEvent?.source ?? {};
+                if (width && height) aspecto.current = width / height;
+              }}
+            />
           ) : (
-            <Icon name={tipo.icono} size={40} color={c.mutedSoft} />
+            <Icon name={tipo.icono} size={ICONO_SIN_FOTO.tarjeta} color={c.mutedSoft} />
           )}
           <View style={styles.sello}>
             <Icon name={tipo.icono} size={13} color={colorPropiedad(c, p.tipo)} strokeWidth={2.4} />

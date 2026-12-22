@@ -21,6 +21,7 @@ import AvisoPedidoNuevo from './src/components/AvisoPedidoNuevo';
 import AvisoPedidoTienda from './src/components/AvisoPedidoTienda';
 import AvisoCompletarInfo from './src/components/AvisoCompletarInfo';
 import BarraCliente from './src/components/BarraCliente';
+import { FONDO_VIDRIO_PROPIEDAD } from './src/fondosVidrio';
 import { CapaVueloPortada, listaDetras, SeVaAlVolver } from './src/components/VueloPortada';
 import { ConfirmacionProvider } from './src/components/Confirmacion';
 import ConfirmarCierre from './src/components/ConfirmarCierre';
@@ -127,9 +128,14 @@ const barraVitrina = (props: NativeStackHeaderProps) => <HeaderVitrina {...props
 // Tienda: barra transparente, la portada sube detrás. Sin franja: atrás y el
 // logo van en una píldora de vidrio (un solo botón) y Mi perfil en su círculo.
 const atrasLogoVidrio = () => <AtrasLogoVidrio />;
+const atrasPropiedad = () => <AtrasLogoVidrio fuente={FONDO_VIDRIO_PROPIEDAD} />;
 const sinTitulo = () => null;
 const barraTienda = (props: NativeStackHeaderProps) => <SeVaAlVolver><HeaderVitrina {...props} /></SeVaAlVolver>;
 const barraVidrioNegocio = { header: barraTienda, headerTransparent: true, headerLeft: atrasLogoVidrio, headerTitle: sinTitulo };
+/** Con la foto volando desde Explorar (VueloPortada) las pantallas se funden en su sitio. */
+const conVuelo = (vuelo?: boolean) => vuelo
+  ? { animation: 'fade' as const, ...(listaDetras() ? { presentation: 'transparentModal' as const } : null) }
+  : null;
 // Arriba a la derecha de la vitrina pública.
 const botonIniciarSesion = () => <BotonEntrar texto="Iniciar sesión o registrarse" />;
 
@@ -201,15 +207,19 @@ function Navegacion({ listo }: { listo: boolean }) {
   // Pantallas que llegan hasta el borde de abajo y dejan ellas mismas el
   // espacio de la barra de navegación del sistema (mapas, login, la barra fija
   // de la propiedad). Las demás terminan encima de esa barra.
-  // Con la foto volando desde Explorar (VueloPortada) las pantallas se funden en su sitio.
   const opcionesNegocio = ({ route }: { route: { params: RootStackParamList['Negocio'] } }) => ({
     title: route.params.nombre,
-    ...(route.params.vuelo
-      ? { animation: 'fade' as const, ...(listaDetras() ? { presentation: 'transparentModal' as const } : null) }
-      : null),
+    ...conVuelo(route.params.vuelo),
     ...barraVidrioNegocio,
   });
   const bordeABorde = { contentStyle: { backgroundColor: c.bg } };
+  const opcionesPropiedad = ({ route }: { route: { params: RootStackParamList['Propiedad'] } }) => ({
+    title: route.params.titulo,
+    ...conVuelo(route.params.vuelo),
+    ...barraVidrioNegocio,
+    headerLeft: atrasPropiedad,
+    ...bordeABorde,
+  });
   const accesoOpciones = { headerShown: false, animation: 'none' as const, contentStyle: { backgroundColor: login.sombraEscena } };
 
   return (
@@ -291,7 +301,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="Resenas" component={ResenasScreen} options={{ title: 'Reseñas' }} />
             <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
             <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
-            <Stack.Screen name="Propiedad" component={PropiedadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
+            <Stack.Screen name="Propiedad" component={PropiedadScreen} options={opcionesPropiedad} />
             <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
             <Stack.Screen name="Empleo" component={EmpleoScreen} options={{ title: 'Vacante' }} />
             {/* Las tres pantallas de acceso comparten fondo y tarjeta
@@ -353,7 +363,7 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen name="Consulta" component={ConsultaScreen} options={{ title: 'Tu consulta' }} />
                 {/* Propiedades: casas en venta o alquiler y patios para eventos. */}
                 <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
-                <Stack.Screen name="Propiedad" component={PropiedadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
+                <Stack.Screen name="Propiedad" component={PropiedadScreen} options={opcionesPropiedad} />
                 <Stack.Screen name="MisPropiedades" component={MisPropiedadesScreen} options={{ title: 'Mis propiedades' }} />
                 <Stack.Screen name="EditarPropiedad" component={EditarPropiedadScreen} options={{ title: 'Publicar propiedad' }} />
                 {/* Actividades para reunirse: detalle, las que organizo y el formulario. */}

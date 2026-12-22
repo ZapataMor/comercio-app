@@ -53,9 +53,11 @@ class PropiedadController extends Controller
         }
 
         $pagina = $query->latest('id')->paginate(self::POR_PAGINA);
+        $yo = $request->user('sanctum')?->id;
 
         return response()->json([
-            'propiedades' => collect($pagina->items())->map(fn (Propiedad $p) => $this->resumen($p))->values(),
+            // Con lo que muestra el detalle: abre completo, sin esperar otra respuesta.
+            'propiedades' => collect($pagina->items())->map(fn (Propiedad $p) => $this->ficha($p, $p->user_id === $yo))->values(),
             'meta' => [
                 'pagina' => $pagina->currentPage(),
                 'ultima_pagina' => $pagina->lastPage(),
@@ -290,18 +292,25 @@ class PropiedadController extends Controller
         ];
     }
 
-    private function detalle(Propiedad $p, bool $mia): array
+    /** El detalle sin el contacto: los teléfonos no van en los listados. */
+    private function ficha(Propiedad $p, bool $mia): array
     {
         return $this->resumen($p) + [
             'descripcion' => $p->descripcion,
             'estrato' => $p->estrato,
             'caracteristicas' => $p->caracteristicas ?? [],
             'condiciones' => $p->condiciones,
-            'contacto_nombre' => $p->contacto_nombre,
-            'contacto_telefono' => $p->contacto_telefono,
             'galeria' => $p->galeria ?? [],
             'disponible' => $p->disponible,
             'es_mia' => $mia,
+        ];
+    }
+
+    private function detalle(Propiedad $p, bool $mia): array
+    {
+        return $this->ficha($p, $mia) + [
+            'contacto_nombre' => $p->contacto_nombre,
+            'contacto_telefono' => $p->contacto_telefono,
             'actualizada_at' => $p->updated_at?->toIso8601String(),
         ];
     }

@@ -5,10 +5,12 @@ import { useLectura } from '../useLectura';
  * Detalle de una propiedad: fotos, precio, datos clave (habitaciones, baños,
  * área o capacidad), descripción, características, condiciones, dónde queda
  * en el mapa y, abajo y siempre a la vista, llamar o escribir por WhatsApp a
- * quien la publicó. El dueño ve además «Editar».
+ * quien la publicó. El dueño ve además «Editar». Desde Explorar la foto llega
+ * volando de su tarjeta y los datos suben con ella (VueloPortada).
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import { HeaderHeightContext } from '@react-navigation/elements';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   Linking,
   NativeScrollEvent,
@@ -22,22 +24,24 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getPropiedad, imagenUrl, Propiedad } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
+import { VeloBarraEstado } from '../components/BarraVidrioNegocio';
+import { BordeSuperiorDestello } from '../components/BordeSuperiorDestello';
 import { telefonoInternacional } from '../components/BotonesContacto';
 import Icon, { IconName } from '../components/Icon';
 import { colorPropiedad, MapaVitrina, PinPropiedad, vistaDe, ZOOM } from '../components/Mapa';
 import SuperficieVidrio from '../components/SuperficieVidrio';
+import { usePortadaViajera } from '../components/usePortadaViajera';
+import { avisarPortada, ClavePortada, EscenaTienda, HOJA_SOBRE_PORTADA, SeVaAlVolver } from '../components/VueloPortada';
 import { comoLlegar } from '../comoLlegar';
+import { FONDO_VIDRIO_PROPIEDAD } from '../fondosVidrio';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
-import { haceCuantoPublicada, periodoPrecio, pesos, tipoPropiedad } from '../propiedades';
+import { ALTO_FOTO_PROPIEDAD, haceCuantoPublicada, ICONO_SIN_FOTO, periodoPrecio, pesos, tipoPropiedad } from '../propiedades';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { usePolling } from '../usePolling';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Propiedad'>;
-
-/** nativeID del detalle: lo que se ve a través de la barra de contacto de vidrio. */
-const FONDO_VIDRIO_PROPIEDAD = 'fondo-vidrio-propiedad';
 
 const TITULO_CONDICIONES = {
   venta: 'Condiciones de la venta',
@@ -54,24 +58,45 @@ export default function PropiedadScreen({ navigation, route }: Props) {
   const { auth } = useAuth();
   // Sin cuenta también se ve (vacío = petición sin sesión).
   const token = auth?.token ?? '';
-  const [propiedad, setPropiedad] = useState<Propiedad | null>(null);
+  const [propiedad, setPropiedad] = useState<Propiedad | null>(route.params.previa ?? null);
+  // Falso mientras solo está lo que traía la tarjeta (sin el contacto).
+  const [completa, setCompleta] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const cargar = useCallback(() => {
     getPropiedad(token, id)
       .then(p => {
         setPropiedad(p);
+        setCompleta(true);
         setError(null);
-        navigation.setOptions({ title: tipoPropiedad(p.tipo).texto });
       })
       .catch(e => setError(messageFromError(e, 'No se pudo cargar la propiedad.')));
-  }, [token, id, navigation]);
+  }, [token, id]);
 
   useLectura(cargar, [cargar]);
   // Si el dueño cambia el precio o la oculta, se ve aquí.
   usePolling(cargar, 60000, ['propiedades']);
 
-  if (!propiedad) {
+  const clave: ClavePortada = `propiedad-${id}`;
+  const desplazado = useRef(0);
+  // En otra foto de la galería no se devuelve la primera.
+  const enOtraFoto = useRef(false);
+  const fallo = !!error && !completa;
+  const { enVuelo, enMovimiento, cerrando } = usePortadaViajera(navigation, clave, {
+    desplazado,
+    sinRegreso: enOtraFoto,
+    conCabecera: !!propiedad,
+    conPortada: !!propiedad?.galeria.length,
+    conError: fallo,
+    espacioAbajo: 0,
+  });
+  // El mapa es pesado de montar: espera a que la foto y los datos terminen de subir.
+  const [conMapa, setConMapa] = useState(false);
+  useEffect(() => {
+    if (completa && !enMovimiento) setConMapa(true);
+  }, [completa, enMovimiento]);
+
+  if (!propiedad || fallo) {
     return (
       <View style={styles.centro}>
         {error ? (
@@ -115,12 +140,24 @@ export default function PropiedadScreen({ navigation, route }: Props) {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, cerrando && styles.sinFondo]}>
       <View nativeID={FONDO_VIDRIO_PROPIEDAD} collapsable={false} style={styles.lleno}>
-      <ScrollView contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}>
-        <Galeria fotos={p.galeria} icono={tipo.icono} />
+      <EscenaTienda id={clave}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}
+        onScroll={e => { desplazado.current = e.nativeEvent.contentOffset.y; }}
+        scrollEventThrottle={16}>
+        <Galeria
+          fotos={p.galeria}
+          icono={tipo.icono}
+          sinFondo={enMovimiento}
+          oculta={enVuelo}
+          inmediata={!!route.params.vuelo}
+          onPrimera={() => avisarPortada(clave)}
+          onCambiar={i => { enOtraFoto.current = i > 0; }}
+        />
 
-        <View style={styles.cuerpo}>
+        <BordeSuperiorDestello radio={HOJA_SOBRE_PORTADA} style={styles.cuerpo}>
           {p.es_mia && (
             <View style={styles.mia}>
               <Icon name="usuario" size={16} color={c.goldText} />
@@ -188,9 +225,9 @@ export default function PropiedadScreen({ navigation, route }: Props) {
 
           <Text style={styles.seccion}>Ubicación</Text>
           <View style={styles.mapa} pointerEvents="none">
-            <MapaVitrina style={styles.lleno} vistaInicial={vistaDe(punto, ZOOM.barrio)} vista={vistaDe(punto, ZOOM.barrio)} quieto recortado>
+            {conMapa && <MapaVitrina style={styles.lleno} vistaInicial={vistaDe(punto, ZOOM.barrio)} vista={vistaDe(punto, ZOOM.barrio)} quieto recortado>
               <PinPropiedad punto={punto} tipo={p.tipo} precio={p.precio} nombre={p.titulo} seleccionado />
-            </MapaVitrina>
+            </MapaVitrina>}
           </View>
           <View style={styles.botonesMapa}>
             <PressableScale
@@ -210,6 +247,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
             </PressableScale>
           </View>
 
+          {!!p.contacto_telefono && <>
           <Text style={styles.seccion}>Publicado por</Text>
           <View style={styles.contacto}>
             <View style={styles.avatar}>
@@ -220,15 +258,19 @@ export default function PropiedadScreen({ navigation, route }: Props) {
               <Text style={styles.contactoTel}>{p.contacto_telefono}</Text>
             </View>
           </View>
-        </View>
+          </>}
+        </BordeSuperiorDestello>
       </ScrollView>
+      </EscenaTienda>
       </View>
+      <SeVaAlVolver style={styles.velo}><VeloBarraEstado /></SeVaAlVolver>
 
       {/* Contacto siempre a la vista, en vidrio: el detalle pasa por detrás. */}
-      <View style={[styles.barra, { bottom: insets.bottom + 12 }]}>
+      <SeVaAlVolver style={[styles.barra, { bottom: insets.bottom + 12 }]}>
         <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDAD} radio={radius.xl} />
         <PressableScale
           style={styles.llamar}
+          disabled={!p.contacto_telefono}
           onPress={() => abrir(`tel:${p.contacto_telefono}`, 'el marcador')}
           accessibilityLabel={`Llamar a ${p.contacto_nombre}`}>
           <Icon name="telefono" size={18} color={c.textStrong} />
@@ -236,34 +278,53 @@ export default function PropiedadScreen({ navigation, route }: Props) {
         </PressableScale>
         <PressableScale
           style={styles.whatsapp}
+          disabled={!p.contacto_telefono}
           onPress={() => abrir(`https://wa.me/${telefonoInternacional(p.contacto_telefono)}?text=${encodeURIComponent(mensaje)}`, 'WhatsApp')}
           accessibilityLabel={`Escribir por WhatsApp a ${p.contacto_nombre}`}>
           <Icon name="whatsapp" size={18} color={c.onBrand} />
           <Text style={styles.whatsappTxt}>Escribir por WhatsApp</Text>
         </PressableScale>
-      </View>
+      </SeVaAlVolver>
     </View>
   );
 }
 
-/** Fotos de lado a lado, una por pantalla, con el contador. */
-function Galeria({ fotos, icono }: { fotos: string[]; icono: IconName }) {
+type PropsGaleria = {
+  fotos: string[];
+  icono: IconName;
+  /** La foto que voló va por detrás: sin fondo, y la primera escondida mientras se mueve. */
+  sinFondo: boolean;
+  oculta: boolean;
+  /** Sin fundido al cargar: releva a la que voló. */
+  inmediata: boolean;
+  /** La primera cargó (o no va a cargar). */
+  onPrimera: () => void;
+  onCambiar: (indice: number) => void;
+};
+
+/** Fotos de lado a lado, una por pantalla, con el contador. Suben detrás de la barra de arriba. */
+function Galeria({ fotos, icono, sinFondo, oculta, inmediata, onPrimera, onCambiar }: PropsGaleria) {
   const { c } = useTheme();
   const styles = useStyles();
   const { width } = useWindowDimensions();
   const [actual, setActual] = useState(0);
-  const alto = Math.round(width * 0.72);
+  const altoBarra = useContext(HeaderHeightContext) ?? 0;
+  const alto = ALTO_FOTO_PROPIEDAD + altoBarra;
 
   if (fotos.length === 0) {
     return (
-      <View style={[styles.galeriaVacia, { height: alto }]}>
-        <Icon name={icono} size={48} color={c.mutedSoft} />
+      <View style={[styles.galeriaVacia, { height: alto }, sinFondo && styles.sinFondo]}>
+        <View style={{ opacity: oculta ? 0 : 1 }}>
+          <Icon name={icono} size={ICONO_SIN_FOTO.ficha} color={c.mutedSoft} />
+        </View>
       </View>
     );
   }
 
   function alDeslizar(e: NativeSyntheticEvent<NativeScrollEvent>) {
-    setActual(Math.round(e.nativeEvent.contentOffset.x / width));
+    const indice = Math.round(e.nativeEvent.contentOffset.x / width);
+    setActual(indice);
+    onCambiar(indice);
   }
 
   return (
@@ -274,14 +335,21 @@ function Galeria({ fotos, icono }: { fotos: string[]; icono: IconName }) {
             key={`${f}-${i}`}
             source={{ uri: imagenUrl(f) }}
             resizeMethod="resize"
-            style={{ width, height: alto, backgroundColor: c.surface2 }}
+            fadeDuration={i === 0 && inmediata ? 0 : 100}
+            style={[
+              { width, height: alto, backgroundColor: i === 0 && sinFondo ? 'transparent' : c.surface2 },
+              { opacity: i === 0 && oculta ? 0 : 1 },
+            ]}
+            onLoad={i === 0 ? onPrimera : undefined}
+            onError={i === 0 ? onPrimera : undefined}
             resizeMode="cover"
             accessibilityLabel={`Foto ${i + 1} de ${fotos.length}`}
           />
         ))}
       </ScrollView>
       {fotos.length > 1 && (
-        <>
+        // Al volver se van: si no, bajaban solos por encima de la lista.
+        <SeVaAlVolver style={styles.marcas}>
           <View style={styles.contador}>
             <Text style={styles.contadorTxt}>{actual + 1}/{fotos.length}</Text>
           </View>
@@ -290,7 +358,7 @@ function Galeria({ fotos, icono }: { fotos: string[]; icono: IconName }) {
               <View key={`${f}-p${i}`} style={[styles.punto, i === actual && styles.puntoActivo]} />
             ))}
           </View>
-        </>
+        </SeVaAlVolver>
       )}
     </View>
   );
@@ -304,15 +372,19 @@ const useStyles = makeStyles((c, shadow) => ({
   reintentarTxt: { color: c.onBrand, fontFamily: font.bold },
   lleno: { flex: 1 },
   galeriaVacia: { alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 },
+  marcas: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   contador: {
-    position: 'absolute', right: 14, top: 14, backgroundColor: 'rgba(15,13,10,0.62)',
+    position: 'absolute', right: 14, bottom: HOJA_SOBRE_PORTADA + 10, backgroundColor: 'rgba(15,13,10,0.62)',
     paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill,
   },
   contadorTxt: { color: '#FFFFFF', fontFamily: font.semibold, fontSize: 12 },
-  puntos: { position: 'absolute', bottom: 12, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
+  puntos: { position: 'absolute', bottom: HOJA_SOBRE_PORTADA + 16, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   punto: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.55)' },
   puntoActivo: { backgroundColor: '#FFFFFF', width: 18 },
-  cuerpo: { padding: 20 },
+  sinFondo: { backgroundColor: 'transparent' },
+  velo: { position: 'absolute', top: 0, left: 0, right: 0 },
+  // La hoja con los datos sube un poco sobre la foto, como en la tienda.
+  cuerpo: { marginTop: -HOJA_SOBRE_PORTADA, padding: 20, paddingTop: 22 },
   mia: {
     flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: c.accentSoft,
     borderRadius: radius.md, padding: 12, marginBottom: 16,

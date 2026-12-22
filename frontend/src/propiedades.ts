@@ -2,7 +2,7 @@
  * Propiedades (casas en venta o alquiler y patios para eventos): nombres,
  * precios y los filtros del mapa. Sin React, para poder probarlo solo.
  */
-import { PropiedadResumen, TipoPropiedad } from './api';
+import { Propiedad, PropiedadLista, PropiedadResumen, TipoPropiedad } from './api';
 import { IconName } from './components/Icon';
 
 export const TIPOS_PROPIEDAD: { valor: TipoPropiedad; texto: string; corto: string; icono: IconName }[] = [
@@ -101,4 +101,28 @@ export function filtrarPropiedades<T extends PropiedadResumen>(lista: T[], f: Fi
       (f.precioMax == null || p.precio <= f.precioMax) &&
       (f.habitaciones === 0 || p.tipo === 'eventos' || (p.habitaciones ?? 0) >= f.habitaciones),
   );
+}
+
+/** Alto de la foto del detalle que se ve debajo de la barra de arriba. */
+export const ALTO_FOTO_PROPIEDAD = 250;
+/** Tamaño del ícono de una propiedad sin fotos, en la tarjeta y en el detalle. */
+export const ICONO_SIN_FOTO = { tarjeta: 40, ficha: 48 };
+
+/** Lo que la tarjeta ya sabe, para que el detalle abra con sus datos puestos. El contacto llega después. */
+export function previaPropiedad(p: PropiedadLista): Propiedad | undefined {
+  // Un servidor anterior solo manda el resumen.
+  if (p.descripcion === undefined) return undefined;
+  return {
+    ...p,
+    descripcion: p.descripcion,
+    estrato: p.estrato ?? null,
+    caracteristicas: p.caracteristicas ?? [],
+    condiciones: p.condiciones ?? null,
+    galeria: p.galeria ?? (p.foto ? [p.foto] : []),
+    disponible: p.disponible ?? true,
+    es_mia: p.es_mia ?? false,
+    contacto_nombre: '',
+    contacto_telefono: '',
+    actualizada_at: null,
+  };
 }

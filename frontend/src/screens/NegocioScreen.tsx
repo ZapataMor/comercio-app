@@ -57,16 +57,11 @@ import { VeloBarraEstado } from '../components/BarraVidrioNegocio';
 import {
   ALTO_PORTADA,
   avisarPortada,
-  avisarTiendaAparece,
   EscenaTienda,
   HOJA_SOBRE_PORTADA,
-  olvidarPortada,
-  regresarPortada,
   SeVaAlVolver,
-  useEscenaEnMovimiento,
-  usePortadaEnVuelo,
-  useTiendaCerrando,
 } from '../components/VueloPortada';
+import { usePortadaViajera } from '../components/usePortadaViajera';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
 import { textoDuracion } from '../duracion';
@@ -282,51 +277,17 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
   // Desde Explorar la foto llega volando y, al volver, regresa a su tarjeta (VueloPortada).
-  const portadaEnVuelo = usePortadaEnVuelo(id);
-  const escenaEnMovimiento = useEscenaEnMovimiento(id);
-  // Al volver, los detalles siguen bajando hasta salir de la pantalla y se ve la lista detrás.
-  const cerrando = useTiendaCerrando(id);
-  const insetAbajo = useContext(SafeAreaInsetsContext ?? SIN_INSETS)?.bottom ?? 0;
-  const seCerraba = useRef(false);
-  useEffect(() => {
-    if (!cerrando && !seCerraba.current) return;
-    seCerraba.current = cerrando;
-    navigation.setOptions({
-      contentStyle: { backgroundColor: cerrando ? 'transparent' : c.bg, paddingBottom: insetAbajo },
-    });
-  }, [cerrando, navigation, insetAbajo, c.bg]);
   const desplazado = useRef(0);
   const conFicha = useRef(false);
   conFicha.current = !!ficha;
-  useEffect(() => {
-    const quitar = navigation.addListener?.('beforeRemove', e => {
-      const { action } = e.data;
-      if (action.type !== 'GO_BACK' || conFicha.current) return;
-      // La tienda se cierra un momento después, cuando la foto y los detalles ya van bajando.
-      const cerrar = () => navigation.isFocused() && navigation.dispatch(action);
-      if (regresarPortada(id, desplazado.current, cerrar)) e.preventDefault();
-    });
-    const quitarAparece = navigation.addListener?.('transitionStart', e => {
-      if (!e.data.closing) avisarTiendaAparece(id);
-    });
-    return () => {
-      quitar?.();
-      quitarAparece?.();
-      olvidarPortada(id);
-    };
-  }, [navigation, id]);
-  // Sin catálogo no hay cabecera adonde llegar.
-  useEffect(() => {
-    if (error) olvidarPortada(id);
-  }, [id, error]);
-  // Con el catálogo, la cabecera carga su foto y releva a la que voló; si no carga, igual sigue.
-  const conCabecera = !!negocio;
-  const conPortada = !!negocio?.imagen;
-  useEffect(() => {
-    if (!conCabecera) return;
-    const tope = setTimeout(() => avisarPortada(id), conPortada ? 1500 : 0);
-    return () => clearTimeout(tope);
-  }, [id, conCabecera, conPortada]);
+  const { enVuelo: portadaEnVuelo, enMovimiento: escenaEnMovimiento, cerrando } = usePortadaViajera(navigation, id, {
+    desplazado,
+    sinRegreso: conFicha,
+    conCabecera: !!negocio,
+    conPortada: !!negocio?.imagen,
+    conError: !!error,
+    espacioAbajo: useContext(SafeAreaInsetsContext ?? SIN_INSETS)?.bottom ?? 0,
+  });
   const catalogo = useMemo<CatalogoFila[]>(() => seccion === 'servicios'
     ? Array.from({ length: Math.ceil(servicios.length / COLUMNAS) }, (_, i) => ({
         tipo: 'servicios',

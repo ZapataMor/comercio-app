@@ -151,6 +151,18 @@ test('si la foto no ha cargado o no se puede medir, abre sin vuelo', () => {
   expect(estado()).toBe('en tarjeta, quieta');
 });
 
+test('sin foto vuela el recuadro con su ícono', () => {
+  const foto = { medir: (listo: (r: typeof tarjeta) => void) => listo(tarjeta), aspecto: null, opacidad: 1 };
+  act(() => volarPortada({ id: 3, icono: { nombre: 'casa', tarjeta: 40, ficha: 48 }, foto, altoBarra: 80, alto: 250, abrir }));
+  pasar(20);
+  expect(abrir).toHaveBeenCalledWith(true);
+  expect(enTienda().ruta.destino.alto).toBe(330);
+  act(() => avisarTiendaAparece(3));
+  act(() => avisarPortada(3));
+  pasar(600);
+  expect(estado()).toBe('fuera, quieta');
+});
+
 test('con la foto de la tienda ya fuera de la vista, no regresa volando', () => {
   llegar();
   act(() => { expect(regresarPortada(3, 600, cerrar)).toBe(false); });

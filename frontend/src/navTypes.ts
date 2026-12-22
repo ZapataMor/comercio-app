@@ -1,5 +1,5 @@
 // Rutas de navegación de la app (React Navigation - native stack).
-import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Servicio, Vehiculo } from './api';
+import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Propiedad, Servicio, Vehiculo } from './api';
 
 /** A dónde lleva «Cómo llegar» (pantalla Ruta). */
 export type DestinoRuta = {
@@ -84,7 +84,8 @@ export type RootStackParamList = {
   // «Cómo llegar» dentro de la app: ruta por calles con indicaciones.
   // `modo`: con cuál arranca; `elegirModo`: deja cambiar entre moto y a pie.
   Ruta: { destino: DestinoRuta; modo?: ModoRuta; elegirModo?: boolean };
-  Propiedad: { id: number; titulo: string };
+  // `vuelo` y `previa`: como en Negocio, al entrar desde Explorar.
+  Propiedad: { id: number; titulo: string; vuelo?: boolean; previa?: Propiedad };
   MisPropiedades: undefined;
   // Actividades para reunirse: detalle (con «Me uno»), las que organizo y el formulario.
   Actividad: { id: number; titulo: string };

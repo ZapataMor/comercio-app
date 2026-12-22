@@ -103,7 +103,12 @@ it('el cliente ve el listado, el mapa y el detalle con filtros', function () {
     publicarPropiedad($suspendido, ['titulo' => 'De cuenta suspendida']);
 
     Sanctum::actingAs(User::factory()->create());
-    $this->getJson('/api/propiedades')->assertOk()->assertJsonCount(3, 'propiedades');
+    $this->getJson('/api/propiedades')->assertOk()->assertJsonCount(3, 'propiedades')
+        // Lo del detalle va en la lista, menos el contacto.
+        ->assertJsonStructure(['propiedades' => [['descripcion', 'estrato', 'caracteristicas', 'condiciones', 'galeria', 'disponible']]])
+        ->assertJsonPath('propiedades.0.es_mia', false)
+        ->assertJsonMissingPath('propiedades.0.contacto_nombre')
+        ->assertJsonMissingPath('propiedades.0.contacto_telefono');
     $this->getJson('/api/propiedades?tipo=alquiler')->assertOk()
         ->assertJsonCount(1, 'propiedades')->assertJsonPath('propiedades.0.titulo', 'Casa en arriendo');
     $this->getJson('/api/propiedades?habitaciones=3')->assertOk()->assertJsonCount(1, 'propiedades');
