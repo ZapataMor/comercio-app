@@ -163,6 +163,27 @@ test('sin foto vuela el recuadro con su ícono', () => {
   expect(estado()).toBe('fuera, quieta');
 });
 
+test('si la foto no ha cargado vuela el ícono, y al volver ya regresa la foto', () => {
+  const foto = { medir: (listo: (r: typeof tarjeta) => void) => listo(tarjeta), aspecto: null, opacidad: 1 };
+  act(() => volarPortada({ id: 3, uri: 'http://x/foto.webp', icono: { nombre: 'tienda', tarjeta: 38, ficha: 48 }, foto, altoBarra: 80, abrir }));
+  pasar(20);
+  expect(abrir).toHaveBeenCalledWith(true);
+  expect(enTienda().uri).toBeUndefined();
+  act(() => avisarTiendaAparece(3));
+  act(() => avisarPortada(3, 1.5));
+  pasar(600);
+  pasar(300);
+  expect(enTienda()).toEqual(expect.objectContaining({ uri: 'http://x/foto.webp', aspecto: 1.5 }));
+  expect(estado()).toBe('fuera, quieta');
+});
+
+test('si la foto tarda en pintarse, igual sale volando', () => {
+  tocar();
+  pasar(500);
+  expect(abrir).toHaveBeenCalledTimes(1);
+  expect(abrir).toHaveBeenCalledWith(true);
+});
+
 test('con la foto de la tienda ya fuera de la vista, no regresa volando', () => {
   llegar();
   act(() => { expect(regresarPortada(3, 600, cerrar)).toBe(false); });

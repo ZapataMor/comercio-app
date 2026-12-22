@@ -33,7 +33,7 @@ import { colorPropiedad, MapaVitrina, PinPropiedad, vistaDe, ZOOM } from '../com
 import SuperficieVidrio from '../components/SuperficieVidrio';
 import { useTituloEnBarra } from '../components/TituloEnBarra';
 import { usePortadaViajera } from '../components/usePortadaViajera';
-import { avisarPortada, ClavePortada, EscenaTienda, HOJA_SOBRE_PORTADA, SeVaAlVolver } from '../components/VueloPortada';
+import { aspectoDe, avisarPortada, ClavePortada, EscenaTienda, HOJA_SOBRE_PORTADA, SeVaAlVolver } from '../components/VueloPortada';
 import { comoLlegar } from '../comoLlegar';
 import { FONDO_VIDRIO_PROPIEDAD } from '../fondosVidrio';
 import { messageFromError } from '../formErrors';
@@ -167,7 +167,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
           sinFondo={enMovimiento}
           oculta={enVuelo}
           inmediata={!!route.params.vuelo}
-          onPrimera={() => avisarPortada(clave)}
+          onPrimera={aspecto => avisarPortada(clave, aspecto)}
           onCambiar={i => { enOtraFoto.current = i > 0; }}
         />
 
@@ -214,7 +214,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
           </View>
 
           <Text style={styles.seccion}>Descripción</Text>
-          <Text style={styles.texto}>{p.descripcion}</Text>
+          <Text style={styles.texto}>{p.descripcion || (completa ? '' : 'Cargando la descripción…')}</Text>
 
           {p.caracteristicas.length > 0 && (
             <>
@@ -311,8 +311,8 @@ type PropsGaleria = {
   oculta: boolean;
   /** Sin fundido al cargar: releva a la que voló. */
   inmediata: boolean;
-  /** La primera cargó (o no va a cargar). */
-  onPrimera: () => void;
+  /** La primera cargó (con su `aspecto`), o no va a cargar. */
+  onPrimera: (aspecto?: number) => void;
   onCambiar: (indice: number) => void;
 };
 
@@ -354,8 +354,8 @@ function Galeria({ fotos, icono, sinFondo, oculta, inmediata, onPrimera, onCambi
               { width, height: alto, backgroundColor: i === 0 && sinFondo ? 'transparent' : c.surface2 },
               { opacity: i === 0 && oculta ? 0 : 1 },
             ]}
-            onLoad={i === 0 ? onPrimera : undefined}
-            onError={i === 0 ? onPrimera : undefined}
+            onLoad={i === 0 ? e => onPrimera(aspectoDe(e)) : undefined}
+            onError={i === 0 ? () => onPrimera() : undefined}
             resizeMode="cover"
             accessibilityLabel={`Foto ${i + 1} de ${fotos.length}`}
           />

@@ -73,8 +73,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   const abrirPropiedad = (p: PropiedadLista, foto: FotoOrigen) => {
     const abrir = (vuelo: boolean) =>
       navigation.navigate('Propiedad', { id: p.id, titulo: p.titulo, previa: previaPropiedad(p), ...(vuelo && { vuelo }) });
-    // Sin sus datos no hay cabecera adonde llevarla.
-    if (reducido || !previaPropiedad(p)) abrir(false);
+    if (reducido) abrir(false);
     else volarPortada({ id: `propiedad-${p.id}`, uri: imagenUrl(p.foto), icono: { nombre: tipoPropiedad(p.tipo).icono, ...ICONO_SIN_FOTO }, foto, altoBarra, alto: ALTO_FOTO_PROPIEDAD, abrir });
   };
 

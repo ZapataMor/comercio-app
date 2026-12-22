@@ -56,6 +56,7 @@ import { FONDO_VIDRIO_NEGOCIO } from '../fondosVidrio';
 import { VeloBarraEstado } from '../components/BarraVidrioNegocio';
 import {
   ALTO_PORTADA,
+  aspectoDe,
   avisarPortada,
   EscenaTienda,
   HOJA_SOBRE_PORTADA,
@@ -675,7 +676,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                   fadeDuration={route.params.vuelo ? 0 : 100}
                   style={[styles.portadaImagen, { opacity: portadaEnVuelo ? 0 : 1 }]}
                   resizeMode="cover"
-                  onLoad={() => avisarPortada(id)}
+                  onLoad={e => avisarPortada(id, aspectoDe(e))}
                   onError={() => avisarPortada(id)}
                 />
               ) : (

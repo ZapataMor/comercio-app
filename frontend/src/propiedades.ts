@@ -108,13 +108,14 @@ export const ALTO_FOTO_PROPIEDAD = 250;
 /** Tamaño del ícono de una propiedad sin fotos, en la tarjeta y en el detalle. */
 export const ICONO_SIN_FOTO = { tarjeta: 40, ficha: 48 };
 
-/** Lo que la tarjeta ya sabe, para que el detalle abra con sus datos puestos. El contacto llega después. */
-export function previaPropiedad(p: PropiedadLista): Propiedad | undefined {
-  // Un servidor anterior solo manda el resumen.
-  if (p.descripcion === undefined) return undefined;
+/**
+ * Lo que la tarjeta ya sabe, para que el detalle abra con sus datos puestos. El
+ * contacto llega después; con un servidor anterior, también la descripción y lo demás.
+ */
+export function previaPropiedad(p: PropiedadLista): Propiedad {
   return {
     ...p,
-    descripcion: p.descripcion,
+    descripcion: p.descripcion ?? '',
     estrato: p.estrato ?? null,
     caracteristicas: p.caracteristicas ?? [],
     condiciones: p.condiciones ?? null,

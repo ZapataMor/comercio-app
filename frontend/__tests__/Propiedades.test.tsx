@@ -113,6 +113,6 @@ test('Explorar en Propiedades lista casas y patios, filtra por tipo y abre el de
 
   const tarjeta = raiz!.root.findAll(n => typeof n.props.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Casa en venta: Casa esquinera') && n.props.onPress)[0];
   await act(async () => tarjeta.props.onPress());
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Propiedad', { id: 1, titulo: 'Casa esquinera' });
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Propiedad', expect.objectContaining({ id: 1, titulo: 'Casa esquinera', previa: expect.objectContaining({ id: 1 }) }));
   act(() => raiz!.unmount());
 });

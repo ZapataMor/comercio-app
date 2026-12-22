@@ -14,10 +14,11 @@
  * sigue puesta detrás: ver `listaDetras`). La tienda se cierra cuando ya salieron:
  * la animación de cierre de Android no sirve, a veces la pantalla se vacía antes.
  *
- * Si la foto aún no cargó o no se puede medir, la tienda abre como siempre.
+ * Si la foto aún no cargó, vuela la imagen por defecto. Solo si la tarjeta no se
+ * puede medir, la tienda abre como siempre.
  */
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
-import { Platform, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
+import { ImageLoadEvent, Platform, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
 import Animated, { Easing, makeMutable, useAnimatedStyle, withDelay, withTiming } from 'react-native-reanimated';
 import { radius, useTheme } from '../theme';
 import FotoViajera, { FotoOrigen, IconoSinFoto, Rect, Ruta } from './FotoViajera';
@@ -44,7 +45,7 @@ const DURACION_BAJADA = 380;
 const ESPERA_ACOMODO = 40;
 /** El fundido entre las dos pantallas (150 ms) y un respiro. */
 const FUNDIDO = 180;
-/** Si medir o cargar la foto tarda más que esto, la tienda abre sin esperarla (ms). */
+/** Si medir tarda más que esto, abre sin vuelo; si lo que tarda es la foto, despega así (ms). */
 const ESPERA_FOTO = 450;
 /** Si un aviso (la tienda aparece, su foto cargó, se cerró) no llega, se sigue sin él (ms). */
 const ESPERA_AVISO = 1200;
@@ -67,6 +68,8 @@ type Vuelo = {
   id: ClavePortada;
   uri?: string;
   icono?: IconoSinFoto;
+  /** La foto que no había cargado al tocar: si la cabecera la carga, regresa esa. */
+  pendiente?: string;
   aspecto: number;
   ruta: Ruta;
   altoBarra: number;
@@ -103,6 +106,7 @@ let apareciendo = false;
 let copiaCargada = false;
 let llego = false;
 let cabeceraCargada = false;
+let aspectoCabecera: number | undefined;
 /** Relojes del vuelo en curso: al empezar otro (o el regreso) ya no valen. */
 let relojesVuelo: ReturnType<typeof setTimeout>[] = [];
 const programar = (ms: number, hacer: () => void) => relojesVuelo.push(setTimeout(hacer, ms));
@@ -117,6 +121,11 @@ function poner(nuevo: Vuelo | null) {
   oyentes.forEach(o => o());
 }
 const pasarA = (fase: Fase) => vuelo && poner({ ...vuelo, fase });
+/** La foto que no había cargado ya está en la cabecera: es la que vuelve a la tarjeta. */
+function ponerPendiente() {
+  if (vuelo?.fase !== 'quieta' || !vuelo.pendiente || !aspectoCabecera) return;
+  poner({ ...vuelo, uri: vuelo.pendiente, aspecto: aspectoCabecera, pendiente: undefined });
+}
 
 const suscribir = (oyente: () => void) => {
   oyentes.add(oyente);
@@ -128,7 +137,7 @@ const suscribir = (oyente: () => void) => {
 type Salida = {
   id: ClavePortada;
   uri?: string;
-  /** Sin foto vuela el recuadro con este ícono; si tampoco viene, abre sin vuelo. */
+  /** Sin foto, o si aún no carga, vuela el recuadro con este ícono; si tampoco viene, abre sin vuelo. */
   icono?: IconoSinFoto;
   foto: FotoOrigen;
   /** Alto de la barra de arriba (con la barra de estado), igual en las dos pantallas. */
@@ -144,7 +153,8 @@ export function volarPortada({ id, uri, icono, foto, altoBarra, alto = ALTO_PORT
   // Dos toques seguidos: el primero ya la está abriendo.
   if ((vuelo?.fase === 'espera' || vuelo?.fase === 'lista') && vuelo.id === id) return;
   clearTimeout(limite);
-  const aspecto = uri ? foto.aspecto : icono ? 1 : null;
+  const conFoto = !!uri && !!foto.aspecto;
+  const aspecto = conFoto ? foto.aspecto : icono ? 1 : null;
   if (!aspecto || !marco) {
     poner(null);
     abrir(false);
@@ -153,7 +163,8 @@ export function volarPortada({ id, uri, icono, foto, altoBarra, alto = ALTO_PORT
   let vencido = false;
   limite = setTimeout(() => {
     vencido = true;
-    if (vuelo?.fase === 'espera') poner(null);
+    // Ya se midió: con el teléfono ocupado también sale volando.
+    if (vuelo?.fase === 'espera' && vuelo.id === id) return despegar();
     abrir(false);
   }, ESPERA_FOTO);
   foto.medir((r: Rect) => {
@@ -162,7 +173,8 @@ export function volarPortada({ id, uri, icono, foto, altoBarra, alto = ALTO_PORT
     avance.value = 0;
     poner({
       id,
-      uri,
+      uri: conFoto ? uri : undefined,
+      pendiente: conFoto ? undefined : uri,
       icono,
       aspecto,
       altoBarra,
@@ -188,6 +200,7 @@ function despegar() {
   opacidadBarra.value = 1;
   bajada.value = 0;
   apareciendo = copiaCargada = llego = cabeceraCargada = false;
+  aspectoCabecera = undefined;
   const { abrir } = vuelo;
   pasarA('lista');
   abrir(true);
@@ -216,11 +229,19 @@ export function avisarTiendaAparece(id: ClavePortada) {
   seguir();
 }
 
-/** La foto de la cabecera ya cargó (o no va a cargar). */
-export function avisarPortada(id: ClavePortada) {
+/** Ancho entre alto de una foto recién cargada. */
+export function aspectoDe(e: ImageLoadEvent): number | undefined {
+  const { width, height } = e.nativeEvent?.source ?? {};
+  return width && height ? width / height : undefined;
+}
+
+/** La foto de la cabecera ya cargó (con su `aspecto`), o no va a cargar. */
+export function avisarPortada(id: ClavePortada, aspecto?: number) {
   if (vuelo?.id !== id) return;
   cabeceraCargada = true;
+  if (aspecto) aspectoCabecera = aspecto;
   seguir();
+  ponerPendiente();
 }
 
 /**
@@ -370,7 +391,10 @@ export function CapaVueloPortada() {
       if (fase === 'lista') en(3000, () => poner(null));
     } else if (fase === 'puesta') {
       // Un momento para que la foto de la cabecera se pinte sobre la de atrás.
-      en(250, () => pasarA('quieta'));
+      en(250, () => {
+        pasarA('quieta');
+        ponerPendiente();
+      });
     } else if (fase === 'salida') {
       opacidad.value = 0;
       opacidadBarra.value = withTiming(0, { duration: ESPERA_CAPA + 50 });

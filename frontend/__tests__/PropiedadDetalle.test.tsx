@@ -54,6 +54,15 @@ test('si ya no está publicada, no se queda con lo de la tarjeta', async () => {
   expect(textos()).toEqual(['Esta propiedad ya no está publicada.', 'Reintentar']);
 });
 
-test('con un servidor anterior no hay datos que adelantar', () => {
-  expect(previaPropiedad({ ...lista, descripcion: undefined })).toBeUndefined();
+test('con un servidor anterior abre con el resumen de la tarjeta y su foto', async () => {
+  const falta = { descripcion: undefined, estrato: undefined, caracteristicas: undefined, condiciones: undefined, galeria: undefined };
+  let llega: (p: object) => void = () => {};
+  (getPropiedad as jest.Mock).mockReturnValueOnce(new Promise(r => { llega = r; }));
+  const previa = previaPropiedad({ ...lista, ...falta, foto: '/storage/casa.webp' });
+  expect(previa.galeria).toEqual(['/storage/casa.webp']);
+  await montar(previa);
+  expect(textos()).toEqual(expect.arrayContaining(['Casa esquinera', 'Cargando la descripción…']));
+
+  await act(async () => llega(completa));
+  expect(textos()).toContain('Con patio y garaje.');
 });
