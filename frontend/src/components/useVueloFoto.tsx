@@ -15,7 +15,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { Easing as Curva, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useReducirMovimiento } from './escaparate/movimiento';
-import FotoViajera, { FotoOrigen, Rect, Ruta } from './FotoViajera';
+import FotoViajera, { FotoOrigen, IconoSinFoto, Rect, Ruta } from './FotoViajera';
 
 /** Lo que tarda la foto en llegar desde su tarjeta y en regresar (ms). */
 const DURACION_IDA = 340;
@@ -36,6 +36,8 @@ type Opciones = {
   foto?: FotoOrigen;
   /** La foto que vuela: la misma de la tarjeta, que ya está descargada. */
   uri?: string;
+  /** Lo que vuela si no hay foto (por defecto, el de los productos). */
+  icono?: IconoSinFoto;
   /** El puesto de la foto en el modal, según el ancho de la pantalla. */
   destino: (ancho: number) => Rect;
   /** true: despegó y la tarjeta deja su puesto vacío; false: la tarjeta la muestra otra vez. */
@@ -44,7 +46,7 @@ type Opciones = {
   onCerrar: () => void;
 };
 
-export function useVueloFoto({ foto, uri, destino, onFotoFuera, onCerrar }: Opciones) {
+export function useVueloFoto({ foto, uri, icono, destino, onFotoFuera, onCerrar }: Opciones) {
   const reducido = useReducirMovimiento();
   const entrada = useRef(new Animated.Value(0)).current;
   const avance = useSharedValue(0);
@@ -166,6 +168,7 @@ export function useVueloFoto({ foto, uri, destino, onFotoFuera, onCerrar }: Opci
       ruta && fase !== 'sin' ? (
         <FotoViajera
           uri={uriVuelo}
+          icono={icono}
           ruta={ruta}
           aspecto={foto?.aspecto ?? 1}
           opacidad={foto?.opacidad ?? 1}

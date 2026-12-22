@@ -12,8 +12,7 @@ import {
   ActivityIndicator,
   FlatList,
   GestureResponderEvent,
-  Modal,
-  ScrollView,
+  ImageLoadEvent,
   Text,
   View,
 } from 'react-native';
@@ -38,7 +37,7 @@ import FichaProducto from '../components/FichaProducto';
 import { MedirTarjeta, useFlyToCart } from '../components/FlyToCart';
 import { FotoOrigen } from '../components/FotoViajera';
 import Icon from '../components/Icon';
-import BotonesContacto from '../components/BotonesContacto';
+import FichaServicio, { ICONO_SERVICIO } from '../components/FichaServicio';
 import RecetasPreferidas from '../components/RecetasPreferidas';
 import { PuntajeResenas } from '../components/Resenas';
 import { BordeSuperiorDestello } from '../components/BordeSuperiorDestello';
@@ -65,7 +64,6 @@ import {
 import { usePortadaViajera } from '../components/usePortadaViajera';
 import { useTituloEnBarra } from '../components/TituloEnBarra';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
-import { EspacioTecladoModal } from '../components/EspacioTeclado';
 import { textoDuracion } from '../duracion';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Negocio'>;
@@ -139,6 +137,22 @@ type TarjetaProps = {
   onAgregar: (e: GestureResponderEvent, medir: MedirTarjeta, foto: FotoOrigen) => void;
 };
 
+/** La foto de una tarjeta, lista para volar a su ficha (useVueloFoto). */
+function useFotoTarjeta() {
+  const fotoRef = useRef<View>(null);
+  const aspecto = useRef<number | null>(null);
+  const foto = (): FotoOrigen => ({
+    medir: listo => fotoRef.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto })),
+    aspecto: aspecto.current,
+    opacidad: 1,
+  });
+  const alCargarFoto = (e: ImageLoadEvent) => {
+    const { width, height } = e.nativeEvent?.source ?? {};
+    if (width && height) aspecto.current = width / height;
+  };
+  return { fotoRef, foto, alCargarFoto };
+}
+
 function TarjetaProducto({ producto, destacado, abierto, textoCerrado, fotoFuera, onVer, onAgregar }: TarjetaProps) {
   const { c } = useTheme();
   const styles = useStyles();
@@ -152,13 +166,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, fotoFuera
     }
     vista.measureInWindow((x, y, w, h) => cb(Number.isFinite(x) ? { x, y, w, h } : null));
   }, []);
-  const fotoRef = useRef<View>(null);
-  const aspecto = useRef<number | null>(null);
-  const foto = (): FotoOrigen => ({
-    medir: listo => fotoRef.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto })),
-    aspecto: aspecto.current,
-    opacidad: 1,
-  });
+  const { fotoRef, foto, alCargarFoto } = useFotoTarjeta();
 
   return (
     // El borde siempre puesto (Android): el resaltado solo cambia su color.
@@ -176,10 +184,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, fotoFuera
               resizeMethod="resize"
               style={[styles.fotoImagen, { opacity: fotoFuera ? 0 : 1 }]}
               resizeMode="cover"
-              onLoad={e => {
-                const { width, height } = e.nativeEvent?.source ?? {};
-                if (width && height) aspecto.current = width / height;
-              }}
+              onLoad={alCargarFoto}
             />
           ) : (
             <View style={{ opacity: fotoFuera ? 0 : 1 }}>
@@ -220,6 +225,57 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, fotoFuera
         )}
       </PressableScale>
     </View>
+  );
+}
+
+type TarjetaServicioProps = {
+  servicio: Servicio;
+  destacado: boolean;
+  /** Su foto está en la ficha: aquí queda el puesto vacío. */
+  fotoFuera: boolean;
+  onVer: (foto: FotoOrigen) => void;
+};
+
+function TarjetaServicio({ servicio, destacado, fotoFuera, onVer }: TarjetaServicioProps) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const uri = imagenUrl(servicio.galeria?.[0]);
+  const { fotoRef, foto, alCargarFoto } = useFotoTarjeta();
+  return (
+    <PressableScale
+      style={[styles.tarjeta, destacado && styles.tarjetaDestacada]}
+      scaleTo={0.98}
+      accessibilityRole="button"
+      accessibilityLabel={`Ver servicio ${servicio.nombre}`}
+      onPress={() => onVer(foto())}>
+      <View ref={fotoRef} collapsable={false} style={styles.foto}>
+        {uri ? (
+          <ImagenConCarga
+            source={{ uri }}
+            resizeMethod="resize"
+            style={[styles.fotoImagen, { opacity: fotoFuera ? 0 : 1 }]}
+            resizeMode="cover"
+            onLoad={alCargarFoto}
+          />
+        ) : (
+          <View style={{ opacity: fotoFuera ? 0 : 1 }}>
+            <Icon name={ICONO_SERVICIO.nombre} size={ICONO_SERVICIO.tarjeta} color={c.mutedSoft} />
+          </View>
+        )}
+        {destacado && (
+          <View style={[styles.sello, styles.selloBuscado]}>
+            <Icon name="lupa" size={11} color={c.onBrand} strokeWidth={2.4} />
+            <Text style={styles.selloBuscadoTxt}>Lo buscaste</Text>
+          </View>
+        )}
+      </View>
+      <View style={styles.tarjetaTexto}>
+        <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
+        {!!servicio.descripcion && <Text style={styles.servicioDescripcion} numberOfLines={2}>{servicio.descripcion}</Text>}
+        <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+        <Text style={styles.dato}>{textoDuracion(servicio.duracion_minutos)}</Text>
+      </View>
+    </PressableScale>
   );
 }
 
@@ -456,6 +512,17 @@ export default function NegocioScreen({ navigation, route }: Props) {
     setFotoFicha(foto);
     setFotoFuera(false);
     setFicha(p);
+  }
+
+  function verServicio(servicio: Servicio, foto: FotoOrigen) {
+    setFotoFicha(foto);
+    setFotoFuera(false);
+    setServicioSeleccionado(servicio);
+  }
+
+  function cerrarServicio() {
+    setServicioSeleccionado(null);
+    setFotoFuera(false);
   }
 
   /** Lo que se le dice al cliente si quiere pedir con la tienda cerrada. */
@@ -701,27 +768,13 @@ export default function NegocioScreen({ navigation, route }: Props) {
           <Objetivo id="negocio.producto" activo={index === primeraFila}>
           <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.fila}>
             {item.servicios.map(servicio => (
-              <PressableScale key={servicio.id} style={[styles.tarjeta, servicio.id === servicioId && styles.tarjetaDestacada]} scaleTo={0.98}
-                accessibilityLabel={`Ver servicio ${servicio.nombre}`}
-                onPress={() => setServicioSeleccionado(servicio)}>
-                <View style={styles.foto}>
-                  {servicio.galeria?.[0] ? (
-                    <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
-                  ) : <Icon name="tienda" size={30} color={c.mutedSoft} />}
-                  {servicio.id === servicioId && (
-                    <View style={[styles.sello, styles.selloBuscado]}>
-                      <Icon name="lupa" size={11} color={c.onBrand} strokeWidth={2.4} />
-                      <Text style={styles.selloBuscadoTxt}>Lo buscaste</Text>
-                    </View>
-                  )}
-                </View>
-                <View style={styles.tarjetaTexto}>
-                  <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
-                  {!!servicio.descripcion && <Text style={styles.servicioDescripcion} numberOfLines={2}>{servicio.descripcion}</Text>}
-                  <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
-                  <Text style={styles.dato}>{textoDuracion(servicio.duracion_minutos)}</Text>
-                </View>
-              </PressableScale>
+              <TarjetaServicio
+                key={servicio.id}
+                servicio={servicio}
+                destacado={servicio.id === servicioId}
+                fotoFuera={fotoFuera && servicioSeleccionado?.id === servicio.id}
+                onVer={foto => verServicio(servicio, foto)}
+              />
             ))}
             {item.servicios.length < COLUMNAS && <View style={styles.hueco} />}
           </FadeInView>
@@ -774,55 +827,32 @@ export default function NegocioScreen({ navigation, route }: Props) {
         onVerResenas={() => navigation.navigate('Resenas', { negocioId: id, productoId: ficha.id, titulo: ficha.nombre })}
       />
     )}
-    <Modal visible={!!servicioSeleccionado} transparent animationType="slide" onRequestClose={() => setServicioSeleccionado(null)}>
-      <EspacioTecladoModal style={styles.fondoDetalle}>
-        <ScrollView style={styles.detalleServicio} contentContainerStyle={styles.detalleContenido}>
-          {servicioSeleccionado && <>
-            <View style={styles.cabeceraDetalle}>
-              <Text style={[styles.titulo, styles.tituloDetalle]}>{servicioSeleccionado.nombre}</Text>
-              <PressableScale style={styles.cerrarDetalle} accessibilityRole="button" accessibilityLabel="Cerrar detalle del servicio" onPress={() => setServicioSeleccionado(null)}>
-                <Icon name="cerrar" size={24} color={c.textStrong} />
-              </PressableScale>
-            </View>
-            {!!servicioSeleccionado.galeria?.length && <ScrollView horizontal contentContainerStyle={styles.galeriaServicio}>
-              {servicioSeleccionado.galeria.map((uri, i) => <ImagenConCarga key={`${uri}-${i}`} accessibilityLabel={`${servicioSeleccionado.nombre}, trabajo ${i + 1}`} source={{ uri: imagenUrl(uri)! }} resizeMethod="resize" style={styles.fotoTrabajo} resizeMode="cover" />)}
-            </ScrollView>}
-            <Text style={styles.precio}>{servicioSeleccionado.precio == null ? 'Consultar precio' : `$${servicioSeleccionado.precio.toLocaleString('es-CO')}`}</Text>
-            <Text style={styles.dato}>{textoDuracion(servicioSeleccionado.duracion_minutos)}</Text>
-            <Text style={styles.descripcion}>{servicioSeleccionado.descripcion}</Text>
-            {servicioSeleccionado.permite_citas !== false && <PressableScale style={styles.solicitarCita} onPress={() => {
-              setServicioSeleccionado(null);
-              if (!exigirCuenta('Para solicitar una cita entra con tu celular o crea tu cuenta. Es gratis y tarda un minuto.')) return;
-              navigation.navigate('AgendarCita', { negocioId: id, negocioNombre: nombre, servicio: servicioSeleccionado });
-            }}>
-              <Text style={styles.solicitarTexto}>Solicitar cita</Text>
-            </PressableScale>}
-            <BotonesContacto telefono={negocio?.telefono} mensaje={`Hola, quisiera información sobre ${servicioSeleccionado.nombre}.`} />
-          </>}
-        </ScrollView>
-      </EspacioTecladoModal>
-    </Modal>
+    {servicioSeleccionado && (
+      <FichaServicio
+        key={servicioSeleccionado.id}
+        servicio={servicioSeleccionado}
+        telefono={negocio?.telefono}
+        foto={fotoFicha}
+        onFotoFuera={setFotoFuera}
+        onCerrar={cerrarServicio}
+        onSolicitarCita={() => {
+          cerrarServicio();
+          if (!exigirCuenta('Para solicitar una cita entra con tu celular o crea tu cuenta. Es gratis y tarda un minuto.')) return;
+          navigation.navigate('AgendarCita', { negocioId: id, negocioNombre: nombre, servicio: servicioSeleccionado });
+        }}
+      />
+    )}
     </>
   );
 }
 
 const useStyles = makeStyles((c, shadow) => ({
-  solicitarCita: { backgroundColor: c.accent, borderRadius: radius.md, padding: 14, marginTop: 12, alignItems: 'center' },
-  solicitarTexto: { color: c.onBrand, fontFamily: font.semibold },
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { paddingBottom: 170 },
   velo: { position: 'absolute', top: 0, left: 0, right: 0 },
   sinFondo: { backgroundColor: 'transparent' },
   nombreCargando: { marginTop: 0, marginBottom: 18 },
   nombrePrevio: { paddingHorizontal: 20, marginBottom: 18 },
-  fondoDetalle: { flex: 1, justifyContent: 'center', backgroundColor: '#0008', padding: 20 },
-  detalleServicio: { flexGrow: 0, maxHeight: '90%', borderRadius: radius.lg, backgroundColor: c.bg },
-  detalleContenido: { padding: 20, gap: 12 },
-  cabeceraDetalle: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  tituloDetalle: { flex: 1 },
-  cerrarDetalle: { flexShrink: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  galeriaServicio: { gap: 10 },
-  fotoTrabajo: { width: 220, height: 220, borderRadius: radius.md },
   // Alto y aire de arriba según la barra: portadaAlta.
   portada: {
     alignItems: 'center',
@@ -894,8 +924,6 @@ const useStyles = makeStyles((c, shadow) => ({
   sobre: { marginTop: 24 },
   sobreTitulo: { marginBottom: 10 },
   dato: { color: c.muted, fontSize: 12.5, lineHeight: 18, fontFamily: font.regular, marginTop: 2 },
-  // Detalle del servicio (modal).
-  descripcion: { color: c.text, fontSize: 14.5, lineHeight: 22, fontFamily: font.regular },
   miDescuento: { alignSelf: 'flex-start', marginTop: 16, paddingVertical: 8, paddingHorizontal: 12, borderRadius: radius.md, backgroundColor: c.successSoft },
   miDescuentoTxt: { color: c.success, fontFamily: font.bold, fontSize: 14 },
   miDescuentoAyuda: { color: c.success, fontFamily: font.regular, fontSize: 12, marginTop: 1 },
