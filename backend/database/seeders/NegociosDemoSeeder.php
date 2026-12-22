@@ -49,12 +49,45 @@ class NegociosDemoSeeder extends Seeder
         'Moto Repuestos Caribe' => 'mechanic',
     ];
 
+    /**
+     * Los que atienden las 24 horas, todos los días (ver vitrina:tiendas-24-7):
+     * así a cualquier hora hay dónde pedir en la demo.
+     */
+    public const ABIERTOS_24_7 = [
+        'Farma Express',
+        'Droguería La Salud',
+        'Supermercado El Ahorro',
+        'Licorería El Brindis',
+        'Panaderia La Espiga',
+        'Café de la Esquina',
+        'El Buen Sabor',
+        'Doña Rosa Restaurante',
+        'Asadero El Carbón',
+        'Pollos La Brasa Dorada',
+        'Luna Bar',
+        'Helados La Nieve',
+    ];
+
+    /** @var array<int, string>|null Solo estos negocios (por nombre); null = todos. */
+    private ?array $solo = null;
+
+    /** @param  array<int, string>  $nombres */
+    public function solo(array $nombres): static
+    {
+        $this->solo = array_values($nombres);
+
+        return $this;
+    }
+
     public function run(): void
     {
         $tipos = TipoProducto::pluck('id', 'slug');
 
         DB::transaction(function () use ($tipos) {
             foreach ($this->negocios() as $datos) {
+                if ($this->solo !== null && ! in_array($datos['nombre'], $this->solo, true)) {
+                    continue;
+                }
                 $this->sembrar($datos, $tipos->all());
             }
 
@@ -85,7 +118,7 @@ class NegociosDemoSeeder extends Seeder
             'telefono' => $datos['telefono'],
             'lat' => $datos['lat'],
             'lng' => $datos['lng'],
-            'horario' => $this->horario($datos['horario']),
+            'horario' => $this->horario(in_array($datos['nombre'], self::ABIERTOS_24_7, true) ? 'siempre' : $datos['horario']),
             'tiempo_preparacion' => $datos['preparacion'],
         ])->save();
 
