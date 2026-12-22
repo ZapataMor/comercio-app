@@ -47,7 +47,7 @@ export function TarjetaProducto({
   tienda?: string | null;
   cerrada?: boolean;
   index: number;
-  /** Su foto está en la vista previa (FotoViajera): aquí queda el puesto vacío. */
+  /** Su foto está en la vista previa (useVueloFoto): aquí queda el puesto vacío. */
   fotoFuera?: boolean;
   /** Recibe su foto, para que viaje a la vista previa. */
   onPress: (foto: FotoOrigen) => void;

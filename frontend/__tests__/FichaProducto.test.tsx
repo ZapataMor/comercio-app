@@ -11,6 +11,7 @@ import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Producto } from '../src/api';
 import FichaProducto from '../src/components/FichaProducto';
+import FotoViajera from '../src/components/FotoViajera';
 
 jest.mock('../src/AuthContext', () => ({
   useAuth: () => ({ auth: { token: 't', user: { id: 7 } } }),
@@ -307,4 +308,65 @@ test('si hay más abajo, una pista dice qué hay y se va al desplazar', () => {
     conScroll[conScroll.length - 1].props.onScroll({ nativeEvent: { contentOffset: { y: 120 } } });
   });
   expect(textos()).not.toContain('Quita ingredientes o agrega extras');
+});
+
+describe('la foto viaja de la tarjeta a la ficha', () => {
+  const tarjeta = { x: 16, y: 500, ancho: 180, alto: 180 };
+  const conFoto = {
+    ...hamburguesa,
+    atributos: [],
+    extras: [],
+    imagen: '/storage/grande.webp',
+    imagen_tarjeta: '/storage/mini.webp',
+  } as Producto;
+  const onFotoFuera = jest.fn();
+  const viajera = () => raiz.root.findByType(FotoViajera).props;
+  const pasar = (ms: number) => act(() => void jest.advanceTimersByTime(ms));
+
+  /** Abre la ficha con su foto ya puesta (en Jest no hay pantalla que medir). */
+  function abrirVolando() {
+    act(() => {
+      raiz = ReactTestRenderer.create(
+        <FichaProducto
+          foto={{ medir: listo => listo(tarjeta), aspecto: 1, opacidad: 1 }}
+          onFotoFuera={onFotoFuera}
+          producto={conFoto}
+          retirado={false}
+          abierto
+          negocioId={9}
+          negocioNombre="La Parrilla"
+          onCerrar={onCerrar}
+          onVerResenas={jest.fn()}
+        />,
+      );
+    });
+    const capa = raiz.root.findAll(n => n.props.accessibilityViewIsModal && !!n.props.onLayout)[0];
+    const nodo = capa.instance ?? capa.findAll(n => !!n.instance?.measureInWindow)[0]?.instance;
+    nodo.measureInWindow = (listo: (...r: number[]) => void) => listo(0, 0, 400, 800);
+    act(() => capa.props.onLayout());
+    act(() => viajera().onLista());
+    pasar(3000);
+  }
+
+  test('vuela con la miniatura de la tarjeta y al cerrar regresa a ella', () => {
+    abrirVolando();
+    expect(viajera().uri).toContain('mini.webp');
+    expect(viajera().visible).toBe(false);
+    expect(onFotoFuera).toHaveBeenLastCalledWith(true);
+
+    tocar('Cerrar');
+    expect(viajera().visible).toBe(true);
+    pasar(500);
+    expect(onCerrar).toHaveBeenCalledTimes(1);
+  });
+
+  test('al agregar no regresa: la tarjeta recupera su foto y vuela el paquetito', () => {
+    abrirVolando();
+    tocarTexto('Agregar · ');
+    expect(mockVolar).toHaveBeenCalledTimes(1);
+    expect(viajera().visible).toBe(false);
+    expect(onFotoFuera).toHaveBeenLastCalledWith(false);
+    pasar(500);
+    expect(onCerrar).toHaveBeenCalledTimes(1);
+  });
 });

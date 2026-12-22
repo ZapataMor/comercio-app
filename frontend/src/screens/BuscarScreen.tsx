@@ -539,7 +539,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
           key={previa.producto.id}
           producto={previa.producto}
           foto={previa.foto}
-          onFotoFuera={() => setFotoFuera(true)}
+          onFotoFuera={setFotoFuera}
           onCerrar={cerrarPrevia}
           onIrATienda={pedirEnTienda}
         />

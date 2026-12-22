@@ -21,7 +21,6 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   BackHandler,
-  Easing,
   GestureResponderEvent,
   Pressable,
   ScrollView,
@@ -29,7 +28,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { imagenUrl, Producto } from '../api';
+import { imagenTarjetaUrl, imagenUrl, Producto } from '../api';
 import { esPorPeso } from '../cantidades';
 import {
   coloresDe,
@@ -55,10 +54,12 @@ import ChipsEleccion from './ChipsEleccion';
 import { useConfirmar } from './Confirmacion';
 import { DatoFicha, datoResenas, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
 import { MedirTarjeta, useFlyToCart } from './FlyToCart';
+import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
 import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
 import { ResenasDeProducto } from './Resenas';
+import { useVueloFoto } from './useVueloFoto';
 
 /** Margen del modal con los bordes de la pantalla. */
 const MARGEN = 12;
@@ -105,6 +106,10 @@ type Props = {
    * el muñequito aparece al lado de esa tarjeta y lanza el producto.
    */
   medirOrigen?: MedirTarjeta;
+  /** La foto de esa tarjeta: vuela hasta la ficha y regresa al cerrarla (useVueloFoto). */
+  foto?: FotoOrigen;
+  /** true: la foto despegó y la tarjeta deja su puesto vacío; false: la muestra otra vez. */
+  onFotoFuera?: (fuera: boolean) => void;
   /** Versiones numeradas del mismo plato (por defecto, VERSIONES_ACTIVAS). */
   conVersiones?: boolean;
   /** Lo que cuesta el domicilio (null mientras carga: no se muestra). */
@@ -124,6 +129,8 @@ export default function FichaProducto({
   onCerrar,
   onVerResenas,
   medirOrigen,
+  foto,
+  onFotoFuera,
   conVersiones = VERSIONES_ACTIVAS,
   tarifaDomicilio = null,
   haceDomicilios = true,
@@ -189,19 +196,25 @@ export default function FichaProducto({
   const actualizar = (cambios: Partial<Variante>) =>
     setVariantes(vs => vs.map(v => (v.numero === activa.numero ? { ...v, ...cambios } : v)));
 
-  // --- Entrada y salida del modal ---
-  const entrada = useRef(new Animated.Value(0)).current;
-  const cerrando = useRef(false);
-  useEffect(() => {
-    Animated.timing(entrada, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [entrada]);
+  // La capa llena toda la pantalla, también detrás de la barra superior: sin
+  // este espacio, la parte de arriba de la ficha (y su X) quedaba escondida.
+  const top = MARGEN + (useContext(HeaderHeightContext) ?? 0);
+  const izquierda = conPestanas ? MARGEN + ANCHO_PESTANA : MARGEN;
 
-  function cerrar() {
-    if (cerrando.current) return;
-    cerrando.current = true;
-    Animated.timing(entrada, { toValue: 0, duration: 190, easing: Easing.in(Easing.cubic), useNativeDriver: true })
-      .start(() => onCerrar());
-  }
+  // --- Entrada y salida: la foto vuela y el resto de la ficha aparece alrededor ---
+  const vuelo = useVueloFoto({
+    foto,
+    // La de la tarjeta (miniatura): ya está descargada. Al llegar la reemplaza la grande.
+    uri: imagenTarjetaUrl(producto),
+    destino: ancho => {
+      const anchoFoto = ancho - izquierda - MARGEN;
+      return { x: izquierda, y: top, ancho: anchoFoto, alto: (anchoFoto * 3) / 4 };
+    },
+    onFotoFuera,
+    onCerrar,
+  });
+  const { entrada } = vuelo;
+  const cerrar = () => vuelo.cerrar();
 
   /** Con versiones sin agregar, salir las descarta: se pregunta antes. */
   function intentarCerrar() {
@@ -268,11 +281,12 @@ export default function FichaProducto({
   }
 
   /** Saca la versión de la lista; sin ninguna, el modal se cierra. */
-  function quitarVariante(numero: number) {
+  function quitarVariante(numero: number, agregada = false) {
     const indice = variantes.findIndex(v => v.numero === numero);
     const restantes = variantes.filter(v => v.numero !== numero);
     if (restantes.length === 0) {
-      cerrar();
+      // Agregada, lo que vuela es el paquetito: la foto no compite con él.
+      vuelo.cerrar(!agregada);
       return;
     }
     animarDespliegue();
@@ -294,7 +308,7 @@ export default function FichaProducto({
     // lanza desde el botón, sobre la ficha. Con varias unidades lanza un
     // montoncito.
     const seCierra = variantes.length <= 1;
-    const vuelo = {
+    const paquetito = {
       ...(seCierra && medirOrigen ? { medirTarjeta: medirOrigen, retraso: 210 } : {}),
       cantidad: activa.cantidad,
     };
@@ -302,8 +316,8 @@ export default function FichaProducto({
       opciones,
       cantidad: activa.cantidad,
       alAgregar: () => {
-        volar(desde, uri, vuelo);
-        quitarVariante(numero);
+        volar(desde, uri, paquetito);
+        quitarVariante(numero, true);
       },
     });
   }
@@ -312,10 +326,14 @@ export default function FichaProducto({
   const desplazamiento = useRef(new Animated.Value(0)).current;
   const masAbajo = useMasAbajo();
   const avisarDesplazamiento = masAbajo.alDesplazar;
+  const alMover = vuelo.alDesplazar;
   const alDesplazar = useRef(
     Animated.event([{ nativeEvent: { contentOffset: { y: desplazamiento } } }], {
       useNativeDriver: true,
-      listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => avisarDesplazamiento(e.nativeEvent.contentOffset.y),
+      listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
+        alMover(e.nativeEvent.contentOffset.y);
+        avisarDesplazamiento(e.nativeEvent.contentOffset.y);
+      },
     }),
   ).current;
   // Dónde empieza lo que no se ve al abrir (justo después de la ficha de datos).
@@ -328,10 +346,6 @@ export default function FichaProducto({
   // Con el contexto y no useSafeAreaInsets(): en Jest la ficha se monta sin proveedor.
   const insetAbajo = useContext(CONTEXTO_INSETS)?.bottom ?? 0;
   const bottom = insetAbajo + MARGEN_BARRA_CLIENTE + ALTO_PILA_CLIENTE + HUECO_BARRA;
-  // La capa llena toda la pantalla, también detrás de la barra superior: sin
-  // este espacio, la parte de arriba de la ficha (y su X) quedaba escondida.
-  const top = MARGEN + (useContext(HeaderHeightContext) ?? 0);
-  const izquierda = conPestanas ? MARGEN + ANCHO_PESTANA : MARGEN;
   const translateY = entrada.interpolate({ inputRange: [0, 1], outputRange: [36, 0] });
   // Al pasar la foto aparece una franja con el nombre bajo la X: así la X
   // nunca queda encima de un Sin / Con o de un extra.
@@ -376,7 +390,7 @@ export default function FichaProducto({
   if (resenas) datos.push(resenas);
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none" accessibilityViewIsModal>
+    <View {...vuelo.raiz} style={StyleSheet.absoluteFill} pointerEvents="box-none" accessibilityViewIsModal>
       <Animated.View style={[StyleSheet.absoluteFill, styles.fondo, { opacity: entrada }]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar el producto" onPress={intentarCerrar} />
       </Animated.View>
@@ -419,9 +433,17 @@ export default function FichaProducto({
             onContentSizeChange={masAbajo.alCrecer}
             onScroll={alDesplazar}
             scrollEventThrottle={16}>
-            <View style={styles.foto}>
+            {/* Mientras la foto vuela, su puesto en la ficha está vacío. */}
+            <View style={[styles.foto, { opacity: vuelo.puesta ? 1 : 0 }]}>
               {uri ? (
-                <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.fotoImagen} resizeMode="cover" />
+                <ImagenConCarga
+                  source={{ uri }}
+                  resizeMethod="resize"
+                  fadeDuration={vuelo.fundidoFoto}
+                  style={styles.fotoImagen}
+                  resizeMode="cover"
+                  onLoad={vuelo.alCargarFoto}
+                />
               ) : (
                 <Icon name="caja" size={56} color={c.mutedSoft} />
               )}
@@ -521,14 +543,18 @@ export default function FichaProducto({
           </Animated.View>
 
           {/* Oscura y con borde blanco: se ve sobre cualquier foto y sobre la franja. */}
-          <PressableScale
-            style={styles.cerrar}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Cerrar"
-            onPress={intentarCerrar}>
-            <Icon name="cerrar" size={22} color="#FFFFFF" strokeWidth={2.6} />
-          </PressableScale>
+          {vuelo.conX && (
+            <FadeInView offset={0} duration={140} style={styles.cerrarPuesto}>
+              <PressableScale
+                style={styles.cerrar}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar"
+                onPress={intentarCerrar}>
+                <Icon name="cerrar" size={22} color="#FFFFFF" strokeWidth={2.6} />
+              </PressableScale>
+            </FadeInView>
+          )}
 
           <View style={styles.pie}>
             {puedeAgregar ? (
@@ -611,6 +637,8 @@ export default function FichaProducto({
           )}
         </View>
       </Animated.View>
+
+      {vuelo.capa}
     </View>
   );
 }
@@ -666,10 +694,8 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   franjaTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 16 },
   // Colores fijos: va encima de la foto del producto, que puede ser clara u oscura.
+  cerrarPuesto: { position: 'absolute', top: 10, right: 10 },
   cerrar: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
     width: 44,
     height: 44,
     borderRadius: 22,

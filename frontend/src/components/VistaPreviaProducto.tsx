@@ -9,14 +9,13 @@
  * esta tienda» (o tocar la tienda) abre su catálogo con el producto resaltado.
  *
  * La foto llega volando desde la tarjeta tocada y regresa a ella al cerrar
- * (FotoViajera). Sin tarjeta que medir, o con «reducir movimiento», el modal
+ * (useVueloFoto). Sin tarjeta que medir, o con «reducir movimiento», el modal
  * aparece y se va con un fundido.
  *
  * Como FichaProducto, no es un <Modal> nativo: es una capa sobre la pantalla.
  */
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Easing as Curva, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Animated, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { getVistaProducto, imagenUrl, NegocioVistaPrevia, Producto, ProductoConNegocio } from '../api';
 import { useAuth } from '../AuthContext';
@@ -24,28 +23,17 @@ import { coloresDe, cop, informacionDe, ingredientesDe, precioDe, tallasDe } fro
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
 import { FadeInView, PressableScale } from './anim';
-import { useReducirMovimiento } from './escaparate/movimiento';
 import { DatoFicha, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
-import FotoViajera, { FotoOrigen, Ruta } from './FotoViajera';
+import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import ImagenConCarga from './ImagenConCarga';
 import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
+import { useVueloFoto } from './useVueloFoto';
 
 /** Margen del modal con los bordes de la pantalla. */
 const MARGEN = 12;
 /** Alto de la franja con el nombre que queda arriba al desplazar. */
 const ALTO_FRANJA = 58;
-/** Lo que tarda la foto en llegar desde su tarjeta y en regresar (ms). */
-const DURACION_IDA = 340;
-const DURACION_VUELTA = 280;
-/** Si medir o cargar la foto tarda más que esto, el modal abre sin esperarla (ms). */
-const ESPERA_FOTO = 250;
-
-/**
- * Dónde está la foto: esperando para salir, volando al modal, puesta en él,
- * volando de regreso, o sin vuelo (el modal entra con su fundido).
- */
-type Fase = 'espera' | 'ida' | 'puesta' | 'vuelta' | 'sin';
 /** Los márgenes seguros; en Jest el módulo está simulado sin contexto (entonces, 0). */
 const CONTEXTO_INSETS: React.Context<EdgeInsets | null> = SafeAreaInsetsContext ?? React.createContext<EdgeInsets | null>(null);
 
@@ -56,8 +44,8 @@ type Props = {
   producto: ProductoConNegocio;
   /** La foto de la tarjeta tocada: sale de ahí y ahí regresa. */
   foto?: FotoOrigen;
-  /** La foto despegó: la tarjeta deja su puesto vacío hasta que se cierre. */
-  onFotoFuera?: () => void;
+  /** true: la foto despegó y la tarjeta deja su puesto vacío; false: la muestra otra vez. */
+  onFotoFuera?: (fuera: boolean) => void;
   /** Se llama al terminar la animación de salida. */
   onCerrar: () => void;
   /** Abre el catálogo de la tienda con este producto resaltado. */
@@ -101,103 +89,15 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   const bottom = (insets?.bottom ?? 0) + MARGEN;
 
   // --- Entrada y salida: la foto vuela y el resto del modal aparece alrededor ---
-  const reducido = useReducirMovimiento();
-  const entrada = useRef(new Animated.Value(0)).current;
-  const avance = useSharedValue(0);
-  const raiz = useRef<View>(null);
-  const [fase, setFase] = useState<Fase>(foto && !reducido ? 'espera' : 'sin');
-  const [ruta, setRuta] = useState<Ruta | null>(null);
-  const [fotoLista, setFotoLista] = useState(false);
-  const [llego, setLlego] = useState(false);
-  const cerrando = useRef(false);
-  const desplazado = useRef(0);
-  const uriInicial = imagenUrl(inicial.imagen);
-
-  /** Mide la tarjeta y el puesto de la foto en el modal, relativos a esta capa. */
-  function medirRuta(listo: (r: Ruta) => void) {
-    raiz.current?.measureInWindow((x, y, ancho) =>
-      foto?.medir(o => {
-        const anchoFoto = ancho - MARGEN * 2;
-        listo({
-          origen: { ...o, x: o.x - x, y: o.y - y },
-          destino: { x: MARGEN, y: top, ancho: anchoFoto, alto: (anchoFoto * 3) / 4 },
-          tapado: desplazado.current,
-        });
-      }),
-    );
-  }
-
-  /** La foto está lista (o ya se esperó bastante): despega, o abre sin ella si no se pudo medir. */
-  const despegar = useRef(() => {});
-  despegar.current = () => {
-    if (fase !== 'espera' || cerrando.current) return;
-    setFase(ruta ? 'ida' : 'sin');
-    if (ruta) onFotoFuera?.();
-  };
-  useEffect(() => {
-    const espera = setTimeout(() => despegar.current(), ESPERA_FOTO);
-    return () => clearTimeout(espera);
-  }, []);
-  // Sin foto que descargar (el ícono) sale apenas se mide.
-  useEffect(() => {
-    if (ruta && !uriInicial) despegar.current();
-  }, [ruta, uriInicial]);
-
-  const abierto = fase !== 'espera';
-  useEffect(() => {
-    if (!abierto || cerrando.current) return;
-    Animated.timing(entrada, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [abierto, entrada]);
-  useEffect(() => {
-    if (fase !== 'ida') return;
-    avance.value = withTiming(1, { duration: DURACION_IDA, easing: Curva.bezier(0.2, 0, 0, 1) });
-    const llegada = setTimeout(() => setLlego(true), DURACION_IDA + 40);
-    // Si la foto del modal no carga, no se queda esperándola.
-    const limite = setTimeout(() => !cerrando.current && setFase('puesta'), DURACION_IDA + 1500);
-    return () => {
-      clearTimeout(llegada);
-      clearTimeout(limite);
-    };
-  }, [fase, avance]);
-  // Al llegar le deja el puesto a la foto del modal, cuando esta ya se ve.
-  useEffect(() => {
-    if (fase === 'ida' && llego && (fotoLista || !uriInicial) && !cerrando.current) setFase('puesta');
-  }, [fase, llego, fotoLista, uriInicial]);
-
-  const desvanecer = (duration: number) =>
-    Animated.timing(entrada, { toValue: 0, duration, easing: Easing.in(Easing.cubic), useNativeDriver: true });
-
-  function cerrar() {
-    if (cerrando.current) return;
-    cerrando.current = true;
-    let resuelto = false;
-    const sinVuelo = () => {
-      if (resuelto) return;
-      resuelto = true;
-      desvanecer(190).start(() => onCerrar());
-    };
-    // Con la foto ya fuera de la vista no hay qué devolver.
-    const seVe = desplazado.current < altoFoto - ALTO_FRANJA;
-    if (!seVe || (fase !== 'puesta' && fase !== 'ida')) return sinVuelo();
-    // Se mide otra vez: la lista pudo moverse o la tarjeta ya no estar.
-    const espera = setTimeout(sinVuelo, 120);
-    medirRuta(nueva => {
-      if (resuelto) return;
-      resuelto = true;
-      clearTimeout(espera);
-      setRuta(nueva);
-      setFase('vuelta');
-    });
-  }
-  const alTerminar = useRef(onCerrar);
-  alTerminar.current = onCerrar;
-  useEffect(() => {
-    if (fase !== 'vuelta') return;
-    Animated.timing(entrada, { toValue: 0, duration: DURACION_VUELTA - 40, easing: Easing.out(Easing.quad), useNativeDriver: true }).start();
-    avance.value = withTiming(0, { duration: DURACION_VUELTA, easing: Curva.bezier(0.2, 0, 0, 1) });
-    const fin = setTimeout(() => alTerminar.current(), DURACION_VUELTA + 20);
-    return () => clearTimeout(fin);
-  }, [fase, entrada, avance]);
+  const vuelo = useVueloFoto({
+    foto,
+    uri: imagenUrl(inicial.imagen),
+    destino: ancho => ({ x: MARGEN, y: top, ancho: ancho - MARGEN * 2, alto: ((ancho - MARGEN * 2) * 3) / 4 }),
+    onFotoFuera,
+    onCerrar,
+  });
+  const { entrada } = vuelo;
+  const cerrar = () => vuelo.cerrar();
 
   // El botón atrás de Android cierra el modal.
   const atras = useRef(cerrar);
@@ -216,11 +116,12 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   const desplazamiento = useRef(new Animated.Value(0)).current;
   const masAbajo = useMasAbajo();
   const avisarDesplazamiento = masAbajo.alDesplazar;
+  const alMover = vuelo.alDesplazar;
   const alDesplazar = useRef(
     Animated.event([{ nativeEvent: { contentOffset: { y: desplazamiento } } }], {
       useNativeDriver: true,
       listener: (e: { nativeEvent: { contentOffset: { y: number } } }) => {
-        desplazado.current = Math.max(0, e.nativeEvent.contentOffset.y);
+        alMover(e.nativeEvent.contentOffset.y);
         avisarDesplazamiento(e.nativeEvent.contentOffset.y);
       },
     }),
@@ -277,13 +178,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   );
 
   return (
-    <View
-      ref={raiz}
-      collapsable={false}
-      style={StyleSheet.absoluteFill}
-      pointerEvents="box-none"
-      accessibilityViewIsModal
-      onLayout={() => fase === 'espera' && !ruta && medirRuta(setRuta)}>
+    <View {...vuelo.raiz} style={StyleSheet.absoluteFill} pointerEvents="box-none" accessibilityViewIsModal>
       <Animated.View style={[StyleSheet.absoluteFill, styles.fondo, { opacity: entrada }]}>
         <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Cerrar el producto" onPress={cerrar} />
       </Animated.View>
@@ -301,15 +196,15 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
           onScroll={alDesplazar}
           scrollEventThrottle={16}>
           {/* Mientras la foto vuela, su puesto en el modal está vacío. */}
-          <View style={[styles.foto, { opacity: fase === 'puesta' || fase === 'sin' ? 1 : 0 }]}>
+          <View style={[styles.foto, { opacity: vuelo.puesta ? 1 : 0 }]}>
             {uri ? (
               <ImagenConCarga
                 source={{ uri }}
                 resizeMethod="resize"
-                fadeDuration={fase === 'sin' ? 100 : 0}
+                fadeDuration={vuelo.fundidoFoto}
                 style={styles.fotoImagen}
                 resizeMode="cover"
-                onLoad={() => setFotoLista(true)}
+                onLoad={vuelo.alCargarFoto}
               />
             ) : (
               <Icon name="caja" size={56} color={c.mutedSoft} />
@@ -416,7 +311,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
         </Animated.View>
 
         {/* Oscura y con borde blanco, como en la ficha de la tienda: se ve sobre cualquier foto. */}
-        {fase !== 'espera' && fase !== 'ida' && (
+        {vuelo.conX && (
           <FadeInView offset={0} duration={140} style={styles.cerrarPuesto}>
             <PressableScale style={styles.cerrarBtn} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar" onPress={cerrar}>
               <Icon name="cerrar" size={22} color="#FFFFFF" strokeWidth={2.6} />
@@ -434,17 +329,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
         </View>
       </Animated.View>
 
-      {ruta && fase !== 'sin' && (
-        <FotoViajera
-          uri={uriInicial}
-          ruta={ruta}
-          aspecto={foto?.aspecto ?? 1}
-          opacidad={foto?.opacidad ?? 1}
-          avance={avance}
-          visible={fase === 'ida' || fase === 'vuelta'}
-          onLista={() => despegar.current()}
-        />
-      )}
+      {vuelo.capa}
     </View>
   );
 }
