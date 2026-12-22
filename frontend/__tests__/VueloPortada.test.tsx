@@ -3,13 +3,15 @@
  * @format
  */
 
-import React from 'react';
-import { Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import FotoViajera from '../src/components/FotoViajera';
 import {
   avisarPortada,
+  avisarTiendaAparece,
   CapaVueloPortada,
+  EscenaTienda,
   olvidarPortada,
   regresarPortada,
   useFotoFuera,
@@ -18,8 +20,17 @@ import {
 } from '../src/components/VueloPortada';
 
 const tarjeta = { x: 20, y: 500, ancho: 360, alto: 180 };
-const abrir = jest.fn();
+const cerrar = jest.fn();
 let raiz: ReactTestRenderer.ReactTestRenderer;
+
+let abrirTienda = (_abierta: boolean) => {};
+/** La tienda se monta al abrirla, como en la navegación. */
+function Tienda() {
+  const [abierta, setAbierta] = useState(false);
+  abrirTienda = setAbierta;
+  return abierta ? <EscenaTienda id={3}><View /></EscenaTienda> : null;
+}
+const abrir = jest.fn((_conVuelo: boolean) => abrirTienda(true));
 
 /** Lo que ven la tarjeta y la cabecera de la tienda 3. */
 function Testigo() {
@@ -29,7 +40,9 @@ function Testigo() {
 }
 
 const estado = () => raiz.root.findByType(Text).props.children;
-const viajeras = () => raiz.root.findAllByType(FotoViajera);
+/** La foto por encima de las dos pantallas y la que va por detrás de los detalles. */
+const enCapa = () => raiz.root.findByType(CapaVueloPortada).findAllByType(FotoViajera);
+const enTienda = () => raiz.root.findByType(EscenaTienda).findByType(FotoViajera).props;
 const pasar = (ms: number) => act(() => { jest.advanceTimersByTime(ms); });
 
 function tocar({ aspecto = 1.5 as number | null, medir = (listo: (r: typeof tarjeta) => void) => listo(tarjeta) } = {}) {
@@ -39,16 +52,20 @@ function tocar({ aspecto = 1.5 as number | null, medir = (listo: (r: typeof tarj
 /** La tienda ya abierta, con su foto en la cabecera. */
 function llegar() {
   tocar();
-  act(() => viajeras()[0].props.onLista());
-  act(() => avisarPortada(3, true));
-  pasar(1000);
+  act(() => enCapa()[0].props.onLista());
+  act(() => enTienda().onLista());
+  act(() => avisarTiendaAparece(3));
+  act(() => avisarPortada(3));
+  pasar(600);
+  pasar(300);
 }
 
 beforeEach(() => {
   jest.useFakeTimers();
   abrir.mockClear();
+  cerrar.mockClear();
   act(() => {
-    raiz = ReactTestRenderer.create(<><CapaVueloPortada /><Testigo /></>);
+    raiz = ReactTestRenderer.create(<><Tienda /><CapaVueloPortada /><Testigo /></>);
   });
   // En Jest no hay pantalla que medir.
   const capa = raiz.root.findByType(CapaVueloPortada).findAllByType(View)[0];
@@ -62,32 +79,64 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-test('la tienda abre cuando la foto está lista, y la tarjeta la recupera al volver', () => {
+test('la tienda abre con la foto lista, que sube por detrás de los detalles y baja al volver', () => {
   tocar();
   expect(abrir).not.toHaveBeenCalled();
   expect(estado()).toBe('en tarjeta, quieta');
 
-  act(() => viajeras()[0].props.onLista());
+  act(() => enCapa()[0].props.onLista());
   expect(abrir).toHaveBeenCalledWith(true);
-  expect(viajeras()[0].props.ruta.destino).toEqual({ x: 0, y: 0, ancho: 400, alto: 290 });
+  expect(enTienda().ruta.destino).toEqual({ x: 0, y: 0, ancho: 400, alto: 290 });
+  expect(enTienda().visible).toBe(true);
   expect(estado()).toBe('fuera, en vuelo');
 
-  act(() => avisarPortada(3, true));
-  pasar(1000);
+  act(() => enTienda().onLista());
+  act(() => avisarTiendaAparece(3));
+  act(() => avisarPortada(3));
+  // La cabecera muestra la suya y la de atrás se guarda para el regreso.
+  pasar(600);
   expect(estado()).toBe('fuera, quieta');
+  pasar(300);
+  expect(enTienda().visible).toBe(false);
 
-  act(() => { expect(regresarPortada(3, 40)).toBe(true); });
-  expect(viajeras()[0].props.ruta.tapado).toBe(40);
+  act(() => { expect(regresarPortada(3, 40, cerrar)).toBe(true); });
+  expect(enTienda().ruta.tapado).toBe(40);
+  pasar(50);
+  expect(enTienda().visible).toBe(true);
+  expect(cerrar).not.toHaveBeenCalled();
+  // La capa la recibe y ahí se cierra la tienda.
+  pasar(150);
+  expect(enTienda().visible).toBe(false);
+  pasar(50);
+  expect(cerrar).toHaveBeenCalledTimes(1);
+  act(() => { abrirTienda(false); olvidarPortada(3); });
   expect(estado()).toBe('fuera, en vuelo');
-  // Al desmontarse la pantalla de la tienda, arranca el regreso.
-  act(() => olvidarPortada(3));
-  expect(estado()).toBe('fuera, en vuelo');
-  pasar(1000);
-  expect(estado()).toBe('en tarjeta, quieta');
-  // La capa termina de desvanecerse sobre la tarjeta.
   pasar(500);
-  expect(viajeras()).toHaveLength(0);
-  expect(abrir).toHaveBeenCalledTimes(1);
+  expect(estado()).toBe('en tarjeta, quieta');
+  pasar(300);
+  expect(enCapa()).toHaveLength(0);
+});
+
+test('en Android la tienda se cierra cuando los detalles ya salieron de la pantalla', () => {
+  const antes = Platform.OS;
+  Platform.OS = 'android';
+  try {
+    llegar();
+    act(() => { expect(regresarPortada(3, 0, cerrar)).toBe(true); });
+    pasar(50);
+    pasar(220);
+    pasar(230);
+    expect(cerrar).not.toHaveBeenCalled();
+    pasar(200);
+    expect(cerrar).toHaveBeenCalledTimes(1);
+    act(() => { abrirTienda(false); olvidarPortada(3); });
+    pasar(50);
+    expect(estado()).toBe('en tarjeta, quieta');
+    pasar(300);
+    expect(enCapa()).toHaveLength(0);
+  } finally {
+    Platform.OS = antes;
+  }
 });
 
 test('si la foto no ha cargado o no se puede medir, abre sin vuelo', () => {
@@ -96,7 +145,7 @@ test('si la foto no ha cargado o no se puede medir, abre sin vuelo', () => {
 
   tocar({ medir: () => {} });
   expect(abrir).toHaveBeenCalledTimes(1);
-  pasar(400);
+  pasar(500);
   expect(abrir).toHaveBeenCalledTimes(2);
   expect(abrir).toHaveBeenLastCalledWith(false);
   expect(estado()).toBe('en tarjeta, quieta');
@@ -104,9 +153,9 @@ test('si la foto no ha cargado o no se puede medir, abre sin vuelo', () => {
 
 test('con la foto de la tienda ya fuera de la vista, no regresa volando', () => {
   llegar();
-  act(() => { expect(regresarPortada(3, 600)).toBe(false); });
+  act(() => { expect(regresarPortada(3, 600, cerrar)).toBe(false); });
   expect(estado()).toBe('en tarjeta, quieta');
-  expect(viajeras()).toHaveLength(0);
+  expect(enCapa()).toHaveLength(0);
 });
 
 test('si la tienda se cierra de otra forma, la tarjeta recupera su foto', () => {

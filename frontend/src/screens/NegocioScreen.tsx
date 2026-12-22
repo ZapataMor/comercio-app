@@ -5,6 +5,7 @@ import { useLectura } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { HeaderHeightContext } from '@react-navigation/elements';
+import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -56,10 +57,15 @@ import { VeloBarraEstado } from '../components/BarraVidrioNegocio';
 import {
   ALTO_PORTADA,
   avisarPortada,
+  avisarTiendaAparece,
+  EscenaTienda,
   HOJA_SOBRE_PORTADA,
   olvidarPortada,
   regresarPortada,
+  SeVaAlVolver,
+  useEscenaEnMovimiento,
   usePortadaEnVuelo,
+  useTiendaCerrando,
 } from '../components/VueloPortada';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
@@ -68,6 +74,8 @@ import { textoDuracion } from '../duracion';
 type Props = NativeStackScreenProps<RootStackParamList, 'Negocio'>;
 
 const COLUMNAS = 2;
+/** En Jest el módulo está simulado sin contexto. */
+const SIN_INSETS = React.createContext<EdgeInsets | null>(null);
 
 type CatalogoFila =
   | { tipo: 'categoria'; key: string; nombre: string; cantidad: number }
@@ -261,24 +269,50 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   // Desde Explorar la foto llega volando y, al volver, regresa a su tarjeta (VueloPortada).
   const portadaEnVuelo = usePortadaEnVuelo(id);
+  const escenaEnMovimiento = useEscenaEnMovimiento(id);
+  // Al volver, los detalles siguen bajando hasta salir de la pantalla y se ve la lista detrás.
+  const cerrando = useTiendaCerrando(id);
+  const insetAbajo = useContext(SafeAreaInsetsContext ?? SIN_INSETS)?.bottom ?? 0;
+  const seCerraba = useRef(false);
+  useEffect(() => {
+    if (!cerrando && !seCerraba.current) return;
+    seCerraba.current = cerrando;
+    navigation.setOptions({
+      contentStyle: { backgroundColor: cerrando ? 'transparent' : c.bg, paddingBottom: insetAbajo },
+    });
+  }, [cerrando, navigation, insetAbajo, c.bg]);
   const desplazado = useRef(0);
   const conFicha = useRef(false);
   conFicha.current = !!ficha;
   useEffect(() => {
     const quitar = navigation.addListener?.('beforeRemove', e => {
       const { action } = e.data;
-      if (action.type !== 'GO_BACK' || conFicha.current || !regresarPortada(id, desplazado.current)) return;
-      // Sale un momento después, ya sin su foto: si no, se veía doble mientras se funde.
-      e.preventDefault();
-      requestAnimationFrame(() => navigation.isFocused() && navigation.dispatch(action));
+      if (action.type !== 'GO_BACK' || conFicha.current) return;
+      // La tienda se cierra un momento después, cuando la foto y los detalles ya van bajando.
+      const cerrar = () => navigation.isFocused() && navigation.dispatch(action);
+      if (regresarPortada(id, desplazado.current, cerrar)) e.preventDefault();
+    });
+    const quitarAparece = navigation.addListener?.('transitionStart', e => {
+      if (!e.data.closing) avisarTiendaAparece(id);
     });
     return () => {
       quitar?.();
+      quitarAparece?.();
       olvidarPortada(id);
     };
   }, [navigation, id]);
-  // Al llegar el catálogo la cabecera se monta de nuevo, con su foto por cargar.
-  useEffect(() => avisarPortada(id, false), [id, cargando]);
+  // Sin catálogo no hay cabecera adonde llegar.
+  useEffect(() => {
+    if (error) olvidarPortada(id);
+  }, [id, error]);
+  // Con el catálogo, la cabecera carga su foto y releva a la que voló; si no carga, igual sigue.
+  const conCabecera = !!negocio;
+  const conPortada = !!negocio?.imagen;
+  useEffect(() => {
+    if (!conCabecera) return;
+    const tope = setTimeout(() => avisarPortada(id), conPortada ? 1500 : 0);
+    return () => clearTimeout(tope);
+  }, [id, conCabecera, conPortada]);
   const catalogo = useMemo<CatalogoFila[]>(() => seccion === 'servicios'
     ? Array.from({ length: Math.ceil(servicios.length / COLUMNAS) }, (_, i) => ({
         tipo: 'servicios',
@@ -470,25 +504,40 @@ export default function NegocioScreen({ navigation, route }: Props) {
     agregar(receta.producto, { opciones: receta.opciones, alAgregar: () => volar(desde, imagenUrl(receta.producto.imagen)) });
   }
 
+  /** La foto y los detalles, y lo que se ve a través de la barra de arriba y de los botones flotantes (vidrio). */
+  const escena = (detalles: React.ReactElement) => (
+    <View nativeID={FONDO_VIDRIO_NEGOCIO} collapsable={false} style={[styles.container, cerrando && styles.sinFondo]}>
+      <EscenaTienda id={id}>{detalles}</EscenaTienda>
+    </View>
+  );
+
   if (cargando) {
     const previa = imagenUrl(route.params.imagen);
+    if (!previa) {
+      return (
+        <View style={[styles.container, { paddingTop: altoBarra }]}>
+          <Text style={[styles.titulo, styles.nombrePrevio]} numberOfLines={2}>{nombre}</Text>
+          <CargaMascota accion="buscar" texto="Abriendo el catálogo" compacto />
+        </View>
+      );
+    }
     return (
-      <View style={[styles.container, !previa && { paddingTop: altoBarra }]}>
-        {previa && (
-          <View style={[styles.portada, portadaAlta]}>
-            <ImagenConCarga
-              source={{ uri: previa }}
-              resizeMethod="resize"
-              fadeDuration={route.params.vuelo ? 0 : 100}
-              style={[styles.portadaImagen, { opacity: portadaEnVuelo ? 0 : 1 }]}
-              resizeMode="cover"
-              onLoad={() => avisarPortada(id, true)}
-            />
-          </View>
+      <>
+        {escena(
+          <View>
+            <View style={[styles.portada, portadaAlta, portadaEnVuelo && styles.sinFondo]}>
+              {!portadaEnVuelo && (
+                <ImagenConCarga source={{ uri: previa }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+              )}
+            </View>
+            <BordeSuperiorDestello radio={HOJA_SOBRE_PORTADA} style={styles.hoja}>
+              <Text style={[styles.titulo, styles.nombreCargando]} numberOfLines={2}>{nombre}</Text>
+              <CargaMascota accion="buscar" texto="Abriendo el catálogo" compacto />
+            </BordeSuperiorDestello>
+          </View>,
         )}
-        <Text style={[styles.titulo, styles.nombrePrevio]} numberOfLines={2}>{nombre}</Text>
-        <CargaMascota accion="buscar" texto="Abriendo el catálogo" compacto />
-      </View>
+        <SeVaAlVolver style={styles.velo}><VeloBarraEstado /></SeVaAlVolver>
+      </>
     );
   }
   if (error) {
@@ -526,11 +575,10 @@ export default function NegocioScreen({ navigation, route }: Props) {
 
   return (
     <>
-    {/* Lo que se ve a través de la barra de arriba y de los botones flotantes (vidrio). */}
-    <View nativeID={FONDO_VIDRIO_NEGOCIO} collapsable={false} style={styles.container}>
+    {escena(
     <FlatList
       ref={listaRef}
-      style={styles.container}
+      style={[styles.container, escenaEnMovimiento && styles.sinFondo]}
       data={catalogo}
       initialNumToRender={4}
       maxToRenderPerBatch={3}
@@ -565,7 +613,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
       ListHeaderComponent={
         negocio ? (
           <View>
-            <View style={[styles.portada, portadaAlta]}>
+            <View style={[styles.portada, portadaAlta, escenaEnMovimiento && styles.sinFondo]}>
               {portada ? (
                 <ImagenConCarga
                   source={{ uri: portada }}
@@ -573,14 +621,15 @@ export default function NegocioScreen({ navigation, route }: Props) {
                   fadeDuration={route.params.vuelo ? 0 : 100}
                   style={[styles.portadaImagen, { opacity: portadaEnVuelo ? 0 : 1 }]}
                   resizeMode="cover"
-                  onLoad={() => avisarPortada(id, true)}
+                  onLoad={() => avisarPortada(id)}
+                  onError={() => avisarPortada(id)}
                 />
               ) : (
                 <Icon name="tienda" size={44} color={c.mutedSoft} />
               )}
             </View>
             {/* Borde de arriba con el destello de la barra de búsqueda. */}
-            <BordeSuperiorDestello radio={24} style={styles.hoja}>
+            <BordeSuperiorDestello radio={HOJA_SOBRE_PORTADA} style={styles.hoja}>
               {!negocio.activo && (
                 <View style={styles.cerrado} accessibilityRole="alert">
                   <View style={styles.cerradoIcono}>
@@ -708,10 +757,10 @@ export default function NegocioScreen({ navigation, route }: Props) {
           </Objetivo>
         )
       }
-    />
-    </View>
+    />,
+    )}
     {/* Detrás de la barra (transparente): velo para que la barra de estado se lea sobre la foto. */}
-    <VeloBarraEstado />
+    <SeVaAlVolver style={styles.velo}><VeloBarraEstado /></SeVaAlVolver>
     {ficha && (
       <FichaProducto
         key={ficha.id}
@@ -770,6 +819,9 @@ const useStyles = makeStyles((c, shadow) => ({
   solicitarTexto: { color: c.onBrand, fontFamily: font.semibold },
   container: { flex: 1, backgroundColor: c.bg },
   contenido: { paddingBottom: 170 },
+  velo: { position: 'absolute', top: 0, left: 0, right: 0 },
+  sinFondo: { backgroundColor: 'transparent' },
+  nombreCargando: { marginTop: 0, marginBottom: 18 },
   nombrePrevio: { paddingHorizontal: 20, marginBottom: 18 },
   fondoDetalle: { flex: 1, justifyContent: 'center', backgroundColor: '#0008', padding: 20 },
   detalleServicio: { flexGrow: 0, maxHeight: '90%', borderRadius: radius.lg, backgroundColor: c.bg },

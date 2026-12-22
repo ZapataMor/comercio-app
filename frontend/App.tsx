@@ -21,7 +21,7 @@ import AvisoPedidoNuevo from './src/components/AvisoPedidoNuevo';
 import AvisoPedidoTienda from './src/components/AvisoPedidoTienda';
 import AvisoCompletarInfo from './src/components/AvisoCompletarInfo';
 import BarraCliente from './src/components/BarraCliente';
-import { CapaVueloPortada } from './src/components/VueloPortada';
+import { CapaVueloPortada, listaDetras, SeVaAlVolver } from './src/components/VueloPortada';
 import { ConfirmacionProvider } from './src/components/Confirmacion';
 import ConfirmarCierre from './src/components/ConfirmarCierre';
 import OfertaPedido from './src/components/OfertaPedido';
@@ -128,7 +128,8 @@ const barraVitrina = (props: NativeStackHeaderProps) => <HeaderVitrina {...props
 // logo van en una píldora de vidrio (un solo botón) y Mi perfil en su círculo.
 const atrasLogoVidrio = () => <AtrasLogoVidrio />;
 const sinTitulo = () => null;
-const barraVidrioNegocio = { headerTransparent: true, headerLeft: atrasLogoVidrio, headerTitle: sinTitulo };
+const barraTienda = (props: NativeStackHeaderProps) => <SeVaAlVolver><HeaderVitrina {...props} /></SeVaAlVolver>;
+const barraVidrioNegocio = { header: barraTienda, headerTransparent: true, headerLeft: atrasLogoVidrio, headerTitle: sinTitulo };
 // Arriba a la derecha de la vitrina pública.
 const botonIniciarSesion = () => <BotonEntrar texto="Iniciar sesión o registrarse" />;
 
@@ -203,7 +204,9 @@ function Navegacion({ listo }: { listo: boolean }) {
   // Con la foto volando desde Explorar (VueloPortada) las pantallas se funden en su sitio.
   const opcionesNegocio = ({ route }: { route: { params: RootStackParamList['Negocio'] } }) => ({
     title: route.params.nombre,
-    ...(route.params.vuelo ? { animation: 'fade' as const } : null),
+    ...(route.params.vuelo
+      ? { animation: 'fade' as const, ...(listaDetras() ? { presentation: 'transparentModal' as const } : null) }
+      : null),
     ...barraVidrioNegocio,
   });
   const bordeABorde = { contentStyle: { backgroundColor: c.bg } };

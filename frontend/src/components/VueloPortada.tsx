@@ -2,42 +2,60 @@
  * La foto de una tienda viaja de su tarjeta en Explorar a la cabecera de la
  * tienda, y regresa al volver (shared element entre dos pantallas).
  *
- * Son pantallas nativas distintas, así que la foto vuela en una capa por encima
- * de las dos (`CapaVueloPortada`, en App) mientras ellas se funden debajo. El
- * estado es uno solo para toda la app: la tarjeta (`useFotoFuera`) y la
- * cabecera (`usePortadaEnVuelo`) esconden la suya mientras la foto está en el aire.
+ * Son pantallas nativas distintas, así que la foto se releva entre dos copias
+ * idénticas que se mueven con el mismo reloj (`avance`):
+ *   1. `CapaVueloPortada` (en App), por encima de las dos pantallas, la lleva
+ *      solo mientras una se funde con la otra.
+ *   2. `EscenaTienda` (en la tienda) la sigue por detrás de la barra de arriba
+ *      y de los detalles, que suben pegados a ella y la tapan con sus esquinas.
+ * Al volver es al revés: los detalles bajan con la foto, la capa la recibe y
+ * ellos siguen de largo hasta salir de la pantalla, descubriendo la lista (que
+ * sigue puesta detrás: ver `listaDetras`). La tienda se cierra cuando ya salieron:
+ * la animación de cierre de Android no sirve, a veces la pantalla se vacía antes.
  *
  * Si la foto aún no cargó o no se puede medir, la tienda abre como siempre.
  */
 import React, { useEffect, useRef, useSyncExternalStore } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { radius } from '../theme';
+import { Platform, StyleProp, StyleSheet, useWindowDimensions, View, ViewStyle } from 'react-native';
+import Animated, { Easing, makeMutable, useAnimatedStyle, withDelay, withTiming } from 'react-native-reanimated';
+import { radius, useTheme } from '../theme';
 import FotoViajera, { FotoOrigen, Rect, Ruta } from './FotoViajera';
 
 /** Alto de la foto de la tienda que se ve debajo de la barra. */
 export const ALTO_PORTADA = 210;
-/** Lo que la hoja con los datos sube sobre la foto. */
+/** Lo que la hoja con los datos sube sobre la foto, y el radio de sus esquinas. */
 export const HOJA_SOBRE_PORTADA = 24;
 
-const DURACION_IDA = 360;
-const DURACION_VUELTA = 300;
-/** Al llegar, la capa se desvanece y aparece lo que va sobre la foto (la barra, «Cerrado»). */
-const DURACION_RELEVO = 140;
-/** Antes, un momento para que la foto de abajo se pinte. */
-const ESPERA_RELEVO = 60;
+const DURACION_IDA = 440;
+const DURACION_VUELTA = 340;
+/** Los detalles siempre suben al menos esto, aunque la tarjeta esté arriba. */
+const SUBIDA_MINIMA = 80;
+/** Lo que tarda la capa en cederle la foto a la tienda o a la tarjeta. */
+const DURACION_RELEVO = 90;
+/** Al volver, la foto sale de debajo de la barra antes de que la capa la reciba (ms). */
+const ESPERA_CAPA = 90;
+/** Los detalles siguen de largo desde aquí, cuando la foto ya va frenando (ms). */
+const ESPERA_BAJADA = 150;
+const DURACION_BAJADA = 380;
+/** Lo que se le da a la foto para acomodarse antes de bajar (ms). */
+const ESPERA_ACOMODO = 40;
+/** El fundido entre las dos pantallas (150 ms) y un respiro. */
+const FUNDIDO = 180;
 /** Si medir o cargar la foto tarda más que esto, la tienda abre sin esperarla (ms). */
-const ESPERA_FOTO = 300;
-/** Si la tienda tarda más que esto en cerrarse, la foto regresa sin esperarla (ms). */
-const ESPERA_CIERRE = 900;
+const ESPERA_FOTO = 450;
+/** Si un aviso (la tienda aparece, su foto cargó, se cerró) no llega, se sigue sin él (ms). */
+const ESPERA_AVISO = 1200;
 /** Con menos que esto de la foto a la vista, no hay qué devolver. */
 const MINIMO_A_LA_VISTA = 50;
 
 /**
- * Dónde está la foto: esperando para salir, volando a la tienda, puesta en ella,
- * lista para regresar (la tienda se está cerrando), volando de regreso, o ya en su tarjeta mientras la capa se desvanece.
+ * espera: la capa carga la foto sobre la tarjeta · lista: la tienda se está abriendo ·
+ * ida: suben la foto y los detalles, y la capa cede la suya apenas termina el fundido ·
+ * puesta: la cabecera muestra la suya · quieta: la tienda está como siempre ·
+ * salida: bajan la foto y los detalles · vuelta: la lleva la capa y la tienda se cierra ·
+ * fin: está en su tarjeta y la capa se desvanece.
  */
-type Fase = 'espera' | 'ida' | 'puesta' | 'salida' | 'vuelta' | 'fin';
+type Fase = 'espera' | 'lista' | 'ida' | 'puesta' | 'quieta' | 'salida' | 'vuelta' | 'fin';
 
 type Vuelo = {
   id: number;
@@ -47,15 +65,44 @@ type Vuelo = {
   altoBarra: number;
   fase: Fase;
   abrir: (conVuelo: boolean) => void;
+  cerrar?: () => void;
 };
+
+/** 0: en la tarjeta; 1: en la tienda. Mueve las dos copias y los detalles. */
+const avance = makeMutable(0);
+/** Lo que se ve de la capa. */
+const opacidad = makeMutable(1);
+/** Lo que se ve de la barra de la tienda: al volver se va antes que los detalles. */
+const opacidadBarra = makeMutable(1);
+
+/** 0: los detalles van pegados a la foto; 1: ya salieron por debajo de la pantalla. */
+const bajada = makeMutable(0);
+
+/**
+ * La tienda abre como pantalla transparente y Explorar queda puesta detrás. Solo en
+ * Android: en iOS sería un modal y taparía lo que se abra desde la tienda; allá se funde.
+ */
+export const listaDetras = () => Platform.OS === 'android';
+
+/** Lo que conviven las dos copias al volver (ms). En iOS la tienda se cierra apenas termina. */
+const margenRelevo = () => (listaDetras() ? 120 : 50);
 
 let vuelo: Vuelo | null = null;
 /** Dónde está la capa en la ventana (null si no está montada). */
 let marco: { x: number; y: number; ancho: number } | null = null;
 let limite: ReturnType<typeof setTimeout> | undefined;
-/** La foto llegó a la cabecera / la de la cabecera ya cargó. */
+/** Lo que falta para pasar de una fase a otra. */
+let apareciendo = false;
+let copiaCargada = false;
 let llego = false;
-let cargada = false;
+let cabeceraCargada = false;
+/** Relojes del vuelo en curso: al empezar otro (o el regreso) ya no valen. */
+let relojesVuelo: ReturnType<typeof setTimeout>[] = [];
+const programar = (ms: number, hacer: () => void) => relojesVuelo.push(setTimeout(hacer, ms));
+function olvidarRelojes() {
+  relojesVuelo.forEach(clearTimeout);
+  relojesVuelo = [];
+}
 const oyentes = new Set<() => void>();
 
 function poner(nuevo: Vuelo | null) {
@@ -77,14 +124,14 @@ type Salida = {
   foto: FotoOrigen;
   /** Alto de la barra de arriba (con la barra de estado), igual en las dos pantallas. */
   altoBarra: number;
-  /** Abre la tienda; `conVuelo`: la foto ya va en camino. */
+  /** Abre la tienda; `conVuelo`: la foto va con ella. */
   abrir: (conVuelo: boolean) => void;
 };
 
-/** Despega la foto de la tarjeta y abre la tienda. */
+/** Toma la foto de la tarjeta y abre la tienda. */
 export function volarPortada({ id, uri, foto, altoBarra, abrir }: Salida) {
   // Dos toques seguidos: el primero ya la está abriendo.
-  if (vuelo?.fase === 'espera' && vuelo.id === id) return;
+  if ((vuelo?.fase === 'espera' || vuelo?.fase === 'lista') && vuelo.id === id) return;
   clearTimeout(limite);
   const aspecto = foto.aspecto;
   if (!uri || !aspecto || !marco) {
@@ -101,6 +148,7 @@ export function volarPortada({ id, uri, foto, altoBarra, abrir }: Salida) {
   foto.medir((r: Rect) => {
     if (vencido || !marco) return;
     const origen = { ...r, x: r.x - marco.x, y: r.y - marco.y };
+    avance.value = 0;
     poner({
       id,
       uri,
@@ -124,45 +172,70 @@ export function volarPortada({ id, uri, foto, altoBarra, abrir }: Salida) {
 function despegar() {
   if (vuelo?.fase !== 'espera') return;
   clearTimeout(limite);
-  llego = false;
-  cargada = false;
+  olvidarRelojes();
+  opacidadBarra.value = 1;
+  bajada.value = 0;
+  apareciendo = copiaCargada = llego = cabeceraCargada = false;
   const { abrir } = vuelo;
-  pasarA('ida');
+  pasarA('lista');
   abrir(true);
 }
 
-function relevar() {
-  if (vuelo?.fase === 'ida' && llego && cargada) pasarA('puesta');
+/** Pasa a lo que sigue cuando ya está todo lo que esa fase esperaba. */
+function seguir() {
+  if (vuelo?.fase === 'lista' && apareciendo && copiaCargada) {
+    // De aquí en adelante todo corre en el hilo de la interfaz: la barra y las
+    // esquinas de los detalles salen a tiempo aunque JavaScript esté ocupado.
+    avance.value = withTiming(1, { duration: DURACION_IDA, easing: Easing.bezier(0.35, 0, 0.1, 1) });
+    opacidad.value = withDelay(FUNDIDO, withTiming(0, { duration: DURACION_RELEVO }));
+    pasarA('ida');
+    programar(DURACION_IDA + 30, () => {
+      llego = true;
+      seguir();
+    });
+  }
+  if (vuelo?.fase === 'ida' && llego && cabeceraCargada) pasarA('puesta');
 }
 
-/** La foto de la cabecera cargó (o se volvió a montar y toca esperarla). */
-export function avisarPortada(id: number, lista: boolean) {
+/** La pantalla de la tienda empieza a aparecer: la foto y los detalles suben a la par. */
+export function avisarTiendaAparece(id: number) {
   if (vuelo?.id !== id) return;
-  cargada = lista;
-  relevar();
+  apareciendo = true;
+  seguir();
+}
+
+/** La foto de la cabecera ya cargó (o no va a cargar). */
+export function avisarPortada(id: number) {
+  if (vuelo?.id !== id) return;
+  cabeceraCargada = true;
+  seguir();
 }
 
 /**
- * El cliente vuelve a Explorar: la foto regresa a su tarjeta, si todavía se ve.
- * Sale volando cuando la tienda se desmonta, para ir a la par del fundido. true si va a volar.
+ * El cliente vuelve a Explorar: la foto y los detalles bajan, si la foto todavía
+ * se ve. true si van a bajar; entonces `cerrar` se llama cuando toca cerrar la tienda.
  */
-export function regresarPortada(id: number, desplazado: number): boolean {
-  if (vuelo?.id !== id || (vuelo.fase !== 'puesta' && vuelo.fase !== 'ida')) return false;
+export function regresarPortada(id: number, desplazado: number, cerrar: () => void): boolean {
+  // Con `cerrar` ya puesto es un segundo «atrás»: se cierra sin más.
+  if (vuelo?.id !== id || vuelo.cerrar || !['ida', 'puesta', 'quieta'].includes(vuelo.fase)) return false;
   const tapado = Math.max(0, desplazado);
   const { destino } = vuelo.ruta;
   if (destino.alto - tapado - vuelo.altoBarra - HOJA_SOBRE_PORTADA < MINIMO_A_LA_VISTA) {
     poner(null);
     return false;
   }
-  poner({ ...vuelo, ruta: { ...vuelo.ruta, tapado }, fase: 'salida' });
+  olvidarRelojes();
+  poner({ ...vuelo, ruta: { ...vuelo.ruta, tapado }, cerrar });
+  // Primero se acomoda, aún escondida, a lo desplazado; si no, saltaba durante un cuadro.
+  programar(ESPERA_ACOMODO, () => pasarA('salida'));
   return true;
 }
 
-/** La tienda se cerró: la foto regresa volando o, si no iba a hacerlo, la tarjeta la recupera. */
+/** La tienda se cerró: si la foto no venía de regreso, la tarjeta la recupera ya. */
 export function olvidarPortada(id: number) {
   if (vuelo?.id !== id) return;
-  if (vuelo.fase === 'salida') pasarA('vuelta');
-  else if (vuelo.fase === 'ida' || vuelo.fase === 'puesta') poner(null);
+  if (vuelo.fase === 'salida' || vuelo.fase === 'vuelta') poner({ ...vuelo, cerrar: undefined, fase: 'vuelta' });
+  else if (vuelo.fase !== 'espera' && vuelo.fase !== 'fin') poner(null);
 }
 
 /** La foto de esa tarjeta está volando o en la tienda: en la tarjeta queda el puesto vacío. */
@@ -170,69 +243,157 @@ export function useFotoFuera(id: number): boolean {
   return useSyncExternalStore(suscribir, () => vuelo?.id === id && vuelo.fase !== 'espera' && vuelo.fase !== 'fin');
 }
 
-/** La foto de esa tienda va por el aire: su puesto en la cabecera está vacío. */
+const FASES_SIN_CABECERA: Fase[] = ['lista', 'ida', 'salida', 'vuelta'];
+
+/** La foto de la cabecera la pone `EscenaTienda`: la de la tienda se esconde. */
 export function usePortadaEnVuelo(id: number): boolean {
-  return useSyncExternalStore(suscribir, () => vuelo?.id === id && (vuelo.fase === 'salida' || vuelo.fase === 'vuelta' || (vuelo.fase === 'ida' && !llego)));
+  return useSyncExternalStore(suscribir, () => vuelo?.id === id && FASES_SIN_CABECERA.includes(vuelo.fase));
+}
+
+/** La escena se está moviendo: la lista va sin fondo, para que la foto se vea detrás. */
+export function useEscenaEnMovimiento(id: number): boolean {
+  return useSyncExternalStore(
+    suscribir,
+    () => vuelo?.id === id && (vuelo.fase === 'puesta' || FASES_SIN_CABECERA.includes(vuelo.fase)),
+  );
+}
+
+/** La tienda se está cerrando y va sin fondo: detrás de los detalles se ve la lista. */
+export function useTiendaCerrando(id: number): boolean {
+  return useSyncExternalStore(suscribir, () => listaDetras() && vuelo?.id === id && !!vuelo.cerrar);
+}
+
+/** Para la barra de la tienda: al volver se desvanece y no baja con los detalles. */
+export function SeVaAlVolver({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+  const estilo = useAnimatedStyle(() => ({ opacity: opacidadBarra.value }));
+  return <Animated.View pointerEvents="box-none" style={[style, estilo]}>{children}</Animated.View>;
+}
+
+/**
+ * Lo que va dentro de la tienda: la foto por detrás y, encima, los detalles
+ * (`children`), que suben pegados a su borde de abajo.
+ */
+export function EscenaTienda({ id, children }: { id: number; children: React.ReactNode }) {
+  const { c } = useTheme();
+  const actual = useSyncExternalStore(suscribir, () => (vuelo?.id === id && vuelo.fase !== 'espera' && vuelo.fase !== 'fin' ? vuelo : null));
+  const { height: altoVentana } = useWindowDimensions();
+  const moviendose = useEscenaEnMovimiento(id);
+  const fase = actual?.fase;
+
+  const abriendose = fase === 'lista';
+  useEffect(() => {
+    if (!abriendose) return;
+    programar(ESPERA_AVISO, () => {
+      apareciendo = copiaCargada = true;
+      seguir();
+    });
+  }, [abriendose]);
+
+  const ruta = actual?.ruta;
+  const hoja = ruta ? ruta.destino.alto - ruta.tapado - HOJA_SOBRE_PORTADA : 0;
+  const subida = ruta ? Math.max(SUBIDA_MINIMA, ruta.origen.y + ruta.origen.alto - hoja) : 0;
+  const resto = Math.max(0, altoVentana - hoja - subida);
+  const estilo = useAnimatedStyle(() => ({
+    transform: [{ translateY: moviendose ? (1 - avance.value) * subida + bajada.value * resto : 0 }],
+  }));
+
+  return (
+    <>
+      {actual && (
+        <FotoViajera
+          uri={actual.uri}
+          ruta={actual.ruta}
+          aspecto={actual.aspecto}
+          opacidad={1}
+          avance={avance}
+          visible={moviendose && fase !== 'vuelta'}
+          onLista={() => {
+            copiaCargada = true;
+            seguir();
+          }}
+        />
+      )}
+      <Animated.View style={[styles.detalles, estilo]}>
+        {/* El fondo de los detalles, que tapa la foto mientras la lista va sin el suyo. */}
+        {actual && (
+          <View
+            pointerEvents="none"
+            style={[styles.hoja, { top: hoja, backgroundColor: c.bg, opacity: moviendose ? 1 : 0 }]}
+          />
+        )}
+        {children}
+      </Animated.View>
+    </>
+  );
 }
 
 export function CapaVueloPortada() {
   const actual = useSyncExternalStore(suscribir, () => vuelo);
   const capa = useRef<View>(null);
-  const avance = useSharedValue(0);
-  const opacidad = useSharedValue(1);
   const fase = actual?.fase;
   const id = actual?.id;
+  const cerrada = fase === 'vuelta' && !actual?.cerrar;
 
   useEffect(() => () => {
     marco = null;
+    olvidarRelojes();
     poner(null);
   }, []);
 
   useEffect(() => {
-    if (fase === 'espera') {
-      avance.value = 0;
+    const relojes: ReturnType<typeof setTimeout>[] = [];
+    const en = (ms: number, hacer: () => void) => relojes.push(setTimeout(hacer, ms));
+    if (fase === 'espera' || fase === 'lista') {
       opacidad.value = 1;
-    } else if (fase === 'ida') {
-      avance.value = withTiming(1, { duration: DURACION_IDA, easing: Easing.bezier(0.2, 0, 0, 1) });
-      const llegada = setTimeout(() => {
+      // Si la tienda no llegó a abrirse, la foto no se queda en el aire.
+      if (fase === 'lista') en(3000, () => poner(null));
+    } else if (fase === 'puesta') {
+      // Un momento para que la foto de la cabecera se pinte sobre la de atrás.
+      en(250, () => pasarA('quieta'));
+    } else if (fase === 'salida') {
+      opacidad.value = 0;
+      opacidadBarra.value = withTiming(0, { duration: ESPERA_CAPA + 50 });
+      llego = false;
+      avance.value = withTiming(0, { duration: DURACION_VUELTA, easing: Easing.bezier(0.2, 0, 0, 1) });
+      if (listaDetras()) {
+        bajada.value = withDelay(
+          ESPERA_BAJADA,
+          withTiming(1, { duration: DURACION_BAJADA, easing: Easing.bezier(0.45, 0, 0.9, 0.75) }),
+        );
+      }
+      programar(DURACION_VUELTA, () => {
         llego = true;
-        // Avisa a la cabecera que ya puede mostrar la suya, debajo de esta.
-        if (vuelo) poner({ ...vuelo });
-        relevar();
-      }, DURACION_IDA + 40);
-      // Si la foto de la cabecera no carga, no se queda esperándola.
-      const tope = setTimeout(() => {
-        cargada = true;
-        relevar();
-      }, DURACION_IDA + 1500);
+      });
+      // La capa se ve unos cuadros antes de esconder la copia de la tienda: la foto no parpadea.
+      opacidad.value = withDelay(ESPERA_CAPA, withTiming(1, { duration: 1 }));
+      en(ESPERA_CAPA + margenRelevo(), () => pasarA('vuelta'));
+    } else if (fase === 'fin') {
+      opacidadBarra.value = 1;
+      en(60, () => {
+        opacidad.value = withTiming(0, { duration: DURACION_RELEVO });
+      });
+      en(60 + DURACION_RELEVO + 20, () => vuelo?.fase === 'fin' && poner(null));
+    }
+    return () => relojes.forEach(clearTimeout);
+  }, [fase, id]);
+
+  useEffect(() => {
+    if (fase !== 'vuelta') return;
+    opacidad.value = 1;
+    if (!cerrada) {
+      // Cuando los detalles ya salieron. En iOS, un cuadro después de quitar su foto:
+      // si no, se veía doble mientras se funde.
+      const espera = listaDetras() ? ESPERA_BAJADA + DURACION_BAJADA + 30 - ESPERA_CAPA - margenRelevo() : 16;
+      const cierre = setTimeout(() => vuelo?.cerrar?.(), espera);
+      const tope = setTimeout(() => pasarA('fin'), espera + ESPERA_AVISO);
       return () => {
-        clearTimeout(llegada);
+        clearTimeout(cierre);
         clearTimeout(tope);
       };
-    } else if (fase === 'puesta') {
-      const relevo = setTimeout(() => {
-        opacidad.value = withTiming(0, { duration: DURACION_RELEVO });
-      }, ESPERA_RELEVO);
-      return () => clearTimeout(relevo);
-    } else if (fase === 'salida') {
-      opacidad.value = 1;
-      const cierre = setTimeout(() => pasarA('vuelta'), ESPERA_CIERRE);
-      return () => clearTimeout(cierre);
-    } else if (fase === 'vuelta') {
-      avance.value = withTiming(0, { duration: DURACION_VUELTA, easing: Easing.bezier(0.2, 0, 0, 1) });
-      const fin = setTimeout(() => pasarA('fin'), DURACION_VUELTA + 40);
-      return () => clearTimeout(fin);
-    } else if (fase === 'fin') {
-      const relevo = setTimeout(() => {
-        opacidad.value = withTiming(0, { duration: DURACION_RELEVO });
-      }, ESPERA_RELEVO);
-      const fin = setTimeout(() => vuelo?.fase === 'fin' && poner(null), ESPERA_RELEVO + DURACION_RELEVO + 20);
-      return () => {
-        clearTimeout(relevo);
-        clearTimeout(fin);
-      };
     }
-  }, [fase, id, avance, opacidad]);
+    const fin = setTimeout(() => pasarA('fin'), listaDetras() && llego ? 0 : llego ? FUNDIDO : Math.max(FUNDIDO, DURACION_VUELTA - ESPERA_CAPA));
+    return () => clearTimeout(fin);
+  }, [fase, cerrada]);
 
   const estilo = useAnimatedStyle(() => ({ opacity: opacidad.value }));
 
@@ -255,7 +416,7 @@ export function CapaVueloPortada() {
             aspecto={actual.aspecto}
             opacidad={1}
             avance={avance}
-            visible={actual.fase !== 'espera'}
+            visible={fase !== 'espera'}
             onLista={despegar}
           />
         </Animated.View>
@@ -263,3 +424,16 @@ export function CapaVueloPortada() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  detalles: { flex: 1 },
+  hoja: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    // Más allá del borde: cubre también la franja de la navegación del sistema.
+    bottom: -120,
+    borderTopLeftRadius: HOJA_SOBRE_PORTADA,
+    borderTopRightRadius: HOJA_SOBRE_PORTADA,
+  },
+});

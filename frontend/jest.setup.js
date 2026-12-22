@@ -53,11 +53,13 @@ jest.mock('react-native-reanimated', () => ({
   useAnimatedStyle: calcular => calcular(),
   // El mismo objeto en cada render, como en la app.
   useSharedValue: valor => require('react').useRef({ value: valor }).current,
+  makeMutable: valor => ({ value: valor }),
   useDerivedValue: calcular => ({ value: calcular() }),
   withTiming: (valor, _config, alTerminar) => {
     alTerminar?.(true);
     return valor;
   },
+  withDelay: (_espera, animacion) => animacion,
   cancelAnimation: () => {},
   Easing: { linear: x => x, quad: x => x * x, bezier: () => x => x, inOut: curva => curva },
 }));
