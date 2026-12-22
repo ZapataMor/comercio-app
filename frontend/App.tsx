@@ -22,7 +22,7 @@ import AvisoPedidoTienda from './src/components/AvisoPedidoTienda';
 import AvisoCompletarInfo from './src/components/AvisoCompletarInfo';
 import BarraCliente from './src/components/BarraCliente';
 import { FONDO_VIDRIO_PROPIEDAD } from './src/fondosVidrio';
-import { CapaVueloPortada, listaDetras, SeVaAlVolver } from './src/components/VueloPortada';
+import { CapaVueloPortada, listaDetras } from './src/components/VueloPortada';
 import { ConfirmacionProvider } from './src/components/Confirmacion';
 import ConfirmarCierre from './src/components/ConfirmarCierre';
 import OfertaPedido from './src/components/OfertaPedido';
@@ -82,7 +82,7 @@ import BuscarScreen from './src/screens/BuscarScreen';
 import MasServiciosScreen from './src/screens/MasServiciosScreen';
 import ServiciosSeccionScreen from './src/screens/ServiciosSeccionScreen';
 import NegocioScreen from './src/screens/NegocioScreen';
-import { AtrasLogoVidrio } from './src/components/BarraVidrioNegocio';
+import { AtrasLogoVidrio, BarraVidrioTienda } from './src/components/BarraVidrioNegocio';
 import AdminTableroScreen from './src/screens/AdminTableroScreen';
 import AdminUsuariosScreen from './src/screens/AdminUsuariosScreen';
 import AdminNegociosScreen from './src/screens/AdminNegociosScreen';
@@ -130,7 +130,7 @@ const barraVitrina = (props: NativeStackHeaderProps) => <HeaderVitrina {...props
 const atrasLogoVidrio = () => <AtrasLogoVidrio />;
 const atrasPropiedad = () => <AtrasLogoVidrio fuente={FONDO_VIDRIO_PROPIEDAD} />;
 const sinTitulo = () => null;
-const barraTienda = (props: NativeStackHeaderProps) => <SeVaAlVolver><HeaderVitrina {...props} /></SeVaAlVolver>;
+const barraTienda = (props: NativeStackHeaderProps) => <BarraVidrioTienda {...props} />;
 const barraVidrioNegocio = { header: barraTienda, headerTransparent: true, headerLeft: atrasLogoVidrio, headerTitle: sinTitulo };
 /** Con la foto volando desde Explorar (VueloPortada) las pantallas se funden en su sitio. */
 const conVuelo = (vuelo?: boolean) => vuelo

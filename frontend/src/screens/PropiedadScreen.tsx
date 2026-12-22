@@ -20,6 +20,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getPropiedad, imagenUrl, Propiedad } from '../api';
 import { useAuth } from '../AuthContext';
@@ -30,6 +31,7 @@ import { telefonoInternacional } from '../components/BotonesContacto';
 import Icon, { IconName } from '../components/Icon';
 import { colorPropiedad, MapaVitrina, PinPropiedad, vistaDe, ZOOM } from '../components/Mapa';
 import SuperficieVidrio from '../components/SuperficieVidrio';
+import { useTituloEnBarra } from '../components/TituloEnBarra';
 import { usePortadaViajera } from '../components/usePortadaViajera';
 import { avisarPortada, ClavePortada, EscenaTienda, HOJA_SOBRE_PORTADA, SeVaAlVolver } from '../components/VueloPortada';
 import { comoLlegar } from '../comoLlegar';
@@ -90,6 +92,17 @@ export default function PropiedadScreen({ navigation, route }: Props) {
     conError: fallo,
     espacioAbajo: 0,
   });
+  // Al bajar, el título sube a la barra en una píldora.
+  const altoBarra = useContext(HeaderHeightContext) ?? 0;
+  const scroll = useRef<ScrollView>(null);
+  const { onScroll, onLayoutTitulo, estiloTitulo } = useTituloEnBarra(navigation, {
+    titulo: propiedad?.titulo ?? route.params.titulo,
+    fuente: FONDO_VIDRIO_PROPIEDAD,
+    altoBarra,
+    inicioHoja: ALTO_FOTO_PROPIEDAD + altoBarra - HOJA_SOBRE_PORTADA,
+    irArriba: () => scroll.current?.scrollTo({ y: 0, animated: true }),
+    alDesplazar: y => { desplazado.current = y; },
+  });
   // El mapa es pesado de montar: espera a que la foto y los datos terminen de subir.
   const [conMapa, setConMapa] = useState(false);
   useEffect(() => {
@@ -143,9 +156,10 @@ export default function PropiedadScreen({ navigation, route }: Props) {
     <View style={[styles.container, cerrando && styles.sinFondo]}>
       <View nativeID={FONDO_VIDRIO_PROPIEDAD} collapsable={false} style={styles.lleno}>
       <EscenaTienda id={clave}>
-      <ScrollView
+      <Animated.ScrollView
+        ref={scroll as any}
         contentContainerStyle={{ paddingBottom: 110 + insets.bottom }}
-        onScroll={e => { desplazado.current = e.nativeEvent.contentOffset.y; }}
+        onScroll={onScroll}
         scrollEventThrottle={16}>
         <Galeria
           fotos={p.galeria}
@@ -183,7 +197,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
             <Text style={styles.periodo}>{periodoPrecio(p.tipo)}</Text>
           </Text>
           {p.negociable && <Text style={styles.negociable}>Precio negociable</Text>}
-          <Text style={styles.titulo}>{p.titulo}</Text>
+          <Animated.Text style={[styles.titulo, estiloTitulo]} onLayout={onLayoutTitulo}>{p.titulo}</Animated.Text>
           <View style={styles.direccion}>
             <Icon name="ubicacion" size={15} color={c.muted} />
             <Text style={styles.direccionTxt}>{[p.direccion, p.barrio].join(' · ')}</Text>
@@ -260,7 +274,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
           </View>
           </>}
         </BordeSuperiorDestello>
-      </ScrollView>
+      </Animated.ScrollView>
       </EscenaTienda>
       </View>
       <SeVaAlVolver style={styles.velo}><VeloBarraEstado /></SeVaAlVolver>

@@ -49,7 +49,21 @@ jest.mock('@shopify/react-native-skia', () => ({
 // ese hilo en los tests, los valores se leen y las animaciones terminan al toque.
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
-  default: { View: require('react-native').View },
+  default: {
+    View: require('react-native').View,
+    Text: require('react-native').Text,
+    FlatList: require('react-native').FlatList,
+    ScrollView: require('react-native').ScrollView,
+  },
+  useAnimatedScrollHandler: ({ onScroll }) => e => onScroll(e.nativeEvent),
+  useAnimatedReaction: (leer, reaccionar) => {
+    const antes = require('react').useRef(null);
+    const ahora = leer();
+    require('react').useEffect(() => {
+      reaccionar(ahora, antes.current);
+      antes.current = ahora;
+    });
+  },
   useAnimatedStyle: calcular => calcular(),
   // El mismo objeto en cada render, como en la app.
   useSharedValue: valor => require('react').useRef({ value: valor }).current,

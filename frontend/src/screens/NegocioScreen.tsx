@@ -5,6 +5,7 @@ import { useLectura } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { HeaderHeightContext } from '@react-navigation/elements';
+import Animated from 'react-native-reanimated';
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -62,6 +63,7 @@ import {
   SeVaAlVolver,
 } from '../components/VueloPortada';
 import { usePortadaViajera } from '../components/usePortadaViajera';
+import { useTituloEnBarra } from '../components/TituloEnBarra';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
 import { textoDuracion } from '../duracion';
@@ -299,6 +301,18 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const primeraFila = catalogo.findIndex(f => f.tipo !== 'categoria');
   const listaRef = useRef<FlatList<CatalogoFila>>(null);
   const negocioAbierto = negocio?.activo !== false;
+  // Al bajar, el nombre sube a la barra en una píldora.
+  const { onScroll, onLayoutTitulo, estiloTitulo } = useTituloEnBarra(navigation, {
+    titulo: negocio?.nombre ?? nombre,
+    fuente: FONDO_VIDRIO_NEGOCIO,
+    altoBarra,
+    inicioHoja: ALTO_PORTADA + altoBarra - HOJA_SOBRE_PORTADA,
+    irArriba: () => listaRef.current?.scrollToOffset({ offset: 0, animated: true }),
+    alDesplazar: y => {
+      desplazado.current = y;
+      avisarDesplazamiento();
+    },
+  });
 
   const cargarCatalogo = useCallback(
     () => {
@@ -557,7 +571,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   return (
     <>
     {escena(
-    <FlatList
+    <Animated.FlatList
       ref={listaRef}
       style={[styles.container, escenaEnMovimiento && styles.sinFondo]}
       data={catalogo}
@@ -568,10 +582,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
       // Aire abajo para los botones flotantes (Carrito / Mis pedidos), que
       // se encogen mientras la lista se desplaza.
       contentContainerStyle={styles.contenido}
-      onScroll={e => {
-        desplazado.current = e.nativeEvent.contentOffset.y;
-        avisarDesplazamiento();
-      }}
+      onScroll={onScroll}
       scrollEventThrottle={16}
       onEndReached={cargarMas}
       onEndReachedThreshold={0.6}
@@ -626,7 +637,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                 </View>
               )}
               <Etiquetas textos={categoriasNegocio(negocio)} />
-              <Text style={styles.titulo} numberOfLines={2}>{negocio.nombre}</Text>
+              <Animated.Text style={[styles.titulo, estiloTitulo]} numberOfLines={2} onLayout={onLayoutTitulo}>{negocio.nombre}</Animated.Text>
               <Objetivo id="negocio.estado" style={styles.estadoFila}>
                 {/* Cambia la key al abrir o cerrar: el fondo nuevo conserva las esquinas (Android). */}
                 <View
