@@ -641,3 +641,58 @@ export function muestrear(plan: Plan, paso = 16): Muestras {
   const producto = plan.piezas.map((_, i) => tiempos.map((t, j) => productoEn(plan, pose[j], t, i)));
   return { tiempos, pose, producto };
 }
+
+// --- Celebración (al entregarse un pedido) -------------------------------------
+
+/** Cuándo empieza a saltar y cada salto: lo que dura (ms) y lo que sube (u). */
+const PRIMER_SALTO = 420;
+const SALTOS = [
+  { dura: 440, sube: 52 },
+  { dura: 390, sube: 40 },
+  { dura: 280, sube: 18 },
+];
+/** Cuando termina queda quieto, con los brazos arriba (ms). */
+export const FIN_CELEBRACION = PRIMER_SALTO + SALTOS.reduce((s, x) => s + x.dura, 0) + 420;
+
+/** Aparece creciendo, se agacha para tomar impulso y salta tres veces con los brazos arriba. */
+export function poseCelebrando(t: number): Pose {
+  let salto = 0;
+  let abre = 0;
+  let inclina = 0;
+  let aprieta = 0;
+  let altoTorso = 1 - 0.13 * campana(tramo(t, PRIMER_SALTO - 190, PRIMER_SALTO + 40));
+  let inicio = PRIMER_SALTO;
+  SALTOS.forEach(({ dura, sube }, i) => {
+    const s = tramo(t, inicio, inicio + dura);
+    if (s > 0 && s < 1) {
+      salto = -sube * 4 * s * (1 - s);
+      abre = (sube / 3) * campana(s);
+      inclina = (i % 2 ? -1 : 1) * (sube / 8) * campana(s);
+      aprieta = i < 2 ? sat(campana(s) * 3) : 0;
+    }
+    inicio += dura;
+    // Al caer se aplasta un instante.
+    altoTorso -= (sube / 450) * campana(tramo(t, inicio - 30, inicio + 130));
+  });
+  const arriba = suave(tramo(t, PRIMER_SALTO - 60, PRIMER_SALTO + 130));
+  // En el aire agita las manos.
+  const agita = 9 * Math.sin((t - PRIMER_SALTO) / 55) * suave(tramo(t, PRIMER_SALTO, PRIMER_SALTO + 150)) * (1 - tramo(t, inicio - 200, inicio + 200));
+  const manoI = lerpP(REPOSO_I, { x: 26 + agita, y: 56 }, arriba);
+  const manoD = lerpP(REPOSO_D, { x: 174 + agita, y: 56 }, arriba);
+  const bI = brazo(HOMBRO_I, manoI);
+  const bD = brazo(HOMBRO_D, manoD);
+  return {
+    salto, aparece: rebota(tramo(t, 0, 240)), inclina, altoTorso, anchoTorso: 1 + (1 - altoTorso) * 0.6, cabeza: -0.4 * inclina,
+    piernaI: abre, piernaD: -abre, manoI, manoD,
+    brazoI: bI.giro, estiraI: bI.estira, brazoD: bD.giro, estiraD: bD.estira,
+    miraX: 0, miraY: -3 * arriba, parpado: 1 - 0.9 * campana(tramo(t, inicio + 200, inicio + 340)), aprieta,
+    gotaX: 0, gotaY: 0, gota: 0,
+  };
+}
+
+export function muestrearCelebracion(paso = 16): Pick<Muestras, 'tiempos' | 'pose'> {
+  const tiempos: number[] = [];
+  for (let t = 0; t < FIN_CELEBRACION; t += paso) tiempos.push(t);
+  tiempos.push(FIN_CELEBRACION);
+  return { tiempos, pose: tiempos.map(poseCelebrando) };
+}

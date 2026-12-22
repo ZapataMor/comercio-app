@@ -1,7 +1,9 @@
 import {
+  HOMBRO_I,
   MAX_PIEZAS,
   esfuerzoPorDistancia,
   muestrear,
+  muestrearCelebracion,
   planearLanzamiento,
   poseEn,
   productoEn,
@@ -175,4 +177,15 @@ describe('sigue lanzando', () => {
     const alLlegar = producto[0][tiempos.indexOf(segundo.t.aterriza)];
     expect(alLlegar.x).toBeCloseTo(carrito.x, 5);
   });
+});
+
+test('al entregarse un pedido salta tres veces y queda quieto con los brazos arriba', () => {
+  const { pose } = muestrearCelebracion();
+  const alturas = pose.map(p => -p.salto);
+  // Cada salto tiene un solo punto más alto.
+  expect(alturas.filter((v, i) => v > (alturas[i - 1] ?? 0) && v >= (alturas[i + 1] ?? 0))).toHaveLength(3);
+  const final = pose[pose.length - 1];
+  expect(final).toEqual(expect.objectContaining({ salto: 0, aparece: 1, aprieta: 0 }));
+  expect(final.manoI.y).toBeLessThan(HOMBRO_I.y);
+  expect(final.manoD.y).toBeLessThan(HOMBRO_I.y);
 });

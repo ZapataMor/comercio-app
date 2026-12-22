@@ -4,7 +4,7 @@ import { useLecturaEnFoco } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { textoCantidad } from '../cantidades';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Text, TouchableOpacity, View } from 'react-native';
 import { cancelarMiPedido, getPedido, SeguimientoPedido } from '../api';
 import { DevolucionCliente } from '../components/Devolucion';
@@ -13,7 +13,10 @@ import { FadeInView } from '../components/anim';
 import BotonesContacto from '../components/BotonesContacto';
 import CalificarPedido, { ResumenCalificacion } from '../components/CalificarPedido';
 import { VerCodigo } from '../components/CodigoPedido';
+import { useReducirMovimiento } from '../components/escaparate/movimiento';
 import Icon, { IconName } from '../components/Icon';
+import MascotaFeliz from '../components/mascota/MascotaFeliz';
+import PasosPedido from '../components/PasosPedido';
 import { haceCuanto, MapaSeguimiento, NotaEnVivo } from '../components/Mapa';
 import MotivoCancelacion from '../components/MotivoCancelacion';
 import { horaListo } from '../components/MinutosPreparacion';
@@ -39,8 +42,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'PedidoDetalle'>;
  * quieto cada 30 s, ver ubicacion.ts): sin señal o sin datos.
  */
 const UBICACION_VIEJA_S = 60;
-
-/** Los pasos dichos desde el cliente, no desde la operación de la tienda. */
 
 /** Estados en los que el domiciliario ya lleva (o va por) el pedido. */
 const CON_DOMICILIARIO = ['tomado', 'recogido', 'en_camino'];
@@ -99,50 +100,6 @@ function cop(n: number) {
   return '$' + Math.round(n).toLocaleString('es-CO');
 }
 
-/** Un paso de la línea de tiempo; el paso "actual" late suavemente. */
-function Paso({ texto, hecho, actual }: { texto: string; hecho: boolean; actual: boolean }) {
-  const { c } = useTheme();
-  const styles = useStyles();
-  const pulse = useRef(new Animated.Value(1)).current;
-  useEffect(() => {
-    if (!actual) return;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1.18, duration: 700, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [actual, pulse]);
-
-  return (
-    <View style={styles.paso}>
-      <Animated.View
-        // La key crea otra vista cuando el paso deja de ser el actual: quitarle
-        // el transform animado a la misma vista cierra la app en Android
-        // (AssertionError de overridePropsReadableMap, RN 0.86).
-        key={actual ? 'actual' : 'fija'}
-        style={[
-          styles.bolita,
-          hecho || actual ? styles.bolitaOn : styles.bolitaOff,
-          actual && styles.bolitaActual,
-          actual && { transform: [{ scale: pulse }] },
-        ]}>
-        {hecho ? (
-          <Icon name="check" size={14} color={c.onAccent} />
-        ) : (
-          <Text style={[styles.bolitaTxt, !(hecho || actual) && styles.bolitaTxtOff]}>•</Text>
-        )}
-      </Animated.View>
-      <Text style={[styles.pasoTxt, hecho || actual ? styles.pasoOn : styles.pasoOff]}>
-        {texto}
-        {actual ? '  · ahora' : ''}
-      </Text>
-    </View>
-  );
-}
-
 /**
  * Lo primero que ve el cliente: qué pasa con su pedido en una frase grande y,
  * según el momento, el mapa con el domiciliario, el código de entrega y el
@@ -160,6 +117,22 @@ function TarjetaEstado({
   const { c } = useTheme();
   const styles = useStyles();
   const frase = fraseDelEstado(pedido);
+  const entregado = pedido.estado === 'entregado';
+  // Al cambiar de estado el ícono entra girando y la frase se funde. Los minutos
+  // que faltan cambian a cada rato: esos no la repiten.
+  const momento = `${pedido.estado}-${frase.icono}-${!!pedido.llegada_at}`;
+  const momentoVisto = useRef(momento);
+  const cambio = useRef(new Animated.Value(1)).current;
+  const reducido = useReducirMovimiento();
+  useLayoutEffect(() => {
+    if (momentoVisto.current === momento) return;
+    momentoVisto.current = momento;
+    if (reducido) return;
+    cambio.setValue(0);
+    Animated.spring(cambio, { toValue: 1, friction: 6, tension: 70, useNativeDriver: true }).start();
+  }, [momento, reducido, cambio]);
+  // Solo celebra si vio llegar la entrega; al volver a abrir un pedido viejo, no.
+  const empezoEntregado = useRef(entregado).current;
   const enRuta = pedido.estado === 'recogido' || pedido.estado === 'en_camino';
   // La última posición conocida: si una respuesta llega sin ella (vieja o un
   // fallo de red), el mapa sigue montado con la anterior. Quitar y volver a
@@ -169,19 +142,31 @@ function TarjetaEstado({
   else if (pedido.domiciliario_ubicacion) ultimaUbicacion.current = pedido.domiciliario_ubicacion;
   const ubicacion = ultimaUbicacion.current;
   const efectivo = pedido.metodo_pago === 'efectivo' && pedido.estado !== 'entregado';
-  const cambio = pedido.paga_con != null && pedido.paga_con > pedido.total ? pedido.paga_con - pedido.total : null;
+  const devuelta = pedido.paga_con != null && pedido.paga_con > pedido.total ? pedido.paga_con - pedido.total : null;
 
   return (
     <FadeInView style={[styles.card, styles.estadoCard]}>
       <View style={styles.estadoCabecera}>
-        <View style={[styles.estadoIcono, pedido.estado === 'entregado' && styles.estadoIconoListo]}>
-          <Icon name={frase.icono} size={24} color={c.onAccent} />
+        <View style={[styles.estadoIcono, entregado && styles.estadoIconoListo]}>
+          <Animated.View style={{
+            opacity: cambio.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
+            transform: [
+              { rotate: cambio.interpolate({ inputRange: [0, 1], outputRange: ['-120deg', '0deg'] }) },
+              { scale: cambio.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
+            ],
+          }}>
+            <Icon name={frase.icono} size={24} color={c.onAccent} />
+          </Animated.View>
         </View>
-        <View style={styles.estadoTextos}>
+        <Animated.View style={[styles.estadoTextos, {
+          opacity: cambio.interpolate({ inputRange: [0, 1], outputRange: [0, 1], extrapolate: 'clamp' }),
+          transform: [{ translateY: cambio.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }],
+        }]}>
           <Text style={styles.estadoTitulo}>{frase.titulo}</Text>
           {!!frase.detalle && <Text style={styles.estadoDetalle}>{frase.detalle}</Text>}
-        </View>
+        </Animated.View>
       </View>
+      {entregado && <MascotaFeliz celebrar={!empezoEntregado} />}
 
       {/* Con el pedido en la moto: dónde va, en vivo. */}
       {enRuta && (
@@ -252,8 +237,8 @@ function TarjetaEstado({
           <View style={{ flex: 1 }}>
             <Text style={styles.tenListoTitulo}>Ten listos {cop(pedido.total)} en efectivo</Text>
             <Text style={styles.tenListoTxt}>
-              {cambio != null
-                ? `Dijiste que pagas con ${cop(pedido.paga_con!)}: ${pedido.tipo_entrega === 'recoger' ? `en la tienda te dan ${cop(cambio)}` : `el domiciliario te lleva ${cop(cambio)}`} de cambio.`
+              {devuelta != null
+                ? `Dijiste que pagas con ${cop(pedido.paga_con!)}: ${pedido.tipo_entrega === 'recoger' ? `en la tienda te dan ${cop(devuelta)}` : `el domiciliario te lleva ${cop(devuelta)}`} de cambio.`
                 : 'Dijiste que pagas con el valor exacto.'}
             </Text>
           </View>
@@ -465,14 +450,11 @@ export default function PedidoDetalleScreen({ route }: Props) {
       <FadeInView style={styles.card}>
         <Objetivo id="pedido.estado">
         <Text style={styles.cardTitulo}>Así va tu pedido</Text>
-        {pedido.estados.map((e, i) => (
-          <Paso
-            key={e}
-            texto={pasoCliente(e, pedido.tipo_entrega) ?? e}
-            hecho={i < pedido.estado_index}
-            actual={i === pedido.estado_index}
-          />
-        ))}
+        <PasosPedido
+          pasos={pedido.estados.map(e => pasoCliente(e, pedido.tipo_entrega) ?? e)}
+          indice={pedido.estado_index}
+          terminado={pedido.estado === 'entregado'}
+        />
         </Objetivo>
         {!!pedido.domiciliario && (
           <View style={[styles.fila, styles.domiFila]}>
@@ -629,16 +611,6 @@ const useStyles = makeStyles((c, shadow) => ({
   tenListoTxt: { color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginTop: 2 },
   indicaciones: { color: c.muted, fontSize: 13, lineHeight: 18, marginTop: 6, fontFamily: font.regular },
   cardTitulo: { fontFamily: font.bold, color: c.text, marginBottom: 12 },
-  paso: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  bolita: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
-  bolitaOn: { backgroundColor: c.accent },
-  bolitaOff: { backgroundColor: c.surface2 },
-  bolitaActual: { borderWidth: 3, borderColor: c.accentSoft },
-  bolitaTxt: { color: c.onAccent, fontSize: 16, fontFamily: font.bold },
-  bolitaTxtOff: { color: c.mutedSoft },
-  pasoTxt: { flex: 1, fontSize: 15, fontFamily: font.medium },
-  pasoOn: { color: c.textStrong, fontFamily: font.semibold },
-  pasoOff: { color: c.mutedSoft },
   nota: { color: c.goldText, fontSize: 13, marginTop: 6, fontFamily: font.medium },
   notaInline: { marginTop: 0 },
   domiFila: { marginTop: 6, flexWrap: 'wrap' },

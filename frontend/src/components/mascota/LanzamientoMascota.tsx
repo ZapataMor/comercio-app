@@ -342,8 +342,15 @@ function Pieza({
   );
 }
 
-/** El muñequito, movido por el reloj del lanzamiento vigente. */
-function Cuerpo({ tiro }: { tiro: Tiro }) {
+/** Lo que necesita el muñequito para moverse: dónde está, sus poses y el reloj que las recorre. */
+export type Movimiento = {
+  plan: Pick<Plan, 'k' | 'dir' | 'origen'>;
+  muestras: Pick<Muestras, 'tiempos' | 'pose'>;
+  reloj: Animated.Value;
+};
+
+/** El muñequito, movido por el reloj del lanzamiento vigente (o de su celebración: MascotaFeliz). */
+export function Cuerpo({ tiro }: { tiro: Movimiento }) {
   const { c } = useTheme();
   const styles = useStyles();
   const modo = useModoVitrina();
