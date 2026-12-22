@@ -10,6 +10,7 @@ import { FadeInView, PressableScale } from '../components/anim';
 import CantidadPeso from '../components/CantidadPeso';
 import { esPorPeso } from '../cantidades';
 import Icon from '../components/Icon';
+import { CantidadRodante, MontoAnimado } from '../components/NumeroAnimado';
 import PersonalizarLinea, { ModoHoja } from '../components/PersonalizarLinea';
 import { RootStackParamList } from '../navTypes';
 import { detalleOpciones, precioLinea } from '../opcionesProducto';
@@ -134,7 +135,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) 
           {saliendo ? (
             <Text style={styles.deshacer} numberOfLines={2}>Toca + si quieres conservarlo</Text>
           ) : (
-            <Text style={styles.precio}>{cop(precioLinea(item))}</Text>
+            <MontoAnimado style={styles.precio} valor={precioLinea(item)} formato={cop} />
           )}
           <View style={styles.qtyRow}>
             {esPorPeso(item) && !saliendo ? <CantidadPeso cantidad={item.cantidad} unidad={item.unidad_medida ?? 'kg'} onChange={n => fijarCantidad(item.linea, n)} /> : <>
@@ -146,7 +147,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) 
               onPress={() => cambiar(item.linea, -1)}>
               <Icon name="menos" size={15} color={c.textStrong} strokeWidth={2.2} />
             </PressableScale>
-            <Text style={styles.qty}>{saliendo ? 0 : item.cantidad}</Text>
+            <CantidadRodante style={styles.qty} valor={saliendo ? 0 : item.cantidad} />
             <PressableScale
               style={styles.qtyBtn}
               hitSlop={6}
@@ -247,7 +248,7 @@ export default function CarritoScreen({ navigation }: Props) {
         <Objetivo id="carrito.total">
         <View style={styles.subRow}>
           <Text style={styles.subLabel}>Productos</Text>
-          <Text style={styles.subValor}>{cop(total)}</Text>
+          <MontoAnimado style={styles.subValor} valor={total} formato={cop} />
         </View>
         <View style={styles.subRow}>
           <Text style={styles.subLabel}>{soloRecoger ? 'Recoger en la tienda' : 'Domicilio'}</Text>
@@ -255,7 +256,7 @@ export default function CarritoScreen({ navigation }: Props) {
         </View>
         <View style={styles.totalRow}>
           <Text style={styles.totalLabel}>Total</Text>
-          <Text style={styles.totalValor}>{cop(total + (domicilio ?? 0))}</Text>
+          <MontoAnimado style={styles.totalValor} valor={total + (domicilio ?? 0)} formato={cop} />
         </View>
         </Objetivo>
         <Objetivo id="carrito.continuar">
