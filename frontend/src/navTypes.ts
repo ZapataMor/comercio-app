@@ -123,7 +123,7 @@ export type RootStackParamList = {
   EditarPropiedad: { id?: number } | undefined;
   // `productoId` opcional: al entrar desde una búsqueda de producto, el catálogo
   // resalta y hace scroll hasta ese producto.
-  // `vuelo`: su foto viene volando desde la tarjeta de Explorar (VueloPortada).
+  // `vuelo`: su foto viene volando desde la tarjeta de Explorar o de Buscar (VueloPortada).
   // `previa`: lo que ya se sabe de la tienda, para pintar su cabecera sin esperar al catálogo.
   Negocio: { id: number; nombre: string; imagen?: string | null; vuelo?: boolean; previa?: Negocio; productoId?: number; servicioId?: number; seccion?: 'productos' | 'servicios' };
   // Detalle de un producto del catálogo; `abierto`: si el negocio recibe pedidos.

@@ -1,7 +1,7 @@
 /**
- * La foto de una tienda viaja de su tarjeta en Explorar a la cabecera de la
- * tienda, y regresa al volver (shared element entre dos pantallas). También la
- * de una propiedad: donde aquí dice «tienda», vale para su detalle.
+ * La foto de una tienda viaja de su tarjeta en Explorar (o en Buscar) a la
+ * cabecera de la tienda, y regresa al volver (shared element entre dos pantallas).
+ * También la de una propiedad: donde aquí dice «tienda», vale para su detalle.
  *
  * Son pantallas nativas distintas, así que la foto se releva entre dos copias
  * idénticas que se mueven con el mismo reloj (`avance`):
@@ -73,6 +73,10 @@ type Vuelo = {
   aspecto: number;
   ruta: Ruta;
   altoBarra: number;
+  /** Vuelve a medir la tarjeta (ver `remedir`). */
+  medir?: FotoOrigen['medir'];
+  /** Hasta dónde llega lo que tapa la lista por arriba. */
+  tapaLista: number;
   fase: Fase;
   abrir: (conVuelo: boolean) => void;
   cerrar?: () => void;
@@ -144,12 +148,26 @@ type Salida = {
   altoBarra: number;
   /** Alto de la foto a la que llega, debajo de la barra. */
   alto?: number;
+  /** Hasta dónde llega lo que tapa la lista por arriba, si no es esa barra (Buscar tiene su cabecera). */
+  tapaLista?: number;
+  /** Radio de las esquinas de la foto en su tarjeta. */
+  radio?: number;
+  /** La lista puede moverse con la tienda abierta (Buscar, al bajar el teclado): al volver se mide otra vez. */
+  remedir?: boolean;
   /** Abre la tienda; `conVuelo`: la foto va con ella. */
   abrir: (conVuelo: boolean) => void;
 };
 
+/** De dónde sale la foto: lo que la barra le tapaba a la tarjeta no aparece de golpe. */
+function origenDe(r: Rect, enMarco: { x: number; y: number }, tapaLista: number) {
+  const origen = { ...r, x: r.x - enMarco.x, y: r.y - enMarco.y };
+  return { origen, tapadoOrigen: Math.min(r.alto, Math.max(0, tapaLista - origen.y)) };
+}
+
 /** Toma la foto de la tarjeta y abre la tienda. */
-export function volarPortada({ id, uri, icono, foto, altoBarra, alto = ALTO_PORTADA, abrir }: Salida) {
+export function volarPortada({
+  id, uri, icono, foto, altoBarra, alto = ALTO_PORTADA, tapaLista = altoBarra, radio = radius.lg, remedir, abrir,
+}: Salida) {
   // Dos toques seguidos: el primero ya la está abriendo.
   if ((vuelo?.fase === 'espera' || vuelo?.fase === 'lista') && vuelo.id === id) return;
   clearTimeout(limite);
@@ -169,7 +187,6 @@ export function volarPortada({ id, uri, icono, foto, altoBarra, alto = ALTO_PORT
   }, ESPERA_FOTO);
   foto.medir((r: Rect) => {
     if (vencido || !marco) return;
-    const origen = { ...r, x: r.x - marco.x, y: r.y - marco.y };
     avance.value = 0;
     poner({
       id,
@@ -178,15 +195,15 @@ export function volarPortada({ id, uri, icono, foto, altoBarra, alto = ALTO_PORT
       icono,
       aspecto,
       altoBarra,
+      tapaLista,
+      medir: remedir ? foto.medir : undefined,
       abrir,
       fase: 'espera',
       ruta: {
-        origen,
+        ...origenDe(r, marco, tapaLista),
         destino: { x: 0, y: 0, ancho: marco.ancho, alto: alto + altoBarra },
         tapado: 0,
-        // Lo que la barra de arriba le tapaba a la tarjeta no aparece de golpe.
-        tapadoOrigen: Math.min(r.alto, Math.max(0, altoBarra - origen.y)),
-        radios: { origen: [radius.lg, radius.lg], destino: [0, 0] },
+        radios: { origen: [radio, radio], destino: [0, 0] },
       },
     });
   });
@@ -261,6 +278,11 @@ export function regresarPortada(id: ClavePortada, desplazado: number, cerrar: ()
   poner({ ...vuelo, ruta: { ...vuelo.ruta, tapado }, cerrar });
   // Primero se acomoda, aún escondida, a lo desplazado; si no, saltaba durante un cuadro.
   programar(ESPERA_ACOMODO, () => pasarA('salida'));
+  vuelo?.medir?.(r => {
+    // Si la medida llega tarde, regresa adonde estaba al tocarla.
+    if (!marco || vuelo?.id !== id || !vuelo.cerrar || vuelo.fase === 'salida' || vuelo.fase === 'vuelta') return;
+    poner({ ...vuelo, ruta: { ...vuelo.ruta, ...origenDe(r, marco, vuelo.tapaLista) } });
+  });
   return true;
 }
 

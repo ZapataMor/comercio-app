@@ -14,6 +14,7 @@ import { textoDuracion } from '../duracion';
 import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import { PuntajeResenas } from './Resenas';
+import { aspectoDe, ICONO_TIENDA, useFotoFuera } from './VueloPortada';
 
 /** Sin tildes ni mayúsculas: "rincon" encuentra "El Rincón Paisa". */
 export const normalizar = (texto: string) =>
@@ -160,8 +161,14 @@ export function TarjetaServicio({ servicio, index, onPress }: { servicio: Servic
   );
 }
 
+/** El ícono de un negocio sin foto en su tarjeta de la búsqueda. */
+export const ICONO_TIENDA_HALLADA = { ...ICONO_TIENDA, tarjeta: 26 };
+/** Radio de las esquinas de esa foto. */
+export const RADIO_FOTO_HALLADA = radius.md;
+
 /** Negocio hallado: tarjeta con foto, tipo y barrio, si está abierto y sus reseñas. */
 export function TarjetaNegocio({
+  id,
   imagen,
   nombre,
   linea,
@@ -171,6 +178,7 @@ export function TarjetaNegocio({
   index,
   onPress,
 }: {
+  id: number;
   imagen?: string | null;
   nombre: string;
   linea: string;
@@ -179,19 +187,34 @@ export function TarjetaNegocio({
   abierto: boolean;
   resenas?: ResumenResenas;
   index: number;
-  onPress: () => void;
+  /** Recibe su foto, para que viaje a la portada de la tienda. */
+  onPress: (foto: FotoOrigen) => void;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
   const uri = imagenUrl(imagen);
+  const caja = useRef<View>(null);
+  const aspecto = useRef<number | null>(null);
+  // Mientras está en la tienda, aquí queda el puesto vacío.
+  const fotoFuera = useFotoFuera(id);
+  const medir: FotoOrigen['medir'] = listo =>
+    caja.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto }));
   return (
     <FadeInView delay={Math.min(index, 6) * 35} offset={8}>
-      <PressableScale style={styles.negocio} scaleTo={0.98} accessibilityRole="button" onPress={onPress}>
-        <View style={styles.negocioFoto}>
+      <PressableScale style={styles.negocio} scaleTo={0.98} accessibilityRole="button" onPress={() => onPress({ medir, aspecto: aspecto.current, opacidad: 1 })}>
+        <View ref={caja} collapsable={false} style={[styles.negocioFoto, { opacity: fotoFuera ? 0 : 1 }]}>
           {uri ? (
-            <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.foto} resizeMode="cover" />
+            <ImagenConCarga
+              source={{ uri }}
+              resizeMethod="resize"
+              style={styles.foto}
+              resizeMode="cover"
+              onLoad={e => {
+                aspecto.current = aspectoDe(e) ?? aspecto.current;
+              }}
+            />
           ) : (
-            <Icon name="tienda" size={26} color={c.mutedSoft} />
+            <Icon name={ICONO_TIENDA_HALLADA.nombre} size={ICONO_TIENDA_HALLADA.tarjeta} color={c.mutedSoft} />
           )}
         </View>
         <View style={styles.negocioTexto}>
@@ -302,7 +325,7 @@ const useStyles = makeStyles((c, shadow) => ({
   negocioFoto: {
     width: 64,
     height: 64,
-    borderRadius: radius.md,
+    borderRadius: RADIO_FOTO_HALLADA,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',

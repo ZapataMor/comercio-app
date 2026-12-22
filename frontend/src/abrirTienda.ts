@@ -1,6 +1,23 @@
-import { getCatalogo, OpcionesCatalogo } from './api';
+import { getCatalogo, Negocio, OpcionesCatalogo, TarjetaNegocio } from './api';
 
 type Seccion = NonNullable<OpcionesCatalogo['seccion']>;
+
+/** Lo que la tarjeta ya sabe de la tienda, para que abra con sus datos puestos. */
+export function previaTienda({ abierto, ...n }: TarjetaNegocio): Negocio | undefined {
+  // Un servidor anterior solo manda la tarjeta.
+  if (n.descripcion === undefined || !n.categorias) return undefined;
+  return {
+    ...n,
+    descripcion: n.descripcion,
+    categorias: n.categorias,
+    categoria: n.categoria ?? null,
+    direccion: n.direccion ?? null,
+    telefono: null,
+    activo: abierto,
+    estado_texto: n.estado_texto as Negocio['estado_texto'],
+    imagen_tarjeta: n.imagen,
+  };
+}
 
 // El toque puede adelantarse al montaje de la pantalla. Solo se entrega
 // una vez, a esa tienda y sesión. Nunca se reutiliza al volver o refrescar.

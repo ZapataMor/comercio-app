@@ -9,8 +9,8 @@ import React, { useCallback, useContext, useLayoutEffect, useMemo, useRef, useSt
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
-import { getCategoriasCatalogo, getNegocios, getTiposNegocio, imagenUrl, Negocio, TarjetaNegocio } from '../api';
-import { adelantarTienda } from '../abrirTienda';
+import { getCategoriasCatalogo, getNegocios, getTiposNegocio, imagenUrl, TarjetaNegocio } from '../api';
+import { adelantarTienda, previaTienda } from '../abrirTienda';
 import { useRefrescarPaginas } from '../refrescarPaginas';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
@@ -458,23 +458,6 @@ function Pestana({ texto, activa, onPress }: { texto: string; activa: boolean; o
 }
 
 /** Negocio del listado: la foto manda y un toque lleva a su catálogo. */
-/** Lo que la tarjeta ya sabe de la tienda, para que abra con sus datos puestos. */
-function previaTienda({ abierto, ...n }: TarjetaNegocio): Negocio | undefined {
-  // Un servidor anterior solo manda la tarjeta.
-  if (n.descripcion === undefined || !n.categorias) return undefined;
-  return {
-    ...n,
-    descripcion: n.descripcion,
-    categorias: n.categorias,
-    categoria: n.categoria ?? null,
-    direccion: n.direccion ?? null,
-    telefono: null,
-    activo: abierto,
-    estado_texto: n.estado_texto as Negocio['estado_texto'],
-    imagen_tarjeta: n.imagen,
-  };
-}
-
 const CardNegocio = React.memo(function CardNegocio({
   item,
   index,

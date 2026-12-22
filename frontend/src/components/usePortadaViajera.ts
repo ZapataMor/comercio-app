@@ -1,5 +1,5 @@
 /**
- * Lo que hace una pantalla cuya foto llega volando desde Explorar (tienda o
+ * Lo que hace una pantalla cuya foto llega volando desde su lista (tienda o
  * propiedad): avisar que apareció, devolver la foto al volver y dejar ver la
  * lista por detrás mientras los detalles bajan. Ver VueloPortada.
  */

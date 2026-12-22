@@ -18,20 +18,33 @@ import {
   getCategoriasCatalogo,
   getNegocios,
   getTiposNegocio,
+  imagenUrl,
   NegocioLista,
   ProductoConNegocio,
 } from '../api';
+import { adelantarTienda, previaTienda } from '../abrirTienda';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import { useTecladoPropio } from '../components/EspacioTeclado';
+import { useReducirMovimiento } from '../components/escaparate/movimiento';
 import { FotoOrigen } from '../components/FotoViajera';
+import { ALTO_CONTENIDO_HEADER } from '../components/HeaderVitrina';
 import Icon from '../components/Icon';
 import { BordeDestello } from '../components/BordeDestello';
 import MenuDesplegable, { OpcionesUnaSola } from '../components/MenuDesplegable';
-import { metaNegocio, normalizar, SinResultados, TarjetaNegocio, TarjetaProducto } from '../components/ResultadosBusqueda';
+import {
+  ICONO_TIENDA_HALLADA,
+  metaNegocio,
+  normalizar,
+  RADIO_FOTO_HALLADA,
+  SinResultados,
+  TarjetaNegocio,
+  TarjetaProducto,
+} from '../components/ResultadosBusqueda';
 import { messageFromError } from '../formErrors';
 import SelectorSegmentos, { OpcionSegmento } from '../components/SelectorSegmentos';
 import VistaPreviaProducto from '../components/VistaPreviaProducto';
+import { volarPortada } from '../components/VueloPortada';
 import { RootStackParamList } from '../navTypes';
 import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -324,10 +337,30 @@ export default function BuscarScreen({ navigation, route }: Props) {
     setSoloAbiertos(false);
   }
 
+  const reducido = useReducirMovimiento();
+  // Dónde termina la cabecera: por debajo de ella pasan los resultados.
+  const altoCabecera = useRef(0);
   // La tienda no maneja el teclado como esta pantalla: se baja antes de ir.
-  const abrirNegocio = (n: { id: number; nombre: string }) => {
+  const abrirNegocio = (n: NegocioLista, foto: FotoOrigen) => {
     Keyboard.dismiss();
-    navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, seccion });
+    adelantarTienda(token, n.id, seccion);
+    const abrir = (vuelo: boolean) =>
+      navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, imagen: n.imagen, seccion, previa: previaTienda(n), ...(vuelo && { vuelo }) });
+    if (reducido) {
+      abrir(false);
+      return;
+    }
+    volarPortada({
+      id: n.id,
+      uri: imagenUrl(n.imagen),
+      icono: ICONO_TIENDA_HALLADA,
+      foto,
+      altoBarra: insets.top + ALTO_CONTENIDO_HEADER,
+      tapaLista: insets.top + altoCabecera.current,
+      radio: RADIO_FOTO_HALLADA,
+      remedir: true,
+      abrir,
+    });
   };
 
   /** Un producto abre su vista previa en un modal (solo para mirar), no la tienda entera. */
@@ -395,7 +428,11 @@ export default function BuscarScreen({ navigation, route }: Props) {
           íconos claros se leen también de día. */}
       <View style={[styles.franjaEstado, { height: insets.top }]} />
 
-      <View style={styles.cabecera}>
+      <View
+        style={styles.cabecera}
+        onLayout={e => {
+          altoCabecera.current = e.nativeEvent.layout.height;
+        }}>
         <PressableScale
           style={styles.atras}
           scaleTo={0.9}
@@ -502,6 +539,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
             case 'negocio':
               return (
                 <TarjetaNegocio
+                  id={item.negocio.id}
                   imagen={item.negocio.imagen}
                   nombre={item.negocio.nombre}
                   linea={metaNegocio(item.negocio, seccion === 'productos')}
@@ -511,7 +549,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
                   abierto={item.negocio.abierto}
                   resenas={item.negocio.resenas}
                   index={index}
-                  onPress={() => abrirNegocio(item.negocio)}
+                  onPress={foto => abrirNegocio(item.negocio, foto)}
                 />
               );
             case 'productos':

@@ -9,8 +9,9 @@ import { Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { buscarProductos, getCategoriasCatalogo, getNegocios, NegocioLista, ProductoConNegocio } from '../src/api';
 import MenuDesplegable, { CapaMenus, OpcionesUnaSola } from '../src/components/MenuDesplegable';
-import { TarjetaNegocio } from '../src/components/ResultadosBusqueda';
+import { RADIO_FOTO_HALLADA, TarjetaNegocio } from '../src/components/ResultadosBusqueda';
 import VistaPreviaProducto from '../src/components/VistaPreviaProducto';
+import * as VueloPortada from '../src/components/VueloPortada';
 import BuscarScreen from '../src/screens/BuscarScreen';
 
 // Objeto fijo, como en la app: si cambiara en cada render, la pantalla recargaría sin parar.
@@ -31,6 +32,8 @@ jest.mock('@react-navigation/native', () => ({
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getNegocios: jest.fn(),
+  // Tocar una tienda adelanta su catálogo.
+  getCatalogo: jest.fn(() => new Promise(() => {})),
   buscarProductos: jest.fn(),
   getTiposNegocio: jest.fn(async () => []),
   getCategoriasCatalogo: jest.fn(async () => []),
@@ -199,9 +202,28 @@ test('un producto abre su vista previa en un modal y un negocio, su catálogo en
   expect(raiz.root.findAllByType(VistaPreviaProducto)).toHaveLength(0);
 
   await act(async () => {
-    raiz.root.findByType(TarjetaNegocio).props.onPress();
+    raiz.root.findByType(TarjetaNegocio).props.onPress({ medir: () => {}, aspecto: null, opacidad: 1 });
   });
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'El Arrocero', seccion: 'productos' });
+  // Con lo que ya se sabe de la tienda, para que su cabecera salga completa.
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', expect.objectContaining({
+    id: 1, nombre: 'El Arrocero', seccion: 'productos', previa: expect.objectContaining({ id: 1, nombre: 'El Arrocero', activo: true }),
+  }));
+});
+
+test('la foto de un negocio hallado sale volando desde su tarjeta, con sus medidas', async () => {
+  const volar = jest.spyOn(VueloPortada, 'volarPortada').mockImplementation(({ abrir }) => abrir(true));
+  mockNegocios.mockResolvedValue(pagina([{ ...negocio(1, 'El Arrocero'), imagen: '/storage/a.webp' }]));
+  const { navigation, buscar, raiz } = await montar();
+  await buscar('arro');
+  const foto = { medir: () => {}, aspecto: 1.5, opacidad: 1 };
+  await act(async () => {
+    raiz.root.findByType(TarjetaNegocio).props.onPress(foto);
+  });
+  expect(volar).toHaveBeenCalledWith(expect.objectContaining({
+    id: 1, uri: expect.stringContaining('/storage/a.webp'), foto, radio: RADIO_FOTO_HALLADA, remedir: true,
+  }));
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', expect.objectContaining({ id: 1, vuelo: true }));
+  volar.mockRestore();
 });
 
 test('la búsqueda encuentra negocios por su nombre, sin importar las tildes', async () => {

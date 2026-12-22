@@ -117,6 +117,26 @@ test('la tienda abre con la foto lista, que sube por detrás de los detalles y b
   expect(enCapa()).toHaveLength(0);
 });
 
+test('si la lista se movió con la tienda abierta, la foto regresa adonde quedó su tarjeta', () => {
+  let ahora = tarjeta;
+  act(() => volarPortada({
+    id: 3, uri: 'http://x/foto.webp', altoBarra: 80, tapaLista: 120, radio: 14, remedir: true, abrir,
+    foto: { medir: listo => listo(ahora), aspecto: 1.5, opacidad: 1 },
+  }));
+  act(() => enCapa()[0].props.onLista());
+  expect(enTienda().ruta).toEqual(expect.objectContaining({ origen: tarjeta, tapadoOrigen: 0, radios: { origen: [14, 14], destino: [0, 0] } }));
+  act(() => enTienda().onLista());
+  act(() => avisarTiendaAparece(3));
+  act(() => avisarPortada(3));
+  pasar(600);
+  pasar(300);
+
+  // Quedó en parte debajo de la cabecera de la lista.
+  ahora = { ...tarjeta, y: 100 };
+  act(() => { expect(regresarPortada(3, 0, cerrar)).toBe(true); });
+  expect(enTienda().ruta).toEqual(expect.objectContaining({ origen: ahora, tapadoOrigen: 20, tapado: 0 }));
+});
+
 test('en Android la tienda se cierra cuando los detalles ya salieron de la pantalla', () => {
   const antes = Platform.OS;
   Platform.OS = 'android';
