@@ -84,6 +84,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   sus pedidos; comerciantes y domiciliarios con celulares desde `3000000000`, clave `1920`;
   lista en `comercios-demo.txt`). Trabajadores: `vitrina:trabajadores-de-prueba` (desde
   `3200000000`). En local el admin web es `admin@demo.co` / `password123` (en el VPS no).
+  Tiendas abiertas 24/7: `vitrina:tiendas-24-7` abre las de `NegociosDemoSeeder::ABIERTOS_24_7`
+  (12); con `--sembrar` crea las que falten y da a sus dueños celulares desde `3000000100`.
+  En el VPS son los negocios 12 a 23 (desde 2026-12-22).
 - **WhatsApp:** Cloud API de Meta propia (no Twilio ni Firebase). Hoy `WHATSAPP_DRIVER=log`:
   el código sale en pantalla (`codigo_prueba`). La cuenta de Meta está bloqueada por
   método de pago (Meta rechaza las tarjetas del usuario) y verificación del negocio (Meta
