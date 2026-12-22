@@ -186,10 +186,13 @@ test('un toque abre el catálogo, también si el negocio está cerrado', async (
   const { navigation, tocar } = await montar();
 
   await tocar('El Rincón');
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'El Rincón', seccion: 'productos' });
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', expect.objectContaining({ id: 1, nombre: 'El Rincón', seccion: 'productos' }));
+
+  // Lo que ya sabe la tarjeta va con ella: la tienda abre con sus datos puestos.
+  expect(navigation.navigate.mock.lastCall[1].previa).toMatchObject({ id: 1, nombre: 'El Rincón', activo: true, categorias: expect.any(Array) });
 
   await tocar('La Fonda, cerrado');
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 2, nombre: 'La Fonda', seccion: 'productos' });
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', expect.objectContaining({ id: 2, nombre: 'La Fonda', seccion: 'productos' }));
 });
 
 test('el descanso agrupa el negocio aparte y su tarjeta dice «Almorzando»', async () => {
@@ -200,7 +203,7 @@ test('el descanso agrupa el negocio aparte y su tarjeta dice «Almorzando»', as
   expect(textos()).toContain('En descanso de almuerzo');
   expect(textos()).not.toContain('Cerrados por ahora');
   await tocar('Salón, almorzando');
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'Salón', seccion: 'productos' });
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', expect.objectContaining({ id: 1, nombre: 'Salón', seccion: 'productos' }));
 });
 
 test('el catálogo inicial lista tiendas y no consulta todos los productos', async () => {
@@ -218,7 +221,7 @@ test('Servicios mantiene las tarjetas de negocios y abre su catálogo de servici
   expect(mockProductos).not.toHaveBeenCalled();
   expect(mockNegocios).toHaveBeenLastCalledWith('t', undefined, 1, null, 'servicios', SIN_FILTROS, 'tarjetas');
   await tocar('Taller mixto');
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 1, nombre: 'Taller mixto', seccion: 'servicios' });
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', expect.objectContaining({ id: 1, nombre: 'Taller mixto', seccion: 'servicios' }));
 });
 
 test('Servicios muestra los más pedidos: uno abre los servicios de su sección y la última casilla abre Más servicios', async () => {

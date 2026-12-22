@@ -226,6 +226,20 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, fotoFuera
   );
 }
 
+/** El puesto de los primeros productos mientras llega el catálogo. */
+function CatalogoCargando() {
+  const styles = useStyles();
+  return (
+    <View accessible accessibilityLabel="Abriendo el catálogo">
+      <View style={[styles.seccion, styles.tituloCargando]} />
+      <View style={styles.fila}>
+        <View style={[styles.tarjeta, styles.tarjetaCargando]}><View style={styles.foto} /></View>
+        <View style={[styles.tarjeta, styles.tarjetaCargando]}><View style={styles.foto} /></View>
+      </View>
+    </View>
+  );
+}
+
 export default function NegocioScreen({ navigation, route }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
@@ -240,7 +254,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const { id, nombre, productoId, servicioId, seccion = 'productos' } = route.params;
   const agregar = useAgregarAlCarrito(id, nombre);
   const exigirCuenta = useExigirCuenta();
-  const [negocio, setNegocio] = useState<Negocio | null>(null);
+  const [negocio, setNegocio] = useState<Negocio | null>(route.params.previa ?? null);
   const [productos, setProductos] = useState<Producto[]>([]);
   // La tienda llega de PRODUCTOS_POR_PAGINA en PRODUCTOS_POR_PAGINA: se cargan más al bajar.
   const [paginacion, setPaginacion] = useState<PaginacionCatalogo | null>(null);
@@ -386,7 +400,12 @@ export default function NegocioScreen({ navigation, route }: Props) {
   useLectura(() => {
     let vigente = true;
     cargarCatalogo()
-      .catch(e => { if (vigente) setError(messageFromError(e)); })
+      .catch(e => {
+        if (!vigente) return;
+        // Sin catálogo no vale lo que traía la tarjeta: el refresco vuelve a pedirlo todo.
+        setNegocio(null);
+        setError(messageFromError(e));
+      })
       .finally(() => { if (vigente) setCargando(false); });
     cargarRecetas();
     return () => { vigente = false; };
@@ -511,7 +530,8 @@ export default function NegocioScreen({ navigation, route }: Props) {
     </View>
   );
 
-  if (cargando) {
+  // Desde Explorar ya se sabe lo de la cabecera: la tienda sale completa y solo faltan sus productos.
+  if (cargando && !negocio) {
     const previa = imagenUrl(route.params.imagen);
     if (!previa) {
       return (
@@ -703,7 +723,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
           </View>
         ) : null
       }
-      ListEmptyComponent={<Text style={styles.vacio}>{seccion === 'servicios' ? 'Este negocio no tiene servicios disponibles.' : 'Este negocio no tiene productos disponibles.'}</Text>}
+      ListEmptyComponent={cargando ? <CatalogoCargando /> : <Text style={styles.vacio}>{seccion === 'servicios' ? 'Este negocio no tiene servicios disponibles.' : 'Este negocio no tiene productos disponibles.'}</Text>}
       renderItem={({ item, index }) =>
         item.tipo === 'servicios' ? (
           <Objetivo id="negocio.producto" activo={index === primeraFila}>
@@ -910,6 +930,8 @@ const useStyles = makeStyles((c, shadow) => ({
   seccion: { paddingHorizontal: 20, marginTop: 28, marginBottom: 14 },
   fila: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, marginBottom: 12 },
   hueco: { flex: 1 },
+  tituloCargando: { width: 130, height: 20, marginHorizontal: 20, borderRadius: 10, backgroundColor: c.surface2 },
+  tarjetaCargando: { height: 270 },
   // Tarjeta: caja con foto, textos y «Agregar» al pie. Las de una fila quedan del mismo alto.
   tarjeta: {
     flex: 1,

@@ -93,7 +93,7 @@ test('una tienda mixta pagina solo la sección solicitada, también al buscar un
     $this->getJson($url)->assertOk()->assertJsonCount(10, 'productos')->assertJsonCount(23, 'servicios');
 });
 
-test('las tarjetas de explorar mantienen filtros y visibilidad sin adjuntar fichas ni conteos', function () {
+test('las tarjetas de explorar mantienen filtros y visibilidad con los datos de la cabecera y sin conteos', function () {
     $negocio = tiendaGrande();
     $negocio->forceFill(['activo' => false, 'imagen' => 'negocios/foto.webp'])->save();
     $url = '/api/negocios?vista=tarjetas&seccion=productos';
@@ -102,10 +102,10 @@ test('las tarjetas de explorar mantienen filtros y visibilidad sin adjuntar fich
         ->assertJsonPath('negocios.0.imagen', '/storage/negocios/foto.webp')
         ->assertJsonPath('negocios.0.abierto', false)
         ->assertJsonPath('negocios.0.estado_texto', 'Cerrado')
-        ->assertJsonMissingPath('negocios.0.descripcion')
+        ->assertJsonMissingPath('negocios.0.reputacion')
         ->assertJsonMissingPath('negocios.0.productos')
         ->assertJsonMissingPath('negocios.0.servicios')
-        ->assertJsonStructure(['negocios' => [['nombre', 'abre_texto', 'resenas']], 'meta' => ['pagina', 'ultima_pagina', 'total']]);
+        ->assertJsonStructure(['negocios' => [['nombre', 'abre_texto', 'resenas', 'descripcion', 'categorias', 'direccion', 'barrio', 'horario_hoy', 'tiempo_preparacion', 'hace_domicilios']], 'meta' => ['pagina', 'ultima_pagina', 'total']]);
     $this->getJson($url.'&abierto=1')->assertOk()->assertJsonCount(0, 'negocios');
     $negocio->forceFill(['vetado_at' => now()])->save();
     $this->getJson($url)->assertOk()->assertJsonCount(0, 'negocios');

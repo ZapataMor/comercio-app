@@ -44,11 +44,12 @@ class CatalogoController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Negocio::query()->publicos();
-        // Explorar no necesita contar todo el inventario ni cargar los tipos
-        // de cada tienda. Buscar y las versiones anteriores conservan la ficha.
+        // Explorar no necesita contar todo el inventario, pero sí lo que la tienda
+        // muestra al abrir: así sus datos salen con la foto, sin esperar al catálogo.
         $tarjetas = $request->query('vista') === 'tarjetas';
         if ($tarjetas) {
-            $query->select(['id', 'nombre', 'imagen', 'activo', 'horario', 'resenas_promedio', 'resenas_total']);
+            $query->with('tiposNegocio')->select(['id', 'nombre', 'imagen', 'activo', 'horario', 'cierre_original', 'cierre_ajustado',
+                'descripcion', 'categoria', 'direccion', 'barrio', 'tiempo_preparacion', 'hace_domicilios', 'resenas_promedio', 'resenas_total']);
         } else {
             $query->with('tiposNegocio')
                 ->withCount(['productos' => fn ($q) => $q->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
@@ -119,17 +120,17 @@ class CatalogoController extends Controller
             'estado_texto' => HorarioNegocio::estadoTexto($n),
             'abre_texto' => $n->activo ? null : HorarioNegocio::textoApertura($n, now()),
             'resenas' => Resenas::resumen($n),
-        ] + ($tarjetas ? [] : [
             'descripcion' => $n->descripcion,
             'categoria' => $n->tiposNegocio->first()?->nombre ?? $n->categoria,
             'categorias' => $n->tiposNegocio->pluck('nombre')->values()->all(),
             'direccion' => $n->direccion,
             'barrio' => $n->barrio,
-            'productos' => $n->productos_count,
-            'servicios' => $n->servicios_count,
             'horario_hoy' => HorarioNegocio::textoHoyDe($n, now()),
             'tiempo_preparacion' => $n->tiempo_preparacion,
             'hace_domicilios' => (bool) ($n->hace_domicilios ?? true),
+        ] + ($tarjetas ? [] : [
+            'productos' => $n->productos_count,
+            'servicios' => $n->servicios_count,
             'reputacion' => Reputacion::resumen(Reputacion::NEGOCIO, $n),
             // En una búsqueda: si coincide por su nombre o su tipo (la app lo
             // lista en "Negocios"), y no solo por lo que vende.

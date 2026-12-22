@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { solicitar, ErrorRed, TIEMPO_SUBIDA_MS } from './red';
 import { comprimirFoto } from './fotos';
 import { API_URL } from './config';
+import { recordarTarifa } from './tarifaRecordada';
 import type { OpcionesLinea } from './opcionesProducto';
 
 /** Rol de una persona DENTRO de un negocio (no es un rol global). */
@@ -1543,7 +1544,9 @@ export async function cerrarSesionWeb(token: string, id: number): Promise<void> 
 // ---------- Cliente: explorar negocios y ver catálogo ----------
 
 /** Página del listado de negocios (50 por página). */
-export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>;
+export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>
+  // Con lo que la tienda pinta su cabecera al abrir (un servidor anterior no lo manda).
+  & Partial<Pick<NegocioLista, 'descripcion' | 'categoria' | 'categorias' | 'direccion' | 'barrio' | 'horario_hoy' | 'tiempo_preparacion' | 'hace_domicilios'>>;
 export type NegociosPagina<T = NegocioLista> = {
   negocios: T[];
   pagina: number;
@@ -2773,6 +2776,9 @@ export async function getTarifaDomicilio(token: string): Promise<number> {
  */
 export async function getModulos(token: string): Promise<Record<string, boolean>> {
   const d = await authGet('/api/ajustes', token);
+  // Es la misma respuesta: la tienda ya sabe cuánto vale el domicilio al abrir.
+  const tarifa = d?.tarifa_domicilio;
+  if ((typeof tarifa === 'number' || (typeof tarifa === 'string' && tarifa.trim() !== '')) && Number(tarifa) >= 0) recordarTarifa(Number(tarifa));
   const m = d?.modulos;
   if (!m || typeof m !== 'object') return {};
   return Object.fromEntries(Object.entries(m).map(([clave, activo]) => [clave, activo !== false]));

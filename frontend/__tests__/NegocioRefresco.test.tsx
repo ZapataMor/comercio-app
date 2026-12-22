@@ -78,6 +78,31 @@ test('las tarjetas prefieren la miniatura y admiten fotos anteriores o ausentes'
   expect(imagenTarjetaUrl(null)).toBeUndefined();
 });
 
+test('desde Explorar sale con los datos de la tienda mientras llega el catálogo', async () => {
+  const previa = { ...negocio, categorias: ['Restaurante'], horario_hoy: 'Hoy de 8:00 a. m. a 5:00 p. m.', direccion: 'Calle 13', descripcion: 'Pollo asado al carbón.', tiempo_preparacion: 20 };
+  let llega: (r: object) => void = () => {};
+  mockCatalogo.mockReturnValueOnce(new Promise(r => { llega = r; }));
+  await montar('productos', { previa });
+  expect(textos()).toEqual(expect.arrayContaining(['Asadero', 'Restaurante', '~20 min', '$3.000', 'Hoy de 8:00 a. m. a 5:00 p. m.', 'Pollo asado al carbón.']));
+  // Aún no se sabe si tiene productos: no se dice que está vacía.
+  expect(textos()).not.toContain('Este negocio no tiene productos disponibles.');
+  const lista = raiz.root.findByType(FlatList).instance;
+
+  await act(async () => llega({ negocio: { ...negocio, ...previa }, productos, secciones: [] }));
+  expect(textos()).toContain('Pollo asado');
+  // Es la misma vista: no se cambia una por otra.
+  expect(raiz.root.findByType(FlatList).instance).toBe(lista);
+});
+
+test('si el catálogo falla, lo de la tarjeta no se queda y el refresco lo pide todo', async () => {
+  mockCatalogo.mockRejectedValueOnce(new Error('Sin conexión'));
+  await montar('productos', { previa: negocio });
+  expect(textos()).toContain('Sin conexión');
+  mockCatalogo.mockResolvedValueOnce({ negocio, productos, secciones: [] });
+  await tick();
+  expect(textos()).toContain('Pollo asado');
+});
+
 test('si la primera carga falla, el refresco la reintenta y la pantalla se recupera', async () => {
   mockCatalogo.mockRejectedValueOnce(new Error('No se pudo conectar con el servidor.'));
   await montar();
