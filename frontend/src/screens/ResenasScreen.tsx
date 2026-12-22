@@ -1,4 +1,5 @@
 import CargaMascota from '../components/mascota/CargaMascota';
+import MascotaVacia from '../components/mascota/MascotaVacia';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
@@ -100,7 +101,12 @@ export default function ResenasScreen({ route }: Props) {
           <Text style={styles.nota}>Solo opinan clientes que compraron y recibieron su pedido.</Text>
         </FadeInView>
       }
-      ListEmptyComponent={<Text style={styles.vacio}>Todavía no hay reseñas.</Text>}
+      ListEmptyComponent={
+        <View style={styles.vacioBox}>
+          <MascotaVacia objeto="estrella" />
+          <Text style={styles.vacio}>Todavía no hay reseñas.</Text>
+        </View>
+      }
       keyboardShouldPersistTaps="handled"
       renderItem={({ item }) => (
         <>
@@ -163,6 +169,7 @@ const useStyles = makeStyles(c => ({
   barra: { height: '100%', borderRadius: radius.pill, backgroundColor: c.accent },
   barraCantidad: { minWidth: 18, textAlign: 'right', color: c.muted, fontFamily: font.regular, fontSize: 12 },
   nota: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: 14, marginBottom: 10 },
-  vacio: { textAlign: 'center', color: c.muted, marginTop: 24, fontFamily: font.regular },
+  vacioBox: { alignItems: 'center', marginTop: 32 },
+  vacio: { textAlign: 'center', color: c.textStrong, marginTop: 16, fontFamily: font.bold, fontSize: 17 },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, margin: 16, fontFamily: font.medium },
 }));

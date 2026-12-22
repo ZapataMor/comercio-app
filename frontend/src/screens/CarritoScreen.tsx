@@ -11,6 +11,7 @@ import CantidadPeso from '../components/CantidadPeso';
 import { esPorPeso } from '../cantidades';
 import Icon from '../components/Icon';
 import MascotaAsomada from '../components/mascota/MascotaAsomada';
+import MascotaVacia from '../components/mascota/MascotaVacia';
 import { CantidadRodante, MontoAnimado } from '../components/NumeroAnimado';
 import PersonalizarLinea, { ModoHoja } from '../components/PersonalizarLinea';
 import { RootStackParamList } from '../navTypes';
@@ -192,8 +193,9 @@ export default function CarritoScreen({ navigation }: Props) {
   if (lineas.length === 0) {
     return (
       <View style={styles.vacioBox}>
-        <Icon name="carrito" size={48} color={c.chevron} />
+        <MascotaVacia objeto="carrito" />
         <Text style={styles.vacio}>Tu carrito está vacío.</Text>
+        <Text style={styles.vacioDetalle}>Lo que agregues de una tienda te espera aquí.</Text>
         <PressableScale style={styles.btnVacio} onPress={() => navigation.navigate('Explorar')}>
           <Text style={styles.btnTxt}>Buscar qué pedir</Text>
         </PressableScale>
@@ -392,7 +394,8 @@ const useStyles = makeStyles((c, shadow) => ({
   btn: { backgroundColor: c.accent, borderRadius: radius.md, paddingVertical: 15, alignItems: 'center', ...shadow.gold },
   btnOff: { opacity: 0.5 },
   btnTxt: { color: c.onAccent, fontFamily: font.bold, fontSize: 16 },
-  vacioBox: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: c.bg },
-  vacio: { color: c.muted, marginTop: 8, fontFamily: font.regular },
+  vacioBox: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, backgroundColor: c.bg },
+  vacio: { textAlign: 'center', color: c.textStrong, marginTop: 16, fontFamily: font.bold, fontSize: 17 },
+  vacioDetalle: { textAlign: 'center', color: c.muted, marginTop: 4, fontFamily: font.regular, fontSize: 15 },
   btnVacio: { backgroundColor: c.accent, borderRadius: radius.md, paddingVertical: 15, paddingHorizontal: 28, marginTop: 18, ...shadow.gold },
 }));

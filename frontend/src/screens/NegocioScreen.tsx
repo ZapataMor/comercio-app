@@ -1,6 +1,7 @@
 import ImagenConCarga from '../components/ImagenConCarga';
 import { abrirTienda } from '../abrirTienda';
 import CargaMascota from '../components/mascota/CargaMascota';
+import MascotaVacia from '../components/mascota/MascotaVacia';
 import { useLectura } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -760,7 +761,12 @@ export default function NegocioScreen({ navigation, route }: Props) {
           </View>
         ) : null
       }
-      ListEmptyComponent={cargando ? <CatalogoCargando /> : <Text style={styles.vacio}>{seccion === 'servicios' ? 'Este negocio no tiene servicios disponibles.' : 'Este negocio no tiene productos disponibles.'}</Text>}
+      ListEmptyComponent={cargando ? <CatalogoCargando /> : (
+        <View style={styles.vacioBox}>
+          <MascotaVacia />
+          <Text style={styles.vacio}>{seccion === 'servicios' ? 'Este negocio no tiene servicios disponibles.' : 'Este negocio no tiene productos disponibles.'}</Text>
+        </View>
+      )}
       renderItem={({ item, index }) =>
         item.tipo === 'servicios' ? (
           <Objetivo id="negocio.producto" activo={index === primeraFila}>
@@ -982,7 +988,8 @@ const useStyles = makeStyles((c, shadow) => ({
   agregarCerrado: { backgroundColor: c.surface2 },
   agregarTxt: { color: c.onAccent, fontFamily: font.bold, fontSize: 14.5 },
   agregarCerradoTxt: { color: c.muted, fontFamily: font.bold, fontSize: 13.5 },
-  vacio: { textAlign: 'center', color: c.muted, marginTop: 40, fontFamily: font.regular },
+  vacioBox: { alignItems: 'center', marginTop: 32, paddingHorizontal: 24 },
+  vacio: { textAlign: 'center', color: c.textStrong, marginTop: 14, fontFamily: font.semibold, fontSize: 16 },
   cargandoMas: { marginVertical: 16 },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, margin: 16, fontFamily: font.medium },
 }));

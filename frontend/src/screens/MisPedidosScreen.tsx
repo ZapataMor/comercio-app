@@ -1,4 +1,5 @@
 import CargaMascota from '../components/mascota/CargaMascota';
+import MascotaVacia from '../components/mascota/MascotaVacia';
 import { useLecturaEnFoco } from '../useLectura';
 import ErrorCarga from '../components/ErrorCarga';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -99,7 +100,7 @@ export default function MisPedidosScreen({ navigation }: Props) {
       ListHeaderComponent={error ? <ErrorCarga mensaje={error} /> : null}
       ListEmptyComponent={error ? null : (
         <View style={styles.vacioBox}>
-          <Icon name="lista" size={44} color={c.chevron} />
+          <MascotaVacia objeto="caja" />
           <Text style={styles.vacio}>Aún no has hecho pedidos.</Text>
           <Text style={styles.vacioDetalle}>Cuando pidas algo, aquí verás en qué va.</Text>
           <PressableScale style={styles.vacioBoton} onPress={() => navigation.navigate('Explorar')} accessibilityRole="button">

@@ -728,3 +728,45 @@ export function muestrearBrinco(paso = 16): Pick<Muestras, 'tiempos' | 'pose'> {
   tiempos.push(FIN_BRINCO);
   return { tiempos, pose: tiempos.map(poseBrincando) };
 }
+
+// --- No hay nada (pantallas vacías) ----------------------------------------------
+
+/** Lo que dura una vuelta: empieza y termina en reposo, para repetirse sin salto. */
+export const FIN_VACIO = 5200;
+/** Con «Reducir movimiento» queda quieto en este momento: encogido de hombros. */
+export const QUIETO_VACIO = 3300;
+
+/**
+ * Busca y no encuentra: con un objeto al lado (a la derecha) se inclina a mirar
+ * dentro con la mano de visera; sin él mira a un lado y al otro. Luego se encoge
+ * de hombros con las manos abiertas.
+ */
+export function poseVacio(t: number, conObjeto: boolean): Pose {
+  const busca = suave(tramo(t, 350, 850)) * (1 - suave(tramo(t, 2350, 2800)));
+  const encoge = suave(tramo(t, 2850, 3080)) * (1 - suave(tramo(t, 3900, 4300)));
+  const vaiven = Math.sin(((t - 350) / 2450) * 2 * Math.PI) * busca;
+  const inclina = conObjeto ? 13 * busca : 4 * vaiven;
+  const altoTorso = 1 - (conObjeto ? 0.05 * busca : 0) + 0.04 * encoge;
+  const visera = conObjeto ? { x: 156, y: 44 } : { x: 160, y: 50 };
+  const manoI = lerpP(REPOSO_I, { x: 8, y: 92 }, encoge);
+  const manoD = lerpP(lerpP(REPOSO_D, visera, busca), { x: 192, y: 92 }, encoge);
+  const bI = brazo(HOMBRO_I, manoI);
+  const bD = brazo(HOMBRO_D, manoD);
+  const parpadea = campana(tramo(t, 2780, 2920)) + campana(tramo(t, 4500, 4640));
+  return {
+    salto: 0, aparece: 1, inclina, altoTorso, anchoTorso: 1 + (1 - altoTorso) * 0.6,
+    cabeza: (conObjeto ? 7 * busca : 3 * vaiven) - 9 * encoge,
+    piernaI: 0, piernaD: 0, manoI, manoD,
+    brazoI: bI.giro, estiraI: bI.estira, brazoD: bD.giro, estiraD: bD.estira,
+    miraX: conObjeto ? 7 * busca + 2 * vaiven : 9 * vaiven, miraY: (conObjeto ? 6 : 1) * busca - 2 * encoge,
+    parpado: 1 - 0.9 * parpadea, aprieta: 0,
+    gotaX: 0, gotaY: 0, gota: 0,
+  };
+}
+
+export function muestrearVacio(conObjeto: boolean, paso = 25): Pick<Muestras, 'tiempos' | 'pose'> {
+  const tiempos: number[] = [];
+  for (let t = 0; t < FIN_VACIO; t += paso) tiempos.push(t);
+  tiempos.push(FIN_VACIO);
+  return { tiempos, pose: tiempos.map(t => poseVacio(t, conObjeto)) };
+}

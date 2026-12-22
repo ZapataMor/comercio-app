@@ -1,4 +1,5 @@
 import CargaMascota from '../components/mascota/CargaMascota';
+import MascotaVacia from '../components/mascota/MascotaVacia';
 import { useLecturaEnFoco } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
@@ -242,6 +243,9 @@ export default function CitasScreen({ route, navigation }: Props) {
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
           </Text>
+        )}
+        {!cargando && !error && citas.length === 0 && !gestion && (
+          <View style={styles.sinCitas}><MascotaVacia objeto="calendario" /></View>
         )}
         {!cargando && !error && citas.length === 0 && (
           <Text style={styles.aviso}>
@@ -527,6 +531,7 @@ export default function CitasScreen({ route, navigation }: Props) {
   );
 }
 const useStyles = makeStyles(c => ({
+  sinCitas: { marginTop: 32, marginBottom: 8 },
   fondo: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 20, gap: 14, paddingBottom: 40 },
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 24 },

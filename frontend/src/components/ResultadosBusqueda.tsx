@@ -12,6 +12,7 @@ import { FadeInView, PressableScale } from './anim';
 import { cop, precioDe } from '../opcionesProducto';
 import { textoDuracion } from '../duracion';
 import { FotoOrigen, IconoSinFoto } from './FotoViajera';
+import MascotaVacia from './mascota/MascotaVacia';
 import Icon from './Icon';
 import { PuntajeResenas } from './Resenas';
 import { aspectoDe, ICONO_TIENDA, useFotoFuera } from './VueloPortada';
@@ -277,7 +278,7 @@ export function TarjetaNegocio({
   );
 }
 
-/** Aviso de lista vacía, con una acción opcional («Quitar filtros»). */
+/** Aviso de lista vacía: el muñequito que no encontró nada y una acción opcional («Quitar filtros»). */
 export function SinResultados({
   titulo,
   detalle,
@@ -289,11 +290,10 @@ export function SinResultados({
   accion?: string | null;
   onAccion?: () => void;
 }) {
-  const { c } = useTheme();
   const styles = useStyles();
   return (
     <View style={styles.vacio}>
-      <Icon name="lupa" size={30} color={c.chevron} />
+      <MascotaVacia />
       <Text style={styles.vacioTitulo}>{titulo}</Text>
       {!!detalle && <Text style={styles.vacioDetalle}>{detalle}</Text>}
       {!!accion && (
@@ -378,7 +378,7 @@ const useStyles = makeStyles((c, shadow) => ({
   meta: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 19, marginTop: 1 },
   cerradoTxt: { color: c.goldText, fontFamily: font.medium, fontSize: 12.5, lineHeight: 18, marginTop: 1 },
   puntaje: { marginTop: 4 },
-  vacio: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 56 },
+  vacio: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 32 },
   vacioTitulo: {
     color: c.textStrong,
     fontFamily: font.semibold,
