@@ -49,14 +49,17 @@ jest.mock('@shopify/react-native-skia', () => ({
 // ese hilo en los tests, los valores se leen y las animaciones terminan al toque.
 jest.mock('react-native-reanimated', () => ({
   __esModule: true,
-  useSharedValue: valor => ({ value: valor }),
+  default: { View: require('react-native').View },
+  useAnimatedStyle: calcular => calcular(),
+  // El mismo objeto en cada render, como en la app.
+  useSharedValue: valor => require('react').useRef({ value: valor }).current,
   useDerivedValue: calcular => ({ value: calcular() }),
   withTiming: (valor, _config, alTerminar) => {
     alTerminar?.(true);
     return valor;
   },
   cancelAnimation: () => {},
-  Easing: { linear: x => x },
+  Easing: { linear: x => x, quad: x => x * x, inOut: curva => curva },
 }));
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn, ...args) => fn(...args),

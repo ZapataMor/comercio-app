@@ -7,7 +7,7 @@
  *   <FadeInView delay={index * 50}>…</FadeInView>
  *   <Skeleton width={120} height={16} />
  */
-import React, { useEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useRef } from 'react';
 import {
   Animated,
   Easing,
@@ -66,6 +66,9 @@ type FadeInViewProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+/** true = los <FadeInView> que se monten dentro salen ya puestos (otra animación los trae: CruceLista). */
+export const SinEntrada = createContext(false);
+
 /** Aparece con fundido + leve deslizamiento hacia arriba al montarse. */
 export function FadeInView({
   children,
@@ -74,8 +77,11 @@ export function FadeInView({
   duration = 240,
   style,
 }: FadeInViewProps) {
-  const a = useRef(new Animated.Value(0)).current;
+  // Solo cuenta lo que había al montarse: cambiarlo después no repite la entrada.
+  const puesta = useRef(useContext(SinEntrada)).current;
+  const a = useRef(new Animated.Value(puesta ? 1 : 0)).current;
   useEffect(() => {
+    if (puesta) return;
     const entrada = Animated.timing(a, {
       toValue: 1,
       duration,
@@ -86,7 +92,7 @@ export function FadeInView({
     });
     entrada.start();
     return () => entrada.stop();
-  }, [a, delay, duration]);
+  }, [a, delay, duration, puesta]);
 
   const translateY = a.interpolate({ inputRange: [0, 1], outputRange: [offset, 0] });
   return (

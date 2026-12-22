@@ -31,6 +31,7 @@ import { useRefrescarPaginas } from '../refrescarPaginas';
 import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
+import { FilaCruce, useCruceLista } from './CruceLista';
 import Icon from './Icon';
 import { BordeDestello } from './BordeDestello';
 
@@ -61,6 +62,16 @@ export default function ExplorarActividades({ navigation }: Props) {
   const refrescarPaginas = useRefrescarPaginas();
   const ultimaBusqueda = useRef('');
 
+  const pintarFila = (item: ActividadResumen, index: number) => (
+    <TarjetaActividad
+      actividad={item}
+      index={index}
+      onPress={() => navigation.navigate('Actividad', { id: item.id, titulo: item.titulo })}
+    />
+  );
+  // Entre categorías las listas se cruzan (crossfade).
+  const { salir, entrar, ...cruce } = useCruceLista<ActividadResumen>({ pintar: pintarFila, alDesplazar, maximo: 8 });
+
   const cargar = useCallback(
     (refresco = false) => {
       refresco ? setRefrescando(true) : setCargando(true);
@@ -69,18 +80,24 @@ export default function ExplorarActividades({ navigation }: Props) {
       getActividades(token, { tipo, buscar: busqueda })
         .then(p => {
           if (turno !== turnoRef.current) return;
+          entrar();
           setActividades(p.actividades);
           setPagina(p.pagina);
           setUltimaPagina(p.ultimaPagina);
         })
-        .catch(e => turno === turnoRef.current && setError(e.message))
+        .catch(e => {
+          if (turno !== turnoRef.current) return;
+          // Lo que quedaba a la vista es de la otra categoría.
+          if (entrar()) setActividades([]);
+          setError(e.message);
+        })
         .finally(() => {
           if (turno !== turnoRef.current) return;
           setCargando(false);
           setRefrescando(false);
         });
     },
-    [token, tipo, busqueda],
+    [token, tipo, busqueda, entrar],
   );
 
   // El teclado espera a que dejen de escribir; cambiar de pestaña es inmediato.
@@ -125,7 +142,7 @@ export default function ExplorarActividades({ navigation }: Props) {
 
   function elegirTipo(nuevo: TipoActividad | null) {
     if (nuevo === tipo) return;
-    setActividades([]);
+    salir(actividades, () => setActividades([]));
     setCargando(true);
     setTipo(nuevo);
   }
@@ -142,8 +159,9 @@ export default function ExplorarActividades({ navigation }: Props) {
       windowSize={5}
       keyExtractor={a => String(a.id)}
       // Aire abajo para la barra de catálogos, que flota encima.
-      contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
-      onScroll={alDesplazar}
+      contentContainerStyle={[{ paddingBottom: espacioAbajo + 24 }, cruce.piso]}
+      onLayout={cruce.alMedir}
+      onScroll={cruce.alDesplazar}
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
       refreshControl={
@@ -198,34 +216,33 @@ export default function ExplorarActividades({ navigation }: Props) {
             </PressableScale>
           </Objetivo>
 
+          {cruce.capa}
           {cargando && actividades.length === 0 && <CargaMascota accion="agenda" texto="Buscando actividades" />}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       }
       ListEmptyComponent={
         !cargando && !error ? (
-          <View style={styles.vacio}>
-            <Icon name="correr" size={30} color={c.chevron} />
-            <Text style={styles.vacioTitulo}>
-              {texto ? `No encontramos "${texto}"` : tipo ? 'Aún no hay actividades de este tipo' : 'Aún no hay actividades publicadas'}
-            </Text>
-            {(!!texto || !!tipo) && (
-              <TouchableOpacity hitSlop={8} onPress={() => { setBusqueda(''); elegirTipo(null); }}>
-                <Text style={styles.vacioAccion}>Ver todas</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <FilaCruce cruce={cruce}>
+            <View style={styles.vacio}>
+              <Icon name="correr" size={30} color={c.chevron} />
+              <Text style={styles.vacioTitulo}>
+                {texto ? `No encontramos "${texto}"` : tipo ? 'Aún no hay actividades de este tipo' : 'Aún no hay actividades publicadas'}
+              </Text>
+              {(!!texto || !!tipo) && (
+                <TouchableOpacity hitSlop={8} onPress={() => { setBusqueda(''); elegirTipo(null); }}>
+                  <Text style={styles.vacioAccion}>Ver todas</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </FilaCruce>
         ) : null
       }
       ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.pieCarga} /> : null}
       renderItem={({ item, index }) => (
-        <Objetivo id="actividades.primera" activo={index === 0}>
-          <TarjetaActividad
-            actividad={item}
-            index={index}
-            onPress={() => navigation.navigate('Actividad', { id: item.id, titulo: item.titulo })}
-          />
-        </Objetivo>
+        <FilaCruce cruce={cruce}>
+          <Objetivo id="actividades.primera" activo={index === 0}>{pintarFila(item, index)}</Objetivo>
+        </FilaCruce>
       )}
     />
   );

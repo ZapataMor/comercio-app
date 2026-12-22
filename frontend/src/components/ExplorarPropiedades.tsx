@@ -29,6 +29,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
+import { FilaCruce, useCruceLista } from './CruceLista';
 import Icon from './Icon';
 import { BordeDestello, useRelojDestello } from './BordeDestello';
 import { colorPropiedad } from './Mapa';
@@ -62,6 +63,16 @@ export default function ExplorarPropiedades({ navigation }: Props) {
   const refrescarPaginas = useRefrescarPaginas();
   const ultimaBusqueda = useRef('');
 
+  const pintarFila = (item: PropiedadResumen, index: number) => (
+    <TarjetaPropiedad
+      propiedad={item}
+      index={index}
+      onPress={() => navigation.navigate('Propiedad', { id: item.id, titulo: item.titulo })}
+    />
+  );
+  // Entre categorías las listas se cruzan (crossfade).
+  const { salir, entrar, ...cruce } = useCruceLista<PropiedadResumen>({ pintar: pintarFila, alDesplazar });
+
   const cargar = useCallback(
     (refresco = false) => {
       refresco ? setRefrescando(true) : setCargando(true);
@@ -70,18 +81,24 @@ export default function ExplorarPropiedades({ navigation }: Props) {
       getPropiedades(token, { tipo, buscar: busqueda })
         .then(p => {
           if (turno !== turnoRef.current) return;
+          entrar();
           setPropiedades(p.propiedades);
           setPagina(p.pagina);
           setUltimaPagina(p.ultimaPagina);
         })
-        .catch(e => turno === turnoRef.current && setError(e.message))
+        .catch(e => {
+          if (turno !== turnoRef.current) return;
+          // Lo que quedaba a la vista es de la otra categoría.
+          if (entrar()) setPropiedades([]);
+          setError(e.message);
+        })
         .finally(() => {
           if (turno !== turnoRef.current) return;
           setCargando(false);
           setRefrescando(false);
         });
     },
-    [token, tipo, busqueda],
+    [token, tipo, busqueda, entrar],
   );
 
   // El teclado espera a que dejen de escribir; cambiar de pestaña es inmediato.
@@ -126,7 +143,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
 
   function elegirTipo(nuevo: TipoPropiedad | null) {
     if (nuevo === tipo) return;
-    setPropiedades([]);
+    salir(propiedades, () => setPropiedades([]));
     setCargando(true);
     setTipo(nuevo);
   }
@@ -144,8 +161,9 @@ export default function ExplorarPropiedades({ navigation }: Props) {
       windowSize={5}
       keyExtractor={p => String(p.id)}
       // Aire abajo para la barra de catálogos, que flota encima.
-      contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
-      onScroll={alDesplazar}
+      contentContainerStyle={[{ paddingBottom: espacioAbajo + 24 }, cruce.piso]}
+      onLayout={cruce.alMedir}
+      onScroll={cruce.alDesplazar}
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
       refreshControl={
@@ -207,32 +225,31 @@ export default function ExplorarPropiedades({ navigation }: Props) {
             <Icon name="chevron" size={18} color={c.chevron} />
           </PressableScale>
 
+          {cruce.capa}
           {cargando && propiedades.length === 0 && <CargaMascota accion="buscar" texto="Buscando inmuebles" />}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       }
       ListEmptyComponent={
         !cargando && !error ? (
-          <View style={styles.vacio}>
-            <Icon name="casa" size={30} color={c.chevron} />
-            <Text style={styles.vacioTitulo}>
-              {texto ? `No encontramos "${texto}"` : nombreTipo ? `Aún no hay ${nombreTipo}` : 'Aún no hay propiedades publicadas'}
-            </Text>
-            {(!!texto || !!tipo) && (
-              <TouchableOpacity hitSlop={8} onPress={() => { setBusqueda(''); elegirTipo(null); }}>
-                <Text style={styles.vacioAccion}>Ver todas</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <FilaCruce cruce={cruce}>
+            <View style={styles.vacio}>
+              <Icon name="casa" size={30} color={c.chevron} />
+              <Text style={styles.vacioTitulo}>
+                {texto ? `No encontramos "${texto}"` : nombreTipo ? `Aún no hay ${nombreTipo}` : 'Aún no hay propiedades publicadas'}
+              </Text>
+              {(!!texto || !!tipo) && (
+                <TouchableOpacity hitSlop={8} onPress={() => { setBusqueda(''); elegirTipo(null); }}>
+                  <Text style={styles.vacioAccion}>Ver todas</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </FilaCruce>
         ) : null
       }
       ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.pieCarga} /> : null}
       renderItem={({ item, index }) => (
-        <TarjetaPropiedad
-          propiedad={item}
-          index={index}
-          onPress={() => navigation.navigate('Propiedad', { id: item.id, titulo: item.titulo })}
-        />
+        <FilaCruce cruce={cruce}>{pintarFila(item, index)}</FilaCruce>
       )}
     />
   );

@@ -23,6 +23,7 @@ import BarraCatalogo, {
   useDesplazarCatalogo,
 } from '../components/BarraCatalogo';
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from '../components/BarraCliente';
+import { FilaCruce, useCruceLista } from '../components/CruceLista';
 import ErrorCarga from '../components/ErrorCarga';
 import ExplorarActividades from '../components/ExplorarActividades';
 import ExplorarEmpleos from '../components/ExplorarEmpleos';
@@ -163,6 +164,22 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   const opcionElegida = opciones.find(o => o.id === filtroId) ?? null;
   const filas = useMemo(() => filasListado(negocios), [negocios]);
 
+  const abrirNegocio = useCallback(
+    (n: TarjetaNegocio) => {
+      adelantarTienda(token, n.id, seccion);
+      navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, imagen: n.imagen, seccion });
+    },
+    [navigation, seccion, token],
+  );
+  const pintarFila = (fila: Fila, index: number) =>
+    fila.tipo === 'titulo' ? (
+      <Text style={styles.seccion}>{fila.texto}</Text>
+    ) : (
+      <CardNegocio item={fila.negocio} index={index} onAbrir={abrirNegocio} />
+    );
+  // Entre categorías las listas se cruzan (crossfade).
+  const { salir, entrar, ...cruce } = useCruceLista<Fila>({ pintar: pintarFila, alDesplazar });
+
   useLectura(() => {
     let vigente = true;
     setOpciones([]);
@@ -195,12 +212,16 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
       pedirPagina(1)
         .then(p => {
           if (turno !== ultimaPeticion.current) return;
+          entrar();
           setNegocios(p.negocios);
           setPagina(p.pagina);
           setUltimaPagina(p.ultimaPagina);
         })
         .catch(e => {
-          if (turno === ultimaPeticion.current) setError(messageFromError(e));
+          if (turno !== ultimaPeticion.current) return;
+          // Lo que quedaba a la vista es de la otra categoría.
+          if (entrar()) setNegocios([]);
+          setError(messageFromError(e));
         })
         .finally(() => {
           if (turno !== ultimaPeticion.current) return;
@@ -208,7 +229,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
           setRefrescando(false);
         });
     },
-    [pedirPagina],
+    [pedirPagina, entrar],
   );
 
   // Carga la siguiente página de negocios al llegar al final del listado.
@@ -268,19 +289,11 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
 
   function elegirFiltro(id: number | null) {
     if (id === filtroId) return;
-    // Otra pestaña es otra lista: se muestra la carga, no la anterior.
-    setNegocios([]);
+    // La lista anterior espera a la nueva para cruzarse con ella.
+    salir(filas, () => setNegocios([]));
     setCargando(true);
     setFiltroId(id);
   }
-
-  const abrirNegocio = useCallback(
-    (n: TarjetaNegocio) => {
-      adelantarTienda(token, n.id, seccion);
-      navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, imagen: n.imagen, seccion });
-    },
-    [navigation, seccion, token],
-  );
 
   const nombre = auth?.user.name.trim().split(/\s+/)[0];
   // El tutorial señala el primer negocio de la lista.
@@ -299,8 +312,9 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
       keyExtractor={fila => fila.key}
       // Aire abajo para la barra de catálogos y, encima, los botones
       // flotantes (Carrito / Mis pedidos).
-      contentContainerStyle={{ paddingBottom: espacioAbajo + MARGEN_BARRA_CLIENTE + ALTO_PILA_CLIENTE + 16 }}
-      onScroll={alDesplazar}
+      contentContainerStyle={[{ paddingBottom: espacioAbajo + MARGEN_BARRA_CLIENTE + ALTO_PILA_CLIENTE + 16 }, cruce.piso]}
+      onLayout={cruce.alMedir}
+      onScroll={cruce.alDesplazar}
       scrollEventThrottle={16}
       refreshControl={
         <RefreshControl
@@ -386,6 +400,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
             </Objetivo>
           )}
 
+          {cruce.capa}
           {cargando && filas.length === 0 && <CargaMascota accion="buscar" texto="Buscando negocios" />}
           {error ? <ErrorCarga titulo="No pudimos cargar los negocios" mensaje={error} reintentar={() => cargar()} /> : null}
         </View>
@@ -395,24 +410,24 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
       ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.pieCarga} /> : null}
       ListEmptyComponent={
         !cargando && !error ? (
-          <SinResultados
-            titulo={opcionElegida ? `Aún no hay negocios en ${opcionElegida.nombre}` : 'Aún no hay negocios'}
-            accion={opcionElegida ? 'Ver todas las categorías' : null}
-            onAccion={() => elegirFiltro(null)}
-          />
+          <FilaCruce cruce={cruce}>
+            <SinResultados
+              titulo={opcionElegida ? `Aún no hay negocios en ${opcionElegida.nombre}` : 'Aún no hay negocios'}
+              accion={opcionElegida ? 'Ver todas las categorías' : null}
+              onAccion={() => elegirFiltro(null)}
+            />
+          </FilaCruce>
         ) : null
       }
-      renderItem={({ item, index }) =>
-        item.tipo === 'titulo' ? (
-          <Text style={styles.seccion}>{item.texto}</Text>
-        ) : index === primerNegocio ? (
-          <Objetivo id="explorar.negocio">
-            <CardNegocio item={item.negocio} index={index} onAbrir={abrirNegocio} />
-          </Objetivo>
-        ) : (
-          <CardNegocio item={item.negocio} index={index} onAbrir={abrirNegocio} />
-        )
-      }
+      renderItem={({ item, index }) => (
+        <FilaCruce cruce={cruce}>
+          {index === primerNegocio ? (
+            <Objetivo id="explorar.negocio">{pintarFila(item, index)}</Objetivo>
+          ) : (
+            pintarFila(item, index)
+          )}
+        </FilaCruce>
+      )}
     />
   );
 }

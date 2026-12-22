@@ -31,6 +31,7 @@ import { useRefrescarPaginas } from '../refrescarPaginas';
 import { usePolling } from '../usePolling';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
+import { FilaCruce, useCruceLista } from './CruceLista';
 import Icon from './Icon';
 import { BordeDestello } from './BordeDestello';
 
@@ -61,6 +62,16 @@ export default function ExplorarEmpleos({ navigation }: Props) {
   const refrescarPaginas = useRefrescarPaginas();
   const ultimaBusqueda = useRef('');
 
+  const pintarFila = (item: EmpleoResumen, index: number) => (
+    <TarjetaEmpleo
+      empleo={item}
+      index={index}
+      onPress={() => navigation.navigate('Empleo', { id: item.id, titulo: item.titulo })}
+    />
+  );
+  // Entre categorías las listas se cruzan (crossfade).
+  const { salir, entrar, ...cruce } = useCruceLista<EmpleoResumen>({ pintar: pintarFila, alDesplazar, maximo: 8 });
+
   const cargar = useCallback(
     (refresco = false) => {
       refresco ? setRefrescando(true) : setCargando(true);
@@ -69,18 +80,24 @@ export default function ExplorarEmpleos({ navigation }: Props) {
       getEmpleos(token, { area, buscar: busqueda })
         .then(p => {
           if (turno !== turnoRef.current) return;
+          entrar();
           setEmpleos(p.empleos);
           setPagina(p.pagina);
           setUltimaPagina(p.ultimaPagina);
         })
-        .catch(e => turno === turnoRef.current && setError(e.message))
+        .catch(e => {
+          if (turno !== turnoRef.current) return;
+          // Lo que quedaba a la vista es de la otra categoría.
+          if (entrar()) setEmpleos([]);
+          setError(e.message);
+        })
         .finally(() => {
           if (turno !== turnoRef.current) return;
           setCargando(false);
           setRefrescando(false);
         });
     },
-    [token, area, busqueda],
+    [token, area, busqueda, entrar],
   );
 
   // El teclado espera a que dejen de escribir; cambiar de pestaña es inmediato.
@@ -125,7 +142,7 @@ export default function ExplorarEmpleos({ navigation }: Props) {
 
   function elegirArea(nueva: AreaEmpleo | null) {
     if (nueva === area) return;
-    setEmpleos([]);
+    salir(empleos, () => setEmpleos([]));
     setCargando(true);
     setArea(nueva);
   }
@@ -142,8 +159,9 @@ export default function ExplorarEmpleos({ navigation }: Props) {
       windowSize={5}
       keyExtractor={e => String(e.id)}
       // Aire abajo para la barra de catálogos, que flota encima.
-      contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
-      onScroll={alDesplazar}
+      contentContainerStyle={[{ paddingBottom: espacioAbajo + 24 }, cruce.piso]}
+      onLayout={cruce.alMedir}
+      onScroll={cruce.alDesplazar}
       scrollEventThrottle={16}
       keyboardShouldPersistTaps="handled"
       refreshControl={
@@ -205,34 +223,33 @@ export default function ExplorarEmpleos({ navigation }: Props) {
             </PressableScale>
           </Objetivo>
 
+          {cruce.capa}
           {cargando && empleos.length === 0 && <CargaMascota accion="buscar" texto="Buscando empleos" />}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       }
       ListEmptyComponent={
         !cargando && !error ? (
-          <View style={styles.vacio}>
-            <Icon name="maletin" size={30} color={c.chevron} />
-            <Text style={styles.vacioTitulo}>
-              {texto ? `No encontramos "${texto}"` : area ? 'Aún no hay vacantes en esta área' : 'Aún no hay vacantes publicadas'}
-            </Text>
-            {(!!texto || !!area) && (
-              <TouchableOpacity hitSlop={8} onPress={() => { setBusqueda(''); elegirArea(null); }}>
-                <Text style={styles.vacioAccion}>Ver todas</Text>
-              </TouchableOpacity>
-            )}
-          </View>
+          <FilaCruce cruce={cruce}>
+            <View style={styles.vacio}>
+              <Icon name="maletin" size={30} color={c.chevron} />
+              <Text style={styles.vacioTitulo}>
+                {texto ? `No encontramos "${texto}"` : area ? 'Aún no hay vacantes en esta área' : 'Aún no hay vacantes publicadas'}
+              </Text>
+              {(!!texto || !!area) && (
+                <TouchableOpacity hitSlop={8} onPress={() => { setBusqueda(''); elegirArea(null); }}>
+                  <Text style={styles.vacioAccion}>Ver todas</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          </FilaCruce>
         ) : null
       }
       ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.pieCarga} /> : null}
       renderItem={({ item, index }) => (
-        <Objetivo id="empleos.primera" activo={index === 0}>
-          <TarjetaEmpleo
-            empleo={item}
-            index={index}
-            onPress={() => navigation.navigate('Empleo', { id: item.id, titulo: item.titulo })}
-          />
-        </Objetivo>
+        <FilaCruce cruce={cruce}>
+          <Objetivo id="empleos.primera" activo={index === 0}>{pintarFila(item, index)}</Objetivo>
+        </FilaCruce>
       )}
     />
   );
