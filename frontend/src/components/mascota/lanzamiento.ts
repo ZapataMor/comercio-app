@@ -696,3 +696,35 @@ export function muestrearCelebracion(paso = 16): Pick<Muestras, 'tiempos' | 'pos
   tiempos.push(FIN_CELEBRACION);
   return { tiempos, pose: tiempos.map(poseCelebrando) };
 }
+
+// --- Brinco (al sumar en el carrito) --------------------------------------------
+
+export const FIN_BRINCO = 640;
+
+/** Se agacha, brinca una vez con los brazos arriba y vuelve a la pose en que empezó. */
+export function poseBrincando(t: number): Pose {
+  const s = tramo(t, 110, 500);
+  const vuelo = s > 0 && s < 1 ? 4 * s * (1 - s) : 0;
+  const altoTorso = 1 - 0.12 * campana(tramo(t, 0, 150)) - 0.09 * campana(tramo(t, 480, FIN_BRINCO));
+  const arriba = suave(tramo(t, 60, 220)) * (1 - suave(tramo(t, 430, FIN_BRINCO)));
+  const agita = 8 * Math.sin(t / 45) * vuelo;
+  const manoI = lerpP(REPOSO_I, { x: 26 + agita, y: 56 }, arriba);
+  const manoD = lerpP(REPOSO_D, { x: 174 + agita, y: 56 }, arriba);
+  const bI = brazo(HOMBRO_I, manoI);
+  const bD = brazo(HOMBRO_D, manoD);
+  return {
+    salto: -40 * vuelo, aparece: 1, inclina: 0, altoTorso, anchoTorso: 1 + (1 - altoTorso) * 0.6, cabeza: 5 * Math.sin(2 * Math.PI * s),
+    piernaI: 12 * vuelo, piernaD: -12 * vuelo, manoI, manoD,
+    brazoI: bI.giro, estiraI: bI.estira, brazoD: bD.giro, estiraD: bD.estira,
+    // En reposo mira hacia abajo, al total.
+    miraX: 0, miraY: 4 * (1 - arriba), parpado: 1, aprieta: sat(vuelo * 2.5),
+    gotaX: 0, gotaY: 0, gota: 0,
+  };
+}
+
+export function muestrearBrinco(paso = 16): Pick<Muestras, 'tiempos' | 'pose'> {
+  const tiempos: number[] = [];
+  for (let t = 0; t < FIN_BRINCO; t += paso) tiempos.push(t);
+  tiempos.push(FIN_BRINCO);
+  return { tiempos, pose: tiempos.map(poseBrincando) };
+}

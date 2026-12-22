@@ -10,6 +10,7 @@ import { FadeInView, PressableScale } from '../components/anim';
 import CantidadPeso from '../components/CantidadPeso';
 import { esPorPeso } from '../cantidades';
 import Icon from '../components/Icon';
+import MascotaAsomada from '../components/mascota/MascotaAsomada';
 import { CantidadRodante, MontoAnimado } from '../components/NumeroAnimado';
 import PersonalizarLinea, { ModoHoja } from '../components/PersonalizarLinea';
 import { RootStackParamList } from '../navTypes';
@@ -242,6 +243,9 @@ export default function CarritoScreen({ navigation }: Props) {
         </TouchableOpacity>
       </ScrollView>
       </View>
+
+      {/* El muñequito se asoma por detrás del pie cuando el total sube. */}
+      {altoPie > 0 && <MascotaAsomada valor={total} base={altoPie + AIRE_PIE} tapada={hoja !== null} />}
 
       <View style={styles.footer} onLayout={e => setAltoPie(e.nativeEvent.layout.height)}>
         <SuperficieVidrio fuente={FONDO_VIDRIO_CARRITO} radio={radius.xl} />
