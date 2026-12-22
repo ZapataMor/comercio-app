@@ -28,6 +28,19 @@ type Props = {
   onGuardar: (linea: string, opciones: OpcionesLinea, unidades: number) => void;
 };
 
+/** Deja claro que lo que se elige es para la unidad que se está agregando. */
+function preguntaUnidadNueva(item: CartItem): string {
+  const quitables = (item.ingredientes?.length ?? 0) > (item.ingredientesFijos?.length ?? 0);
+  if (quitables) return '¿Qué ingredientes quieres en esta nueva unidad?';
+  if (item.extrasDisponibles?.length) return '¿Qué le agregamos a esta nueva unidad?';
+  const variasTallas = (item.tallas?.length ?? 0) > 1;
+  const variosColores = (item.colores?.length ?? 0) > 1;
+  if (variasTallas && variosColores) return '¿Qué talla y color quieres para esta nueva unidad?';
+  if (variasTallas) return '¿Qué talla quieres para esta nueva unidad?';
+  if (variosColores) return '¿Qué color quieres para esta nueva unidad?';
+  return '¿Cómo quieres esta nueva unidad?';
+}
+
 export default function PersonalizarLinea({ item, modo = 'ajustar', onCerrar, onGuardar }: Props) {
   return (
     <Modal visible={!!item} transparent animationType="slide" onRequestClose={onCerrar}>
@@ -65,7 +78,16 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
       <View style={[styles.hoja, { paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.agarre} />
         <Text style={styles.titulo} numberOfLines={2}>{item.nombre}</Text>
-        {agregando && <Text style={styles.ayuda}>Agregas una unidad más: elige cómo la quieres.</Text>}
+        {agregando && (
+          <>
+            <Text style={styles.pregunta}>{preguntaUnidadNueva(item)}</Text>
+            <Text style={styles.ayuda}>
+              {item.cantidad > 1
+                ? `Las ${item.cantidad} que ya tienes en el carrito quedan igual.`
+                : 'La que ya tienes en el carrito queda igual.'}
+            </Text>
+          </>
+        )}
 
         <ScrollView style={styles.lista} showsVerticalScrollIndicator={false}>
           {(ingredientes.length > 0 || extrasDisponibles.length > 0) && (
@@ -153,6 +175,7 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 19, lineHeight: 25, marginBottom: 4 },
   lista: { flexGrow: 0, marginBottom: 14 },
+  pregunta: { color: c.goldText, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, marginBottom: 2 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginBottom: 8 },
   unidades: {
     flexDirection: 'row',

@@ -262,6 +262,28 @@ test('el + de la comida también pregunta y parte de lo que trae la línea', asy
   expect(cart.current.items[0].opciones).toEqual({ sin: ['Tomate'] });
 });
 
+test('la hoja del + aclara que se elige para la unidad nueva', async () => {
+  const cart = await montarCarrito();
+  const dice = (texto: string) => raiz.root.findAll(n => n.children.includes(texto)).length > 0;
+  act(() => {
+    cart.current.agregar(1, 'Tienda', hamburguesa);
+  });
+
+  tocar({ etiqueta: 'Agregar una unidad' });
+  expect(dice('¿Qué ingredientes quieres en esta nueva unidad?')).toBe(true);
+  expect(dice('La que ya tienes en el carrito queda igual.')).toBe(true);
+  tocar({ texto: 'Agregar' });
+
+  tocar({ etiqueta: 'Agregar una unidad' });
+  expect(dice('Las 2 que ya tienes en el carrito quedan igual.')).toBe(true);
+  tocar({ texto: 'Cancelar' });
+
+  // Al personalizar las que ya están no se pregunta por una nueva.
+  tocar({ texto: 'Personalizar' });
+  expect(dice('Guardar')).toBe(true);
+  expect(dice('¿Qué ingredientes quieres en esta nueva unidad?')).toBe(false);
+});
+
 test('sin nada que elegir el + suma directo', async () => {
   const unica: Producto = { ...camisa, id: 3, atributos: ['Única'], colores: ['Negro'] };
   const cart = await montarCarrito();
