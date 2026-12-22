@@ -21,6 +21,7 @@ import AvisoPedidoNuevo from './src/components/AvisoPedidoNuevo';
 import AvisoPedidoTienda from './src/components/AvisoPedidoTienda';
 import AvisoCompletarInfo from './src/components/AvisoCompletarInfo';
 import BarraCliente from './src/components/BarraCliente';
+import { CapaVueloPortada } from './src/components/VueloPortada';
 import { ConfirmacionProvider } from './src/components/Confirmacion';
 import ConfirmarCierre from './src/components/ConfirmarCierre';
 import OfertaPedido from './src/components/OfertaPedido';
@@ -199,6 +200,12 @@ function Navegacion({ listo }: { listo: boolean }) {
   // Pantallas que llegan hasta el borde de abajo y dejan ellas mismas el
   // espacio de la barra de navegación del sistema (mapas, login, la barra fija
   // de la propiedad). Las demás terminan encima de esa barra.
+  // Con la foto volando desde Explorar (VueloPortada) las pantallas se funden en su sitio.
+  const opcionesNegocio = ({ route }: { route: { params: RootStackParamList['Negocio'] } }) => ({
+    title: route.params.nombre,
+    ...(route.params.vuelo ? { animation: 'fade' as const } : null),
+    ...barraVidrioNegocio,
+  });
   const bordeABorde = { contentStyle: { backgroundColor: c.bg } };
   const accesoOpciones = { headerShown: false, animation: 'none' as const, contentStyle: { backgroundColor: login.sombraEscena } };
 
@@ -213,7 +220,8 @@ function Navegacion({ listo }: { listo: boolean }) {
             abriría la primera pantalla de la lista en vez de rutaInicio. */}
         {/* El teclado tapa también la barra de navegación, que las pantallas ya
             dejan libre: aquí solo falta el resto. */}
-        <EspacioTeclado style={styles.raiz} descontar={insets.bottom} cederAPantallas>
+        {/* Con fondo: al fundirse dos pantallas se veía detrás la ventana, blanca. */}
+        <EspacioTeclado style={[styles.raiz, { backgroundColor: c.bg }]} descontar={insets.bottom} cederAPantallas>
         <NavigationContainer
           key={contenedor}
           ref={navigationRef}
@@ -275,7 +283,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen
               name="Negocio"
               component={NegocioScreen}
-              options={({ route }) => ({ title: route.params.nombre, ...barraVidrioNegocio })}
+              options={opcionesNegocio}
             />
             <Stack.Screen name="Resenas" component={ResenasScreen} options={{ title: 'Reseñas' }} />
             <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
@@ -329,7 +337,7 @@ function Navegacion({ listo }: { listo: boolean }) {
                   component={NegocioScreen}
                   // El nombre de la tienda va en el título grande de la
                   // pantalla; arriba, la marca, como en Explorar.
-                  options={({ route }) => ({ title: route.params.nombre, ...barraVidrioNegocio })}
+                  options={opcionesNegocio}
                 />
                 <Stack.Screen name="Carrito" component={CarritoScreen} options={{ title: 'Carrito' }} />
                 <Stack.Screen name="MisDirecciones" component={MisDireccionesScreen} options={{ title: 'Mis direcciones' }} />
@@ -455,6 +463,7 @@ function Navegacion({ listo }: { listo: boolean }) {
       </Stack.Navigator>
         </NavigationContainer>
         </EspacioTeclado>
+        <CapaVueloPortada />
         <BarraCliente ruta={ruta?.name} seccion={ruta?.name === 'Negocio' || ruta?.name === 'Explorar' ? ruta.params?.seccion : undefined} />
         {listo && ruta?.name !== 'Checkout' && <EnvioPedidoAviso />}
         <AvisoCompletarInfo ruta={ruta?.name} listo={listo} />

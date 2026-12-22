@@ -27,8 +27,19 @@ export type FotoOrigen = {
   opacidad: number;
 };
 
-/** Los dos extremos, relativos a la capa. `tapado`: lo que ya se desplazó de la foto de la ficha. */
-export type Ruta = { origen: Rect; destino: Rect; tapado: number };
+/** Los dos extremos, relativos a la capa. */
+export type Ruta = {
+  origen: Rect;
+  destino: Rect;
+  /** Lo que ya se desplazó de la foto de la ficha. */
+  tapado: number;
+  /** Lo que algo (la barra de arriba) le tapa a la foto en la tarjeta. */
+  tapadoOrigen?: number;
+  /** Radios [de arriba, de abajo]; por defecto, los de una tarjeta y una ficha con texto debajo. */
+  radios?: { origen: [number, number]; destino: [number, number] };
+};
+
+const RADIOS_FICHA: NonNullable<Ruta['radios']> = { origen: [radius.lg, 0], destino: [radius.xl, 0] };
 
 const ICONO_FICHA = 56;
 const ICONO_TARJETA = 30;
@@ -50,7 +61,7 @@ export function cubrir(aspecto: number, ancho: number, alto: number) {
 
 export default function FotoViajera({ uri, ruta, aspecto, opacidad, avance, visible, onLista }: Props) {
   const { c } = useTheme();
-  const { origen: o, destino: d, tapado } = ruta;
+  const { origen: o, destino: d, tapado, tapadoOrigen = 0, radios = RADIOS_FICHA } = ruta;
   const foto = uri ? cubrir(aspecto, d.ancho, d.alto) : { ancho: d.ancho, alto: d.alto };
   const escala = uri ? cubrir(aspecto, o.ancho, o.alto).ancho / foto.ancho : ICONO_TARJETA / ICONO_FICHA;
 
@@ -59,11 +70,13 @@ export default function FotoViajera({ uri, ruta, aspecto, opacidad, avance, visi
     const entre = (a: number, b: number) => a + (b - a) * p;
     return {
       left: entre(o.x, d.x),
-      top: entre(o.y, d.y),
+      top: entre(o.y + tapadoOrigen, d.y),
       width: entre(o.ancho, d.ancho),
-      height: entre(o.alto, d.alto - tapado),
-      borderTopLeftRadius: entre(radius.lg, radius.xl),
-      borderTopRightRadius: entre(radius.lg, radius.xl),
+      height: entre(o.alto - tapadoOrigen, d.alto - tapado),
+      borderTopLeftRadius: entre(radios.origen[0], radios.destino[0]),
+      borderTopRightRadius: entre(radios.origen[0], radios.destino[0]),
+      borderBottomLeftRadius: entre(radios.origen[1], radios.destino[1]),
+      borderBottomRightRadius: entre(radios.origen[1], radios.destino[1]),
     };
   });
   const adentro = useAnimatedStyle(() => {
@@ -74,7 +87,7 @@ export default function FotoViajera({ uri, ruta, aspecto, opacidad, avance, visi
       transform: [
         // El centro de la foto, medido desde la esquina del recorte.
         { translateX: entre(o.ancho / 2, d.ancho / 2) - foto.ancho / 2 },
-        { translateY: entre(o.alto / 2, d.alto / 2 - tapado) - foto.alto / 2 },
+        { translateY: entre(o.alto / 2 - tapadoOrigen, d.alto / 2 - tapado) - foto.alto / 2 },
         { scale: entre(escala, 1) },
       ],
     };

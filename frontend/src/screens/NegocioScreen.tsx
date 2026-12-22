@@ -53,6 +53,14 @@ import { useExigirCuenta } from '../useExigirCuenta';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
 import { FONDO_VIDRIO_NEGOCIO } from '../fondosVidrio';
 import { VeloBarraEstado } from '../components/BarraVidrioNegocio';
+import {
+  ALTO_PORTADA,
+  avisarPortada,
+  HOJA_SOBRE_PORTADA,
+  olvidarPortada,
+  regresarPortada,
+  usePortadaEnVuelo,
+} from '../components/VueloPortada';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
 import { textoDuracion } from '../duracion';
@@ -210,9 +218,6 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, fotoFuera
   );
 }
 
-/** Alto de la foto que se ve debajo de la barra. */
-const ALTO_PORTADA = 210;
-
 export default function NegocioScreen({ navigation, route }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
@@ -254,6 +259,26 @@ export default function NegocioScreen({ navigation, route }: Props) {
   const [fotoFuera, setFotoFuera] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Desde Explorar la foto llega volando y, al volver, regresa a su tarjeta (VueloPortada).
+  const portadaEnVuelo = usePortadaEnVuelo(id);
+  const desplazado = useRef(0);
+  const conFicha = useRef(false);
+  conFicha.current = !!ficha;
+  useEffect(() => {
+    const quitar = navigation.addListener?.('beforeRemove', e => {
+      const { action } = e.data;
+      if (action.type !== 'GO_BACK' || conFicha.current || !regresarPortada(id, desplazado.current)) return;
+      // Sale un momento después, ya sin su foto: si no, se veía doble mientras se funde.
+      e.preventDefault();
+      requestAnimationFrame(() => navigation.isFocused() && navigation.dispatch(action));
+    });
+    return () => {
+      quitar?.();
+      olvidarPortada(id);
+    };
+  }, [navigation, id]);
+  // Al llegar el catálogo la cabecera se monta de nuevo, con su foto por cargar.
+  useEffect(() => avisarPortada(id, false), [id, cargando]);
   const catalogo = useMemo<CatalogoFila[]>(() => seccion === 'servicios'
     ? Array.from({ length: Math.ceil(servicios.length / COLUMNAS) }, (_, i) => ({
         tipo: 'servicios',
@@ -451,7 +476,14 @@ export default function NegocioScreen({ navigation, route }: Props) {
       <View style={[styles.container, !previa && { paddingTop: altoBarra }]}>
         {previa && (
           <View style={[styles.portada, portadaAlta]}>
-            <ImagenConCarga source={{ uri: previa }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+            <ImagenConCarga
+              source={{ uri: previa }}
+              resizeMethod="resize"
+              fadeDuration={route.params.vuelo ? 0 : 100}
+              style={[styles.portadaImagen, { opacity: portadaEnVuelo ? 0 : 1 }]}
+              resizeMode="cover"
+              onLoad={() => avisarPortada(id, true)}
+            />
           </View>
         )}
         <Text style={[styles.titulo, styles.nombrePrevio]} numberOfLines={2}>{nombre}</Text>
@@ -507,7 +539,10 @@ export default function NegocioScreen({ navigation, route }: Props) {
       // Aire abajo para los botones flotantes (Carrito / Mis pedidos), que
       // se encogen mientras la lista se desplaza.
       contentContainerStyle={styles.contenido}
-      onScroll={avisarDesplazamiento}
+      onScroll={e => {
+        desplazado.current = e.nativeEvent.contentOffset.y;
+        avisarDesplazamiento();
+      }}
       scrollEventThrottle={16}
       onEndReached={cargarMas}
       onEndReachedThreshold={0.6}
@@ -532,7 +567,14 @@ export default function NegocioScreen({ navigation, route }: Props) {
           <View>
             <View style={[styles.portada, portadaAlta]}>
               {portada ? (
-                <ImagenConCarga source={{ uri: portada }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+                <ImagenConCarga
+                  source={{ uri: portada }}
+                  resizeMethod="resize"
+                  fadeDuration={route.params.vuelo ? 0 : 100}
+                  style={[styles.portadaImagen, { opacity: portadaEnVuelo ? 0 : 1 }]}
+                  resizeMode="cover"
+                  onLoad={() => avisarPortada(id, true)}
+                />
               ) : (
                 <Icon name="tienda" size={44} color={c.mutedSoft} />
               )}
@@ -747,7 +789,7 @@ const useStyles = makeStyles((c, shadow) => ({
   portadaImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   // La hoja con los datos sube un poco sobre la portada, como en la vista previa.
   hoja: {
-    marginTop: -24,
+    marginTop: -HOJA_SOBRE_PORTADA,
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 4,

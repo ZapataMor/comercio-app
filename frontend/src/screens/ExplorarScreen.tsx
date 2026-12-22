@@ -5,7 +5,8 @@ import AvisoCotizacion from '../components/AvisoCotizacion';
 import AvisoConsulta from '../components/AvisoConsulta';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { HeaderHeightContext } from '@react-navigation/elements';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { getCategoriasCatalogo, getNegocios, getTiposNegocio, imagenUrl, TarjetaNegocio } from '../api';
@@ -29,11 +30,14 @@ import ExplorarActividades from '../components/ExplorarActividades';
 import ExplorarEmpleos from '../components/ExplorarEmpleos';
 import ExplorarPropiedades from '../components/ExplorarPropiedades';
 import ExplorarTransporte from '../components/ExplorarTransporte';
+import { useReducirMovimiento } from '../components/escaparate/movimiento';
+import { FotoOrigen } from '../components/FotoViajera';
 import Icon from '../components/Icon';
 import PaseSecciones from '../components/PaseSecciones';
 import { PuntajeResenas } from '../components/Resenas';
 import { SinResultados } from '../components/ResultadosBusqueda';
 import ServiciosMasPedidos from '../components/ServiciosMasPedidos';
+import { useFotoFuera, volarPortada } from '../components/VueloPortada';
 import { avisarDesplazamiento } from '../encogerAlDesplazar';
 import { seccionVisible, useModulos } from '../modulos';
 import { RootStackParamList, SeccionCatalogo } from '../navTypes';
@@ -164,12 +168,17 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
   const opcionElegida = opciones.find(o => o.id === filtroId) ?? null;
   const filas = useMemo(() => filasListado(negocios), [negocios]);
 
+  const altoBarra = useContext(HeaderHeightContext) ?? 0;
+  const reducido = useReducirMovimiento();
   const abrirNegocio = useCallback(
-    (n: TarjetaNegocio) => {
+    (n: TarjetaNegocio, foto: FotoOrigen) => {
       adelantarTienda(token, n.id, seccion);
-      navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, imagen: n.imagen, seccion });
+      const abrir = (vuelo: boolean) =>
+        navigation.navigate('Negocio', { id: n.id, nombre: n.nombre, imagen: n.imagen, seccion, ...(vuelo && { vuelo }) });
+      if (reducido) abrir(false);
+      else volarPortada({ id: n.id, uri: imagenUrl(n.imagen), foto, altoBarra, abrir });
     },
-    [navigation, seccion, token],
+    [navigation, seccion, token, altoBarra, reducido],
   );
   const pintarFila = (fila: Fila, index: number) =>
     fila.tipo === 'titulo' ? (
@@ -456,11 +465,20 @@ const CardNegocio = React.memo(function CardNegocio({
 }: {
   item: TarjetaNegocio;
   index: number;
-  onAbrir: (n: TarjetaNegocio) => void;
+  /** `foto`: dónde está la suya, que viaja hasta la cabecera de la tienda. */
+  onAbrir: (n: TarjetaNegocio, foto: FotoOrigen) => void;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
   const img = imagenUrl(item.imagen);
+  const portada = useRef<View>(null);
+  const aspecto = useRef<number | null>(null);
+  const fotoFuera = useFotoFuera(item.id);
+  const foto = (): FotoOrigen => ({
+    medir: listo => portada.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto })),
+    aspecto: aspecto.current,
+    opacidad: 1,
+  });
 
   return (
     <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.negocio}>
@@ -468,10 +486,19 @@ const CardNegocio = React.memo(function CardNegocio({
         scaleTo={0.98}
         accessibilityRole="button"
         accessibilityLabel={item.abierto ? item.nombre : `${item.nombre}, ${(item.estado_texto ?? 'Cerrado').toLowerCase()}`}
-        onPress={() => onAbrir(item)}>
-        <View style={styles.portada}>
+        onPress={() => onAbrir(item, foto())}>
+        <View ref={portada} collapsable={false} style={[styles.portada, { opacity: fotoFuera ? 0 : 1 }]}>
           {img ? (
-            <ImagenConCarga source={{ uri: img }} resizeMethod="resize" style={styles.portadaImagen} resizeMode="cover" />
+            <ImagenConCarga
+              source={{ uri: img }}
+              resizeMethod="resize"
+              style={styles.portadaImagen}
+              resizeMode="cover"
+              onLoad={e => {
+                const { width, height } = e.nativeEvent?.source ?? {};
+                if (width && height) aspecto.current = width / height;
+              }}
+            />
           ) : (
             <Icon name="tienda" size={38} color={c.mutedSoft} />
           )}
