@@ -14,7 +14,7 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { imagenUrl, Servicio } from '../api';
+import { imagenUrl, ResumenResenas, Servicio } from '../api';
 import { textoDuracion } from '../duracion';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
@@ -25,6 +25,7 @@ import { FotoOrigen, IconoSinFoto } from './FotoViajera';
 import Icon from './Icon';
 import ImagenConCarga from './ImagenConCarga';
 import QuienLoOfrece, { TiendaQueOfrece } from './QuienLoOfrece';
+import { PuntajeResenas } from './Resenas';
 import { useVueloFoto } from './useVueloFoto';
 
 const MARGEN = 12;
@@ -43,7 +44,7 @@ type Props = {
   /** Lo que se ve sin fotos: el mismo de la tarjeta tocada. */
   icono?: IconoSinFoto;
   /** Quién lo ofrece, si se mira fuera de su tienda. */
-  tienda?: TiendaQueOfrece;
+  tienda?: TiendaQueOfrece & { resenas?: ResumenResenas };
   onVerTienda?: () => void;
   /** La foto de la tarjeta tocada: sale de ahí y ahí regresa. */
   foto?: FotoOrigen;
@@ -177,6 +178,21 @@ export default function FichaServicio({
             <View style={styles.cuerpo}>
               <Text style={styles.nombre}>{servicio.nombre}</Text>
               <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+              {/* De quién es y cómo lo califican, antes del botón de la cita. */}
+              {!!tienda && !!onVerTienda && (
+                <PressableScale
+                  style={styles.negocio}
+                  scaleTo={0.98}
+                  hitSlop={{ top: 8, bottom: 4 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Lo ofrece ${tienda.nombre}`}
+                  onPress={onVerTienda}>
+                  <Icon name="tienda" size={15} color={c.muted} />
+                  <Text style={styles.negocioNombre} numberOfLines={1}>{tienda.nombre}</Text>
+                  <PuntajeResenas resenas={tienda.resenas} size={13.5} />
+                  <Icon name="chevron" size={13} color={c.chevron} strokeWidth={2.2} />
+                </PressableScale>
+              )}
               <View style={styles.duracion}>
                 <Icon name="reloj" size={15} color={c.muted} />
                 <Text style={styles.duracionTxt}>{textoDuracion(servicio.duracion_minutos)}</Text>
@@ -285,6 +301,8 @@ const useStyles = makeStyles((c, shadow) => ({
   cuerpo: { paddingHorizontal: 18, paddingTop: 16 },
   nombre: { color: c.textStrong, fontFamily: font.display, fontSize: 23, lineHeight: 29, letterSpacing: -0.3 },
   precio: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 21, marginTop: 6 },
+  negocio: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 6, marginTop: 10 },
+  negocioNombre: { flexShrink: 1, color: c.textStrong, fontFamily: font.semibold, fontSize: 14.5 },
   duracion: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   duracionTxt: { color: c.muted, fontFamily: font.medium, fontSize: 14 },
   seccion: { marginTop: 20 },

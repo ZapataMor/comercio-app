@@ -65,6 +65,7 @@ export default function VistaPreviaServicio({ servicio: inicial, foto, onFotoFue
       onSolicitarCita={() => onSolicitarCita(servicio)}
       tienda={{
         nombre: inicial.negocio.nombre,
+        resenas: inicial.negocio.resenas,
         imagen: negocio?.imagen,
         meta: [negocio?.categoria, negocio?.barrio ?? inicial.negocio.barrio].filter(Boolean).join(' · '),
         abierto: negocio?.activo ?? inicial.negocio.abierto,

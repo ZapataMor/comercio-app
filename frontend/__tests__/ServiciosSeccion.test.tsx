@@ -25,7 +25,7 @@ const mockServicios = getServiciosDeSeccion as jest.Mock;
 const mockCatalogo = getCatalogo as jest.Mock;
 const aires = {
   id: 31, nombre: 'Arreglo de aires', descripcion: 'x', precio: 80000, duracion_minutos: 60, imagen: null,
-  negocio: { id: 9, nombre: 'Electric Carlos', barrio: null, abierto: false, estado_texto: 'Cerrado' },
+  negocio: { id: 9, nombre: 'Electric Carlos', barrio: null, abierto: false, estado_texto: 'Cerrado', resenas: { promedio: 4.3, total: 27 } },
 };
 
 let raiz: ReactTestRenderer.ReactTestRenderer;
@@ -87,6 +87,15 @@ test('la cita se pide desde el modal; sin cuenta, primero hay que entrar', async
   await tocar(TARJETA);
   await pedirCita();
   expect(navigation.navigate).toHaveBeenLastCalledWith('AgendarCita', expect.objectContaining({ negocioId: 9, negocioNombre: 'Electric Carlos', servicio: expect.objectContaining({ id: 31 }) }));
+});
+
+test('debajo del precio dice de quién es y sus estrellas, y lleva a su tienda', async () => {
+  const { navigation } = await montar();
+  await tocar(TARJETA);
+  const linea = raiz.root.findAll(n => n.props.accessibilityLabel === 'Lo ofrece Electric Carlos' && !!n.props.onPress)[0];
+  expect(linea.findAllByType(Text).map(t => [t.props.children].flat(Infinity).join(''))).toEqual(['Electric Carlos', '4,3', '(27)']);
+  await tocar('Lo ofrece Electric Carlos');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Negocio', { id: 9, nombre: 'Electric Carlos', seccion: 'servicios', servicioId: 31 });
 });
 
 test('sin conexión el modal se queda con lo que traía la tarjeta', async () => {
