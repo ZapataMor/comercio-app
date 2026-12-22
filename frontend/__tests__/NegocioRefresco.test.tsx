@@ -8,6 +8,8 @@ import React from 'react';
 import { FlatList, Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { getCatalogo, getEstadoNegocio, getRecetasPreferidas, imagenTarjetaUrl, imagenUrl, Negocio, Producto, registrarVisita } from '../src/api';
+import Icon from '../src/components/Icon';
+import { ICONO_TIENDA } from '../src/components/VueloPortada';
 import NegocioScreen from '../src/screens/NegocioScreen';
 
 jest.mock('../src/useTarifaDomicilio', () => ({ useTarifaDomicilio: () => 3000 }));
@@ -159,6 +161,17 @@ test('durante el almuerzo muestra el estado actualizado y conserva el catálogo'
   expect(textos()).toContain('Almorzando');
   expect(textos()).not.toContain('Cerrado');
   expect(textos()).toContain('Pollo asado');
+});
+
+test('una tienda sin foto tiene su portada desde que abre, con la imagen por defecto', async () => {
+  const portadas = () => raiz.root.findAllByType(Icon).filter(i => i.props.name === ICONO_TIENDA.nombre && i.props.size === ICONO_TIENDA.ficha);
+  let llega: (r: object) => void = () => {};
+  mockCatalogo.mockReturnValueOnce(new Promise(r => { llega = r; }));
+  await montar();
+  expect(portadas()).toHaveLength(1);
+  await act(async () => llega({ negocio, productos, servicios: [] }));
+  expect(textos()).toContain('Pollo asado');
+  expect(portadas()).toHaveLength(1);
 });
 
 test('desde Servicios muestra solo servicios con su descripción', async () => {

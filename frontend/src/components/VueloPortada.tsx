@@ -26,6 +26,8 @@ import FotoViajera, { FotoOrigen, IconoSinFoto, Rect, Ruta } from './FotoViajera
 export const ALTO_PORTADA = 210;
 /** Lo que la hoja con los datos sube sobre la foto, y el radio de sus esquinas. */
 export const HOJA_SOBRE_PORTADA = 24;
+/** La imagen por defecto de una tienda sin foto: viaja igual que una de verdad. */
+export const ICONO_TIENDA: IconoSinFoto = { nombre: 'tienda', tarjeta: 38, ficha: 48 };
 
 const DURACION_IDA = 440;
 const DURACION_VUELTA = 340;
