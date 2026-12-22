@@ -1,4 +1,5 @@
 import CargaMascota from '../components/mascota/CargaMascota';
+import ErrorCarga from '../components/ErrorCarga';
 import MascotaVacia from '../components/mascota/MascotaVacia';
 import { useLectura } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -82,7 +83,7 @@ export default function ResenasScreen({ route }: Props) {
     return <CargaMascota accion="leer" texto="Leyendo reseñas" icono="estrella" />;
   }
   if (error) {
-    return <Text style={styles.error}>{error}</Text>;
+    return <ErrorCarga titulo="No pudimos cargar las reseñas" mensaje={error} reintentar={() => cargar()} />;
   }
 
   return (
@@ -171,5 +172,4 @@ const useStyles = makeStyles(c => ({
   nota: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: 14, marginBottom: 10 },
   vacioBox: { alignItems: 'center', marginTop: 32 },
   vacio: { textAlign: 'center', color: c.textStrong, marginTop: 16, fontFamily: font.bold, fontSize: 17 },
-  error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, margin: 16, fontFamily: font.medium },
 }));

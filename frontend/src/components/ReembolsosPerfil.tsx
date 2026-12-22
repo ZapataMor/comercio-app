@@ -59,7 +59,7 @@ export default function ReembolsosPerfil() {
       <View style={styles.fondo}><View style={styles.panel}>
         <Text style={styles.titulo}>Devoluciones de transferencias</Text>
         <ScrollView>
-          {error ? <ErrorCarga mensaje={error} /> : cargando ? <ActivityIndicator /> : <>
+          {error ? <ErrorCarga serio mensaje={error} /> : cargando ? <ActivityIndicator /> : <>
             {!solicitudes.length && <Text style={styles.texto}>No hay devoluciones.</Text>}
             {solicitudes.map(s => <View key={s.id} style={styles.solicitud}>
               <Text style={styles.titulo}>Pedido #{s.codigo} · {s.negocio}</Text>

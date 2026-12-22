@@ -143,9 +143,9 @@ export default function CuentasPagoScreen() {
     });
   }
 
-  if (!negocio) return <ErrorCarga mensaje="Elige primero uno de tus negocios." />;
+  if (!negocio) return <ErrorCarga serio mensaje="Elige primero uno de tus negocios." />;
   if (cargando) return <CargaMascota accion="leer" texto="Consultando cuentas de pago" icono="tarjeta" />;
-  if (error) return <ErrorCarga mensaje={error} />;
+  if (error) return <ErrorCarga serio mensaje={error} />;
 
   const conCuenta = form.tipo === 'bancolombia' || form.tipo === 'banco';
   const numerico = ['nequi', 'daviplata', 'bancolombia', 'banco'].includes(form.tipo);

@@ -1,5 +1,6 @@
 import CargaMascota from '../components/mascota/CargaMascota';
 import MascotaVacia from '../components/mascota/MascotaVacia';
+import ErrorCarga from '../components/ErrorCarga';
 import { useLecturaEnFoco } from '../useLectura';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
@@ -239,11 +240,7 @@ export default function CitasScreen({ route, navigation }: Props) {
           <Text style={styles.enlace}>Actualizar agenda</Text>
         </TouchableOpacity>
         {cargando && <CargaMascota accion="agenda" texto="Consultando tus citas" compacto />}
-        {!!error && (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        )}
+        {!!error && <ErrorCarga titulo="No pudimos cargar las citas" mensaje={error} reintentar={cargar} />}
         {!cargando && !error && citas.length === 0 && !gestion && (
           <View style={styles.sinCitas}><MascotaVacia objeto="calendario" /></View>
         )}

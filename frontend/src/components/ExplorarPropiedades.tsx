@@ -1,5 +1,6 @@
 import ImagenConCarga from './ImagenConCarga';
 import CargaMascota from './mascota/CargaMascota';
+import ErrorCarga from './ErrorCarga';
 import { useLectura } from '../useLectura';
 import { useRefrescarPaginas } from '../refrescarPaginas';
 /**
@@ -241,7 +242,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
 
           {cruce.capa}
           {cargando && propiedades.length === 0 && <CargaMascota accion="buscar" texto="Buscando inmuebles" />}
-          {!!error && <Text style={styles.error}>{error}</Text>}
+          {!!error && <ErrorCarga titulo="No pudimos cargar las propiedades" mensaje={error} reintentar={() => cargar()} />}
         </View>
       }
       ListEmptyComponent={
@@ -395,8 +396,4 @@ const useStyles = makeStyles((c, shadow) => ({
   vacio: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 48 },
   vacioTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, textAlign: 'center', marginTop: 12 },
   vacioAccion: { color: c.goldText, fontFamily: font.semibold, fontSize: 14, marginTop: 14 },
-  error: {
-    color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm,
-    marginHorizontal: 20, marginTop: 16, fontFamily: font.medium,
-  },
 }));

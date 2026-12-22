@@ -116,7 +116,7 @@ export default function ResponderConsultaScreen({ navigation, route }: Props) {
   if (error && !consulta) {
     return (
       <View style={styles.fondo}>
-        <ErrorCarga mensaje={error} reintentar={cargar} />
+        <ErrorCarga serio mensaje={error} reintentar={cargar} />
       </View>
     );
   }

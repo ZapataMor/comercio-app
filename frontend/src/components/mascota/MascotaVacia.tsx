@@ -3,13 +3,13 @@
  * mirar dentro (el carrito, la caja…) y se encoge de hombros; sin él busca a los
  * lados y se encoge igual. Va encima del texto que dice qué falta.
  */
-import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, View } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 import { makeStyles, useTheme } from '../../theme';
-import { useReducirMovimiento } from '../escaparate/movimiento';
 import Icon, { IconName } from '../Icon';
 import { Cuerpo } from './LanzamientoMascota';
 import { ALTO_U, ANCHO_U, FIN_VACIO, muestrearVacio, QUIETO_VACIO } from './lanzamiento';
+import { useVuelta } from './useVuelta';
 
 /** px por unidad del dibujo. */
 const K = 0.5;
@@ -24,21 +24,7 @@ const sinObjeto = muestrearVacio(false);
 export default function MascotaVacia({ objeto }: { objeto?: IconName }) {
   const { c } = useTheme();
   const styles = useStyles();
-  const reducido = useReducirMovimiento();
-  const reloj = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (reducido) {
-      reloj.setValue(QUIETO_VACIO);
-      return;
-    }
-    reloj.setValue(0);
-    const ciclo = Animated.loop(Animated.timing(reloj, {
-      toValue: FIN_VACIO, duration: FIN_VACIO, easing: Easing.linear, useNativeDriver: true, isInteraction: false,
-    }));
-    ciclo.start();
-    return () => ciclo.stop();
-  }, [reducido, reloj]);
+  const reloj = useVuelta(FIN_VACIO, QUIETO_VACIO);
 
   return (
     <View

@@ -770,3 +770,50 @@ export function muestrearVacio(conObjeto: boolean, paso = 25): Pick<Muestras, 't
   tiempos.push(FIN_VACIO);
   return { tiempos, pose: tiempos.map(t => poseVacio(t, conObjeto)) };
 }
+
+// --- Cable desconectado (algo no cargó) --------------------------------------------
+
+export const FIN_DESCONECTADO = 5000;
+/** Con «Reducir movimiento» queda quieto en este momento: mostrando las dos puntas. */
+export const QUIETO_DESCONECTADO = 3300;
+/** Cuándo se tocan las puntas (ms): dos intentos. */
+const CONTACTOS = [950, 1750];
+
+/**
+ * Con una punta del cable en cada mano: las junta dos veces, rebotan con una
+ * chispa, y las levanta para mostrarlas ladeando la cabeza. El torso no se
+ * mueve, así las puntas siguen a las manos sin más cuentas.
+ */
+export function poseDesconectado(t: number): Pose {
+  // Se acercan despacio y el corrientazo las separa de una.
+  const junta = CONTACTOS.reduce((v, k) => v + acelera(tramo(t, k - 380, k)) * (1 - frena(tramo(t, k, k + 200))), 0);
+  const susto = CONTACTOS.reduce((v, k) => v + campana(tramo(t, k, k + 320)), 0);
+  const muestra = suave(tramo(t, 2500, 2850)) * (1 - suave(tramo(t, 4000, 4450)));
+  const mira = suave(tramo(t, 150, 500)) * (1 - suave(tramo(t, 2350, 2650)));
+  const manoI = { x: 56 + 12 * junta - 6 * susto - 10 * muestra, y: 158 - 16 * muestra };
+  const manoD = { x: 144 - 12 * junta + 6 * susto + 10 * muestra, y: 158 - 16 * muestra };
+  const bI = brazo(HOMBRO_I, manoI);
+  const bD = brazo(HOMBRO_D, manoD);
+  return {
+    salto: 0, aparece: 1, inclina: 0, altoTorso: 1, anchoTorso: 1,
+    cabeza: 4 * mira - 5 * susto - 9 * muestra,
+    piernaI: 0, piernaD: 0, manoI, manoD,
+    brazoI: bI.giro, estiraI: bI.estira, brazoD: bD.giro, estiraD: bD.estira,
+    miraX: 0, miraY: 7 * mira - 2 * muestra,
+    parpado: 1 - 0.9 * (campana(tramo(t, 2380, 2520)) + campana(tramo(t, 4500, 4640))),
+    aprieta: sat(susto * 2),
+    gotaX: 0, gotaY: 0, gota: 0,
+  };
+}
+
+/** `chispa` es cuánto se ve la chispa (0 a 1) en cada momento. */
+export function muestrearDesconectado(paso = 20): Pick<Muestras, 'tiempos' | 'pose'> & { chispa: number[] } {
+  const tiempos: number[] = [];
+  for (let t = 0; t < FIN_DESCONECTADO; t += paso) tiempos.push(t);
+  tiempos.push(FIN_DESCONECTADO);
+  return {
+    tiempos,
+    pose: tiempos.map(poseDesconectado),
+    chispa: tiempos.map(t => CONTACTOS.reduce((v, k) => v + campana(tramo(t, k - 30, k + 260)), 0)),
+  };
+}

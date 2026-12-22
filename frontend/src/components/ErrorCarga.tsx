@@ -3,22 +3,27 @@ import { Text, TouchableOpacity, View } from 'react-native';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { reintentarRed } from '../red';
 import Icon from './Icon';
+import MascotaDesconectada from './mascota/MascotaDesconectada';
 
 /**
  * Lo que se ve cuando algo no cargó: qué pasó, en palabras simples, y un
- * botón claro para intentarlo otra vez.
+ * botón claro para intentarlo otra vez. Lo acompaña el muñequito con el cable
+ * desconectado; `serio` deja solo el ícono (plata, salud).
  */
-export default function ErrorCarga({ mensaje, reintentar, titulo = 'No pudimos cargar esto' }: {
+export default function ErrorCarga({ mensaje, reintentar, titulo = 'No pudimos cargar esto', serio = false }: {
   mensaje: string;
   reintentar?: () => void;
   titulo?: string;
+  serio?: boolean;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
   return <View style={styles.box} accessibilityRole="alert">
-    <View style={styles.icono}>
-      <Icon name="sin-internet" size={28} color={c.danger} />
-    </View>
+    {serio ? (
+      <View style={styles.icono}>
+        <Icon name="sin-internet" size={28} color={c.danger} />
+      </View>
+    ) : <MascotaDesconectada />}
     <Text style={styles.titulo}>{titulo}</Text>
     <Text style={styles.texto}>{mensaje}</Text>
     <TouchableOpacity style={styles.boton} accessibilityRole="button" onPress={() => { if (reintentar) reintentar(); else return reintentarRed(); }}>

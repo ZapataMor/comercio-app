@@ -62,7 +62,7 @@ export default function ConsultasNegocioScreen({ navigation, route }: Props) {
   if (error && !bandeja) {
     return (
       <View style={styles.fondo}>
-        <ErrorCarga mensaje={error} reintentar={() => cargar()} />
+        <ErrorCarga serio mensaje={error} reintentar={() => cargar()} />
       </View>
     );
   }
