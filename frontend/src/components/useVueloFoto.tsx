@@ -14,6 +14,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View } from 'react-native';
 import { Easing as Curva, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useCapaAbierta } from '../capaAbierta';
 import { useReducirMovimiento } from './escaparate/movimiento';
 import FotoViajera, { FotoOrigen, IconoSinFoto, Rect, Ruta } from './FotoViajera';
 
@@ -47,6 +48,7 @@ type Opciones = {
 };
 
 export function useVueloFoto({ foto, uri, icono, destino, onFotoFuera, onCerrar }: Opciones) {
+  useCapaAbierta();
   const reducido = useReducirMovimiento();
   const entrada = useRef(new Animated.Value(0)).current;
   const avance = useSharedValue(0);

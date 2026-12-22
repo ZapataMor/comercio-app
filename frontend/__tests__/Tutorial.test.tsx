@@ -1,6 +1,6 @@
 import React from 'react';
 import Renderer, { act } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   caminoFlecha,
@@ -123,6 +123,59 @@ describe('detector de tropiezos', () => {
     d.revisarQuietud();
     d.revisarQuietud();
     expect(avisos).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('el aviso de ayuda con una ficha abierta', () => {
+  const { TutorialProvider, useTutorial } = require('../src/tutorial/TutorialContext');
+  const { avisarTropiezo } = require('../src/tutorial/tropiezos');
+  const { useCapaAbierta } = require('../src/capaAbierta');
+  let seVe = false;
+  const Aviso = () => {
+    seVe = useTutorial().botonAyuda;
+    return null;
+  };
+  const Ficha = () => {
+    useCapaAbierta();
+    return null;
+  };
+  const arbol = (conFicha: boolean) => (
+    <TutorialProvider listo>
+      <Aviso />
+      {conFicha && <Ficha />}
+    </TutorialProvider>
+  );
+  const trabarse = () =>
+    act(() => {
+      avisarTropiezo({ tipo: 'error' });
+      avisarTropiezo({ tipo: 'error' });
+    });
+
+  it('no sale mientras está abierta, sí al cerrarla, y se quita si se abre otra', async () => {
+    const antes = mockRuta.name;
+    mockRuta.name = 'PantallaSinTutorial';
+    // El simulador de Jest no trae el estado de la app.
+    const estado = AppState.currentState;
+    (AppState as any).currentState = 'active';
+    let raiz!: Renderer.ReactTestRenderer;
+    await act(async () => {
+      raiz = Renderer.create(arbol(true));
+    });
+    trabarse();
+    expect(seVe).toBe(false);
+
+    act(() => raiz.update(arbol(false)));
+    expect(seVe).toBe(false);
+    trabarse();
+    expect(seVe).toBe(true);
+
+    act(() => raiz.update(arbol(true)));
+    expect(seVe).toBe(false);
+    act(() => raiz.update(arbol(false)));
+    expect(seVe).toBe(false);
+    act(() => raiz.unmount());
+    (AppState as any).currentState = estado;
+    mockRuta.name = antes;
   });
 });
 

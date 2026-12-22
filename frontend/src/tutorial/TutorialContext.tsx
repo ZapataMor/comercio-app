@@ -9,7 +9,7 @@
  *   que pasa esa acción, aunque ya lo hubiera visto.
  * - Si la persona parece trabada (repite lo mismo, toca sin parar, le salen
  *   errores seguidos o se queda quieta mucho rato), aparece el botón
- *   «¿No sabes cómo hacer algo?» (ver BotonAyuda).
+ *   «¿No sabes cómo hacer algo?» (ver BotonAyuda). Con una ficha abierta no sale.
  *
  * Los elementos se marcan con <Objetivo id="…"> o useObjetivo('…'); los
  * tutoriales y las guías están en guias.ts.
@@ -18,6 +18,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useAuth } from '../AuthContext';
+import { useHayCapaAbierta } from '../capaAbierta';
 import { navigationRef } from '../RootNavigation';
 import { useOndaVisible } from '../components/OndaAgua';
 import { GUIAS, TUTORIALES } from './guias';
@@ -250,7 +251,12 @@ export function TutorialProvider({ children, listo }: { children: React.ReactNod
   const [botonAyuda, setBotonAyuda] = useState(false);
   const ultimoBoton = useRef(0);
   const ocupadoRef = useRef(false);
-  ocupadoRef.current = !!activo || esperando || ayudaAbierta;
+  // Con una ficha encima la persona está leyendo, y el aviso le taparía la X.
+  const conFicha = useHayCapaAbierta();
+  ocupadoRef.current = !!activo || esperando || ayudaAbierta || conFicha;
+  useEffect(() => {
+    if (conFicha) setBotonAyuda(false);
+  }, [conFicha]);
 
   const ofrecerAyuda = useCallback(() => {
     if (!user || antesDeLaAppRef.current || ocupadoRef.current || AppState.currentState !== 'active') return;
@@ -301,12 +307,12 @@ export function TutorialProvider({ children, listo }: { children: React.ReactNod
         setAyudaAbierta(true);
       },
       cerrarAyuda: () => setAyudaAbierta(false),
-      botonAyuda: botonAyuda && !activo && !ayudaAbierta && !tapada,
+      botonAyuda: botonAyuda && !activo && !ayudaAbierta && !tapada && !conFicha,
       cerrarBotonAyuda: () => setBotonAyuda(false),
       guias,
       buscarObjetivo,
     }),
-    [activo, esperando, candidato, guia, avanzar, saltar, iniciarGuia, ayudaAbierta, botonAyuda, tapada, guias, buscarObjetivo],
+    [activo, esperando, candidato, guia, avanzar, saltar, iniciarGuia, ayudaAbierta, botonAyuda, tapada, conFicha, guias, buscarObjetivo],
   );
 
   return (
