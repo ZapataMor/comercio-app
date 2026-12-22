@@ -1,7 +1,8 @@
 /**
  * El detalle de un servicio de la tienda: el mismo modal de los productos
  * (FichaProducto), con las fotos de sus trabajos arriba y, al pie, solicitar la
- * cita o escribirle al negocio.
+ * cita o escribirle al negocio. Fuera de la tienda (la lista de una sección,
+ * VistaPreviaServicio) dice además quién lo ofrece.
  *
  * La primera foto llega volando desde la tarjeta tocada y regresa a ella al
  * cerrar (useVueloFoto). Si se está viendo otra, el modal solo se desvanece: esa
@@ -23,6 +24,7 @@ import { Descripcion, TituloSeccion } from './FichaDatos';
 import { FotoOrigen, IconoSinFoto } from './FotoViajera';
 import Icon from './Icon';
 import ImagenConCarga from './ImagenConCarga';
+import QuienLoOfrece, { TiendaQueOfrece } from './QuienLoOfrece';
 import { useVueloFoto } from './useVueloFoto';
 
 const MARGEN = 12;
@@ -36,16 +38,27 @@ const CONTEXTO_INSETS: React.Context<EdgeInsets | null> = SafeAreaInsetsContext 
 type Props = {
   servicio: Servicio;
   telefono?: string | null;
+  /** Falta saber el teléfono: se guarda su puesto al pie para que no salte al llegar. */
+  cargando?: boolean;
+  /** Lo que se ve sin fotos: el mismo de la tarjeta tocada. */
+  icono?: IconoSinFoto;
+  /** Quién lo ofrece, si se mira fuera de su tienda. */
+  tienda?: TiendaQueOfrece;
+  onVerTienda?: () => void;
   /** La foto de la tarjeta tocada: sale de ahí y ahí regresa. */
   foto?: FotoOrigen;
   /** true: la foto despegó y la tarjeta deja su puesto vacío; false: la muestra otra vez. */
   onFotoFuera?: (fuera: boolean) => void;
+  /** La foto ya llegó (o no voló): desde aquí se puede cambiar lo que muestra sin que salte en el aire. */
+  onPuesta?: () => void;
   /** Se llama al terminar la animación de salida. */
   onCerrar: () => void;
   onSolicitarCita: () => void;
 };
 
-export default function FichaServicio({ servicio, telefono, foto, onFotoFuera, onCerrar, onSolicitarCita }: Props) {
+export default function FichaServicio({
+  servicio, telefono, cargando = false, icono = ICONO_SERVICIO, tienda, onVerTienda, foto, onFotoFuera, onPuesta, onCerrar, onSolicitarCita,
+}: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const { width } = useWindowDimensions();
@@ -54,17 +67,24 @@ export default function FichaServicio({ servicio, telefono, foto, onFotoFuera, o
   const altoFoto = (anchoFoto * 3) / 4;
   // La capa llena toda la pantalla, también detrás de la barra de arriba y de los botones flotantes de abajo.
   const top = MARGEN + (useContext(HeaderHeightContext) ?? 0);
-  const bottom = (useContext(CONTEXTO_INSETS)?.bottom ?? 0) + MARGEN_BARRA_CLIENTE + ALTO_PILA_CLIENTE + MARGEN;
+  // Fuera de la tienda no hay botones flotantes.
+  const botones = tienda ? 0 : MARGEN_BARRA_CLIENTE + ALTO_PILA_CLIENTE;
+  const bottom = (useContext(CONTEXTO_INSETS)?.bottom ?? 0) + botones + MARGEN;
 
   const vuelo = useVueloFoto({
     foto,
     uri: imagenUrl(fotos[0]),
-    icono: ICONO_SERVICIO,
+    icono,
     destino: ancho => ({ x: MARGEN, y: top, ancho: ancho - MARGEN * 2, alto: ((ancho - MARGEN * 2) * 3) / 4 }),
     onFotoFuera,
     onCerrar,
   });
-  const { entrada } = vuelo;
+  const { entrada, puesta } = vuelo;
+  const alLlegar = useRef(onPuesta);
+  alLlegar.current = onPuesta;
+  useEffect(() => {
+    if (puesta) alLlegar.current?.();
+  }, [puesta]);
   const [actual, setActual] = useState(0);
   const cerrar = () => vuelo.cerrar(actual === 0);
 
@@ -145,7 +165,7 @@ export default function FichaServicio({ servicio, telefono, foto, onFotoFuera, o
                   ))}
                 </ScrollView>
               ) : (
-                <Icon name={ICONO_SERVICIO.nombre} size={ICONO_SERVICIO.ficha} color={c.mutedSoft} />
+                <Icon name={icono.nombre} size={icono.ficha} color={c.mutedSoft} />
               )}
               {fotos.length > 1 && (
                 <View pointerEvents="none" style={styles.contador}>
@@ -165,6 +185,12 @@ export default function FichaServicio({ servicio, telefono, foto, onFotoFuera, o
                 <View style={styles.seccion}>
                   <TituloSeccion texto="Descripción" style={styles.seccionTitulo} />
                   <Descripcion texto={servicio.descripcion} />
+                </View>
+              )}
+              {!!tienda && !!onVerTienda && (
+                <View style={styles.seccion}>
+                  <TituloSeccion texto="Lo ofrece" style={styles.seccionTitulo} />
+                  <QuienLoOfrece tienda={tienda} onPress={onVerTienda} />
                 </View>
               )}
             </View>
@@ -196,7 +222,11 @@ export default function FichaServicio({ servicio, telefono, foto, onFotoFuera, o
                   <Text style={styles.botonTxt}>Solicitar cita</Text>
                 </PressableScale>
               )}
-              <BotonesContacto telefono={telefono} mensaje={`Hola, quisiera información sobre ${servicio.nombre}.`} />
+              {cargando ? (
+                <View style={styles.contactoCargando} />
+              ) : (
+                <BotonesContacto telefono={telefono} mensaje={`Hola, quisiera información sobre ${servicio.nombre}.`} />
+              )}
             </View>
           )}
         </View>
@@ -267,6 +297,8 @@ const useStyles = makeStyles((c, shadow) => ({
     borderTopWidth: 1,
     borderTopColor: c.border,
   },
+  // El alto de los botones de contacto.
+  contactoCargando: { height: 42 },
   boton: {
     flexDirection: 'row',
     gap: 8,

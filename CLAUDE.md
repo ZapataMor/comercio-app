@@ -123,8 +123,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Secciones de servicios:** los `servicios_generales` (Técnico de aires, Electricistas…) son
   secciones. El negocio elige hasta 5 para cada servicio (tabla `servicio_seccion`; app en
   `SeccionesServicio`, web en `_servicio_form`). Al tocar una en «Servicios más pedidos» o «Más
-  servicios» sale la lista de servicios (`ServiciosSeccion`), no la búsqueda, y tocar uno abre la
-  tienda en él (`Negocio` con `servicioId`). Los servicios sin ninguna sección salen si su nombre o
+  servicios» sale la lista de servicios (`ServiciosSeccion`), no la búsqueda, y tocar uno lo abre en
+  un modal sobre la lista (`VistaPreviaServicio`); desde ahí se pide la cita o se va a la tienda, ya
+  en él (`Negocio` con `servicioId`). Los servicios sin ninguna sección salen si su nombre o
   el tipo de su negocio traen la palabra `buscar`; la descripción no cuenta.
 - **Fotos del catálogo demo:** reales, nunca hechas con IA. Están en
   `database/seeders/imagenes/catalogo/` (Wikimedia Commons, autor y licencia en

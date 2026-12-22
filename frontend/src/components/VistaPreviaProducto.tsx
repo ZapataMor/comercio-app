@@ -28,6 +28,7 @@ import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import ImagenConCarga from './ImagenConCarga';
 import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
+import QuienLoOfrece from './QuienLoOfrece';
 import { useVueloFoto } from './useVueloFoto';
 
 /** Margen del modal con los bordes de la pantalla. */
@@ -256,41 +257,15 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
 
             <View style={styles.seccion}>
               <TituloSeccion texto="Lo vende" style={styles.seccionTitulo} />
-              <PressableScale
-                style={styles.tienda}
-                scaleTo={0.98}
-                accessibilityRole="button"
-                accessibilityLabel={`Ver la tienda ${tienda.nombre}`}
-                onPress={irATienda}>
-                <View style={styles.tiendaFoto}>
-                  {negocio?.imagen ? (
-                    <ImagenConCarga
-                      source={{ uri: imagenUrl(negocio.imagen) }}
-                      resizeMethod="resize"
-                      resizeMode="cover"
-                      style={styles.fotoImagen}
-                    />
-                  ) : (
-                    <Icon name="tienda" size={22} color={c.mutedSoft} />
-                  )}
-                </View>
-                <View style={styles.tiendaTexto}>
-                  <Text style={styles.tiendaNombre} numberOfLines={1}>
-                    {tienda.nombre}
-                  </Text>
-                  {!!negocio && (
-                    <Text style={styles.tiendaMeta} numberOfLines={1}>
-                      {[negocio.categoria, negocio.barrio].filter(Boolean).join(' · ')}
-                    </Text>
-                  )}
-                  <Text style={tienda.abierto ? styles.abierto : styles.cerrado} numberOfLines={1}>
-                    {tienda.abierto
-                      ? 'Abierto ahora'
-                      : [tienda.estado_texto ?? 'Cerrado', negocio?.abre_texto].filter(Boolean).join(' · ')}
-                  </Text>
-                </View>
-                <Icon name="chevron" size={16} color={c.chevron} strokeWidth={2.2} />
-              </PressableScale>
+              <QuienLoOfrece
+                tienda={{
+                  ...tienda,
+                  imagen: negocio?.imagen,
+                  meta: [negocio?.categoria, negocio?.barrio].filter(Boolean).join(' · '),
+                  abre_texto: negocio?.abre_texto,
+                }}
+                onPress={irATienda}
+              />
             </View>
           </View>
         </Animated.ScrollView>
@@ -405,30 +380,6 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.success,
   },
   chipTxt: { color: c.text, fontFamily: font.medium, fontSize: 13.5 },
-  tienda: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    padding: 12,
-    borderRadius: radius.lg,
-    backgroundColor: c.bg,
-    borderWidth: 1,
-    borderColor: c.border,
-  },
-  tiendaFoto: {
-    width: 48,
-    height: 48,
-    borderRadius: radius.md,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.surface2,
-  },
-  tiendaTexto: { flex: 1 },
-  tiendaNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
-  tiendaMeta: { color: c.muted, fontFamily: font.regular, fontSize: 12.5, marginTop: 1 },
-  abierto: { color: c.success, fontFamily: font.semibold, fontSize: 12.5, marginTop: 2 },
-  cerrado: { color: c.goldText, fontFamily: font.semibold, fontSize: 12.5, marginTop: 2 },
   pie: {
     paddingHorizontal: 14,
     paddingTop: 10,

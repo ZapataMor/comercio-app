@@ -11,7 +11,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
 import { cop, precioDe } from '../opcionesProducto';
 import { textoDuracion } from '../duracion';
-import { FotoOrigen } from './FotoViajera';
+import { FotoOrigen, IconoSinFoto } from './FotoViajera';
 import Icon from './Icon';
 import { PuntajeResenas } from './Resenas';
 import { aspectoDe, ICONO_TIENDA, useFotoFuera } from './VueloPortada';
@@ -115,13 +115,33 @@ export function TarjetaProducto({
   );
 }
 
+/** Lo que se ve de un servicio sin fotos en la lista de una sección y en su vista previa. */
+export const ICONO_SERVICIO_HALLADO: IconoSinFoto = { nombre: 'herramientas', tarjeta: 30, ficha: 56 };
+
 /** Servicio en cuadrícula (la lista de una sección): como la de un producto, con su duración y quién lo ofrece. */
-export function TarjetaServicio({ servicio, index, onPress }: { servicio: ServicioDeSeccion; index: number; onPress: () => void }) {
+export function TarjetaServicio({
+  servicio,
+  index,
+  fotoFuera = false,
+  onPress,
+}: {
+  servicio: ServicioDeSeccion;
+  index: number;
+  /** Su foto está en la vista previa (useVueloFoto): aquí queda el puesto vacío. */
+  fotoFuera?: boolean;
+  /** Recibe su foto, para que viaje a la vista previa. */
+  onPress: (foto: FotoOrigen) => void;
+}) {
   const { c } = useTheme();
   const styles = useStyles();
   const uri = imagenUrl(servicio.imagen);
   const precio = servicio.precio == null ? 'Consultar precio' : cop(servicio.precio);
   const { negocio } = servicio;
+  const caja = useRef<View>(null);
+  const aspecto = useRef<number | null>(null);
+  const opacidad = !negocio.abierto && uri ? 0.55 : 1;
+  const medir: FotoOrigen['medir'] = listo =>
+    caja.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto }));
   return (
     <FadeInView delay={Math.min(index, 6) * 35} offset={8} style={styles.celda}>
       <PressableScale
@@ -129,12 +149,22 @@ export function TarjetaServicio({ servicio, index, onPress }: { servicio: Servic
         scaleTo={0.97}
         accessibilityRole="button"
         accessibilityLabel={`${servicio.nombre}, ${precio}, de ${negocio.nombre}`}
-        onPress={onPress}>
-        <View style={styles.tarjetaFoto}>
+        onPress={() => onPress({ medir, aspecto: aspecto.current, opacidad })}>
+        <View ref={caja} collapsable={false} style={styles.tarjetaFoto}>
           {uri ? (
-            <ImagenConCarga source={{ uri }} resizeMethod="resize" style={[styles.foto, { opacity: negocio.abierto ? 1 : 0.55 }]} resizeMode="cover" />
+            <ImagenConCarga
+              source={{ uri }}
+              resizeMethod="resize"
+              style={[styles.foto, { opacity: fotoFuera ? 0 : opacidad }]}
+              resizeMode="cover"
+              onLoad={e => {
+                aspecto.current = aspectoDe(e) ?? aspecto.current;
+              }}
+            />
           ) : (
-            <Icon name="herramientas" size={30} color={c.mutedSoft} />
+            <View style={[styles.sinFoto, { opacity: fotoFuera ? 0 : 1 }]}>
+              <Icon name={ICONO_SERVICIO_HALLADO.nombre} size={ICONO_SERVICIO_HALLADO.tarjeta} color={c.mutedSoft} />
+            </View>
           )}
           {!negocio.abierto && (
             <View style={styles.sello}>

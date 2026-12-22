@@ -6,10 +6,13 @@ import { getServiciosDeSeccion, ServicioDeSeccion } from '../api';
 import { useAuth } from '../AuthContext';
 import ErrorCarga from '../components/ErrorCarga';
 import CargaMascota from '../components/mascota/CargaMascota';
+import { FotoOrigen } from '../components/FotoViajera';
 import { SinResultados, TarjetaServicio } from '../components/ResultadosBusqueda';
+import VistaPreviaServicio from '../components/VistaPreviaServicio';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, useTheme } from '../theme';
+import { useExigirCuenta } from '../useExigirCuenta';
 import { useLectura } from '../useLectura';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
 
@@ -17,8 +20,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'ServiciosSeccion'>;
 
 /**
  * Los servicios de una sección («Técnico de aires»): los que cada negocio puso
- * en ella, se llame como se llame el negocio. Tocar uno abre los servicios de
- * esa tienda, con la pantalla ya en él.
+ * en ella, se llame como se llame el negocio. Tocar uno lo abre en un modal sobre
+ * la lista (su foto viaja hasta él), y desde ahí se va a su tienda, ya en él.
  */
 export default function ServiciosSeccionScreen({ navigation, route }: Props) {
   const { c } = useTheme();
@@ -39,6 +42,15 @@ export default function ServiciosSeccionScreen({ navigation, route }: Props) {
   // Solo vale la respuesta de la última petición.
   const turno = useRef(0);
   const pidiendoMas = useRef(false);
+  const exigirCuenta = useExigirCuenta();
+  // El servicio abierto en el modal, con la foto de su tarjeta; `fotoFuera`: ya no está en ella.
+  const [previa, setPrevia] = useState<{ servicio: ServicioDeSeccion; foto: FotoOrigen } | null>(null);
+  const [fotoFuera, setFotoFuera] = useState(false);
+  // Se cierra antes de ir a otra pantalla: si no, su botón atrás seguiría atento.
+  const cerrarPrevia = () => {
+    setPrevia(null);
+    setFotoFuera(false);
+  };
 
   /** Las páginas 1 a `hasta`: la primera vez, al refrescar y en vivo (sin recortar lo que ya se ve). */
   const traer = useCallback(
@@ -93,70 +105,86 @@ export default function ServiciosSeccionScreen({ navigation, route }: Props) {
   }
 
   return (
-    <FlatList
-      style={styles.container}
-      data={servicios}
-      numColumns={2}
-      keyExtractor={s => String(s.id)}
-      columnWrapperStyle={styles.fila}
-      contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
-      onEndReached={cargarMas}
-      onEndReachedThreshold={0.5}
-      refreshControl={
-        <RefreshControl
-          refreshing={refrescando}
-          onRefresh={() => {
-            setRefrescando(true);
-            cargar();
+    <>
+      <FlatList
+        style={styles.container}
+        data={servicios}
+        numColumns={2}
+        keyExtractor={s => String(s.id)}
+        columnWrapperStyle={styles.fila}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+        onEndReached={cargarMas}
+        onEndReachedThreshold={0.5}
+        refreshControl={
+          <RefreshControl
+            refreshing={refrescando}
+            onRefresh={() => {
+              setRefrescando(true);
+              cargar();
+            }}
+            colors={[c.accent]}
+            tintColor={c.accent}
+          />
+        }
+        ListHeaderComponent={
+          <View style={styles.cabecera}>
+            <Text style={styles.titulo} accessibilityRole="header">{nombre}</Text>
+            {servicios.length > 0 && (
+              <Text style={styles.bajada}>
+                {total === 1 ? '1 servicio' : `${total} servicios`} en Maicao. Toca uno para ver los detalles.
+              </Text>
+            )}
+            {cargando && <CargaMascota accion="buscar" texto="Buscando servicios" />}
+            {error && servicios.length === 0 ? (
+              <ErrorCarga titulo="No pudimos cargar los servicios" mensaje={error} reintentar={cargar} />
+            ) : null}
+          </View>
+        }
+        ListEmptyComponent={
+          !cargando && !error ? (
+            <SinResultados
+              titulo="Aún no hay servicios en esta sección"
+              detalle="Cuando un negocio ponga aquí los suyos, los verás en esta lista."
+              accion="Buscar en los negocios"
+              onAccion={() => navigation.navigate('Buscar', { seccion: 'servicios', consulta: buscar ?? nombre })}
+            />
+          ) : null
+        }
+        ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.pie} /> : null}
+        renderItem={({ item, index }) => (
+          <>
+            <TarjetaServicio
+              servicio={item}
+              index={index}
+              fotoFuera={fotoFuera && previa?.servicio.id === item.id}
+              onPress={foto => setPrevia({ servicio: item, foto })}
+            />
+            {/* Impares: el hueco conserva el ancho de la columna. */}
+            {index === servicios.length - 1 && index % 2 === 0 && <View style={styles.hueco} />}
+          </>
+        )}
+      />
+      {previa && (
+        <VistaPreviaServicio
+          key={previa.servicio.id}
+          servicio={previa.servicio}
+          foto={previa.foto}
+          onFotoFuera={setFotoFuera}
+          onCerrar={cerrarPrevia}
+          onSolicitarCita={servicio => {
+            const { negocio } = previa.servicio;
+            cerrarPrevia();
+            if (!exigirCuenta('Para solicitar una cita entra con tu celular o crea tu cuenta. Es gratis y tarda un minuto.')) return;
+            navigation.navigate('AgendarCita', { negocioId: negocio.id, negocioNombre: negocio.nombre, servicio });
           }}
-          colors={[c.accent]}
-          tintColor={c.accent}
+          onVerNegocio={() => {
+            const { id: servicioId, negocio } = previa.servicio;
+            cerrarPrevia();
+            navigation.navigate('Negocio', { id: negocio.id, nombre: negocio.nombre, seccion: 'servicios', servicioId });
+          }}
         />
-      }
-      ListHeaderComponent={
-        <View style={styles.cabecera}>
-          <Text style={styles.titulo} accessibilityRole="header">{nombre}</Text>
-          {servicios.length > 0 && (
-            <Text style={styles.bajada}>
-              {total === 1 ? '1 servicio' : `${total} servicios`} en Maicao. Toca uno para verlo en su negocio.
-            </Text>
-          )}
-          {cargando && <CargaMascota accion="buscar" texto="Buscando servicios" />}
-          {error && servicios.length === 0 ? (
-            <ErrorCarga titulo="No pudimos cargar los servicios" mensaje={error} reintentar={cargar} />
-          ) : null}
-        </View>
-      }
-      ListEmptyComponent={
-        !cargando && !error ? (
-          <SinResultados
-            titulo="Aún no hay servicios en esta sección"
-            detalle="Cuando un negocio ponga aquí los suyos, los verás en esta lista."
-            accion="Buscar en los negocios"
-            onAccion={() => navigation.navigate('Buscar', { seccion: 'servicios', consulta: buscar ?? nombre })}
-          />
-        ) : null
-      }
-      ListFooterComponent={cargandoMas ? <ActivityIndicator color={c.accent} style={styles.pie} /> : null}
-      renderItem={({ item, index }) => (
-        <>
-          <TarjetaServicio
-            servicio={item}
-            index={index}
-            onPress={() =>
-              navigation.navigate('Negocio', {
-                id: item.negocio.id,
-                nombre: item.negocio.nombre,
-                seccion: 'servicios',
-                servicioId: item.id,
-              })
-            }
-          />
-          {/* Impares: el hueco conserva el ancho de la columna. */}
-          {index === servicios.length - 1 && index % 2 === 0 && <View style={styles.hueco} />}
-        </>
       )}
-    />
+    </>
   );
 }
 
