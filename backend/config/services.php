@@ -37,6 +37,11 @@ return [
         // Servidor de pruebas sin WhatsApp: con el canal `log`, la app muestra
         // el código en pantalla (en local siempre). Nunca en uno de verdad.
         'codigo_en_pantalla' => (bool) env('WHATSAPP_CODIGO_EN_PANTALLA', false),
+        // Cuentas para los revisores de Google y Apple, que no reciben WhatsApp:
+        // al entrar (tras acertar la clave) ven el código en pantalla aunque a
+        // los demás les llegue. Celulares separados por comas. Las crea
+        // `php artisan vitrina:cuentas-de-revision`.
+        'celulares_revision' => array_values(array_filter(array_map('trim', explode(',', (string) env('WHATSAPP_CELULARES_REVISION', ''))))),
         'token' => env('WHATSAPP_TOKEN'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
         'plantilla' => env('WHATSAPP_PLANTILLA_CODIGO', 'codigo_vitrina'),

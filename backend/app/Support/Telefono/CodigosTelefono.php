@@ -72,16 +72,36 @@ class CodigosTelefono
     }
 
     /**
+     * ¿Es una cuenta de los revisores de Google o Apple? No tienen ese WhatsApp:
+     * al entrar ven el código en pantalla. Nunca se les envía nada (el número
+     * puede ser de otra persona).
+     */
+    public static function esDeRevision(string $telefono): bool
+    {
+        return in_array($telefono, config('services.whatsapp.celulares_revision', []), true);
+    }
+
+    /**
      * Crea un código nuevo (anula el anterior) y lo envía.
      *
      * @return string|null el código, solo con el canal de prueba en local
      *                     (o con `services.whatsapp.codigo_en_pantalla` en un
-     *                     servidor de pruebas), para que la app lo muestre.
+     *                     servidor de pruebas), para que la app lo muestre. A
+     *                     las cuentas de revisión, siempre al entrar.
      *
      * @throws ValidationException si hay que esperar o el envío falló.
      */
     public function enviar(string $telefono, string $proposito, ?int $userId = null): ?string
     {
+        $revision = self::esDeRevision($telefono);
+        // Solo al entrar, donde ya acertaron la clave: en «Olvidé mi clave» o al
+        // registrarse, mostrarlo le daría la cuenta a cualquiera que sepa el número.
+        if ($revision && $proposito !== self::ACCESO) {
+            throw ValidationException::withMessages([
+                'telefono' => ['Este número está reservado y no recibe códigos.'],
+            ]);
+        }
+
         $faltan = $this->segundosParaReenviar($telefono, $proposito, $userId);
         if ($faltan > 0) {
             throw ValidationException::withMessages([
@@ -102,6 +122,10 @@ class CodigosTelefono
                 'expira_at' => now()->addMinutes(self::MINUTOS_VIGENCIA),
             ]);
         });
+
+        if ($revision) {
+            return $codigo;
+        }
 
         try {
             $this->enviador->enviar($telefono, $codigo);
@@ -125,6 +149,11 @@ class CodigosTelefono
      */
     public function segundosParaReenviar(string $telefono, string $proposito, ?int $userId = null): int
     {
+        // Sin espera: el código solo se ve al pedirlo.
+        if (self::esDeRevision($telefono)) {
+            return 0;
+        }
+
         $anterior = $this->consulta($telefono, $proposito, $userId)->whereNull('verificado_at')->latest('id')->first();
         if (! $anterior || $anterior->expira_at->isPast()) {
             return 0;

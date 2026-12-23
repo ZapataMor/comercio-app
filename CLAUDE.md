@@ -87,6 +87,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   Tiendas abiertas 24/7: `vitrina:tiendas-24-7` abre las de `NegociosDemoSeeder::ABIERTOS_24_7`
   (12); con `--sembrar` crea las que falten y da a sus dueños celulares desde `3000000100`.
   En el VPS son los negocios 12 a 23 (desde 2026-12-22).
+- **Cuentas para los revisores de Google y Apple:** los dos celulares de `WHATSAPP_CELULARES_REVISION`
+  (cliente que también es domiciliario, y comerciante) ven el código en pantalla al entrar, tras acertar
+  la clave, aunque WhatsApp esté encendido. A esos números nunca se les envía nada y no pueden usar
+  «Olvidé mi clave». `vitrina:cuentas-de-revision --clave=… --negocio=…` las crea, repara o desbloquea.
+  Los datos del VPS están en `artifacts/hostinger/cuentas-revision.txt`.
 - **WhatsApp:** Cloud API de Meta propia (no Twilio ni Firebase). Hoy `WHATSAPP_DRIVER=log`:
   el código sale en pantalla (`codigo_prueba`). Desde el 2026-12-22 la cuenta de Meta tiene
   método de pago y el negocio está **verificado**: con `WHATSAPP_DRIVER=cloud` el código llega
@@ -249,7 +254,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
   `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
-- **Último despliegue: 2026-12-17**, `develop` completo (`2f4264d`) con el guion
+- **Último despliegue: 2026-12-23**, `develop` completo (`63e2c0f` más las cuentas de revisión) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
   prueba en seco). APK del VPS desde `514a222` (17 dic, vidrio nativo en la barra y el acceso). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
