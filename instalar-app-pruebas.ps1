@@ -26,8 +26,8 @@ Write-Host "Instalando la aplicación compilada en $Device..."
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo conectar el dispositivo con el servidor de pruebas.' }
 & $adb -s $Device install -r $apk
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo instalar la aplicación.' }
-& $adb -s $Device shell am force-stop com.comercioapp
+& $adb -s $Device shell am force-stop com.vitrinaapp
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo cerrar la aplicación anterior.' }
-& $adb -s $Device shell am start -n com.comercioapp/.MainActivity
+& $adb -s $Device shell am start -n com.vitrinaapp/com.comercioapp.MainActivity
 if ($LASTEXITCODE -ne 0) { throw 'No se pudo abrir la aplicación actualizada.' }
 Write-Host 'Aplicación actualizada y abierta.'

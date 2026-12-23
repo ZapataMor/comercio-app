@@ -1,6 +1,6 @@
 /**
- * Aviso fijo en el panel del domiciliario cuando su ubicación NO se está
- * compartiendo: sin permiso, con la ubicación aproximada o con el GPS apagado.
+ * Aviso fijo en el panel del domiciliario (y del conductor) cuando su ubicación NO se está
+ * compartiendo: sin aceptarlo, sin permiso, con la ubicación aproximada o con el GPS apagado.
  * Sin esto, un permiso negado solo dejaba un toast pasajero y el cliente nunca
  * veía al domiciliario en el mapa.
  *
@@ -17,6 +17,11 @@ import Icon from './Icon';
 type Problema = Exclude<EstadoUbicacion, 'activa' | 'buscando'>;
 
 const TEXTOS: Record<Problema, { titulo: string; texto: string; boton: string }> = {
+  'sin-aceptar': {
+    titulo: 'Tu ubicación no se está compartiendo',
+    texto: 'Para trabajar con Vitrina, mira cómo usamos tu ubicación y acepta compartirla.',
+    boton: 'Ver y aceptar',
+  },
   'sin-permiso': {
     titulo: 'Tu ubicación no se está compartiendo',
     texto: 'Vitrina necesita tu ubicación precisa para que el cliente y el negocio vean por dónde vas.',
@@ -40,14 +45,21 @@ const TEXTOS: Record<Problema, { titulo: string; texto: string; boton: string }>
   },
 };
 
-export default function AvisoUbicacion() {
+/** Al conductor de Transporte lo ve el pasajero, no un cliente ni un negocio. */
+const TEXTOS_CONDUCTOR: Partial<Record<Problema, string>> = {
+  'sin-permiso': 'Vitrina necesita tu ubicación precisa para mostrarte viajes cercanos y que el pasajero te vea llegar.',
+  aproximada: 'Con la ubicación aproximada el pasajero no puede ver por dónde vas.',
+};
+
+export default function AvisoUbicacion({ conductor }: { conductor?: boolean }) {
   const { c } = useTheme();
   const styles = useStyles();
   const estado = useEstadoUbicacion();
   const [abriendo, setAbriendo] = useState(false);
 
   if (!estado || estado === 'activa' || estado === 'buscando') return null;
-  const { titulo, texto, boton } = TEXTOS[estado];
+  const { titulo, texto: deDomiciliario, boton } = TEXTOS[estado];
+  const texto = (conductor && TEXTOS_CONDUCTOR[estado]) || deDomiciliario;
 
   async function arreglar() {
     setAbriendo(true);

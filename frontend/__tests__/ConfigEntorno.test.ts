@@ -26,7 +26,7 @@ describe('URL de API segun la variante Android', () => {
   });
 
   it('release conserva la API de produccion', () => {
-    expect(loadConfig(false, '').API_URL).toBe('https://api.vitrina.example');
+    expect(loadConfig(false, '').API_URL).toBe('https://vitrina.desarrollougmaicao.com');
   });
 
   it('desarrollo conserva la API del emulador sin modulo nativo', () => {

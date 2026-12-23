@@ -21,11 +21,11 @@ Play Store". Complementa a `ENTORNO.md`, que cubre el entorno de desarrollo.
 | 4b | Cambios en vivo: Reverb corriendo siempre y `/app` del proxy hacia él | servidor (supervisor + nginx) | ✅ ver «Procesos» |
 | 5 | Correo SMTP real (códigos de recuperar contraseña) | `.env` | ✅ flujo listo, falta el proveedor |
 | 6 | Credenciales de Firebase en el servidor | `storage/app/firebase/` | ✅ |
-| 7 | `API_URL_PRODUCCION` con el dominio real (HTTPS) | `frontend/src/config.ts` | ⏳ hoy dice `api.vitrina.example` |
+| 7 | `API_URL_PRODUCCION` con el dominio real (HTTPS) | `frontend/src/config.ts` | ✅ por ahora el VPS de pruebas; cambiarlo al tener dominio propio |
 | 8 | Llave de firma de Play Store | `frontend/android/keystore.properties` | ✅ Gradle la lee si existe |
 | 9 | Política de privacidad y página para eliminar cuenta | `https://TU-DOMINIO/privacidad` y `/eliminar-cuenta` | ✅ |
 | 10 | Datos del responsable y correo de contacto | `.env` (`VITRINA_*`) | ⏳ |
-| 11 | `applicationId` definitivo (no se puede cambiar después de publicar) | `android/app/build.gradle` | ⏳ hoy `com.comercioapp` |
+| 11 | `applicationId` definitivo (no se puede cambiar después de publicar) | `android/app/build.gradle` | ✅ `com.vitrinaapp` |
 | 12 | Reporte de errores (Sentry, ver §6) | `.env`, `frontend/src/config.ts` y `frontend/android/sentry.properties` | ✅ listo en el código, falta la cuenta |
 
 ---
@@ -248,8 +248,10 @@ sube `versionCode` (y `versionName`) en `android/app/build.gradle`.
 - Formulario de **Seguridad de los datos**: la app recoge nombre, correo, teléfono, dirección,
   historial de pedidos, identificadores del dispositivo (push), **ubicación precisa** e informes
   de errores (diagnóstico, enviados a Sentry); no recoge pagos.
-  - La ubicación del domiciliario se envía al servidor solo con la app en primer plano, y la ven
-    el cliente y el negocio del pedido (no hay permiso de ubicación en segundo plano).
+  - La ubicación del domiciliario y del conductor se envía mientras trabajan, también con la app
+    cerrada, con un servicio en primer plano y su notificación fija. La ven el cliente y el negocio
+    (o el pasajero). No se pide `ACCESS_BACKGROUND_LOCATION`, y antes del permiso la app muestra su
+    propio aviso con «Aceptar y compartir» (`AceptarUbicacion.tsx`).
   - Los informes de errores no llevan nombre, correo, teléfono ni el contenido de las peticiones.
 
 ---

@@ -38,6 +38,7 @@ import {
 } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
+import AvisoUbicacion from '../components/AvisoUbicacion';
 import { useConfirmar } from '../components/Confirmacion';
 import Icon, { IconName } from '../components/Icon';
 import { Estrellas } from '../components/PiezasViaje';
@@ -116,7 +117,7 @@ export default function ConductorScreen({ navigation }: Props) {
   useLectura(() => cargar(), [cargar]);
   usePolling(() => cargar(), estado?.conductor?.en_linea ? 8000 : 60000, ['viajes', 'perfil']);
 
-  useCompartirUbicacion(token, estado ? estado.compartir_ubicacion : null, motivo =>
+  useCompartirUbicacion(token, auth!.user.id, estado ? estado.compartir_ubicacion : null, motivo =>
     toast.error(
       motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS',
       'Así te llegan las solicitudes cercanas y el pasajero te ve llegar.',
@@ -235,6 +236,9 @@ export default function ConductorScreen({ navigation }: Props) {
         )}
       </View>
       )}
+
+      {/* Sin su ubicación no le llegan solicitudes: por qué y cómo arreglarlo. */}
+      <AvisoUbicacion conductor />
 
       {/* Un documento vencido (no puede trabajar) o que vence pronto. */}
       {!!avisoDocs && (

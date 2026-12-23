@@ -11,7 +11,7 @@ REM ---------------------------------------------------------------------------
 
 setlocal EnableDelayedExpansion
 set "RAIZ=%~dp0"
-set "PAQUETE=com.comercioapp"
+set "PAQUETE=com.vitrinaapp"
 title Iniciar comercio-app en el emulador
 
 set "SDK=%ANDROID_HOME%"
@@ -240,5 +240,5 @@ if errorlevel 1 exit /b 1
 REM Metro por localhost:8081 ^(adb reverse^) y no por 10.0.2.2, que se queda en "Loading from 10.0.2.2".
 %ADB_CMD% -s %DISPOSITIVO% push "%RAIZ%scripts\metro-localhost.sh" /data/local/tmp/metro-localhost.sh >nul 2>&1
 %ADB_CMD% -s %DISPOSITIVO% shell run-as %PAQUETE% sh /data/local/tmp/metro-localhost.sh >nul 2>&1
-%ADB_CMD% -s %DISPOSITIVO% shell am start -n %PAQUETE%/.MainActivity
+%ADB_CMD% -s %DISPOSITIVO% shell am start -n %PAQUETE%/com.comercioapp.MainActivity
 exit /b %errorlevel%

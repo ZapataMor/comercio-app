@@ -25,6 +25,7 @@ import { FONDO_VIDRIO_PROPIEDAD } from './src/fondosVidrio';
 import { CapaVueloPortada, listaDetras } from './src/components/VueloPortada';
 import { ConfirmacionProvider } from './src/components/Confirmacion';
 import ConfirmarCierre from './src/components/ConfirmarCierre';
+import AceptarUbicacion from './src/components/AceptarUbicacion';
 import OfertaPedido from './src/components/OfertaPedido';
 import { AppDesenfocable } from './src/components/Desenfoque';
 import { CapaOndaAgua } from './src/components/OndaAgua';
@@ -637,6 +638,12 @@ function ConductorBridge() {
   return auth?.user.conductor && !auth.user.roles.includes('domiciliario') ? <RastreoConductor key={auth.user.id} /> : null;
 }
 
+/** Domiciliarios y conductores aceptan compartir su ubicación antes del permiso. */
+function AceptarUbicacionBridge() {
+  const { auth } = useAuth();
+  return auth ? <AceptarUbicacion key={auth.user.id} user={auth.user} /> : null;
+}
+
 /** Cuenta el toque para la ayuda y deja que siga a su destino. */
 function contarToque() {
   avisarTropiezo({ tipo: 'toque' });
@@ -677,6 +684,7 @@ function AppContenido() {
                 <EnVivoBridge />
                 {!splashVisible && <OfertaBridge />}
                 {!splashVisible && <ConductorBridge />}
+                {!splashVisible && <AceptarUbicacionBridge />}
                 {!splashVisible && <CierreBridge />}
                 {/* Cada toque cuenta para notar si alguien toca sin rumbo (no lo captura). */}
                 <RaizTutorial style={styles.raiz} onStartShouldSetResponderCapture={contarToque}>

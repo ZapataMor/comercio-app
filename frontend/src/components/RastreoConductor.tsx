@@ -42,7 +42,7 @@ export default function RastreoConductor() {
 
   useAvisosEnVivo(['viajes', 'perfil'], revisar);
 
-  useCompartirUbicacion(token, compartir, motivo =>
+  useCompartirUbicacion(token, auth!.user.id, compartir, motivo =>
     toast.error(motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS', 'Así te llegan las solicitudes cercanas y el pasajero te ve llegar.'),
   );
 

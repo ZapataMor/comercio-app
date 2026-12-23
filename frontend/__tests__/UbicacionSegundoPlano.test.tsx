@@ -6,12 +6,14 @@
  * @format
  */
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from '@react-native-community/geolocation';
 import notifee from '@notifee/react-native';
 import React from 'react';
 import { ActivityIndicator, AppState, AppStateStatus, Linking, PermissionsAndroid, Platform, StyleSheet, Text, View } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { ApiError, enviarUbicacion } from '../src/api';
+import { ApiError, enviarUbicacion, Usuario } from '../src/api';
+import AceptarUbicacion from '../src/components/AceptarUbicacion';
 import AvisoUbicacion from '../src/components/AvisoUbicacion';
 import { MapaSeguimiento, NotaEnVivo, usePuntoSuave } from '../src/components/Mapa';
 import { ID_AVISO_UBICACION } from '../src/servicioUbicacion';
@@ -23,6 +25,8 @@ import {
   useCompartirUbicacion,
   useEstadoUbicacion,
 } from '../src/ubicacion';
+
+jest.mock('../src/Toast', () => ({ useToast: () => ({ error: jest.fn() }) }));
 
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
@@ -49,11 +53,17 @@ const MAICAO = { lat: 11.3779, lng: -72.2395 };
 /** Un punto `metros` al norte de MAICAO. */
 const norte = (metros: number) => ({ lat: MAICAO.lat + metros / 111320, lng: MAICAO.lng });
 
+const DOMICILIARIO = { id: 7, roles: ['domiciliario'] } as unknown as Usuario;
 let estadoVisto: EstadoUbicacion | null = null;
 function Compartir({ activo, onProblema }: { activo: boolean | null; onProblema?: (m: ProblemaUbicacion) => void }) {
-  useCompartirUbicacion('t', activo, onProblema);
+  useCompartirUbicacion('t', 7, activo, onProblema);
   estadoVisto = useEstadoUbicacion();
-  return <AvisoUbicacion />;
+  return (
+    <>
+      <AvisoUbicacion />
+      <AceptarUbicacion user={DOMICILIARIO} />
+    </>
+  );
 }
 const textos = () => raiz.root.findAllByType(Text).map(t => [t.props.children].flat(Infinity).join(''));
 
@@ -82,8 +92,11 @@ async function pasarA(estado: AppStateStatus) {
   });
 }
 
-beforeEach(() => {
+beforeEach(async () => {
   jest.clearAllMocks();
+  await AsyncStorage.clear();
+  // Ya aceptó compartirla (menos en las pruebas de esa pregunta).
+  await AsyncStorage.setItem('ubicacion_aceptada:7', '2026-12-22');
   jest.useFakeTimers();
   jest.setSystemTime(INICIO);
   jest.replaceProperty(Platform, 'OS', 'android');
@@ -364,6 +377,50 @@ describe('Cuando el domiciliario no puede compartir, se lo dice fijo hasta arreg
 
     expect(estadoVisto).toBeNull();
     expect(textos()).toHaveLength(0);
+  });
+});
+
+describe('Antes del permiso, acepta compartir su ubicación en Vitrina', () => {
+  const boton = (etiqueta: string) => raiz.root.findByProps({ accessibilityLabel: etiqueta });
+  beforeEach(() => AsyncStorage.clear());
+
+  it('sin aceptar no pide el permiso ni lee el GPS, aunque Android ya lo tenga dado', async () => {
+    mockCheck.mockResolvedValue(true);
+    await montar();
+
+    expect(estadoVisto).toBe('sin-aceptar');
+    expect(textos().join(' ')).toContain('incluso con la app cerrada o sin usarla');
+    expect(mockPedir).not.toHaveBeenCalled();
+    expect(watch).not.toHaveBeenCalled();
+    expect(mostrarAviso).not.toHaveBeenCalled();
+  });
+
+  it('al aceptar pide el permiso, comparte y no vuelve a preguntar', async () => {
+    await montar();
+    await act(async () => boton('Aceptar y compartir').props.onPress());
+
+    expect(mockPedir).toHaveBeenCalledTimes(1);
+    expect(watch).toHaveBeenCalledTimes(1);
+    expect(await AsyncStorage.getItem('ubicacion_aceptada:7')).not.toBeNull();
+
+    await act(async () => detenerRastreo());
+    await act(async () => raiz.unmount());
+    await montar();
+    expect(estadoVisto).toBe('buscando');
+    expect(watch).toHaveBeenCalledTimes(2);
+  });
+
+  it('con «Ahora no» no comparte ni insiste al volver, y el aviso reabre la pregunta', async () => {
+    await montar();
+    await act(async () => boton('Ahora no').props.onPress());
+    await pasarA('background');
+    await pasarA('active');
+
+    expect(watch).not.toHaveBeenCalled();
+    expect(textos()).not.toContain('Tu ubicación mientras trabajas');
+    await act(async () => boton('Ver y aceptar').props.onPress());
+    expect(textos()).toContain('Tu ubicación mientras trabajas');
+    expect(Linking.openSettings).not.toHaveBeenCalled();
   });
 });
 

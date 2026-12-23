@@ -32,7 +32,7 @@ Todo en `frontend/ios/`:
 | Cambio | Dónde | Para qué |
 | ------ | ----- | -------- |
 | Nombre visible **Vitrina** e idioma español | `ComercioApp/Info.plist` | Lo que se ve bajo el ícono y en los diálogos del sistema |
-| Identificador **`com.comercioapp`** (igual que Android) | `project.pbxproj` | Firebase, firma y App Store lo usan |
+| Identificador **`com.comercioapp`** (Android usa `com.vitrinaapp`) | `project.pbxproj` | Firebase, firma y App Store lo usan |
 | Solo iPhone (`TARGETED_DEVICE_FAMILY = 1`) | `project.pbxproj` | La app es vertical de teléfono; evita que Apple exija capturas y diseño de iPad |
 | Permiso de **cámara** (QR del panel web y de llegadas) | `Info.plist` | Sin el texto, iOS cierra la app al abrir la cámara |
 | Avisos en segundo plano (`remote-notification`) | `Info.plist` | Que los push de datos lleguen con la app en el fondo |

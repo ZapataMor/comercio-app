@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import Geolocation from '@react-native-community/geolocation';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { AppState, Linking, PermissionsAndroid, Platform } from 'react-native';
@@ -17,6 +18,9 @@ import { detenerServicioUbicacion, iniciarServicioUbicacion } from './servicioUb
  *  - useEstadoUbicacion() / arreglarUbicacion(): si no se está compartiendo
  *    (sin permiso, ubicación aproximada, GPS apagado), el panel del
  *    domiciliario lo muestra fijo con un botón que lo arregla (AvisoUbicacion).
+ *  - aceptarUbicacion() / posponerUbicacion(): antes del permiso de Android, el
+ *    domiciliario o conductor ve qué se comparte y lo acepta (AceptarUbicacion).
+ *    Sin aceptar no se pide el permiso ni se lee el GPS. Google Play lo exige.
  */
 
 /**
@@ -165,10 +169,11 @@ export type ProblemaUbicacion = 'permiso' | 'gps';
 /**
  * activa: llegan lecturas y se envían. buscando: esperando la primera.
  * sin-permiso / aproximada / bloqueado: falta el permiso de ubicación precisa.
+ * sin-aceptar: aún no acepta compartirla en Vitrina (antes del permiso).
  * gps-apagado: no llegan lecturas (ubicación del teléfono apagada o sin señal).
  * null: no le toca compartir.
  */
-export type EstadoUbicacion = 'activa' | 'buscando' | 'sin-permiso' | 'aproximada' | 'bloqueado' | 'gps-apagado';
+export type EstadoUbicacion = 'activa' | 'buscando' | 'sin-aceptar' | 'sin-permiso' | 'aproximada' | 'bloqueado' | 'gps-apagado';
 
 let estadoActual: EstadoUbicacion | null = null;
 const oyentesEstado = new Set<() => void>();
@@ -185,6 +190,44 @@ function suscribirEstado(oyente: () => void) {
   return () => {
     oyentesEstado.delete(oyente);
   };
+}
+
+// ---------- Aceptar que se comparta (antes del permiso de Android) ----------
+
+const claveAceptada = (usuarioId: number) => `ubicacion_aceptada:${usuarioId}`;
+
+/** ¿Hay que mostrar ahora la pregunta? (con «Ahora no» se cierra y queda el aviso). */
+let preguntando = false;
+
+function fijarPreguntando(valor: boolean) {
+  if (valor === preguntando) return;
+  preguntando = valor;
+  oyentesEstado.forEach(o => o());
+}
+
+async function ubicacionAceptada(usuarioId: number): Promise<boolean> {
+  try {
+    return (await AsyncStorage.getItem(claveAceptada(usuarioId))) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** true mientras toca preguntar si acepta compartir su ubicación. */
+export function usePreguntaUbicacion(): boolean {
+  return useSyncExternalStore(suscribirEstado, () => preguntando);
+}
+
+/** Tocó «Aceptar»: se guarda cuándo y sigue el permiso de Android. */
+export async function aceptarUbicacion(usuarioId: number): Promise<void> {
+  await AsyncStorage.setItem(claveAceptada(usuarioId), new Date().toISOString());
+  fijarPreguntando(false);
+  await reintentarActual?.(true);
+}
+
+/** Tocó «Ahora no»: no se comparte; el aviso de su panel deja volver a la pregunta. */
+export function posponerUbicacion() {
+  fijarPreguntando(false);
 }
 
 // ---------- Mi última posición (para pintar mi moto en el mapa de la entrega) ----------
@@ -268,10 +311,10 @@ export function rastreoActivo(): boolean {
 }
 
 /** Empieza a compartir con esta sesión. Si ya se está compartiendo con ella, no hace nada. */
-export function iniciarRastreo(token: string) {
+export function iniciarRastreo(token: string, usuarioId: number) {
   if (rastreo?.token === token) return;
   detenerRastreo();
-  rastreo = crearRastreo(token);
+  rastreo = crearRastreo(token, usuarioId);
 }
 
 /** Deja de compartir: apaga el GPS, el servicio y su notificación. */
@@ -279,10 +322,11 @@ export function detenerRastreo() {
   const actual = rastreo;
   rastreo = null;
   actual?.detener();
+  fijarPreguntando(false);
   fijarEstado(null);
 }
 
-function crearRastreo(token: string): Rastreo {
+function crearRastreo(token: string, usuarioId: number): Rastreo {
   let cerrado = false;
   let permitido = false;
   let avisado = false;
@@ -395,6 +439,16 @@ function crearRastreo(token: string): Rastreo {
   // Revisa el permiso (con `pedir`, mostrando el diálogo) y arranca o deja el
   // motivo a la vista. También lo usa el botón del aviso.
   const comprobar = async (pedir: boolean): Promise<PermisoUbicacion> => {
+    // Primero acepta en Vitrina; el permiso de Android va después.
+    const aceptada = await ubicacionAceptada(usuarioId);
+    if (cerrado) return 'denegado';
+    if (!aceptada) {
+      permitido = false;
+      detener();
+      fijarEstado('sin-aceptar');
+      if (pedir) fijarPreguntando(true);
+      return 'denegado';
+    }
     const permiso = await permisoUbicacion(pedir);
     if (cerrado) return permiso;
     if (permiso === 'precisa') {
@@ -459,6 +513,7 @@ function crearRastreo(token: string): Rastreo {
  */
 export function useCompartirUbicacion(
   token: string,
+  usuarioId: number,
   activo: boolean | null,
   onProblema?: (motivo: ProblemaUbicacion) => void,
 ) {
@@ -475,7 +530,7 @@ export function useCompartirUbicacion(
 
   useEffect(() => {
     if (activo === null) return;
-    if (activo) iniciarRastreo(token);
+    if (activo) iniciarRastreo(token, usuarioId);
     else detenerRastreo();
-  }, [token, activo]);
+  }, [token, usuarioId, activo]);
 }

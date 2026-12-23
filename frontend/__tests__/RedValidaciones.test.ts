@@ -1,6 +1,6 @@
 import NetInfo from '@react-native-community/netinfo';
 import { direccionValida, separarDireccion, telefonoValido, unirDireccion } from '../src/direccion';
-import { alReintentarRed, reintentarRed, iniciarMonitorRed, solicitar, TIEMPO_PETICION_MS, TIEMPO_SUBIDA_MS } from '../src/red';
+import { alReintentarRed, ESPERA_SIN_INTERNET_MS, reintentarRed, iniciarMonitorRed, solicitar, TIEMPO_PETICION_MS, TIEMPO_SUBIDA_MS } from '../src/red';
 
 const fetchOriginal = globalThis.fetch;
 
@@ -41,10 +41,27 @@ test('perder internet interrumpe una solicitud y recuperar conexion permite otra
   globalThis.fetch = jest.fn(() => new Promise(() => {}));
   const respuesta = expect(solicitar('/api/test')).rejects.toThrow('sin internet');
   cambiar({ isConnected: false, isInternetReachable: false });
+  await jest.advanceTimersByTimeAsync(ESPERA_SIN_INTERNET_MS);
   await respuesta;
   cambiar({ isConnected: true, isInternetReachable: true });
   globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ listo: true }) });
   expect(await (await solicitar('/api/test')).json()).toEqual({ listo: true });
+  stop();
+});
+
+test('un «sin internet» de un instante al abrir la app no cancela la primera carga', async () => {
+  let cambiar: any;
+  jest.spyOn(NetInfo, 'addEventListener').mockImplementation(listener => { cambiar = listener; return jest.fn(); });
+  const stop = iniciarMonitorRed();
+  let responder: any;
+  globalThis.fetch = jest.fn(() => new Promise(r => { responder = r; }));
+  const respuesta = solicitar('/api/escaparate');
+  cambiar({ isConnected: false, isInternetReachable: false });
+  await jest.advanceTimersByTimeAsync(ESPERA_SIN_INTERNET_MS - 1);
+  cambiar({ isConnected: true, isInternetReachable: true });
+  await jest.advanceTimersByTimeAsync(ESPERA_SIN_INTERNET_MS);
+  responder({ ok: true, status: 200, json: async () => ({ listo: true }) });
+  expect(await (await respuesta).json()).toEqual({ listo: true });
   stop();
 });
 

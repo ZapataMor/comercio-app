@@ -136,7 +136,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
 
   // El conductor que lleva el viaje comparte su posición (también con la app cerrada).
   const soyConductorActivo = viaje?.soy === 'conductor' && ['aceptado', 'en_sitio', 'en_curso'].includes(viaje.estado);
-  useCompartirUbicacion(token, soyConductorActivo ? true : null, motivo =>
+  useCompartirUbicacion(token, auth!.user.id, soyConductorActivo ? true : null, motivo =>
     toast.error(motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS', 'Así el pasajero te ve llegar en el mapa.'),
   );
 

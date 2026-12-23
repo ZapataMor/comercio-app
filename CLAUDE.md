@@ -153,6 +153,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   Grumar). El 100 % del negocio se maneja en la web (`/negocio`, Laravel + Blade) y la app
   hace lo del día a día (ADR-005). La transcripción de la reunión está solo en
   `artifacts/grumar/`: no copiarla a la bóveda ni a nada que vaya a git.
+- **Identificador:** en Android `applicationId` es `com.vitrinaapp` (definitivo en Play); el
+  `namespace` y el paquete de Kotlin siguen en `com.comercioapp`, así que la actividad se abre con
+  `com.vitrinaapp/com.comercioapp.MainActivity`. iOS sigue en `com.comercioapp`.
+- **Ubicación al trabajar:** domiciliarios y conductores la aceptan en Vitrina antes del permiso de
+  Android (`AceptarUbicacion.tsx`, guardado por cuenta en el teléfono); sin aceptar no se lee el GPS.
 - **Publicación:** cuenta personal de Play Console a nombre del usuario (persona natural, con
   RUT): prueba cerrada de 12 personas por 14 días. Lo que falta está en
   `PENDIENTES-PUBLICACION.md` (pospuesto; ahora se siguen funcionalidades) y en
@@ -197,7 +202,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   ancestro del vidrio.
 - **Pantallas restauradas:** `MainActivity.kt` usa `RNScreensFragmentFactory` (si no, la app
   se cae al abrir desde una notificación con el proceso muerto).
-- **Probar push con la app cerrada:** HOME + `adb shell am kill com.comercioapp` (no
+- **Probar push con la app cerrada:** HOME + `adb shell am kill com.vitrinaapp` (no
   `force-stop`). `queue:work` guarda el código viejo: `$user->notifyNow(...)` por tinker.
 
 ---

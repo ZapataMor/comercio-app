@@ -23,8 +23,8 @@ foreach ($device in $devices) {
     & $adbPath -s $device install -r $apkPath
     if ($LASTEXITCODE -ne 0) { throw "No se pudo instalar la APK en $device. Consulta el error de Android; no se borraron datos automaticamente." }
     # Reinicia el proceso para que use la APK instalada, conservando la sesion.
-    & $adbPath -s $device shell am force-stop com.comercioapp
-    & $adbPath -s $device shell am start -n com.comercioapp/.MainActivity
+    & $adbPath -s $device shell am force-stop com.vitrinaapp
+    & $adbPath -s $device shell am start -n com.vitrinaapp/com.comercioapp.MainActivity
     if ($LASTEXITCODE -ne 0) { throw "No se pudo abrir la app en $device." }
 }
 Write-Host "Vitrina Pruebas abierta en $($devices.Count) emulador(es), conectada a https://localhost:8443."

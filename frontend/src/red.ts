@@ -15,11 +15,34 @@ export function observarRed(listener: (value: EstadoRed) => void) {
   listener(estado);
   return () => { listeners.delete(listener); };
 }
+/**
+ * Cuánto debe durar un «sin internet» para creerlo. Al abrir la app (o al pasar
+ * de Wi-Fi a datos) Android lo informa por un instante antes de confirmar la
+ * red, y eso cancelaba la primera carga: «No pudimos cargar la vitrina».
+ */
+export const ESPERA_SIN_INTERNET_MS = 3000;
 export function iniciarMonitorRed() {
-  return NetInfo.addEventListener(info => {
-    const sinInternet = info.isConnected === false || info.isInternetReachable === false;
-    publicar({ sinInternet, aviso: sinInternet ? 'Sin internet. Revisa tus datos móviles o el Wi-Fi.' : '' });
+  let espera: ReturnType<typeof setTimeout> | null = null;
+  const cancelar = () => {
+    if (espera) clearTimeout(espera);
+    espera = null;
+  };
+  const dejar = NetInfo.addEventListener(info => {
+    if (info.isConnected === false || info.isInternetReachable === false) {
+      if (espera || estado.sinInternet) return;
+      espera = setTimeout(() => {
+        espera = null;
+        publicar({ sinInternet: true, aviso: 'Sin internet. Revisa tus datos móviles o el Wi-Fi.' });
+      }, ESPERA_SIN_INTERNET_MS);
+      return;
+    }
+    cancelar();
+    publicar({ sinInternet: false, aviso: '' });
   });
+  return () => {
+    cancelar();
+    dejar();
+  };
 }
 const reintentos = new Set<() => void>();
 export function alReintentarRed(listener: () => void) {

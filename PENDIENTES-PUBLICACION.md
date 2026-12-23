@@ -33,10 +33,14 @@ solo en local.
 - [ ] **Prueba cerrada obligatoria**: las cuentas personales nuevas necesitan
       12 personas probando 14 días seguidos antes de producción. Es lo más lento:
       empezarla apenas se cree la cuenta.
-- [ ] **`applicationId` definitivo** (hoy `com.comercioapp` en
+- [x] **`applicationId` definitivo**: `com.vitrinaapp` desde el 22 de diciembre de 2026 (en
       `frontend/android/app/build.gradle`). No se cambia tras publicar; si cambia,
       registrar de nuevo la app en Firebase y reemplazar `google-services.json`.
-- [ ] Llave de subida (DESPLIEGUE.md §4.2) y ficha: capturas, gráfico destacado,
+- [x] **Llave de subida** creada el 22 de diciembre de 2026 (fuera de git). Falta guardarla
+      en otro lugar: `vitrina-upload.keystore` y `keystore.properties`.
+- [ ] **SHA-1 de Play** en Google Cloud (paquete `com.vitrinaapp`) tras la primera subida: sin él
+      falla «Continuar con Google» en la app de Play.
+- [ ] Ficha: capturas, gráfico destacado,
       clasificación de contenido, seguridad de los datos (texto en §4.4).
 
 ### App Store (lo que más falta)

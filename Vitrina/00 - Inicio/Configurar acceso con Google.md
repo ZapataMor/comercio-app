@@ -85,7 +85,7 @@ llama **Google Auth Platform**). Si te pide empezar, pulsa **Comenzar**:
 Mismo lugar, **Crear credenciales → ID de cliente de OAuth**, tipo **Android**:
 
 1. Nombre: `Vitrina Android debug`.
-2. Nombre del paquete: `com.comercioapp`
+2. Nombre del paquete: `com.vitrinaapp`
 3. Huella SHA-1 de la llave de **debug** (la usan el APK de desarrollo y el staging del VPS):
 
    ```
@@ -139,7 +139,7 @@ APK otra vez (`npm run android`, o el APK debug con `adb -s ... install -r`, ver
 | Lo que ves | Causa probable |
 |---|---|
 | El botón no aparece | `GOOGLE_WEB_CLIENT_ID` vacío en `config.ts`, o la app no se volvió a compilar. |
-| «No fue posible entrar con Google» y en la consola de Metro `[28444] Developer console is not set up correctly` o `DEVELOPER_ERROR` | Falta el cliente **Android** con el paquete `com.comercioapp` y la SHA-1 de la llave con que se firmó **ese** APK, o el ID de `config.ts` no es el de tipo **web**. Los cambios en Google Cloud pueden tardar unos minutos. |
+| «No fue posible entrar con Google» y en la consola de Metro `[28444] Developer console is not set up correctly` o `DEVELOPER_ERROR` | Falta el cliente **Android** con el paquete `com.vitrinaapp` y la SHA-1 de la llave con que se firmó **ese** APK, o el ID de `config.ts` no es el de tipo **web**. Los cambios en Google Cloud pueden tardar unos minutos. |
 | «No encontramos cuentas de Google en este teléfono» | No hay cuenta de Google en el teléfono, o la cuenta no está entre los usuarios de prueba. |
 | «No fue posible confirmar tu cuenta de Google» (lo dice el servidor) | `GOOGLE_CLIENT_IDS` del backend no tiene el mismo ID web de la app, o el reloj del servidor está muy desfasado. |
 | «Entrar con Google no está disponible por ahora» (503) | `GOOGLE_CLIENT_IDS` vacío en el `.env` del servidor (o falta `config:cache` tras cambiarlo). |

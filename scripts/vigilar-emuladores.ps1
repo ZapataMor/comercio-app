@@ -71,7 +71,7 @@ function Revisar-Emuladores {
 # La app de desarrollo que arranca antes que Metro o que el reverse (emulador abierto
 # despues del lanzador, arranque rapido desde snapshot) se queda en la pantalla roja
 # "Unable to load script" y no reintenta sola. Si pasa, relanzarla cuando Metro responda.
-$paquete = 'com.comercioapp'
+$paquete = 'com.vitrinaapp'
 $appsVistas = @{}
 
 function Metro-Listo {
@@ -136,7 +136,7 @@ function Revisar-PantallaRoja([string]$d) {
 
     & $Adb -s $d shell am force-stop $paquete *> $null
     Fijar-MetroLocalhost $d *> $null
-    & $Adb -s $d shell am start -n "$paquete/.MainActivity" *> $null
+    & $Adb -s $d shell am start -n "$paquete/com.comercioapp.MainActivity" *> $null
     $vista.Relanzos++
     $vista.Lista = $true
     Write-Host ("[{0}] {1} {2} -> app relanzada ({3})" -f (Get-Date -Format 'HH:mm:ss'), $d, (Obtener-Rol $d), $fallo)

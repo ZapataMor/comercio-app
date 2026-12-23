@@ -1,9 +1,9 @@
-# Se ejecuta DENTRO del emulador con: run-as com.comercioapp sh /data/local/tmp/metro-localhost.sh
+# Se ejecuta DENTRO del emulador con: run-as com.vitrinaapp sh /data/local/tmp/metro-localhost.sh
 # Fija "Debug server host" = localhost:8081 en la app de desarrollo. Por defecto React
 # Native usa 10.0.2.2:8081 en el emulador, una ruta lenta que se queda en
 # "Loading from 10.0.2.2:8081..." o termina en "Unable to load script"; localhost pasa
 # por el adb reverse. Correrlo con la app detenida: la app reescribe el archivo.
-f=shared_prefs/com.comercioapp_preferences.xml
+f=shared_prefs/com.vitrinaapp_preferences.xml
 valor='<string name="debug_http_host">localhost:8081</string>'
 mkdir -p shared_prefs
 if [ ! -f "$f" ]; then

@@ -49,7 +49,7 @@ y un domiciliario entrega. Ver [[Pitch]] y [[Propuesta de Valor]].
 ```
 C:\dev\comercio-app\     repo git (GitHub: ZapataMor/comercio-app), rama main
 ├── backend/             API Laravel + web del admin
-├── frontend/            app React Native (paquete com.comercioapp, marca Vitrina)
+├── frontend/            app React Native (paquete com.vitrinaapp en Android, marca Vitrina)
 └── Vitrina/             vault de Obsidian: negocio, producto y diseño
 ```
 
@@ -500,8 +500,7 @@ reputacion_eventos · calificaciones · barrios · ajustes
 - [ ] Elegir hosting y dominio; montar servidor, cola, cron, SMTP y HTTPS (`DESPLIEGUE.md`).
 - [ ] Poner el dominio real en `API_URL_PRODUCCION` y llenar `VITRINA_*`.
 - [ ] Revisar con un asesor el texto de `/privacidad` (Ley 1581).
-- [ ] Decidir el `applicationId` antes de subir a Play Store (hoy `com.comercioapp`; cambiarlo exige
-      re-registrar la app en Firebase).
+- [x] `applicationId` para Play Store: `com.vitrinaapp` (2026-12-22).
 - [ ] Crear la llave de subida y la cuenta de Google Play; ficha con privacidad y borrado de cuenta.
 - [ ] Crear la cuenta de Sentry y poner los DSN (`DESPLIEGUE.md` §6).
 - [ ] Piloto cerrado con 3–5 negocios de Maicao y 2–3 domiciliarios.

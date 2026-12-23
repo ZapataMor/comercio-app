@@ -12,7 +12,9 @@
 import { NativeModules } from 'react-native';
 
 const API_URL_DESARROLLO = 'http://localhost:8000';
-const API_URL_PRODUCCION = 'https://api.vitrina.example';
+// Por ahora, el VPS de pruebas (prueba cerrada de Play). Al tener servidor y
+// dominio propios se cambia aquí y se sube una versión nueva.
+const API_URL_PRODUCCION = 'https://vitrina.desarrollougmaicao.com';
 
 // La variante Android staging lleva su propia URL y CA local. Release conserva
 // exclusivamente la URL de produccion y las autoridades del sistema.

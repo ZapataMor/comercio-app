@@ -104,7 +104,9 @@ android {
 
     namespace "com.comercioapp"
     defaultConfig {
-        applicationId "com.comercioapp"
+        // Identificador en Play Store: no se puede cambiar tras la primera subida.
+        // El namespace (paquete de Kotlin) sigue siendo com.comercioapp: es interno.
+        applicationId "com.vitrinaapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

@@ -227,7 +227,7 @@ otro equipo, durante más tiempo y con el tráfico de pedidos y búsquedas.
 
 En un emulador de desarrollo, con Productos y Servicios ya visitados, se
 alternaron los dos módulos cinco veces con 1,3 s entre toques. Se reiniciaron
-las estadísticas de `dumpsys gfxinfo com.comercioapp` antes de cada serie.
+las estadísticas de `dumpsys gfxinfo com.vitrinaapp` antes de cada serie.
 
 | Serie | Cuadros fuera de plazo | Tiempo por cuadro, p95 |
 |---|---:|---:|

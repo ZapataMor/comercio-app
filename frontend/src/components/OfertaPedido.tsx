@@ -53,7 +53,7 @@ export default function OfertaPedido() {
   // siguió compartiendo con la app cerrada.
   const [compartir, setCompartir] = useState<boolean | null>(null);
 
-  useCompartirUbicacion(token, compartir, motivo =>
+  useCompartirUbicacion(token, auth!.user.id, compartir, motivo =>
     toast.error(
       motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS',
       'Así el cliente y el negocio te ven en el mapa mientras llevas el pedido.',
