@@ -88,11 +88,12 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   (12); con `--sembrar` crea las que falten y da a sus dueños celulares desde `3000000100`.
   En el VPS son los negocios 12 a 23 (desde 2026-12-22).
 - **WhatsApp:** Cloud API de Meta propia (no Twilio ni Firebase). Hoy `WHATSAPP_DRIVER=log`:
-  el código sale en pantalla (`codigo_prueba`). La cuenta de Meta está bloqueada por
-  método de pago (Meta rechaza las tarjetas del usuario) y verificación del negocio (Meta
-  pidió un documento que pruebe el teléfono; el RUT no sirvió). Después de verificar:
-  reintentar el pago y agregar el número propio del negocio. `whatsapp:probar` dice «Listo»
-  aunque luego falle; el estado real se ve con `GET /{waba_id}?fields=health_status`. Guía:
+  el código sale en pantalla (`codigo_prueba`). Desde el 2026-12-22 la cuenta de Meta tiene
+  método de pago y el negocio está **verificado**: con `WHATSAPP_DRIVER=cloud` el código llega
+  de verdad, pero aún desde el número de prueba de Meta, que solo envía a destinatarios
+  autorizados. Falta agregar el número propio del negocio y pasarlo al VPS. `whatsapp:probar`
+  dice «Listo» aunque luego falle: el estado real se ve en «Revisa los webhooks de prueba» del
+  panel de desarrolladores (más fiable que `GET /{waba_id}?fields=health_status`). Guía:
   `Vitrina/00 - Inicio/Configurar WhatsApp Cloud API.md`. Pendiente: enviar por WhatsApp los
   códigos de recogida y entrega de pedidos.
 - **Google:** módulo nativo propio `GoogleAccesoPackage.kt` con Credential Manager (no
