@@ -39,7 +39,8 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
   const [reemplazos, setReemplazos] = useState(true);
   const [acepto, setAcepto] = useState(false);
   const [anterior, setAnterior] = useState<ItemLista[] | null>(null);
-  const { direcciones, direccionId, setDireccionId } = useDireccionesConsulta(token);
+  const entrega = useDireccionesConsulta(token);
+  const { direccionId } = entrega;
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const campo = useRef<TextInput>(null);
@@ -214,7 +215,7 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
         </View>
 
         <Text style={styles.seccion}>¿A dónde te lo llevan?</Text>
-        <SelectorDireccionConsulta direcciones={direcciones} direccionId={direccionId} onCambiar={setDireccionId} />
+        <SelectorDireccionConsulta {...entrega} />
 
         <View style={styles.acepto}>
           <Casilla
