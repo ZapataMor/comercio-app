@@ -3,13 +3,13 @@
  * que comparten la persona que pregunta y el negocio que responde.
  */
 import CargaMascota from './mascota/CargaMascota';
-import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ClienteDireccion, DatosConsulta, getClienteDirecciones } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLecturaEnFoco } from '../useLectura';
 import { PressableScale } from './anim';
+import EditarDireccion from './EditarDireccion';
 import Icon from './Icon';
 
 export function cop(n: number): string {
@@ -84,71 +84,101 @@ export function ChipsDatosConsulta({ datos, tieneFormula }: { datos: DatosConsul
   );
 }
 
+/** De ese punto se miden las distancias: sin él no se puede preguntar. */
+const tienePunto = (d: ClienteDireccion) => d.lat != null && d.lng != null;
+
 /**
- * Las direcciones de la persona que tienen el punto en el mapa (de ahí se
- * miden las distancias), con la principal elegida. Al volver de Mis
- * direcciones aparece la que acaba de agregar.
+ * Todas las direcciones guardadas de la persona, con la principal elegida. A
+ * las antiguas les puede faltar el punto en el mapa: también salen, pero hay
+ * que completarlas antes de elegirlas.
  */
 export function useDireccionesConsulta(token: string) {
   const [direcciones, setDirecciones] = useState<ClienteDireccion[] | null>(null);
   const [direccionId, setDireccionId] = useState<number | null>(null);
-  useLecturaEnFoco(
-    useCallback(() => {
-      getClienteDirecciones(token)
-        .then(lista => {
-          const conPunto = lista.filter(d => d.lat != null && d.lng != null);
-          setDirecciones(conPunto);
-          setDireccionId(actual =>
-            actual && conPunto.some(d => d.id === actual) ? actual : (conPunto.find(d => d.es_principal) ?? conPunto[0])?.id ?? null,
-          );
-        })
-        .catch(() => setDirecciones([]));
-    }, [token]),
-  );
-  return { direcciones, direccionId, setDireccionId };
+  const [error, setError] = useState(false);
+  const cargar = useCallback(() => {
+    setError(false);
+    getClienteDirecciones(token)
+      .then(lista => {
+        const conPunto = lista.filter(tienePunto);
+        setDirecciones(lista);
+        setDireccionId(actual =>
+          actual && conPunto.some(d => d.id === actual) ? actual : (conPunto.find(d => d.es_principal) ?? conPunto[0])?.id ?? null,
+        );
+      })
+      .catch(() => setError(true));
+  }, [token]);
+  useLecturaEnFoco(cargar);
+
+  /** La que se acaba de agregar o completar queda en la lista y elegida. */
+  const guardada = useCallback((d: ClienteDireccion) => {
+    setDirecciones(prev => (prev?.some(v => v.id === d.id) ? prev.map(v => (v.id === d.id ? d : v)) : [...(prev ?? []), d]));
+    if (tienePunto(d)) setDireccionId(d.id);
+  }, []);
+
+  return { direcciones, direccionId, setDireccionId, error, cargar, guardada };
 }
 
-/** «¿A dónde te lo llevan?»: una tarjeta por dirección, o el atajo para agregar una. */
+/** «¿A dónde te lo llevan?»: una tarjeta por dirección guardada y el botón para agregar otra sin salir de la pantalla. */
 export function SelectorDireccionConsulta({
   direcciones,
   direccionId,
-  onCambiar,
-}: {
-  direcciones: ClienteDireccion[] | null;
-  direccionId: number | null;
-  onCambiar: (id: number) => void;
-}) {
+  setDireccionId,
+  error,
+  cargar,
+  guardada,
+}: ReturnType<typeof useDireccionesConsulta>) {
   const { c } = useTheme();
   const styles = useStyles();
-  const navigation = useNavigation<any>();
-  if (direcciones === null) return <CargaMascota accion="ruta" texto="Buscando tus direcciones" compacto />;
-  if (direcciones.length === 0) {
-    return (
-      <PressableScale style={styles.sinDireccion} onPress={() => navigation.navigate('MisDirecciones')}>
-        <Icon name="ubicacion" size={18} color={c.goldText} />
-        <Text style={styles.sinDireccionTxt}>Agrega tu dirección con el punto en el mapa ›</Text>
+  // undefined: cerrado; null: dirección nueva; con dirección: completarla.
+  const [editando, setEditando] = useState<ClienteDireccion | null | undefined>(undefined);
+  if (direcciones === null) {
+    return error ? (
+      <PressableScale style={styles.sinDireccion} onPress={cargar} accessibilityRole="button">
+        <Icon name="alerta" size={18} color={c.goldText} />
+        <Text style={styles.sinDireccionTxt}>No pudimos cargar tus direcciones. Intentar de nuevo</Text>
       </PressableScale>
+    ) : (
+      <CargaMascota accion="ruta" texto="Buscando tus direcciones" compacto />
     );
   }
   return (
     <View style={styles.direcciones}>
       {direcciones.map(d => {
         const activa = d.id === direccionId;
+        const completa = tienePunto(d);
         return (
           <Pressable
             key={d.id}
             style={[styles.direccion, activa && styles.direccionActiva]}
-            onPress={() => onCambiar(d.id)}
+            onPress={() => (completa ? setDireccionId(d.id) : setEditando(d))}
             accessibilityRole="radio"
             accessibilityState={{ selected: activa }}>
             <Icon name={activa ? 'casa' : 'ubicacion'} size={16} color={activa ? c.goldText : c.muted} />
             <View style={styles.direccionTxt}>
               <Text style={styles.direccionNombre} numberOfLines={1}>{d.nombre || d.direccion}</Text>
-              <Text style={styles.direccionBarrio} numberOfLines={1}>Barrio {d.barrio}</Text>
+              <Text style={styles.direccionBarrio} numberOfLines={1}>
+                {d.nombre ? `${d.direccion} · ` : ''}Barrio {d.barrio}
+              </Text>
+              {!completa && <Text style={styles.direccionFalta}>Le falta el punto en el mapa. Toca para completarla.</Text>}
             </View>
           </Pressable>
         );
       })}
+      <PressableScale style={styles.sinDireccion} onPress={() => setEditando(null)} accessibilityRole="button">
+        <Icon name="ubicacion" size={18} color={c.goldText} />
+        <Text style={styles.sinDireccionTxt}>{direcciones.length ? 'Agregar otra dirección' : 'Agrega tu dirección'}</Text>
+      </PressableScale>
+      {editando !== undefined && (
+        <EditarDireccion
+          direccion={editando}
+          onCerrar={() => setEditando(undefined)}
+          onGuardada={d => {
+            guardada(d);
+            setEditando(undefined);
+          }}
+        />
+      )}
     </View>
   );
 }
@@ -186,6 +216,7 @@ const useStyles = makeStyles(c => ({
   direccionTxt: { flex: 1 },
   direccionNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 14 },
   direccionBarrio: { color: c.muted, fontFamily: font.regular, fontSize: 12 },
+  direccionFalta: { color: c.goldText, fontFamily: font.semibold, fontSize: 12, marginTop: 2 },
   sinDireccion: {
     flexDirection: 'row',
     alignItems: 'center',

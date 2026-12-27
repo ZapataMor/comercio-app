@@ -52,7 +52,8 @@ export default function ConsultarDrogueriaScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [alerta, setAlerta] = useState<AlertaConsulta | null>(null);
 
-  const { direcciones, direccionId, setDireccionId } = useDireccionesConsulta(token);
+  const entrega = useDireccionesConsulta(token);
+  const { direccionId } = entrega;
 
   const faltante = !texto.trim()
     ? 'Cuéntanos qué sientes o qué necesitas.'
@@ -150,7 +151,7 @@ export default function ConsultarDrogueriaScreen({ navigation, route }: Props) {
         />
 
         <Text style={styles.seccion}>¿A dónde te lo llevan?</Text>
-        <SelectorDireccionConsulta direcciones={direcciones} direccionId={direccionId} onCambiar={setDireccionId} />
+        <SelectorDireccionConsulta {...entrega} />
 
         <Text style={styles.seccion}>Fórmula médica (opcional)</Text>
         <Text style={styles.ayuda}>Si tienes fórmula, súbela: así te pueden ofrecer los medicamentos que la necesitan.</Text>
