@@ -65,6 +65,7 @@ class AprobacionConductores
 
             return $conductor;
         });
+        Salidas::cancelarDeConductor($conductor->user_id, 'El conductor no está disponible.');
         Push::enviar($conductor->user, new AvisoConductor('Revisa tus datos de conductor', "Todavía no puedes llevar pasajeros: {$motivo}"));
 
         return $conductor;

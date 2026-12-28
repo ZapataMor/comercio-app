@@ -152,6 +152,11 @@ export default function ExplorarTransporte({ navigation }: Props) {
         ))}
       </View>
 
+      {/* Con fecha y por cupos: carros a otra ciudad y camiones. */}
+      <Text style={styles.seccion}>Viajes programados</Text>
+      <Programados icono="carro" titulo="A otra ciudad" texto="Mira qué carros salen cada día y aparta tus cupos." onPress={() => navigation.navigate('Salidas', { tipo: 'personas' })} />
+      <Programados icono="camion" titulo="Camiones" texto="Aparta espacio para tu carga en un camión que ya va." onPress={() => navigation.navigate('Salidas', { tipo: 'carga' })} />
+
       <Text style={styles.seccion}>Así de fácil</Text>
       <View style={styles.tarjeta}>
         {PASOS.map((p, i) => (
@@ -207,6 +212,23 @@ export default function ExplorarTransporte({ navigation }: Props) {
         </>
       )}
     </ScrollView>
+  );
+}
+
+function Programados({ icono, titulo, texto, onPress }: { icono: IconName; titulo: string; texto: string; onPress: () => void }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  return (
+    <PressableScale style={[styles.conductor, styles.programados]} scaleTo={0.98} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Viajes programados, ${titulo}: ${texto}`}>
+      <View style={styles.conductorIcono}>
+        <Icon name={icono} size={24} color={c.goldText} />
+      </View>
+      <View style={styles.lleno}>
+        <Text style={styles.programadosTitulo}>{titulo}</Text>
+        <Text style={styles.programadosTexto}>{texto}</Text>
+      </View>
+      <Icon name="chevron" size={18} color={c.chevron} />
+    </PressableScale>
   );
 }
 
@@ -284,6 +306,9 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.surface,
     ...shadow.soft,
   },
+  programados: { marginTop: 10 },
+  programadosTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
+  programadosTexto: { color: c.muted, fontFamily: font.regular, fontSize: 14, marginTop: 1, lineHeight: 19 },
   conductorIcono: { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   conductorTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
   conductorTexto: { color: c.muted, fontFamily: font.regular, fontSize: 12.5, marginTop: 1, lineHeight: 17 },

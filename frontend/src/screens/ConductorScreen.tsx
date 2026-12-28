@@ -27,12 +27,14 @@ import {
   dejarDeSerConductor,
   EstadoConductor,
   getConductor,
+  getMisSalidas,
   getSolicitudesViaje,
   guardarConductor,
   imagenUrl,
   MiConductor,
   ofertarViaje,
   retirarOfertaViaje,
+  Salida,
   Vehiculo,
   Viaje,
 } from '../api';
@@ -42,13 +44,15 @@ import AvisoUbicacion from '../components/AvisoUbicacion';
 import { useConfirmar } from '../components/Confirmacion';
 import Icon, { IconName } from '../components/Icon';
 import { Estrellas } from '../components/PiezasViaje';
+import TarjetaSalida from '../components/TarjetaSalida';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { avisoDocumentos, fechaCorta, isoDesdeTexto, mascaraFecha } from '../documentos';
 import { useToast } from '../Toast';
 import { useCompartirUbicacion } from '../ubicacion';
-import { useLectura } from '../useLectura';
+import { useLectura, useLecturaEnFoco } from '../useLectura';
+import { publicaSalidas } from './PublicarSalidaScreen';
 import { usePolling } from '../usePolling';
 import { contraofertas, distanciaTexto, duracionTexto, pesos, primerNombre, vehiculo, VEHICULOS } from '../viajes';
 
@@ -295,6 +299,8 @@ export default function ConductorScreen({ navigation }: Props) {
         </PressableScale>
       )}
 
+      {aprobado && publicaSalidas(yo.vehiculo) && <MisProgramados navigation={navigation} />}
+
       {yo.en_linea && !estado.viaje_actual && (
         <>
           <Text style={styles.seccion}>Solicitudes cerca de ti</Text>
@@ -328,6 +334,33 @@ export default function ConductorScreen({ navigation }: Props) {
         <Text style={styles.dejarTxt}>Dejar de ser conductor</Text>
       </PressableScale>
     </ScrollView>
+  );
+}
+
+/** Los viajes con fecha y cupos que publicó, y publicar otro. */
+function MisProgramados({ navigation }: Pick<Props, 'navigation'>) {
+  const styles = useStyles();
+  const { auth } = useAuth();
+  const token = auth!.token;
+  const [salidas, setSalidas] = useState<Salida[]>([]);
+  const cargar = useCallback(() => {
+    getMisSalidas(token)
+      .then(r => setSalidas(r.publicadas.filter(s => s.estado === 'programada' || s.estado === 'en_camino')))
+      .catch(() => {});
+  }, [token]);
+  useLecturaEnFoco(cargar);
+  usePolling(cargar, 60000, ['salidas']);
+  return (
+    <>
+      <Text style={styles.seccion}>Tus viajes programados</Text>
+      {salidas.map(s => (
+        <TarjetaSalida key={s.id} salida={s} onPress={() => navigation.navigate('Salida', { id: s.id })} />
+      ))}
+      {salidas.length === 0 && <Text style={styles.vacioProgramados}>Publica cuándo sales y cuántos cupos llevas: la gente los aparta desde la app.</Text>}
+      <PressableScale style={styles.aceptar} onPress={() => navigation.navigate('PublicarSalida')} accessibilityRole="button">
+        <Text style={styles.aceptarTxt}>Publicar un viaje</Text>
+      </PressableScale>
+    </>
   );
 }
 
@@ -884,6 +917,7 @@ const useStyles = makeStyles((c, shadow) => ({
   actualTxt: { flex: 1, color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
   seccion: { color: c.textStrong, fontFamily: font.display, fontSize: 18, marginTop: 22, marginBottom: 4 },
   vacio: { alignItems: 'center', padding: 24, marginTop: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed', gap: 6 },
+  vacioProgramados: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 19, marginTop: 4 },
   vacioTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, textAlign: 'center' },
   vacioTexto: { color: c.muted, fontFamily: font.regular, fontSize: 13, textAlign: 'center', lineHeight: 18 },
   solicitud: { marginTop: 12, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, ...shadow.low },

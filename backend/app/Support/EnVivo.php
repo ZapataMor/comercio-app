@@ -24,6 +24,7 @@ use App\Models\Resena;
 use App\Models\Solicitud;
 use App\Models\TareaTrabajo;
 use App\Models\User;
+use App\Models\Salida;
 use App\Models\Viaje;
 use Closure;
 use Illuminate\Http\Request;
@@ -238,6 +239,18 @@ class EnVivo
     }
 
     /**
+     * Un viaje programado cambió (cupos, salió, se canceló): su conductor,
+     * quienes apartaron alguna vez y quien está mirando la lista.
+     */
+    public static function salida(?int $id): void
+    {
+        $salida = $id ? Salida::with('reservas')->find($id) : null;
+        if ($salida) {
+            self::avisar([self::CATALOGO, ...$salida->reservas->pluck('pasajero_id')->push($salida->conductor_id)->map(fn ($u) => self::usuario((int) $u))->all()], 'salidas', ['id' => $salida->id]);
+        }
+    }
+
+    /**
      * Una consulta abierta cambió (nueva, oferta, elegida, cerrada): quien la
      * hizo y los negocios a los que les llegó (su bandeja y su Inicio).
      */
@@ -346,6 +359,7 @@ class EnVivo
         $json = fn (Response $res, string ...$claves) => data_get(json_decode((string) $res->getContent(), true), implode('.', $claves));
         $pedido = ['despues' => fn (Request $r) => self::pedido($id($r))];
         $viaje = ['despues' => fn (Request $r) => self::viaje($id($r))];
+        $salida = ['despues' => fn (Request $r) => self::salida($id($r))];
         // Web: el negocio que se mira; app: el de la ruta.
         $medida = ['despues' => fn (Request $r) => self::medida($r->attributes->get('negocio_web')?->id)];
         $inventario = ['despues' => fn (Request $r) => self::inventario($r->attributes->get('negocio_web')?->id ?? $negocioRuta($r))];
@@ -647,6 +661,12 @@ class EnVivo
             Api\ViajeController::class.'@cancelar' => $viaje,
             Api\ViajeController::class.'@calificar' => $viaje,
             Api\ViajeController::class.'@emergencia' => ['despues' => fn () => self::avisar(self::ADMIN, 'emergencias')],
+            Api\SalidaController::class.'@store' => ['despues' => fn (Request $r, Response $res) => self::salida($json($res, 'salida', 'id'))],
+            Api\SalidaController::class.'@reservar' => $salida,
+            Api\SalidaController::class.'@soltar' => $salida,
+            Api\SalidaController::class.'@cancelar' => $salida,
+            Api\SalidaController::class.'@salir' => $salida,
+            Api\SalidaController::class.'@terminar' => $salida,
             Api\ConductorController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\ConductorController::class.'@destroy' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\ConductorController::class.'@enLinea' => ['despues' => fn (Request $r) => self::perfil($yo($r))],

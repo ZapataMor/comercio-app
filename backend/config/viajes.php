@@ -67,6 +67,19 @@ return [
         ['nombre' => 'Carraipía', 'lat' => 11.254954, 'lng' => -72.370608],
     ],
 
+    // Viajes programados con cupos (App\Support\Salidas): los publica el conductor.
+    'salidas' => [
+        // Se sale de aquí o se llega aquí; los demás son los `municipios` de arriba.
+        'base' => 'Maicao',
+        // En el camión son espacios de carga, no personas.
+        'cupos_maximos' => ['taxi' => 4, 'carro' => 7, 'carga' => 10],
+        'dias_adelante' => 60,
+        'minutos_antes' => 30,
+        'horas_recordatorio' => 2,
+        // Tantas horas después de la hora de salida se cierra sola, si se le olvidó al conductor.
+        'horas_cierre' => 18,
+    ],
+
     // Lo más lejos que se puede pedir un viaje (Maicao → Riohacha son ~80 km).
     'max_km' => 250,
 

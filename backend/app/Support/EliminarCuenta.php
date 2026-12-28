@@ -111,7 +111,10 @@ class EliminarCuenta
             $user->empleos()->delete();
             DB::table('empleo_postulaciones')->where('user_id', $user->id)->delete();
             DB::afterCommit(fn () => Storage::disk('local')->delete($hojasVida));
-            // Transporte: deja de ser conductor y sus solicitudes abiertas se cancelan.
+            // Transporte: sus viajes programados se cancelan y suelta los cupos que apartó.
+            Salidas::cancelarDeConductor($user->id, 'El conductor ya no está en Vitrina.');
+            Salidas::soltarReservas($user->id);
+            // Deja de ser conductor y sus solicitudes abiertas se cancelan.
             $fotosConductor = array_values(array_filter($user->conductor()->first()?->only(array_map(fn ($f) => 'foto_'.$f, \App\Models\Conductor::FOTOS)) ?? []));
             $user->conductor()->delete();
             DB::afterCommit(fn () => Storage::disk('local')->delete($fotosConductor));

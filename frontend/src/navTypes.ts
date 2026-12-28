@@ -111,6 +111,10 @@ export type RootStackParamList = {
     | undefined;
   Viaje: { id: number };
   Conductor: undefined;
+  // Viajes programados con cupos: la lista por día, uno, y publicar (conductor).
+  Salidas: { tipo?: 'personas' | 'carga' } | undefined;
+  Salida: { id: number };
+  PublicarSalida: undefined;
   // Consultas a droguerías: contar qué siento (con `texto` ya escrito, al
   // preguntar otra vez), mi consulta con sus ofertas, y del lado del negocio
   // la bandeja y responder una.

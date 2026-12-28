@@ -64,6 +64,8 @@ class DatabaseSeeder extends Seeder
 
         // Transporte: los domiciliarios también son conductores (moto, carro y carga).
         $this->call(ViajesDemoSeeder::class);
+        // Viajes programados con cupos, con conductores que no son domiciliarios.
+        $this->call(SalidasDemoSeeder::class);
 
         // Grumar, la latonería del señor Ismael (celular 3000000032), con sedes,
         // trabajadores (3300000001 a 21), catálogo, inventario y producción.

@@ -44,6 +44,7 @@ use App\Http\Controllers\Api\SolicitudNegocioController;
 use App\Http\Controllers\Api\TareaController;
 use App\Http\Controllers\Api\TelefonoController;
 use App\Http\Controllers\Api\TrabajadorController;
+use App\Http\Controllers\Api\SalidaController;
 use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\VisitaNegocioController;
 use App\Http\Controllers\AuthController;
@@ -112,6 +113,9 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/negocios', [CatalogoController::class, 'index']);
     // Transporte: destinos que se eligen con un toque o buscando por nombre.
     Route::get('/viajes/destinos', [ViajeController::class, 'destinos'])->middleware('modulo:transporte');
+    // Transporte: viajes programados con cupos (quién sale, cuándo y cuántos quedan).
+    Route::get('/salidas', [SalidaController::class, 'index'])->middleware('modulo:transporte');
+    Route::get('/salidas/{id}', [SalidaController::class, 'show'])->whereNumber('id');
     // Negocios con su pin, para el mapa (sin paginar).
     Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
     // Búsqueda de productos (por relevancia) con el negocio que los vende.
@@ -251,6 +255,14 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::put('/conductor/viajes/{id}/llegue', [ConductorController::class, 'llegue'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/iniciar', [ConductorController::class, 'iniciar'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/terminar', [ConductorController::class, 'terminar'])->whereNumber('id');
+    // Viajes programados con cupos: el conductor los publica y la gente aparta.
+    Route::get('/salidas/mias', [SalidaController::class, 'mias']);
+    Route::post('/salidas', [SalidaController::class, 'store'])->middleware('modulo:transporte');
+    Route::put('/salidas/{id}/reserva', [SalidaController::class, 'reservar'])->whereNumber('id')->middleware('modulo:transporte');
+    Route::delete('/salidas/{id}/reserva', [SalidaController::class, 'soltar'])->whereNumber('id');
+    Route::put('/salidas/{id}/cancelar', [SalidaController::class, 'cancelar'])->whereNumber('id');
+    Route::put('/salidas/{id}/salir', [SalidaController::class, 'salir'])->whereNumber('id');
+    Route::put('/salidas/{id}/terminar', [SalidaController::class, 'terminar'])->whereNumber('id');
     // Posición del GPS de quien conduce o reparte (la misma para las dos cosas).
     Route::put('/ubicacion', [ConductorController::class, 'ubicacion'])->middleware('throttle:ubicacion');
 

@@ -35,25 +35,35 @@ class ViajesDemoSeeder extends Seeder
             $datos = self::VEHICULOS[$i];
             // Al conductor se le exigen apellidos: los domiciliarios demo no traen.
             $user->apellidos ?: $user->update(['apellidos' => 'Pérez']);
-            /** @var Conductor $conductor */
-            $conductor = $user->conductor()->updateOrCreate([], $datos + ['en_linea' => false]);
-            $conductor->forceFill([
-                'foto_persona' => $this->cara($user->id),
-                'foto_vehiculo' => $this->vehiculo($user->id, $datos['placa']),
-                'foto_licencia' => $this->documento($user->id, 'licencia', 'LICENCIA'),
-                'licencia_vence' => today()->addYears(6),
-                'foto_soat' => $this->documento($user->id, 'soat', 'SOAT '.$datos['placa']),
-                // El del camión se vence pronto: para ver el aviso en la app y el panel.
-                'soat_vence' => $datos['vehiculo'] === 'carga' ? today()->addDays(10) : today()->addMonths(9),
-                'foto_tecnomecanica' => $this->documento($user->id, 'tecnomecanica', 'TECNOMECANICA'),
-                'tecnomecanica_vence' => today()->addMonths(7),
-                'tecnomecanica_nueva' => false,
-                'documentos_revisar_at' => null,
-                'aprobado_at' => $datos['vehiculo'] === 'motocarro' ? null : now(),
-                'rechazado_at' => null,
-                'rechazo_motivo' => null,
-            ])->save();
+            $this->ficha($user, $datos);
         }
+    }
+
+    /**
+     * La ficha de conductor con fotos y documentos dibujados y al día.
+     *
+     * @param  array{vehiculo: string, marca: string, color: string, placa: string}  $datos
+     */
+    public function ficha(User $user, array $datos): void
+    {
+        /** @var Conductor $conductor */
+        $conductor = $user->conductor()->updateOrCreate([], $datos + ['en_linea' => false]);
+        $conductor->forceFill([
+            'foto_persona' => $this->cara($user->id),
+            'foto_vehiculo' => $this->vehiculo($user->id, $datos['placa']),
+            'foto_licencia' => $this->documento($user->id, 'licencia', 'LICENCIA'),
+            'licencia_vence' => today()->addYears(6),
+            'foto_soat' => $this->documento($user->id, 'soat', 'SOAT '.$datos['placa']),
+            // El del camión se vence pronto: para ver el aviso en la app y el panel.
+            'soat_vence' => $datos['vehiculo'] === 'carga' ? today()->addDays(10) : today()->addMonths(9),
+            'foto_tecnomecanica' => $this->documento($user->id, 'tecnomecanica', 'TECNOMECANICA'),
+            'tecnomecanica_vence' => today()->addMonths(7),
+            'tecnomecanica_nueva' => false,
+            'documentos_revisar_at' => null,
+            'aprobado_at' => $datos['vehiculo'] === 'motocarro' ? null : now(),
+            'rechazado_at' => null,
+            'rechazo_motivo' => null,
+        ])->save();
     }
 
     /** Una cara sencilla. */

@@ -151,6 +151,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   barra de Explorar y en «Mi espacio». La API (`modulo:x`, middleware `ModuloActivo`) frena
   ver y empezar algo nuevo (403 `modulo_apagado`); lo en curso y lo propio siguen andando. «Mi perfil» va siempre arriba a
   la derecha (ya no en la barra inferior).
+- **Viajes programados** (`Salidas`, `config/viajes.php`): el conductor publica ruta, fecha, cupos y precio por
+  cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
+  carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
 - **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
   copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con
   `measureInWindow`. Modales con `<PantallaTutorial>`.

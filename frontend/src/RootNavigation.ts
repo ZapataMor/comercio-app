@@ -40,6 +40,7 @@ type PushData = {
   pedido_id?: string;
   negocio_id?: string;
   viaje_id?: string;
+  salida_id?: string;
   empleo_id?: string;
   cotizacion_id?: string;
   solicitud_id?: string;
@@ -74,6 +75,12 @@ function navigateFromData(data: PushData, user: Usuario) {
   if (data.tipo === 'viaje') {
     const viajeId = Number(data.viaje_id);
     if (Number.isInteger(viajeId) && viajeId > 0) navigationRef.navigate('Viaje', { id: viajeId });
+    return;
+  }
+  // Un viaje programado: apartaron cupos, sale pronto, salió o se canceló.
+  if (data.tipo === 'salida') {
+    const salidaId = Number(data.salida_id);
+    if (Number.isInteger(salidaId) && salidaId > 0) navigationRef.navigate('Salida', { id: salidaId });
     return;
   }
   if (data.tipo === 'viaje_solicitud' || data.tipo === 'conductor_aprobacion') {

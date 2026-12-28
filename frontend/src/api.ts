@@ -3936,6 +3936,81 @@ export async function avanzarViaje(token: string, id: number, paso: 'llegue' | '
   return (await authSend('PUT', `/api/conductor/viajes/${id}/${paso}`, token)).viaje as Viaje;
 }
 
+// ---------- Transporte: viajes programados con cupos ----------
+
+/** programada: se apartan cupos hasta la hora de salir. en_camino: el conductor tocó «Ya salimos». */
+export type EstadoSalida = 'programada' | 'en_camino' | 'terminada' | 'cancelada';
+
+/** Un viaje programado que publicó un conductor. En camión (carga) los cupos son espacios de carga. */
+export type Salida = {
+  id: number;
+  soy_conductor: boolean;
+  estado: EstadoSalida;
+  /** Todavía se pueden apartar cupos. */
+  abierta: boolean;
+  vehiculo: Vehiculo;
+  origen: string;
+  destino: string;
+  punto_encuentro: string;
+  /** Con la hora de Colombia ya puesta (ver salidas.ts). */
+  sale_at: string;
+  cupos: number;
+  apartados: number;
+  restantes: number;
+  precio_cupo: number;
+  notas: string | null;
+  motivo_cancelacion: string | null;
+  /** El celular, solo para quien apartó. Sin cuenta no trae placa ni fotos. */
+  conductor: ConductorViaje | null;
+  mi_reserva: { cupos: number; notas: string | null; estado: 'confirmada' | 'cancelada' } | null;
+  /** Quienes apartaron: solo para el conductor. */
+  pasajeros: { id: number; nombre: string; telefono: string | null; cupos: number; notas: string | null }[];
+};
+
+export type FiltrosSalidas = { tipo?: 'personas' | 'carga'; origen?: string; destino?: string; fecha?: string | null };
+
+/** Las que vienen, la más próxima primero. `dias`: cuántas hay cada día con los mismos filtros. */
+export async function getSalidas(token: string, f: FiltrosSalidas): Promise<{ salidas: Salida[]; dias: Record<string, number>; municipios: string[] }> {
+  const q = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
+  return authGet(`/api/salidas${q ? `?${q}` : ''}`, token);
+}
+
+export type MisSalidas = { publicadas: Salida[]; apartadas: Salida[]; municipios: string[]; cupos_maximos: Record<string, number> };
+
+export function getMisSalidas(token: string): Promise<MisSalidas> {
+  return authGet('/api/salidas/mias', token);
+}
+
+export async function getSalida(token: string, id: number): Promise<Salida> {
+  return (await authGet(`/api/salidas/${id}`, token)).salida as Salida;
+}
+
+type RespuestaSalida = Promise<{ salida: Salida; message?: string }>;
+
+export type DatosSalida = { origen: string; destino: string; punto_encuentro: string; fecha: string; hora: string; cupos: number; precio_cupo: number; notas: string | null };
+
+export function publicarSalida(token: string, d: DatosSalida): RespuestaSalida {
+  return authSend('POST', '/api/salidas', token, d);
+}
+
+/** Apartar cupos o cambiar cuántos tengo. */
+export function apartarCupos(token: string, id: number, cupos: number, notas: string | null): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/reserva`, token, { cupos, notas });
+}
+
+export function soltarCupos(token: string, id: number): RespuestaSalida {
+  return authSend('DELETE', `/api/salidas/${id}/reserva`, token);
+}
+
+export function cancelarSalida(token: string, id: number): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/cancelar`, token);
+}
+
+/** «Ya salimos» y «Terminar viaje». */
+export function avanzarSalida(token: string, id: number, paso: 'salir' | 'terminar'): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/${paso}`, token);
+}
+
 // ---------- Devolución de una transferencia ----------
 
 /**

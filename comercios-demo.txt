@@ -49,3 +49,11 @@ DOMICILIARIOS (local)
 
 El VPS tiene su propia lista (ver artifacts/hostinger/DESPLIEGUE-REALIZADO.md).
 El panel web de administración sigue con usuario y contraseña de administrador.
+
+VIAJES PROGRAMADOS (php artisan db:seed --class=SalidasDemoSeeder)
+Solo conductores, no reparten pedidos:
+3990000001  Jorge Mejía (camión)
+3990000002  Carlos Pérez (carro)
+3990000003  Luis Gómez (taxi)
+Clienta con cupos apartados:
+3990000004  Laura Díaz
