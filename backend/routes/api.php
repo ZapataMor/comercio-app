@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\AdminReputacionController;
 use App\Http\Controllers\Api\AdminResenaController;
 use App\Http\Controllers\Api\AjusteController;
 use App\Http\Controllers\Api\BarrioController;
+use App\Http\Controllers\Api\BuscarEnMapaController;
 use App\Http\Controllers\Api\BloqueoDomiciliarioController;
 use App\Http\Controllers\Api\CarritoController;
 use App\Http\Controllers\Api\CatalogoController;
@@ -111,6 +112,8 @@ Route::middleware('throttle:catalogo')->group(function () {
     // opciones del formulario de producto. Las crea el administrador.
     Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
     Route::get('/negocios', [CatalogoController::class, 'index']);
+    // El buscador de los mapas: direcciones («Calle 15 # 10-20»), sitios, barrios y negocios.
+    Route::get('/mapa/buscar', BuscarEnMapaController::class);
     // Transporte: destinos que se eligen con un toque o buscando por nombre.
     Route::get('/viajes/destinos', [ViajeController::class, 'destinos'])->middleware('modulo:transporte');
     // Transporte: viajes programados con cupos (quién sale, cuándo y cuántos quedan).

@@ -3751,7 +3751,16 @@ const puntosViaje = (origen: Coordenadas, destino: Coordenadas) => ({
 });
 
 /** Un sitio al que se va con un toque. `icono` lo decide el servidor (ver iconoSeguro). */
-export type DestinoViaje = { nombre: string; detalle: string | null; icono: string; lat: number; lng: number; municipio?: boolean };
+export type DestinoViaje = { nombre: string; detalle: string | null; icono: string; lat: number; lng: number; municipio?: boolean; direccion?: boolean; aproximado?: boolean };
+
+/** Lo que encuentra el buscador de los mapas. `aproximado`: hay que mover el pin hasta la puerta. */
+export type LugarMapa = DestinoViaje;
+
+/** Direcciones («Calle 15 # 10-20»), sitios, barrios y negocios, para cualquier mapa y sin cuenta. */
+export async function buscarEnMapa(texto: string, cerca?: Coordenadas): Promise<LugarMapa[]> {
+  const donde = cerca ? `&lat=${cerca.lat.toFixed(3)}&lng=${cerca.lng.toFixed(3)}` : '';
+  return ((await authGet(`/api/mapa/buscar?buscar=${encodeURIComponent(texto)}${donde}`, '')).resultados ?? []) as LugarMapa[];
+}
 
 export type DestinosViaje = { casa: DestinoViaje | null; recientes: DestinoViaje[]; lugares: DestinoViaje[]; municipios?: DestinoViaje[] };
 
@@ -3761,7 +3770,7 @@ export async function getDestinosViaje(token: string): Promise<DestinosViaje> {
   return { casa: d.casa ?? null, recientes: d.recientes ?? [], lugares: d.lugares ?? [], municipios: d.municipios ?? [] };
 }
 
-/** Sitios conocidos, barrios y negocios que se llaman así. */
+/** Direcciones, sitios conocidos, barrios y negocios que se llaman así. */
 export async function buscarDestinosViaje(token: string, texto: string): Promise<DestinoViaje[]> {
   return ((await authGet(`/api/viajes/destinos?buscar=${encodeURIComponent(texto)}`, token)).resultados ?? []) as DestinoViaje[];
 }

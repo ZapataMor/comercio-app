@@ -454,7 +454,8 @@ it('busca un destino por nombre entre sitios, barrios y negocios públicos', fun
     $nombres = fn (string $q) => collect($this->getJson('/api/viajes/destinos?buscar='.urlencode($q))->assertOk()->json('resultados'))->pluck('nombre');
     expect($nombres('el hospital')->all())->toContain('Hospital')
         ->and($nombres('barrio el carmen')->all())->toContain('El Carmen')->not->toContain('Sin Punto Carmen')
-        ->and($nombres('panaderia')->all())->toBe(['Panadería La Espiga'])
+        ->and($nombres('panaderia')->all()[0])->toBe('Panadería La Espiga')
+        ->and($nombres('panaderia')->all())->not->toContain('Panadería Escondida')
         ->and($nombres('%')->all())->toBe([]);
 });
 

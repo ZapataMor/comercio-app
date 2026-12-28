@@ -647,6 +647,7 @@ export default function CheckoutScreen({ navigation }: Props) {
               }}
               disabled={enviando}
               barrio={nuevoBarrio}
+              direccion={nuevaDireccion}
             />
             <FieldError mensaje={errores.mapa} />
           </View>

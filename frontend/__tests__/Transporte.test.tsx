@@ -63,6 +63,8 @@ jest.mock('../src/components/BarraCatalogo', () => ({
   __esModule: true,
   default: () => null,
 }));
+import { PinEntrega } from '../src/components/Mapa';
+
 jest.mock('../src/components/Mapa', () => ({
   MapaVitrina: ({ children }: any) => children ?? null,
   PinEntrega: () => null,
@@ -91,6 +93,7 @@ jest.mock('../src/api', () => ({
   getNegocios: jest.fn(),
   getDestinosViaje: jest.fn(),
   buscarDestinosViaje: jest.fn(),
+  buscarEnMapa: jest.fn().mockResolvedValue([]),
   cotizarViaje: jest.fn(),
   pedirViaje: jest.fn(),
   ofertarViaje: jest.fn(),
@@ -341,6 +344,27 @@ test('escribiendo el nombre aparecen los sitios que se llaman así', async () =>
   expect(buscarDestinosViaje).toHaveBeenCalledWith('t', 'tornillo');
   expect(textos(raiz)).toContain('Ferretería El Tornillo');
   expect(textos(raiz)).toContain('Otro lugar');
+  act(() => raiz.unmount());
+});
+
+test('lo que se busca queda con su pin en el mapa antes de pedir', async () => {
+  (buscarDestinosViaje as jest.Mock).mockResolvedValue([{ nombre: 'El Oriental', detalle: 'Cra. 8, Maicao', icono: 'tienda', lat: 11.3769, lng: -72.2353 }]);
+  const { raiz } = await abrirPedir();
+  await act(async () => raiz.root.findByType(TextInput).props.onChangeText('oriental'));
+  await act(async () => { await new Promise<void>(r => setTimeout(() => r(), 400)); });
+  await act(async () => raiz.root.findAll(n => /El Oriental/.test(n.props.accessibilityLabel ?? '') && n.props.onPress)[0].props.onPress());
+  expect(textos(raiz)).toContain('Voy aquí');
+  expect(raiz.root.findAll(n => n.type === TextInput && n.props.value === 'El Oriental')).toHaveLength(1);
+  // El pin buscado queda fijo; escribiendo, la tarjeta deja solo el campo.
+  const enlace = (texto: string) => raiz.root.findAll(n => n.props.onPress && n.findAll(h => h.props.children === texto).length > 0).pop();
+  expect(raiz.root.findAll(n => n.type === PinEntrega)).toHaveLength(1);
+  const campo = raiz.root.findAll(n => n.type === TextInput && n.props.value === 'El Oriental')[0];
+  await act(async () => campo.props.onChangeText('Donde Rosa'));
+  expect(textos(raiz)).not.toContain('Voy aquí');
+  await act(async () => { await new Promise<void>(r => setTimeout(() => r(), 400)); });
+  await act(async () => enlace('No está: marcarlo en el mapa')!.props.onPress());
+  expect(textos(raiz)).toContain('Voy aquí');
+  expect(raiz.root.findAll(n => n.type === PinEntrega)).toHaveLength(0);
   act(() => raiz.unmount());
 });
 

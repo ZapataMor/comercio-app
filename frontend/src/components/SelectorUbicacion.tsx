@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Coordenadas, getCentroBarrio } from '../api';
+import { buscarEnMapa, Coordenadas, getCentroBarrio, LugarMapa } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { distanciaMetros, miUbicacion, pedirPermisoUbicacion, permisoUbicacion } from '../ubicacion';
 import { FadeInView, PressableScale } from './anim';
+import BuscadorMapa from './BuscadorMapa';
 import Icon, { IconName } from './Icon';
 import { MAICAO, MapaRef, MapaVitrina, PinEntrega, PinNegocio, vistaDe, ZOOM } from './Mapa';
 
@@ -17,6 +18,8 @@ type Props = {
   tipo?: Tipo;
   /** Barrio ya elegido: sin punto todavía, el mapa abre ahí y no en toda la ciudad. */
   barrio?: string;
+  /** Dirección ya escrita en el formulario: sin punto todavía, el mapa abre en ella. */
+  direccion?: string;
 };
 
 type Tipo = 'negocio' | 'entrega' | 'propiedad' | 'actividad';
@@ -39,7 +42,7 @@ const TEXTOS: Record<Tipo, Textos> = {
     label: 'Ubicación en el mapa',
     fijar: 'Fijar en el mapa',
     paraQue: 'Así los clientes y los domiciliarios encuentran tu negocio.',
-    ayuda: 'Mueve el mapa con el dedo hasta que el pin quede en la puerta de tu negocio.',
+    ayuda: 'Escribe la dirección o mueve el mapa hasta que el pin quede en la puerta de tu negocio.',
     estoyAqui: 'Estoy en el negocio: usar mi ubicación',
     primero: 'Primero mueve el mapa hasta tu negocio, o toca «Estoy en el negocio».',
     pregunta: '¿Esta es la puerta de tu negocio?',
@@ -49,7 +52,7 @@ const TEXTOS: Record<Tipo, Textos> = {
     label: 'Ubicación de tu casa (obligatoria)',
     fijar: 'Marcar mi casa en el mapa',
     paraQue: 'El domiciliario llega más fácil y verás en cuánto llega tu pedido.',
-    ayuda: 'Mueve el mapa con el dedo hasta que el pin quede en la puerta donde recibes.',
+    ayuda: 'Escribe la dirección o mueve el mapa hasta que el pin quede en la puerta donde recibes.',
     estoyAqui: 'Estoy en mi casa: usar mi ubicación',
     primero: 'Primero mueve el mapa hasta tu casa, o toca «Estoy en mi casa».',
     pregunta: '¿Esta es la puerta de tu casa?',
@@ -59,7 +62,7 @@ const TEXTOS: Record<Tipo, Textos> = {
     label: 'Ubicación en el mapa *',
     fijar: 'Marcar en el mapa',
     paraQue: 'Así sale en el mapa de propiedades y te encuentran fácil.',
-    ayuda: 'Mueve el mapa con el dedo hasta que el pin quede en la entrada de la propiedad.',
+    ayuda: 'Escribe la dirección o mueve el mapa hasta que el pin quede en la entrada de la propiedad.',
     estoyAqui: 'Estoy en la propiedad: usar mi ubicación',
     primero: 'Primero mueve el mapa hasta la propiedad, o toca «Estoy en la propiedad».',
     pregunta: '¿Esta es la entrada de la propiedad?',
@@ -69,7 +72,7 @@ const TEXTOS: Record<Tipo, Textos> = {
     label: 'Punto en el mapa (opcional)',
     fijar: 'Marcar en el mapa',
     paraQue: 'Quien no conoce el sitio llega con «Cómo llegar».',
-    ayuda: 'Mueve el mapa con el dedo hasta que el pin quede donde se encuentran.',
+    ayuda: 'Escribe la dirección o mueve el mapa hasta que el pin quede donde se encuentran.',
     estoyAqui: 'Estoy en el sitio: usar mi ubicación',
     primero: 'Primero mueve el mapa hasta el punto de encuentro, o toca «Estoy en el sitio».',
     pregunta: '¿Aquí se encuentran?',
@@ -85,7 +88,7 @@ const CERCA_DEL_BARRIO_M = 900;
  * (cliente) o de una propiedad que se publica. Se fija moviendo el mapa bajo un pin fijo en el centro, o con
  * "usar mi ubicación" si la persona está en el sitio.
  */
-export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = 'negocio', barrio }: Props) {
+export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = 'negocio', barrio, direccion }: Props) {
   const t = TEXTOS[tipo];
   const { c } = useTheme();
   const styles = useStyles();
@@ -134,6 +137,7 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
           tipo={tipo}
           inicial={valor}
           barrio={barrio}
+          direccion={direccion}
           onCerrar={() => setAbierto(false)}
           onGuardar={punto => {
             onCambiar(punto);
@@ -149,12 +153,14 @@ function ModalMapa({
   tipo,
   inicial,
   barrio,
+  direccion,
   onCerrar,
   onGuardar,
 }: {
   tipo: Tipo;
   inicial: Coordenadas | null;
   barrio?: string;
+  direccion?: string;
   onCerrar: () => void;
   onGuardar: (punto: Coordenadas) => void;
 }) {
@@ -177,16 +183,24 @@ function ModalMapa({
   const [preguntando, setPreguntando] = useState(false);
   // Mientras se ubica al abrir, el mapa espera (no salta de la ciudad al barrio).
   const [ubicando, setUbicando] = useState(!inicial);
+  // Lo que se buscó (o la dirección del formulario) y a dónde llevó el mapa.
+  const [aviso, setAviso] = useState('');
+  /** El sitio buscado: su pin se queda ahí aunque se mueva el mapa, hasta «Mover el pin». */
+  const [fijo, setFijo] = useState<Coordenadas | null>(null);
   const tocado = useRef(false);
 
-  // Sin punto: abre cerca, ya acercado a las calles. Primero en el barrio
+  // Sin punto: abre en la dirección ya escrita, si se entiende. Si no, abre
+  // cerca, ya acercado a las calles. Primero en el barrio
   // elegido; si el GPS dice que la persona está en ese barrio (o no hay
   // barrio), en donde está. Si nada de eso se sabe, en el centro de Maicao.
   useEffect(() => {
     if (inicial) return;
     let vigente = true;
     (async () => {
-      const [enBarrio, aqui] = await Promise.all([
+      const [enDireccion, enBarrio, aqui] = await Promise.all([
+        direccion?.trim()
+          ? buscarEnMapa(direccion.trim()).then(r => r.find(l => l.direccion && !l.aproximado) ?? null).catch(() => null)
+          : Promise.resolve(null),
         barrio?.trim() ? getCentroBarrio(barrio.trim()) : Promise.resolve(null),
         (async () => {
           try {
@@ -202,6 +216,10 @@ function ModalMapa({
       setUbicando(false);
       // Si la persona ya movió el mapa mientras tanto, no se le quita de donde lo dejó.
       if (tocado.current) return;
+      if (enDireccion) {
+        irA(enDireccion);
+        return;
+      }
       const destino =
         aqui && (!enBarrio || distanciaMetros(aqui, enBarrio) <= CERCA_DEL_BARRIO_M)
           ? { punto: aqui, zoom: ZOOM.puerta }
@@ -213,7 +231,28 @@ function ModalMapa({
     return () => {
       vigente = false;
     };
-  }, [inicial, barrio]);
+  }, [inicial, barrio, direccion]);
+
+  /** Lleva el pin a un sitio encontrado. Si es aproximado, falta moverlo hasta la puerta. */
+  function irA(lugar: LugarMapa) {
+    tocado.current = true;
+    const punto = { lat: lugar.lat, lng: lugar.lng };
+    mapa.current?.irA(punto, lugar.aproximado ? ZOOM.cuadra : ZOOM.puerta);
+    setFijo(punto);
+    setElegido(!lugar.aproximado);
+    setAvisarPrimero(false);
+    setAviso(lugar.aproximado ? `«${lugar.nombre}» queda por aquí. Toca «Mover el pin» y déjalo en el punto exacto.` : `${lugar.nombre}. ¿No quedó justo en el sitio? Toca «Mover el pin».`);
+  }
+
+  /** El pin vuelve al centro de la pantalla, en el mismo punto, y se mueve con el mapa. */
+  function soltarPin() {
+    setAviso('');
+    if (!fijo) return;
+    setCentro(fijo);
+    mapa.current?.irA(fijo, ZOOM.puerta);
+    setFijo(null);
+    setAvisarPrimero(false);
+  }
 
   async function usarMiUbicacion() {
     setBuscando(true);
@@ -225,6 +264,9 @@ function ModalMapa({
       setConPermiso(true);
       const punto = await miUbicacion();
       tocado.current = true;
+      setFijo(null);
+      setAviso('');
+      setCentro(punto);
       mapa.current?.irA(punto, ZOOM.puerta);
       setElegido(true);
       setAvisarPrimero(false);
@@ -255,18 +297,22 @@ function ModalMapa({
           onMover={setCentro}
           onArrastrar={() => {
             tocado.current = true;
+            if (fijo) return;
             setElegido(true);
             setAvisarPrimero(false);
-          }}
-        />
+          }}>
+          {!!fijo && <PinEntrega punto={fijo} nombre="El sitio que buscaste" icono={t.icono} />}
+        </MapaVitrina>
 
-        {/* Pin fijo: el mapa se mueve debajo. La punta marca el punto exacto. */}
-        <View style={styles.centroPin} pointerEvents="none">
-          <View style={styles.pinGota}>
-            <Icon name={t.icono} size={20} color={c.onAccent} />
+        {/* Pin en el centro: el mapa se mueve debajo. La punta marca el punto exacto. */}
+        {!fijo && (
+          <View style={styles.centroPin} pointerEvents="none">
+            <View style={styles.pinGota}>
+              <Icon name={t.icono} size={20} color={c.onAccent} />
+            </View>
+            <View style={styles.pinPunta} />
           </View>
-          <View style={styles.pinPunta} />
-        </View>
+        )}
 
         <View style={[styles.arriba, { top: insets.top + 12 }]}>
           <TouchableOpacity
@@ -277,14 +323,22 @@ function ModalMapa({
             accessibilityLabel="Cerrar el mapa sin guardar">
             <Icon name="cerrar" size={20} color={c.textStrong} />
           </TouchableOpacity>
+          <View style={styles.columna}>
+          <BuscadorMapa cerca={centro} onElegir={irA} onLimpiar={soltarPin} />
           <View style={styles.ayuda}>
-            <Text style={styles.ayudaTxt}>{t.ayuda}</Text>
+            <Text style={styles.ayudaTxt}>{aviso || t.ayuda}</Text>
+            {!!fijo && (
+              <TouchableOpacity onPress={soltarPin} style={styles.accion} accessibilityRole="button">
+                <Text style={styles.accionTxt}>Mover el pin</Text>
+              </TouchableOpacity>
+            )}
             {ubicando && (
               <View style={styles.ubicando}>
                 <ActivityIndicator size="small" color={c.accent} />
                 <Text style={styles.ubicandoTxt}>Buscando dónde estás…</Text>
               </View>
             )}
+          </View>
           </View>
         </View>
 
@@ -304,7 +358,7 @@ function ModalMapa({
           {avisarPrimero && (
             <FadeInView style={styles.primero} duration={160}>
               <Icon name="alerta" size={16} color={c.warning} />
-              <Text style={styles.primeroTxt}>{t.primero}</Text>
+              <Text style={styles.primeroTxt}>{fijo ? 'Toca «Mover el pin» y déjalo en el punto exacto.' : t.primero}</Text>
             </FadeInView>
           )}
           {/* Sin elegir se ve apagado; tocarlo igual explica qué falta. */}
@@ -330,10 +384,13 @@ function ModalMapa({
                   ? 'El domiciliario va a llegar justo al punto donde está el pin.'
                   : 'Se guardará justo el punto donde está el pin.'}
               </Text>
-              <PressableScale style={styles.preguntaSi} onPress={() => onGuardar(centro)}>
+              <PressableScale style={styles.preguntaSi} onPress={() => onGuardar(fijo ?? centro)}>
                 <Text style={styles.primarioTxt}>Sí, es aquí</Text>
               </PressableScale>
-              <PressableScale style={styles.preguntaNo} onPress={() => setPreguntando(false)}>
+              <PressableScale style={styles.preguntaNo} onPress={() => {
+                setPreguntando(false);
+                soltarPin();
+              }}>
                 <Text style={styles.preguntaNoTxt}>No, voy a moverlo</Text>
               </PressableScale>
             </FadeInView>
@@ -408,7 +465,8 @@ const useStyles = makeStyles((c, shadow) => ({
     justifyContent: 'center',
     ...shadow.card,
   },
-  ayuda: { flex: 1, backgroundColor: c.surface, borderRadius: radius.md, padding: 12, ...shadow.card },
+  columna: { flex: 1, gap: 8 },
+  ayuda: { backgroundColor: c.surface, borderRadius: radius.md, padding: 12, ...shadow.card },
   ayudaTxt: { color: c.text, fontFamily: font.medium, fontSize: 14, lineHeight: 20 },
   ubicando: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
   ubicandoTxt: { color: c.muted, fontFamily: font.medium, fontSize: 13 },

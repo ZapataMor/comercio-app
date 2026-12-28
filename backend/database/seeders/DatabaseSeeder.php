@@ -62,6 +62,9 @@ class DatabaseSeeder extends Seeder
         // OJO: borra a los clientes, y con ellos sus reseñas y pedidos.
         $this->comando('vitrina:cuentas-de-prueba', ['--force' => true]);
 
+        // Sitios sin cuenta (restaurantes…) que se encuentran en los mapas.
+        $this->call(LugaresMapaSeeder::class);
+
         // Transporte: los domiciliarios también son conductores (moto, carro y carga).
         $this->call(ViajesDemoSeeder::class);
         // Viajes programados con cupos, con conductores que no son domiciliarios.

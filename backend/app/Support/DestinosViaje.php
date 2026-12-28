@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Barrio;
+use App\Models\LugarReferencia;
 use App\Models\Negocio;
 use App\Models\User;
 use App\Models\Viaje;
@@ -11,15 +12,20 @@ use Illuminate\Support\Collection;
 /**
  * Los destinos de Transporte que se eligen con un toque, sin mover el mapa:
  * mi casa, a dónde fui las últimas veces y los sitios conocidos de Maicao
- * (los pone el administrador). Y la búsqueda por nombre: sitios, barrios y negocios.
+ * (los pone el administrador). Y la búsqueda de todos los mapas de la app:
+ * direcciones, sitios, barrios y negocios.
  *
  * Cada destino es {nombre, detalle, icono, lat, lng}; los de otro municipio
- * llevan además `municipio`: la app pregunta a qué parte va.
+ * llevan además `municipio`: la app pregunta a qué parte va. Los que se buscan
+ * dicen si son una `direccion` y si el punto es `aproximado` (hay que mover el pin).
  */
 class DestinosViaje
 {
     /** A menos de esto dos destinos son el mismo sitio. */
     private const MISMO_SITIO_KM = 0.1;
+
+    /** Un sitio de los mapas abiertos con el mismo nombre de uno conocido, hasta aquí, es ese mismo. */
+    private const REPETIDO_KM = 0.4;
 
     /** Lo que va escrito cuando el destino se marcó en el mapa sin ponerle nombre. */
     public const SIN_NOMBRE = 'Punto en el mapa';
@@ -71,8 +77,51 @@ class DestinosViaje
         return $recientes;
     }
 
+    /** Dibujo según una parte del tipo de sitio del mapa; los demás, el pin. */
+    private const ICONOS_SITIO = [
+        'school' => 'maletin', 'university' => 'maletin', 'college' => 'maletin', 'kindergarten' => 'maletin', 'government' => 'maletin',
+        'hospital' => 'hospital', 'clinic' => 'hospital', 'pharmacy' => 'hospital', 'doctors' => 'hospital', 'health' => 'hospital',
+        'bank' => 'banco', 'bus_station' => 'bus', 'marketplace' => 'carrito', 'supermarket' => 'carrito',
+        'restaurant' => 'tienda', 'cafe' => 'tienda', 'fast_food' => 'tienda', 'hotel' => 'cama', 'motel' => 'cama', 'lodging' => 'cama', 'store' => 'tienda', 'shop' => 'tienda', 'food' => 'tienda', 'eatery' => 'tienda',
+        'education' => 'maletin', 'learning' => 'maletin', 'financial' => 'banco',
+    ];
+
+    /** Palabras con que se busca cada categoría de LugarReferencia. */
+    private const COMO_SE_BUSCA = [
+        'supermercado' => 'supermercado', 'tienda' => 'tienda', 'salud' => 'farmacia drogueria clinica', 'gasolinera' => 'gasolinera bomba',
+        'llanteria' => 'llanteria taller', 'peluqueria' => 'peluqueria barberia', 'comida' => 'restaurante comida', 'ferreteria' => 'ferreteria',
+        'banco' => 'banco cajero', 'colegio' => 'colegio escuela', 'transporte' => 'transporte', 'parque' => 'parque cancha', 'iglesia' => 'iglesia', 'otro' => '',
+    ];
+
+    private const ICONOS_CATEGORIA = [
+        'supermercado' => 'carrito', 'tienda' => 'tienda', 'salud' => 'hospital', 'comida' => 'tienda', 'ferreteria' => 'tienda',
+        'banco' => 'banco', 'colegio' => 'maletin', 'transporte' => 'bus',
+    ];
+
+    /**
+     * Lo que se escribe en el buscador de un mapa: una dirección («Calle 15 #
+     * 10-20»), un sitio conocido, un barrio o un negocio.
+     *
+     * @param  array{lat: float, lng: float}|null  $cerca  El centro del mapa que se está mirando.
+     */
+    public static function buscar(string $texto, int $cuantos = 12, ?array $cerca = null, bool $soloMaicao = false): Collection
+    {
+        $d = Direcciones::ubicar($texto, $cerca, $soloMaicao);
+        $direccion = $d ? [self::destino(
+            $d['nombre'],
+            $d['municipio'].($d['cruce'] ? ($d['aproximado'] ? ' · más o menos por aquí' : '') : ' · agrega el número o el cruce'),
+            'ubicacion', $d['lat'], $d['lng'],
+        ) + ['direccion' => true, 'aproximado' => $d['aproximado']]] : [];
+        // Con el cruce ya se sabe cuál es: los demás solo estorban.
+        if ($d && $d['cruce']) {
+            return collect($direccion);
+        }
+
+        return collect($direccion)->concat(self::porNombre($texto, $cuantos, $cerca, $soloMaicao))->take($cuantos)->values();
+    }
+
     /** Sitios conocidos, barrios y negocios que se llaman así. */
-    public static function buscar(string $texto, int $cuantos = 12): Collection
+    private static function porNombre(string $texto, int $cuantos, ?array $cerca, bool $soloMaicao): Collection
     {
         // Un sitio o un barrio puede no estar en el vocabulario del catálogo:
         // se compara cada palabra escrita, sin corregirla.
@@ -92,7 +141,7 @@ class DestinosViaje
             ->map(function (string $nombre) {
                 $centro = Barrio::centro($nombre);
 
-                return $centro ? self::destino($nombre, 'Barrio', 'ubicacion', $centro['lat'], $centro['lng']) : null;
+                return $centro ? self::destino($nombre, 'Barrio', 'ubicacion', $centro['lat'], $centro['lng']) + ['aproximado' => true] : null;
             })->filter();
 
         $negocios = Busqueda::contieneTodos(
@@ -102,7 +151,39 @@ class DestinosViaje
         )->orderBy('nombre')->limit($cuantos)->get()
             ->map(fn (Negocio $n) => self::destino($n->nombre, implode(', ', array_filter([$n->direccion, $n->barrio])) ?: null, 'tienda', $n->lat, $n->lng));
 
-        return $lugares->concat($barrios)->concat($negocios)->take($cuantos)->values();
+        // Los que agrega el administrador en «Lugares cercanos»: sitios sin cuenta en Vitrina.
+        $agregados = LugarReferencia::query()->where('activo', true)->orderBy('nombre')->get()
+            ->filter(fn (LugarReferencia $l) => $seLlama($l->nombre.' '.self::COMO_SE_BUSCA[$l->categoria]))
+            ->map(fn (LugarReferencia $l) => self::destino($l->nombre, $l->direccion, self::ICONOS_CATEGORIA[$l->categoria] ?? 'ubicacion', $l->lat, $l->lng))
+            ->values();
+
+        // Una letra suelta no dice nada («zzzz» suena «s»).
+        $dice = collect($palabras)->contains(fn (array $p) => strlen($p[0]) > 1);
+        $conocidos = $lugares->concat($agregados)->concat($negocios)
+            ->map(fn (array $l) => $l + ['busqueda' => Busqueda::normalizar($l['nombre'])]);
+        $sitios = ($dice ? Direcciones::sitios($cerca, $soloMaicao) : collect())
+            ->filter(fn (array $s) => Busqueda::coincide($s['busqueda'], $palabras))
+            // Sin repetir los que puso el administrador ni los negocios de Vitrina.
+            ->reject(fn (array $s) => $conocidos->contains(fn ($l) => str_contains($s['busqueda'], $l['busqueda'])
+                && TiempoEntrega::km($l['lat'], $l['lng'], $s['lat'], $s['lng']) < self::REPETIDO_KM))
+            ->take($cuantos)
+            ->map(fn (array $s) => self::destino($s['nombre'], implode(', ', array_filter([$s['direccion'], $s['municipio']])), self::icono($s['tipo']), $s['lat'], $s['lng'])
+                + ($s['aproximado'] ? ['aproximado' => true] : []));
+
+        // Primero los que se llaman así; después los parecidos y los que son de ese tipo.
+        return $lugares->concat($barrios)->concat($negocios)->concat($agregados)->concat($sitios)
+            ->sortBy(fn (array $l) => $seLlama($l['nombre'].' '.$l['detalle']) ? 0 : 1);
+    }
+
+    private static function icono(string $tipo): string
+    {
+        foreach (self::ICONOS_SITIO as $parte => $icono) {
+            if (str_contains($tipo, $parte)) {
+                return $icono;
+            }
+        }
+
+        return 'ubicacion';
     }
 
     private static function destino(string $nombre, ?string $detalle, string $icono, mixed $lat, mixed $lng): array

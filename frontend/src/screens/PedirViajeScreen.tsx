@@ -13,14 +13,15 @@
 import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Keyboard, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, buscarDestinosViaje, CotizacionViaje, Coordenadas, cotizarViaje, DestinoViaje, getViajeActual, pedirViaje, PersonaViaje, Vehiculo } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
+import BuscadorMapa from '../components/BuscadorMapa';
 import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
 import Icon, { iconoSeguro, IconName } from '../components/Icon';
-import { MAICAO, MapaRef, MapaVitrina, vistaDe, ZOOM } from '../components/Mapa';
+import { MAICAO, MapaRef, MapaVitrina, PinEntrega, vistaDe, ZOOM } from '../components/Mapa';
 import { AvisoPago, ControlPrecio, LineaViaje, PinViaje } from '../components/PiezasViaje';
 import SuperficieVidrio from '../components/SuperficieVidrio';
 import { casaEn, guardarCasa, SIN_NOMBRE, textoDestino, useDestinosViaje } from '../destinosViaje';
@@ -64,6 +65,11 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
 
   const [fase, setFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : abrir && abrir !== 'buscar' ? abrir : 'destinos');
   const [marcandoCasa, setMarcandoCasa] = useState(false);
+  /** La lista de resultados está abierta: la tarjeta deja solo el campo. */
+  const [buscandoEnMapa, setBuscandoEnMapa] = useState(false);
+  const [textoCasa, setTextoCasa] = useState('');
+  /** El sitio buscado: su pin se queda ahí aunque se mueva el mapa, hasta «Mover el pin». */
+  const [fijo, setFijo] = useState<DestinoViaje | null>(null);
   const [destino, setDestino] = useState<DestinoViaje | null>(route.params?.destino ?? null);
   const [nombreSitio, setNombreSitio] = useState('');
   /** Quién viaja; null: yo. */
@@ -126,6 +132,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
 
   function marcarOrigen() {
     setFase('origen');
+    setBuscandoEnMapa(false);
+    setFijo(null);
     mapa.current?.irA(origen ?? aqui.current ?? MAICAO.centro, origen || aqui.current ? ZOOM.puerta : ZOOM.zona);
   }
 
@@ -167,25 +175,65 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   }, [fase, origen, destino, altoHoja]);
 
   function elegirDestino(d: DestinoViaje) {
+    setFijo(null);
     setDestino(d);
     setFase('vehiculo');
+  }
+
+  /** Lo que se escribió queda con su pin en el mapa, para ver dónde es antes de decir «Voy aquí». */
+  function elegirBuscado(d: DestinoViaje) {
+    if (d.municipio) return elegirDestino(d);
+    abrirMapa(false);
+    setNombreSitio(d.nombre);
+    fijarEn(d);
+  }
+
+  /** Lo que se buscó en el mapa: el pin va hasta allá y queda escrito el nombre. */
+  function irABuscado(d: DestinoViaje) {
+    fijarEn(d);
+    escribirNombre(d.nombre);
+  }
+
+  function fijarEn(d: DestinoViaje) {
+    setFijo(d);
+    mapa.current?.irA(d, d.aproximado ? ZOOM.cuadra : ZOOM.puerta);
+  }
+
+  /** El pin vuelve al centro de la pantalla, en el mismo punto, y se mueve con el mapa. */
+  function soltarPin() {
+    if (!fijo) return;
+    setCentro({ lat: fijo.lat, lng: fijo.lng });
+    mapa.current?.irA(fijo, ZOOM.puerta);
+    setFijo(null);
+  }
+
+  function escribirNombre(texto: string) {
+    if (fase === 'origen') setOrigenTexto(texto);
+    else if (marcandoCasa) setTextoCasa(texto);
+    else setNombreSitio(texto);
   }
 
   function abrirMapa(paraCasa: boolean) {
     setMarcandoCasa(paraCasa);
     setFase('mapa');
+    setBuscandoEnMapa(false);
+    setTextoCasa('');
+    setFijo(null);
     const desde = aqui.current ?? MAICAO.centro;
     mapa.current?.irA(desde, ZOOM.zona);
   }
 
+  /** Lo que marca el pin: el sitio buscado o, si no hay, el centro del mapa. */
+  const marcado: Coordenadas = fijo ? { lat: fijo.lat, lng: fijo.lng } : centro;
+
   async function confirmarMapa() {
     if (!marcandoCasa) {
-      elegirDestino({ nombre: nombreSitio.trim() || SIN_NOMBRE, detalle: null, icono: 'bandera', lat: centro.lat, lng: centro.lng });
+      elegirDestino({ nombre: nombreSitio.trim() || SIN_NOMBRE, detalle: null, icono: 'bandera', lat: marcado.lat, lng: marcado.lng });
       return;
     }
     try {
-      await guardarCasa(userId, centro);
-      elegirDestino(casaEn(centro));
+      await guardarCasa(userId, marcado);
+      elegirDestino(casaEn(marcado));
     } catch {
       toast.error('No se pudo guardar tu casa', 'Intenta de nuevo.');
     }
@@ -231,7 +279,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
     setFase('vehiculo');
   }
 
-  function confirmarOrigen(punto = centro, texto = origenTexto) {
+  function confirmarOrigen(punto = marcado, texto = origenTexto) {
+    setFijo(null);
     setOrigen(punto);
     setOrigenTexto(texto);
     setOrigenEnMapa(true);
@@ -271,6 +320,9 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
 
   const quien = persona ? primerNombre(persona.nombre) : null;
   const enMapa = fase === 'mapa' || fase === 'origen';
+  const textoMapa = fase === 'origen' ? origenTexto : marcandoCasa ? textoCasa : nombreSitio;
+  const escribiendo = buscandoEnMapa && textoMapa.trim().length > 0;
+  const iconoPin = fase === 'origen' ? 'usuario' : marcandoCasa ? 'casa' : 'bandera';
 
   return (
     <View style={styles.container}>
@@ -282,19 +334,24 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
         miUbicacion={conPermiso}
         quieto={!enMapa}
         creditos={{ bottom: altoHoja + 8, left: 8 }}
-        onMover={setCentro}>
+        onMover={setCentro}
+        onArrastrar={() => {
+          Keyboard.dismiss();
+          setBuscandoEnMapa(false);
+        }}>
+        {enMapa && fijo && <PinEntrega punto={fijo} nombre={fijo.nombre} icono={iconoPin} color={fase === 'mapa' ? c.brand : undefined} />}
         {fase === 'vehiculo' && origen && <PinViaje punto={origen} tipo="recogida" />}
         {fase === 'vehiculo' && destino && <PinViaje punto={destino} tipo="destino" />}
         {fase === 'vehiculo' && origen && destino && <LineaViaje linea={cotizacion?.linea} desde={origen} hasta={destino} />}
       </MapaVitrina>
 
-      {/* Pin fijo en el centro mientras se marca un punto: el mapa se mueve debajo. */}
-      {enMapa && (
+      {/* Pin en el centro mientras se marca un punto: el mapa se mueve debajo. */}
+      {enMapa && !fijo && (
         // key: el pin cambia de color y se vuelve a crear (en Android cambiar el
         // fondo de una vista redonda ya montada la deja cuadrada).
         <View key={fase} style={styles.centroPin} pointerEvents="none">
           <View style={[styles.pinGota, fase === 'mapa' && styles.pinDestino]}>
-            <Icon name={fase === 'origen' ? 'usuario' : marcandoCasa ? 'casa' : 'bandera'} size={20} color={fase === 'origen' ? c.onAccent : c.onBrand} />
+            <Icon name={iconoPin} size={20} color={fase === 'origen' ? c.onAccent : c.onBrand} />
           </View>
           <View style={[styles.pinPunta, fase === 'mapa' && styles.pinPuntaDestino]} />
         </View>
@@ -303,32 +360,48 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       {enMapa && (
         <View style={[styles.hoja, { bottom: insets.bottom + AIRE_ABAJO }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height + AIRE_ABAJO + insets.bottom)}>
           <SuperficieVidrio fuente={FONDO_VIDRIO_VIAJE} radio={radius.xl} />
-          <Text style={styles.titulo}>{fase === 'origen' ? (quien ? `¿Dónde recogemos a ${quien}?` : '¿Dónde te recogemos?') : marcandoCasa ? '¿Dónde queda tu casa?' : '¿A dónde vas?'}</Text>
-          <Text style={styles.ayuda}>Mueve el mapa con el dedo hasta que el pin quede en el sitio.</Text>
-          {!(fase === 'mapa' && marcandoCasa) && (
-            <TextInput
-              style={styles.campo}
-              value={fase === 'origen' ? origenTexto : nombreSitio}
-              onChangeText={fase === 'origen' ? setOrigenTexto : setNombreSitio}
-              placeholder={fase === 'origen' ? 'Frente a la tienda… (opcional)' : 'Nombre del sitio (opcional)'}
-              placeholderTextColor={c.mutedSoft}
-              maxLength={120}
-              returnKeyType="done"
-            />
+          {!escribiendo && <Text style={styles.titulo}>{fase === 'origen' ? (quien ? `¿Dónde recogemos a ${quien}?` : '¿Dónde te recogemos?') : marcandoCasa ? '¿Dónde queda tu casa?' : '¿A dónde vas?'}</Text>}
+          {!escribiendo && (
+            <Text style={styles.ayuda}>
+              {!fijo
+                ? 'Búscalo o mueve el mapa hasta que el pin quede en el sitio.'
+                : fijo.aproximado
+                  ? 'Queda por aquí. Si no es el punto exacto, toca «Mover el pin».'
+                  : 'El pin quedó fijo: puedes mirar el mapa sin moverlo.'}
+            </Text>
           )}
-          <PressableScale style={styles.primario} onPress={fase === 'origen' ? () => confirmarOrigen() : confirmarMapa} accessibilityRole="button">
+          <BuscadorMapa
+            key={`buscar-${fase}`}
+            enTarjeta
+            cerca={centro}
+            texto={textoMapa}
+            onTexto={escribirNombre}
+            abierto={buscandoEnMapa}
+            onAbierto={setBuscandoEnMapa}
+            onElegir={irABuscado}
+            onLimpiar={soltarPin}
+            onNombre={marcandoCasa && fase === 'mapa' ? undefined : soltarPin}
+          />
+          {!escribiendo && <PressableScale style={styles.primario} onPress={fase === 'origen' ? () => confirmarOrigen() : confirmarMapa} accessibilityRole="button">
             <Text style={styles.primarioTxt}>{fase === 'origen' ? (quien ? 'Recoger aquí' : 'Recógeme aquí') : marcandoCasa ? 'Aquí es mi casa' : 'Voy aquí'}</Text>
-          </PressableScale>
-          {fase === 'origen' && !!quien && !!destinos?.casa && (
+          </PressableScale>}
+          {!escribiendo && fase === 'origen' && !!quien && !!destinos?.casa && (
             <PressableScale style={styles.secundario} onPress={() => confirmarOrigen({ lat: destinos.casa!.lat, lng: destinos.casa!.lng }, 'Casa')} accessibilityRole="button">
               <Text style={styles.secundarioTxt}>Está en mi casa</Text>
             </PressableScale>
           )}
-          {fase === 'mapa' && (
-            <PressableScale style={styles.enlace} onPress={() => setFase('destinos')}>
-              <Text style={styles.enlaceTxt}>Volver</Text>
-            </PressableScale>
-          )}
+          {!escribiendo && <View style={styles.enlaces}>
+            {!!fijo && (
+              <PressableScale style={styles.enlace} onPress={soltarPin} accessibilityRole="button">
+                <Text style={styles.enlaceTxt}>Mover el pin</Text>
+              </PressableScale>
+            )}
+            {fase === 'mapa' && (
+              <PressableScale style={styles.enlace} onPress={() => setFase('destinos')} accessibilityRole="button">
+                <Text style={styles.enlaceTxt}>Volver</Text>
+              </PressableScale>
+            )}
+          </View>}
         </View>
       )}
 
@@ -448,7 +521,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       {fase === 'destinos' && (
         <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
           <Text style={styles.tituloGrande}>¿A dónde vas?</Text>
-          <Buscador token={token} enfocar={abrir === 'buscar' && !destino} onElegir={elegirDestino} onMapa={() => abrirMapa(false)}>
+          <Buscador token={token} enfocar={abrir === 'buscar' && !destino} onElegir={elegirBuscado} onMapa={() => abrirMapa(false)}>
             <BotonesDestino datos={destinos} onElegir={elegirDestino} onCasa={() => setFase('casa')} onMapa={() => abrirMapa(false)} onMunicipios={() => setFase('municipios')} />
           </Buscador>
         </ScrollView>
@@ -594,7 +667,7 @@ function Buscador({
         value={texto}
         onChangeText={setTexto}
         autoFocus={enfocar}
-        placeholder="Escribe el sitio, barrio o negocio"
+        placeholder="Dirección, sitio, barrio o negocio"
         placeholderTextColor={c.mutedSoft}
         maxLength={80}
         returnKeyType="search"
@@ -683,6 +756,7 @@ const useStyles = makeStyles((c, shadow) => ({
     backgroundColor: c.surface,
   },
   buscador: { marginBottom: 16 },
+
   otraPersona: { marginTop: 28 },
   error: { color: c.danger, fontFamily: font.semibold, fontSize: 16, marginTop: 10 },
   nada: { color: c.text, fontFamily: font.medium, fontSize: 17, lineHeight: 24, marginTop: 4 },
@@ -699,6 +773,7 @@ const useStyles = makeStyles((c, shadow) => ({
   primarioTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 20, textAlign: 'center' },
   secundario: { marginTop: 12, minHeight: 60, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   secundarioTxt: { color: c.textStrong, fontFamily: font.bold, fontSize: 18 },
+  enlaces: { flexDirection: 'row', justifyContent: 'space-evenly' },
   enlace: { alignSelf: 'center', paddingVertical: 14, paddingHorizontal: 12 },
   enlaceTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 16 },
   resumen: { borderRadius: radius.md, backgroundColor: c.surface2, marginBottom: 16 },

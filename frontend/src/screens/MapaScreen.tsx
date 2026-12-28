@@ -12,11 +12,13 @@ import {
   getDomiciliariosMapa,
   getNegociosMapa,
   imagenUrl,
+  LugarMapa,
   NegocioMapa,
 } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
-import Icon from '../components/Icon';
+import BuscadorMapa from '../components/BuscadorMapa';
+import Icon, { iconoSeguro } from '../components/Icon';
 import { comoLlegar } from '../comoLlegar';
 import {
   haceCuanto,
@@ -89,6 +91,7 @@ export default function MapaScreen({ navigation, route }: Props) {
   const [estado, setEstado] = useEstadoPantalla<Estado>('estado', 'todos');
   const [casa, setCasa] = useState<ClienteDireccion | null>(null);
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
+  const [buscado, setBuscado] = useState<LugarMapa | null>(null);
   const [conPermiso, setConPermiso] = useState(false);
   const [ubicando, setUbicando] = useState(false);
   const esCliente = puedeVerTienda && !admin;
@@ -173,6 +176,15 @@ export default function MapaScreen({ navigation, route }: Props) {
     setSeleccion(s => (s?.tipo === 'negocio' && !visibles.some(n => n.id === s.item.id) ? null : s));
   }, [visibles]);
 
+  /** Lo buscado: si es un negocio del mapa se abre su tarjeta; si no, queda su pin. */
+  function irABuscado(lugar: LugarMapa) {
+    const negocio = visibles.find(n => n.nombre === lugar.nombre && n.lat === lugar.lat && n.lng === lugar.lng);
+    setBuscado(negocio ? null : lugar);
+    if (negocio) return elegirNegocio(negocio);
+    setSeleccion(null);
+    mapa.current?.irA(lugar, ZOOM.cuadra);
+  }
+
   async function centrarEnMi() {
     setUbicando(true);
     try {
@@ -228,10 +240,13 @@ export default function MapaScreen({ navigation, route }: Props) {
             onPress={() => elegirPin({ tipo: 'domiciliario', item: d }, d.ubicacion)}
           />
         ))}
+        {/* Lo buscado va de último: así no recoloca los demás pines. */}
+        {!!buscado && <PinEntrega punto={buscado} nombre={buscado.nombre} icono={buscado.icono === 'ubicacion' ? 'bandera' : iconoSeguro(buscado.icono)} color={c.brand} />}
       </MapaVitrina>
 
       {/* Arriba: dos botones que despliegan los filtros (como el menú del perfil). */}
       <View style={styles.arriba} pointerEvents="box-none">
+        <BuscadorMapa style={styles.buscador} onElegir={irABuscado} onLimpiar={() => setBuscado(null)} />
         <View style={styles.filaArriba} pointerEvents="box-none">
           <Objetivo id="mapa.tipos">
           <MenuDesplegable
@@ -468,6 +483,7 @@ function TarjetaNegocio({ negocio, onVerTienda }: { negocio: NegocioMapa; onVerT
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
   lleno: { flex: 1 },
+  buscador: { marginHorizontal: 12 },
   arriba: { position: 'absolute', top: 12, left: 0, right: 0, gap: 8 },
   filaArriba: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12 },
   vacio: {

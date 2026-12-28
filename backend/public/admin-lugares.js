@@ -1,5 +1,6 @@
 // Lugares cercanos (panel del administrador): tocar el mapa o arrastrar el pin
-// verde llena la latitud y la longitud; los guardados se ven como puntos grises.
+// verde llena la latitud y la longitud; «Ubicar en el mapa» lo pone en la
+// dirección escrita; los guardados se ven como puntos grises.
 (() => {
     const caja = document.getElementById('mapa-lugares');
     const estado = document.getElementById('lugares-estado');
@@ -42,6 +43,40 @@
     };
     lat.addEventListener('change', escrito);
     lng.addEventListener('change', escrito);
+
+    const direccion = document.getElementById('lugar-direccion');
+    const ubicar = document.getElementById('lugar-ubicar');
+    ubicar.addEventListener('click', async () => {
+        const texto = direccion.value.trim();
+        if (texto.length < 3) {
+            estado.textContent = 'Escribe primero la dirección, por ejemplo: Calle 9 # 7-55.';
+            return;
+        }
+        ubicar.disabled = true;
+        try {
+            const r = await fetch(ubicar.dataset.url + '?buscar=' + encodeURIComponent(texto), {headers: {Accept: 'application/json'}});
+            if (!r.ok) throw new Error();
+            const hallado = (await r.json()).resultados.find((x) => x.direccion);
+            if (!hallado) {
+                estado.textContent = 'No entendimos esa dirección. Escríbela así: Calle 9 # 7-55, o toca el mapa.';
+                return;
+            }
+            fijar({lat: hallado.lat, lng: hallado.lng}, false);
+            mapa.setView([hallado.lat, hallado.lng], 18);
+            estado.textContent = hallado.nombre + (hallado.aproximado ? ': queda por aquí. Arrastra el pin hasta la entrada.' : '. Arrastra el pin si no quedó en la entrada.');
+        } catch {
+            estado.textContent = 'No se pudo buscar la dirección. Intenta de nuevo o toca el mapa.';
+        } finally {
+            ubicar.disabled = false;
+        }
+    });
+    // «Enter» en la dirección la ubica, no guarda el formulario sin punto.
+    direccion.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && lat.value === '') {
+            e.preventDefault();
+            ubicar.click();
+        }
+    });
 
     if (lat.value !== '' && lng.value !== '') {
         fijar({lat: Number(lat.value), lng: Number(lng.value)}, false);

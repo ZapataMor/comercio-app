@@ -111,6 +111,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   `onPress` de un `Marker` necesita `e.stopPropagation()`; la capa `park` pinta la Guajira
   de verde (se usa `landcover`); mapas pequeños redondeados con `androidView="texture"`; el
   zoom es uno menos que el de Google. Para producción, servir teselas propias (PMTiles).
+- **Buscador de los mapas** (`BuscadorMapa.tsx`, `/api/mapa/buscar`): entiende direcciones («Calle 15 # 10-20»,
+  «cra 10 con 15») y busca sitios, barrios y negocios, sin Google ni servicios de afuera. `App\Support\Direcciones`
+  cruza las calles guardadas en `backend/resources/mapa/`: `calles.json` (OpenStreetMap, `vitrina:calles-del-mapa`) y
+  `lugares.json` (Overture Maps, `scripts/lugares-del-mapa.py`). Lo que falte (un restaurante sin
+  cuenta) se agrega en `/admin/lugares` o en `LugaresMapaSeeder`: no sale con pin propio, solo al buscarlo.
 - **Tiempo real:** Reverb + `pusher-js`. Se importa `{ Pusher }` de `pusher-js/react-native`
   y el transporte es `'ws'` con `forceTLS` (no `'wss'`): con lo otro nunca conectó y Jest no
   lo veía. Las pantallas tienen refresco de respaldo.

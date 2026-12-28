@@ -187,7 +187,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
                   <View style={styles.buscadorIcono}>
                     <Icon name="lupa" size={18} color={c.onAccent} strokeWidth={2.2} />
                   </View>
-                  <Text style={styles.buscadorTxt}>Escribe el sitio</Text>
+                  <Text style={styles.buscadorTxt}>Dirección o sitio</Text>
                   <Icon name="chevron" size={18} color={c.chevron} />
                 </BordeDestello>
               </PressableScale>
