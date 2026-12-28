@@ -392,7 +392,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
             <View style={styles.pedidoEnCurso}>
               <AvisoPedidoEnCurso />
               <AvisoCotizacion />
-              {/* Pregúntale a las droguerías (y mis consultas abiertas): con lo que vende, no con servicios. */}
+              {/* Cotiza tu mercado (y mis listas abiertas): con lo que vende, no con servicios. */}
               {seccion === 'productos' && <AvisoConsulta />}
             </View>
           </View>

@@ -109,7 +109,7 @@ class PedidoController extends Controller
         // Productos de ESTE negocio, disponibles, que estén en el pedido.
         $ids = collect($datos['items'])->pluck('producto_id');
         $productos = $negocio->productos()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereIn('id', $ids)
             ->with('tipoProducto')
             ->get()

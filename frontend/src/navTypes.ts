@@ -113,10 +113,8 @@ export type RootStackParamList = {
   Conductor: undefined;
   // Enviar la placa, las fotos y la cédula para ser domiciliario, y ver en qué va.
   SerDomiciliario: undefined;
-  // Consultas a droguerías: contar qué siento (con `texto` ya escrito, al
-  // preguntar otra vez), mi consulta con sus ofertas, y del lado del negocio
-  // la bandeja y responder una.
-  ConsultarDrogueria: { texto?: string } | undefined;
+  // Lista de mercado: escribirla (con `lista` al pedir otra vez), verla con sus
+  // ofertas, y del lado de la tienda la bandeja y cotizar una.
   ConsultarMercado: { lista?: ItemLista[] } | undefined;
   Consulta: { id: number };
   ConsultasNegocio: { negocioId?: number } | undefined;

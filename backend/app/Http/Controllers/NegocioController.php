@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
 use App\Support\AprobacionNegocios;
+use App\Support\Droguerias;
 use App\Support\EliminarNegocio;
 use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
@@ -304,7 +305,7 @@ class NegocioController extends Controller
         }
 
         if (array_key_exists('categorias', $data) || array_key_exists('categoria', $data)) {
-            $categorias = $this->normalizarCategorias($data);
+            $categorias = $this->normalizarCategorias($data, $negocio);
             unset($data['categorias']);
             $data['categoria'] = $categorias[0] ?? null;
         }
@@ -436,7 +437,7 @@ class NegocioController extends Controller
      * @param  array<string, mixed>  $data
      * @return array<int, string>
      */
-    private function normalizarCategorias(array $data): array
+    private function normalizarCategorias(array $data, ?Negocio $negocio = null): array
     {
         $categorias = $data['categorias'] ?? [];
 
@@ -448,12 +449,19 @@ class NegocioController extends Controller
             array_unshift($categorias, $data['categoria']);
         }
 
-        return collect($categorias)
+        $nombres = collect($categorias)
             ->map(fn ($valor) => Str::of((string) $valor)->squish()->title()->toString())
             ->filter()
             ->unique(fn (string $valor) => Str::slug($valor))
             ->values()
             ->all();
+        // Un negocio que ya era droguería puede seguir editando lo demás: el público no lo ve.
+        $yaTenia = $negocio?->tiposNegocio->pluck('slug')->all() ?? [];
+        if (collect($nombres)->contains(fn (string $n) => Droguerias::oculto($n) && ! in_array(Str::slug($n), $yaTenia, true))) {
+            throw ValidationException::withMessages(['categorias' => Droguerias::MENSAJE]);
+        }
+
+        return $nombres;
     }
 
     /**

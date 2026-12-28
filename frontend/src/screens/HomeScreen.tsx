@@ -346,15 +346,13 @@ export default function HomeScreen({ navigation, route }: Props) {
       .catch(() => {});
   }, [negocioId, token, negocio]);
 
-  // Droguerías y tiendas: consultas o listas cercanas que esperan respuesta (su acceso y su tarjeta).
+  // Tiendas: listas de mercado cercanas que esperan cotización (su acceso y su tarjeta).
   const [consultas, setConsultas] = useState<ConsultasDeMisNegocios>([]);
   const cargarConsultas = useCallback(() => {
     if (!tienePanel) return;
     getConsultasDeMisNegocios(token).then(setConsultas).catch(() => {});
   }, [token, tienePanel]);
-  const consultasNegocio = consultas.find(x => x.negocio_id === negocioId) ?? null;
-  // Una tienda recibe listas de mercado; una droguería, consultas.
-  const soloListas = !!consultasNegocio && consultasNegocio.tipos.includes('mercado') && !consultasNegocio.tipos.includes('drogueria');
+  const consultasNegocio = consultas.find(x => x.negocio_id === negocioId && x.tipos.includes('mercado')) ?? null;
 
   // Al cambiar de negocio no se muestran los pedidos del anterior.
   useEffect(() => { setPedidos([]); setCitasPendientes(0); setDevoluciones([]); }, [negocioId]);
@@ -436,8 +434,8 @@ export default function HomeScreen({ navigation, route }: Props) {
             { icono: 'usuarios', titulo: 'Equipo', abrir: () => navigation.navigate('Equipo') },
             { icono: 'banco', titulo: 'Cuentas de pago', abrir: () => navigation.navigate('CuentasPago') },
           ] satisfies Acceso[] : []),
-          // Droguerías: lo que la gente cercana pregunta («Tengo cólicos»).
-          ...(consultasNegocio ? [{ icono: soloListas ? 'carrito' : 'hospital', titulo: soloListas ? 'Listas de mercado' : 'Consultas', abrir: () => navigation.navigate('ConsultasNegocio', { negocioId: negocio.id }) } satisfies Acceso] : []),
+          // Tiendas de barrio: las listas de mercado que la gente cercana cotiza.
+          ...(consultasNegocio ? [{ icono: 'carrito', titulo: 'Listas de mercado', abrir: () => navigation.navigate('ConsultasNegocio', { negocioId: negocio.id }) } satisfies Acceso] : []),
           ...(tieneServicios ? [{ icono: 'calendario', titulo: 'Agenda de citas', abrir: () => navigation.navigate('AgendaNegocio', { negocioId: negocio.id }) } satisfies Acceso] : []),
         ] satisfies Acceso[])
       : []),
@@ -477,9 +475,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           {!!negocio && !!consultasNegocio && consultasNegocio.por_responder > 0 && (
             <PressableScale style={styles.pedidoCard} onPress={() => navigation.navigate('ConsultasNegocio', { negocioId: negocio.id })}>
               <Text style={styles.pedidoId}>
-                {soloListas
-                  ? `${consultasNegocio.por_responder === 1 ? '1 lista de mercado cerca espera' : `${consultasNegocio.por_responder} listas de mercado cerca esperan`} tu cotización 🛒`
-                  : `${consultasNegocio.por_responder === 1 ? '1 consulta cerca espera' : `${consultasNegocio.por_responder} consultas cerca esperan`} tu respuesta 💊`}
+                {`${consultasNegocio.por_responder === 1 ? '1 lista de mercado cerca espera' : `${consultasNegocio.por_responder} listas de mercado cerca esperan`} tu cotización 🛒`}
               </Text>
               <Text style={styles.pedidoVer}>Responde rápido: la persona ve las ofertas en el orden en que llegan. Responder ›</Text>
             </PressableScale>

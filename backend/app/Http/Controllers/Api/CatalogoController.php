@@ -11,6 +11,7 @@ use App\Models\Producto;
 use App\Models\TipoNegocio;
 use App\Models\TipoProducto;
 use App\Support\Busqueda;
+use App\Support\Droguerias;
 use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
 use App\Support\Reputacion;
@@ -53,11 +54,11 @@ class CatalogoController extends Controller
                 'descripcion', 'categoria', 'direccion', 'barrio', 'tiempo_preparacion', 'hace_domicilios', 'resenas_promedio', 'resenas_total']);
         } else {
             $query->with('tiposNegocio')
-                ->withCount(['productos' => fn ($q) => $q->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
+                ->withCount(['productos' => fn ($q) => $q->sinMedicamentos()->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
         }
         $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
         if ($seccion) {
-            $query->whereHas($seccion, fn ($q) => $q->where('disponible', true));
+            $query->whereHas($seccion, fn ($q) => $q->when($seccion === 'productos', fn ($p) => $p->sinMedicamentos())->where('disponible', true));
         }
 
         if ($request->filled('tipo_negocio_id')) {
@@ -74,7 +75,7 @@ class CatalogoController extends Controller
             $query->whereRaw('1 = 0');
         } elseif ($categoria) {
             $query->where(fn ($q) => $q
-                ->whereHas('productos', fn ($p) => $p->where('disponible', true)
+                ->whereHas('productos', fn ($p) => $p->sinMedicamentos()->where('disponible', true)
                     ->whereHas('categoriasCatalogo', fn ($c) => $c->whereKey($categoria->id)))
                 ->orWhereHas('tiposNegocio', fn ($t) => $t->whereIn('tipos_negocio.busqueda', self::clavesTipo($categoria))));
         }
@@ -96,7 +97,7 @@ class CatalogoController extends Controller
                     // Por un producto disponible: su nombre, descripción,
                     // atributos o el nombre de su categoría.
                     ->when($seccion !== 'servicios' && ! $soloNombre, fn ($q) => $q->orWhereHas('productos', function ($p) use ($alternativas) {
-                        $p->where('disponible', true)->where(fn ($pp) => Busqueda::orContiene($pp, 'productos.busqueda', $alternativas)
+                        $p->sinMedicamentos()->where('disponible', true)->where(fn ($pp) => Busqueda::orContiene($pp, 'productos.busqueda', $alternativas)
                             ->orWhereHas('categoria', fn ($c) => Busqueda::contieneAlguna($c, 'categorias.busqueda', $alternativas))
                             ->orWhereHas('categoriasCatalogo', fn ($c) => Busqueda::contieneAlguna($c, 'categorias_catalogo.busqueda', $alternativas)));
                     }))
@@ -193,7 +194,7 @@ class CatalogoController extends Controller
             ->whereHas('negocios', function ($q) use ($seccion) {
                 $q->publicos();
                 if ($seccion) {
-                    $q->whereHas($seccion, fn ($items) => $items->where('disponible', true));
+                    $q->whereHas($seccion, fn ($items) => $items->when($seccion === 'productos', fn ($p) => $p->sinMedicamentos())->where('disponible', true));
                 }
             })
             ->orderBy('nombre')
@@ -212,7 +213,8 @@ class CatalogoController extends Controller
      */
     public function categoriasCatalogo(Request $request): JsonResponse
     {
-        $categorias = CategoriaCatalogo::activas()->orderBy('orden')->orderBy('nombre')->get();
+        $categorias = CategoriaCatalogo::activas()->orderBy('orden')->orderBy('nombre')->get()
+            ->reject(fn (CategoriaCatalogo $c) => Droguerias::oculto($c->nombre));
 
         if ($request->input('uso') === 'filtro') {
             $conProductos = DB::table('categoria_catalogo_producto')
@@ -275,6 +277,7 @@ class CatalogoController extends Controller
     public function tiposProducto(): JsonResponse
     {
         $tipos = TipoProducto::query()
+            ->when(Droguerias::tipoOculto(), fn ($q, $id) => $q->whereKeyNot($id))
             ->orderBy('orden')
             ->orderBy('nombre')
             ->get(['id', 'nombre', 'slug', 'atributo_label', 'atributo_boton', 'sugerencias', 'sugerencias_colores']);
@@ -314,7 +317,7 @@ class CatalogoController extends Controller
         $frase = Busqueda::fraseCorregida($texto, $terminos);
 
         $productos = Producto::query()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereHas('negocio', function ($q) use ($tipoNegocioId, $abierto) {
                 $q->publicos();
                 if ($abierto) {
@@ -375,7 +378,7 @@ class CatalogoController extends Controller
     public function producto(int $id): JsonResponse
     {
         $producto = Producto::query()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereHas('negocio', fn ($q) => $q->publicos())
             // El tipo dice cómo se llaman sus atributos («Ingredientes», «Tallas disponibles»...).
             ->with(['categoria', 'categoriasCatalogo', 'tipoProducto', 'negocio.tiposNegocio'])
@@ -389,7 +392,7 @@ class CatalogoController extends Controller
         $catalogo = $producto->categoriasCatalogo->pluck('id')->all();
 
         $relacionados = $negocio->productos()
-            ->where('productos.disponible', true)->where('productos.precio', '>', 0)
+            ->ofrecibles()
             ->whereKeyNot($producto->id)
             ->when($producto->categoria_id, fn ($q) => $q->orderByRaw(
                 'CASE WHEN productos.categoria_id = ? THEN 0 ELSE 1 END', [$producto->categoria_id]
@@ -501,7 +504,7 @@ class CatalogoController extends Controller
 
         $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
         $consulta = fn () => $negocio->productos()
-            ->where('productos.disponible', true)->where('productos.precio', '>', 0);
+            ->ofrecibles();
         $ordenada = fn () => $consulta()
             ->leftJoin('categorias', 'categorias.id', '=', 'productos.categoria_id')
             ->orderByRaw(self::ORDEN_PRODUCTOS)

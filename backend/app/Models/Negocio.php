@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\Buscable;
 use App\Support\Busqueda;
+use App\Support\Droguerias;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -335,11 +336,11 @@ class Negocio extends Model
 
     /**
      * Lo que ve el público: aprobado por el administrador, sin veto, sin
-     * archivar y sin desactivar. `$tabla` sirve cuando la consulta une tablas.
+     * archivar y sin desactivar (y sin droguerías mientras estén apagadas). `$tabla` sirve cuando la consulta une tablas.
      */
     public function scopePublicos(Builder $query, string $tabla = 'negocios'): Builder
     {
-        return $query->whereNotNull($tabla.'.aprobado_at')
+        return Droguerias::sinNegocios($query, $tabla)->whereNotNull($tabla.'.aprobado_at')
             ->whereNull($tabla.'.vetado_at')
             ->whereNull($tabla.'.archivado_at')
             ->whereNull($tabla.'.desactivado_at');

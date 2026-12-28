@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
 
+// Usa droguerías en sus ejemplos: están apagadas por defecto (ver DrogueriasApagadasTest).
+beforeEach(fn () => config(['vitrina.droguerias' => true]));
+
 // Opciones por tipo de producto: la ropa se pide con talla y color, y a la
 // comida se le quitan ingredientes o se piden más, solo de los que trae.
 

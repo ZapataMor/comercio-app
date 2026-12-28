@@ -120,7 +120,7 @@ class EscaparateController extends Controller
     private function productosVisibles(): Builder
     {
         return Producto::query()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereHas('negocio', fn ($q) => $q->publicos())
             ->with(['categoria', 'negocio']);
     }
@@ -136,7 +136,7 @@ class EscaparateController extends Controller
     {
         return Negocio::query()->publicos()
             ->with('tiposNegocio')
-            ->withCount(['productos' => fn ($q) => $q->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)])
+            ->withCount(['productos' => fn ($q) => $q->sinMedicamentos()->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)])
             ->orderByRaw('negocios.imagen IS NULL')
             ->inRandomOrder()
             ->limit(self::NEGOCIOS)

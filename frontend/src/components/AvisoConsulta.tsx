@@ -1,7 +1,6 @@
 /**
- * En Explorar: las entradas a «Pregúntale a las droguerías» y «Cotiza tu
- * mercado» y, si tengo una consulta abierta, cuántas ofertas lleva (un toque
- * la abre).
+ * En Explorar: la entrada a «Cotiza tu mercado» y, si tengo una lista abierta,
+ * cuántas ofertas lleva (un toque la abre).
  */
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import React, { useCallback, useState } from 'react';
@@ -24,7 +23,7 @@ export default function AvisoConsulta() {
   const cargar = useCallback(() => {
     if (!token) return;
     getConsultas(token)
-      .then(l => setAbiertas(l.filter(x => x.estado === 'abierta')))
+      .then(l => setAbiertas(l.filter(x => x.tipo === 'mercado' && x.estado === 'abierta')))
       // Sin red se deja lo que había: es un atajo, no la lista.
       .catch(() => {});
   }, [token]);
@@ -44,15 +43,15 @@ export default function AvisoConsulta() {
             style={styles.abierta}
             onPress={() => navigation.navigate('Consulta', { id: s.id })}
             accessibilityRole="button"
-            accessibilityLabel={`Tu consulta: ${s.texto}. ${n} ofertas`}>
+            accessibilityLabel={`Tu lista: ${s.texto}. ${n} ofertas`}>
             <View style={styles.contador}>
               <Text style={styles.contadorTxt}>{n}</Text>
             </View>
             <View style={styles.texto}>
-              <Text style={styles.titulo} numberOfLines={1}>{s.tipo === 'mercado' ? `🛒 ${s.texto}` : `«${s.texto}»`}</Text>
+              <Text style={styles.titulo} numberOfLines={1}>🛒 {s.texto}</Text>
               <Text style={styles.ver}>
                 {n === 0
-                  ? `Esperando ofertas de las ${s.tipo === 'mercado' ? 'tiendas' : 'droguerías'}…`
+                  ? 'Esperando ofertas de las tiendas…'
                   : `${n} oferta${n === 1 ? '' : 's'} · compáralas y elige ›`}
               </Text>
             </View>
@@ -60,17 +59,6 @@ export default function AvisoConsulta() {
         );
       })}
       <View style={styles.entradas}>
-        <PressableScale
-          style={styles.entrada}
-          onPress={() => navigation.navigate('ConsultarDrogueria')}
-          accessibilityRole="button"
-          accessibilityLabel="¿Te sientes mal? Pregúntale a las droguerías cercanas qué tomar">
-          <View style={styles.icono}>
-            <Icon name="hospital" size={18} color={c.onAccent} />
-          </View>
-          <Text style={styles.titulo}>¿Te sientes mal?</Text>
-          <Text style={styles.detalle}>Las droguerías cerca te ofrecen qué tomar.</Text>
-        </PressableScale>
         <PressableScale
           style={styles.entrada}
           onPress={() => navigation.navigate('ConsultarMercado')}

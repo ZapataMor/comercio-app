@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
 
+// Usa droguerías en sus ejemplos: están apagadas por defecto (ver DrogueriasApagadasTest).
+beforeEach(fn () => config(['vitrina.droguerias' => true]));
+
 // Mapa: pin de los negocios y posición de los domiciliarios (quién la ve y cuándo).
 
 beforeEach(function () {

@@ -1,6 +1,6 @@
 /**
- * Bandeja de consultas de la droguería: lo que la gente cercana pregunta
- * («Tengo cólicos») y espera respuesta, y lo que ya respondí hoy (esperando,
+ * Bandeja de listas de mercado de la tienda: las que la gente cercana espera
+ * que coticen, y las que ya respondí hoy (esperando,
  * me eligieron, eligió otra). No se ve quién pregunta: solo el barrio y a qué
  * distancia está. Tocar una abre ResponderConsulta.
  */
@@ -13,7 +13,7 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon from '../components/Icon';
-import { ChipsDatosConsulta, cop, distanciaTexto, haceTexto, restanteTexto, useSegundosRestantes } from '../components/PiezasConsulta';
+import { cop, distanciaTexto, haceTexto, restanteTexto, useSegundosRestantes } from '../components/PiezasConsulta';
 import { messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
 import { RootStackParamList } from '../navTypes';
@@ -80,13 +80,13 @@ export default function ConsultasNegocioScreen({ navigation, route }: Props) {
       {!bandeja.recibe && (
         <View style={styles.aviso}>
           <Icon name="alerta" size={16} color={c.warning} />
-          <Text style={styles.avisoTxt}>Las consultas les llegan a las droguerías y las listas de mercado a los minimercados y supermercados. Revisa el tipo en Mi negocio.</Text>
+          <Text style={styles.avisoTxt}>Las listas de mercado les llegan a los minimercados y supermercados. Revisa el tipo en Mi negocio.</Text>
         </View>
       )}
       {bandeja.recibe && !bandeja.abierto && (
         <View style={styles.aviso}>
           <Icon name="reloj" size={16} color={c.warning} />
-          <Text style={styles.avisoTxt}>Tu negocio está cerrado: solo te llegan consultas nuevas mientras esté abierto.</Text>
+          <Text style={styles.avisoTxt}>Tu negocio está cerrado: solo te llegan listas nuevas mientras esté abierto.</Text>
         </View>
       )}
 
@@ -96,7 +96,7 @@ export default function ConsultasNegocioScreen({ navigation, route }: Props) {
       {bandeja.por_responder.length === 0 ? (
         <View style={styles.vacioBox}>
           <Icon name="lista" size={22} color={c.muted} />
-          <Text style={styles.vacio}>No hay consultas por responder. Te avisamos apenas alguien cerca pregunte.</Text>
+          <Text style={styles.vacio}>No hay listas por cotizar. Te avisamos apenas alguien cerca publique una.</Text>
         </View>
       ) : (
         bandeja.por_responder.map((s, i) => (
@@ -128,16 +128,9 @@ function TarjetaConsulta({ consulta: s, onPress }: { consulta: ConsultaNegocio; 
         </Text>
         {s.estado === 'abierta' && <Text style={styles.reloj}>{restanteTexto(segundos)}</Text>}
       </View>
-      {s.tipo === 'mercado' ? (
-        <Text style={styles.texto} numberOfLines={3}>
-          🛒 {s.datos.lista?.length ?? 0} producto{s.datos.lista?.length === 1 ? '' : 's'}: {s.texto}
-        </Text>
-      ) : (
-        <>
-          <Text style={styles.texto} numberOfLines={3}>«{s.texto}»</Text>
-          <ChipsDatosConsulta datos={s.datos} tieneFormula={s.tiene_formula} />
-        </>
-      )}
+      <Text style={styles.texto} numberOfLines={3}>
+        🛒 {s.datos.lista?.length ?? 0} producto{s.datos.lista?.length === 1 ? '' : 's'}: {s.texto}
+      </Text>
       {!!s.mi_oferta?.cobertura && (
         <Text style={styles.meta}>
           Cotizaste {s.mi_oferta.cobertura.tiene} de {s.mi_oferta.cobertura.de}

@@ -35,7 +35,13 @@ class EditorProducto
             'precio' => [$requerido, 'integer', 'min:1', 'max:'.Producto::PRECIO_MAX],
             // Tipo global del producto (Comida, Medicamento...): obligatorio
             // al crear; define qué atributos pide la app.
-            'tipo_producto_id' => [$requerido, Rule::exists('tipos_producto', 'id')],
+            'tipo_producto_id' => [$requerido, Rule::exists('tipos_producto', 'id'),
+                function (string $campo, mixed $valor, \Closure $falla) use ($creando) {
+                    // Uno que ya existía se puede seguir editando: el público no lo ve.
+                    if ($creando && $valor !== null && (int) $valor === Droguerias::tipoOculto()) {
+                        $falla(Droguerias::MENSAJE);
+                    }
+                }],
             // Ingredientes, usos, tallas... según el tipo de producto.
             'atributos' => ['sometimes', 'nullable', 'array', 'max:30'],
             // nullable: Laravel convierte '' en null; luego se descartan.

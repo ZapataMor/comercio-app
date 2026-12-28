@@ -139,7 +139,7 @@ export type Negocio = {
   /** Otros nombres con que lo buscan («barbería» para una peluquería). */
   nombres_alternos?: string[];
   descripcion: string | null;
-  /** Tipo de negocio: Restaurante, Almacén de ropa, Farmacia, etc. */
+  /** Tipo de negocio: Restaurante, Almacén de ropa, Panadería, etc. */
   categoria: string | null;
   categorias: string[];
   direccion: string | null;
@@ -271,7 +271,7 @@ export type NegocioLista = {
   limitado?: boolean;
   nombre: string;
   descripcion: string | null;
-  /** Tipo de negocio: Restaurante, Almacén de ropa, Farmacia, etc. */
+  /** Tipo de negocio: Restaurante, Almacén de ropa, Panadería, etc. */
   categoria: string | null;
   categorias: string[];
   direccion: string | null;
@@ -1619,7 +1619,7 @@ export type NegocioMapa = Coordenadas & {
   id: number;
   nombre: string;
   categoria: string | null;
-  /** Todos sus tipos de negocio (Farmacia, Peluquería...), para filtrar el mapa. */
+  /** Todos sus tipos de negocio (Panadería, Peluquería...), para filtrar el mapa. */
   tipos?: string[];
   direccion: string | null;
   imagen?: string | null;
@@ -4050,38 +4050,16 @@ export async function getReembolsos(token: string, pagina = 1): Promise<{ solici
   return authGet(`/api/negocios/mios/reembolsos?page=${pagina}`, token);
 }
 
-// ---------- Consultas abiertas («¿Qué necesitas?»): droguerías y listas de mercado ----------
+// ---------- Consultas abiertas («¿Qué necesitas?»): listas de mercado que cotizan las tiendas ----------
 
-/** drogueria: «Tengo cólicos». mercado: una lista que cotizan las tiendas de barrio. */
-export type TipoConsulta = 'drogueria' | 'mercado';
+/** El servidor también conoce otros tipos; la app solo publica listas de mercado. */
+export type TipoConsulta = 'mercado';
 
 /** Un producto de la lista de mercado. */
 export type ItemLista = { nombre: string; cantidad: number };
 
-/** Para quién es lo que se pregunta en la droguería. */
-export type ParaConsulta = 'adulto' | 'nino' | 'embarazo' | 'mayor';
-/** Desde cuándo le pasa. */
-export type DesdeConsulta = 'hoy' | 'dias' | 'semana';
-
-export const PARA_CONSULTA: { valor: ParaConsulta; texto: string }[] = [
-  { valor: 'adulto', texto: 'Adulto' },
-  { valor: 'nino', texto: 'Niño o niña' },
-  { valor: 'embarazo', texto: 'Embarazada o lactando' },
-  { valor: 'mayor', texto: 'Adulto mayor' },
-];
-export const DESDE_CONSULTA: { valor: DesdeConsulta; texto: string }[] = [
-  { valor: 'hoy', texto: 'Desde hoy' },
-  { valor: 'dias', texto: 'Hace unos días' },
-  { valor: 'semana', texto: 'Más de una semana' },
-];
-
 export type DatosConsulta = {
-  para: ParaConsulta | null;
-  para_texto: string | null;
-  alergias: string | null;
-  desde: DesdeConsulta | null;
-  desde_texto: string | null;
-  /** Mercado: la lista (cada línea de una oferta apunta a su posición con `item`). */
+  /** La lista (cada línea de una oferta apunta a su posición con `item`). */
   lista: ItemLista[] | null;
   nota: string | null;
   /** Si la tienda puede ofrecer otra marca cuando no tiene la que pidió. */
@@ -4149,7 +4127,6 @@ export type Consulta = {
   estado: EstadoConsulta;
   texto: string;
   datos: DatosConsulta;
-  tiene_formula: boolean;
   barrio: string | null;
   negocios_avisados: number;
   /** Las que dijeron «No lo tengo». */
@@ -4162,41 +4139,6 @@ export type Consulta = {
   expira_at: string;
   creada_at: string | null;
 };
-
-/** Lo que pide el servidor cuando la consulta parece una urgencia. */
-export type AlertaConsulta = { mensaje: string; telefonos: { numero: string; texto: string }[] };
-
-export type NuevaConsulta = {
-  texto: string;
-  para: ParaConsulta;
-  alergias: string;
-  desde: DesdeConsulta;
-  direccionId: number;
-  formulaUri?: string | null;
-  confirmoAlerta?: boolean;
-};
-
-/**
- * Publica la consulta. Si parece una urgencia el servidor responde 422 con
- * `codigo: 'senal_alarma'` y la alerta (ver ApiError.data); con
- * `confirmoAlerta` se publica igual.
- */
-export async function crearConsulta(token: string, d: NuevaConsulta): Promise<Consulta> {
-  const campos = {
-    tipo: 'drogueria',
-    texto: d.texto.trim(),
-    para: d.para,
-    alergias: d.alergias.trim() || null,
-    desde: d.desde,
-    direccion_id: d.direccionId,
-    confirmo_alerta: !!d.confirmoAlerta,
-    acepto_datos: true,
-  };
-  const r = d.formulaUri
-    ? await authUpload('POST', '/api/solicitudes', token, campos, undefined, undefined, { formula: d.formulaUri })
-    : await authSend('POST', '/api/solicitudes', token, campos);
-  return r.solicitud as Consulta;
-}
 
 export type NuevaLista = {
   lista: ItemLista[];
@@ -4233,7 +4175,7 @@ export type EleccionOferta = {
   pagaCon?: number | null;
 };
 
-/** Elige una oferta: queda un pedido ya aceptado por la droguería. */
+/** Elige una oferta: queda un pedido ya aceptado por la tienda. */
 export async function elegirOfertaConsulta(token: string, id: number, ofertaId: number, e: EleccionOferta): Promise<{ consulta: Consulta; pedidoId: number; message: string }> {
   const d = await authSend('POST', `/api/solicitudes/${id}/ofertas/${ofertaId}/elegir`, token, {
     metodo_pago: e.metodoPago,
@@ -4252,11 +4194,6 @@ export async function cancelarConsulta(token: string, id: number): Promise<Consu
   return (await authSend('PUT', `/api/solicitudes/${id}/cancelar`, token)).solicitud as Consulta;
 }
 
-/** Ruta de la foto de la fórmula (va con el token en el header). */
-export function rutaFormulaConsulta(id: number): string {
-  return `/api/solicitudes/${id}/formula`;
-}
-
 // --- Lado del negocio ---
 
 /**
@@ -4270,11 +4207,9 @@ export type ProductoSugerido = { id: number; nombre: string; precio: number; ima
 /** Una consulta como la ve el negocio: sin el nombre ni el celular de la persona. */
 export type ConsultaNegocio = {
   id: number;
-  tipo: TipoConsulta;
   estado: EstadoConsultaNegocio;
   texto: string;
   datos: DatosConsulta;
-  tiene_formula: boolean;
   barrio: string | null;
   distancia_m: number;
   descartada: boolean;

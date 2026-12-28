@@ -111,6 +111,7 @@ class Solicitudes
         $nombres = $negocio->tiposNegocio->pluck('nombre')->all();
 
         return collect(config('solicitudes.tipos'))
+            ->when(! Droguerias::activas(), fn ($t) => $t->except('drogueria'))
             ->filter(fn ($t) => array_intersect((array) $t['tipo_negocio'], $nombres) !== [])
             ->keys()->values()->all();
     }

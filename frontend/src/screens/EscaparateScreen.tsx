@@ -418,7 +418,7 @@ function Saludo({ palabras, onBuscar }: { palabras: string[]; onBuscar?: () => v
           <Pressable onPress={onBuscar} style={styles.buscarToque} accessibilityRole="search" accessibilityLabel="Buscar productos o negocios">
             <Icon name="lupa" size={18} color={c.muted} strokeWidth={2} />
             <Text style={styles.buscarTexto} numberOfLines={1}>
-              Busca arepas, droguerías, ropa…
+              Busca arepas, mercado, ropa…
             </Text>
           </Pressable>
         </BordeDestello>

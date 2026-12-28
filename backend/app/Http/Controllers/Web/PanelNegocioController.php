@@ -22,6 +22,7 @@ use App\Rules\Telefono;
 use App\Support\AgendaCitas;
 use App\Support\Busqueda;
 use App\Support\ClavePin;
+use App\Support\Droguerias;
 use App\Support\EditorCuentaPago;
 use App\Support\EditorProducto;
 use App\Support\EditorServicio;
@@ -293,7 +294,7 @@ class PanelNegocioController extends Controller
             'campos' => $negocio->plantillaGestion?->campos_producto ?? [],
             'puedeEditar' => $negocio->puede($request->user(), 'modificar_inventario'),
             'categorias' => $negocio->categorias()->orderBy('nombre')->get(['id', 'nombre']),
-            'tipos' => TipoProducto::orderBy('orden')->orderBy('nombre')->get(),
+            'tipos' => TipoProducto::orderBy('orden')->orderBy('nombre')->get()->reject(fn (TipoProducto $t) => $t->id === Droguerias::tipoOculto())->values(),
             'categoriasCatalogo' => CategoriaCatalogo::orderBy('nombre')->get(['id', 'nombre']),
             'modelosActivos' => $modelos,
             'seccionesServicio' => ServicioGeneral::orderBy('nombre')->get(['id', 'nombre', 'grupo', 'activo'])->groupBy('grupo'),

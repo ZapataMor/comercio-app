@@ -85,8 +85,8 @@ function navigateFromData(data: PushData, user: Usuario) {
     navigationRef.navigate('SerDomiciliario');
     return;
   }
-  // Consultas a droguerías: a quien preguntó le llegan ofertas; a la droguería,
-  // una consulta cerca (o que eligieron otra); y si la eligieron, el pedido.
+  // Listas de mercado: a quien la publicó le llegan ofertas; a la tienda, una
+  // lista cerca (o que eligieron otra); y si la eligieron, el pedido.
   if (data.tipo === 'solicitud_cliente') {
     const id = Number(data.solicitud_id);
     if (Number.isInteger(id) && id > 0) navigationRef.navigate('Consulta', { id });

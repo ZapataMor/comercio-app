@@ -72,7 +72,6 @@ import CitasScreen from './src/screens/CitasScreen';
 import MiEspacioScreen from './src/screens/MiEspacioScreen';
 import ComercioPedidoDetalleScreen from './src/screens/ComercioPedidoDetalleScreen';
 import PedidosNegocioScreen from './src/screens/PedidosNegocioScreen';
-import ConsultarDrogueriaScreen from './src/screens/ConsultarDrogueriaScreen';
 import ConsultarMercadoScreen from './src/screens/ConsultarMercadoScreen';
 import ConsultaScreen from './src/screens/ConsultaScreen';
 import ConsultasNegocioScreen from './src/screens/ConsultasNegocioScreen';
@@ -357,10 +356,9 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Confirmar pedido' }} />
                 <Stack.Screen name="MisPedidos" component={MisPedidosScreen} options={{ title: 'Mis pedidos' }} />
                 <Stack.Screen name="PedidoDetalle" component={PedidoDetalleScreen} options={{ title: 'Seguimiento' }} />
-                {/* Consultas a droguerías: «¿Qué sientes?» y las ofertas que llegan. */}
-                <Stack.Screen name="ConsultarDrogueria" component={ConsultarDrogueriaScreen} options={{ title: 'Pregúntale a las droguerías' }} />
+                {/* Listas de mercado y las ofertas que llegan. */}
                 <Stack.Screen name="ConsultarMercado" component={ConsultarMercadoScreen} options={{ title: 'Cotiza tu mercado' }} />
-                <Stack.Screen name="Consulta" component={ConsultaScreen} options={{ title: 'Tu consulta' }} />
+                <Stack.Screen name="Consulta" component={ConsultaScreen} options={{ title: 'Tu lista de mercado' }} />
                 {/* Propiedades: casas en venta o alquiler y patios para eventos. */}
                 <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
                 <Stack.Screen name="Propiedad" component={PropiedadScreen} options={opcionesPropiedad} />
@@ -442,9 +440,9 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={{ title: 'Pedido' }}
             />
             <Stack.Screen name="PedidosNegocio" component={PedidosNegocioScreen} options={{ title: 'Pedidos' }} />
-            {/* Droguerías: la bandeja de consultas cercanas y responder una. */}
-            <Stack.Screen name="ConsultasNegocio" component={ConsultasNegocioScreen} options={{ title: 'Consultas' }} />
-            <Stack.Screen name="ResponderConsulta" component={ResponderConsultaScreen} options={{ title: 'Responder consulta' }} />
+            {/* Tiendas: la bandeja de listas de mercado cercanas y responder una. */}
+            <Stack.Screen name="ConsultasNegocio" component={ConsultasNegocioScreen} options={{ title: 'Listas de mercado' }} />
+            <Stack.Screen name="ResponderConsulta" component={ResponderConsultaScreen} options={{ title: 'Cotizar lista' }} />
 
             {roles.includes('administrador') && (
               <>

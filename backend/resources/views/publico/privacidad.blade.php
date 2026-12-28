@@ -3,7 +3,7 @@
 @section('titulo', 'Política de privacidad')
 @section('descripcion', 'Cómo Vitrina recoge, usa, comparte y protege tus datos personales, según la Ley 1581 de 2012.')
 @section('encabezado', 'Política de tratamiento de datos personales')
-@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 27 de diciembre de 2026 (versión 4).')
+@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 28 de diciembre de 2026 (versión 5).')
 
 @php
     $responsable = config('vitrina.responsable');
@@ -66,7 +66,7 @@
     <ul>
         <li>Recogemos solo lo que necesita cada función: para pedir, tu nombre, celular y dirección.</li>
         <li>El negocio y el domiciliario de un pedido ven solo lo necesario para atenderlo.</li>
-        <li>Lo que cuentas a una droguería y la foto de tu fórmula son <strong>datos de salud</strong>: darlos es voluntario y solo los ven las droguerías que te pueden atender.</li>
+        <li>No te pedimos datos de salud ni fórmulas médicas.</li>
         <li>No vendemos ni alquilamos tus datos, no los usamos para publicidad de terceros y no te enviamos publicidad.</li>
         <li>Puedes ver, corregir y borrar tus datos, y eliminar tu cuenta desde la app cuando quieras.</li>
     </ul>
@@ -82,7 +82,7 @@
 <h2 id="alcance">1. A quién aplica</h2>
 <p>Esta política aplica a todas las personas cuyos datos tratamos por medio de la app, el sitio o el soporte de Vitrina:</p>
 <ul>
-    <li><strong>Clientes:</strong> quienes piden a los negocios o hacen consultas abiertas (droguerías y listas de mercado).</li>
+    <li><strong>Clientes:</strong> quienes piden a los negocios o publican listas de mercado.</li>
     <li><strong>Negocios:</strong> sus dueños y las personas de su equipo (trabajadores) con acceso al negocio.</li>
     <li><strong>Domiciliarios</strong> que llevan pedidos.</li>
     <li><strong>Pasajeros y conductores</strong> de Transporte, y las personas para quienes un pasajero pide un viaje.</li>
@@ -103,7 +103,7 @@
     <li><strong>Si entras con Google:</strong> Google nos entrega tu nombre, tu correo y un identificador de tu cuenta de Google, solo cuando tú lo eliges. Nunca recibimos tu contraseña de Google.</li>
     <li><strong>Pedidos:</strong> lo que pides, el negocio, la dirección y el teléfono de entrega, las notas, la forma de pago, los estados del pedido, los reportes de problemas y las calificaciones.</li>
     <li><strong>Devoluciones:</strong> la cuenta (Nequi, Daviplata, banco o llave) que escribes para que el negocio te devuelva una transferencia, y el comprobante que adjunte el negocio.</li>
-    <li><strong>Consultas abiertas:</strong> en una <em>lista de mercado</em>, los productos que buscas; en una <em>consulta a droguerías</em>, lo que sientes o necesitas y, si quieres, la foto de tu fórmula médica (datos sensibles, ver el punto 3). En ambas, el barrio y el punto de entrega.</li>
+    <li><strong>Listas de mercado:</strong> los productos que buscas, el barrio y el punto de entrega.</li>
     <li><strong>Reseñas</strong> que escribes de tiendas y productos, y los reportes que haces de reseñas de otros.</li>
     <li><strong>Si tienes un negocio:</strong> los datos del negocio (nombre, tipo, dirección, ubicación en el mapa, horarios, fotos, catálogo), las cuentas donde recibe transferencias, quiénes forman su equipo y sus permisos, y los datos de identificación que exige la ley a quien vende por un portal de contacto (nombre o razón social, cédula o NIT, dirección y teléfono). Si pagas una membresía, el plan y cada pago (no los datos de tu tarjeta).</li>
     <li><strong>Si trabajas en un negocio:</strong> tu nombre, celular, rol y las tareas que te asignan; si el negocio usa la marcación de llegada, las horas a las que entras y sales.</li>
@@ -127,6 +127,7 @@
 <h3>Lo que no recogemos</h3>
 <ul>
     <li>Datos de tarjetas ni claves bancarias: los pedidos y los viajes se pagan en efectivo o por transferencia por fuera de la app, y las membresías las cobra una pasarela de pagos bajo su propia política.</li>
+    <li>Datos de salud: Vitrina no te pregunta por síntomas, enfermedades ni medicamentos, y no recibe fórmulas médicas.</li>
     <li>Tus contactos, tus fotos (salvo las que eliges subir), tu micrófono ni tus otras apps.</li>
     <li>Datos biométricos: las fotos de los conductores y domiciliarios las revisa una persona; no usamos reconocimiento facial.</li>
 </ul>
@@ -139,7 +140,6 @@
     tratamiento</strong> y ninguna otra función depende de ellos.
 </p>
 <ul>
-    <li><strong>Consulta a droguerías:</strong> lo que cuentas sobre cómo te sientes y la foto de tu fórmula médica son datos de salud. Antes de publicar la consulta te pedimos que autorices expresamente que la lean las droguerías abiertas cercanas. Ellas ven el texto, la fórmula y tu barrio, <strong>no tu nombre ni tu celular</strong>, hasta que eliges una; esa droguería recibe entonces los datos del pedido. Ojo: si tu fórmula trae tu nombre o tu documento, las droguerías que la vean los conocerán; puedes tapar esos datos antes de tomar la foto. Usamos esta información solo para que te ofrezcan productos y para mostrarte el aviso de urgencias (línea 123) cuando escribes algo que puede ser una emergencia. No la usamos para publicidad ni para crear perfiles de salud.</li>
     <li><strong>Conductores:</strong> la foto de tu cara la ve el pasajero para reconocerte al recogerlo. Tus documentos (licencia, SOAT, revisión) solo los ve el equipo de Vitrina.</li>
     <li><strong>Domiciliarios:</strong> las fotos de tu cara, tu cédula y tu vehículo solo las ve el equipo de Vitrina, para comprobar quién eres antes de dejarte repartir. No se las mostramos a los clientes ni a los negocios.</li>
     <li><strong>Hojas de vida:</strong> no las pedimos con datos sensibles. Te sugerimos no incluir en ella tu estado de salud, tu religión, tu orientación sexual, tu filiación política ni tu origen étnico.</li>
@@ -160,7 +160,7 @@
 <ul>
     <li>Crear tu cuenta, verificar tu celular con un código por WhatsApp, recordar tus teléfonos de confianza y proteger tu cuenta de accesos ajenos.</li>
     <li>Llevar tus pedidos: que el negocio los prepare, que un domiciliario los entregue y que ambos puedan contactarte.</li>
-    <li>Hacer llegar tus consultas abiertas a los negocios cercanos de su tipo y mostrarte sus ofertas.</li>
+    <li>Hacer llegar tus listas de mercado a las tiendas cercanas y mostrarte sus ofertas.</li>
     <li>Llevar los viajes de Transporte, revisar a los conductores y a los domiciliarios antes de que trabajen y atender los avisos de emergencia.</li>
     <li>Publicar las vacantes, propiedades y actividades, y hacer llegar las postulaciones a quien publicó la vacante.</li>
     <li>Avisarte del estado de tus pedidos, consultas, viajes, postulaciones, invitaciones y novedades de tu negocio.</li>
@@ -188,8 +188,8 @@
         <tr><td>Ubicación (clientes)</td><td>Mostrarte dónde estás en el mapa y ayudarte a marcar tu dirección.</td><td>Solo cuando tocas el botón de tu ubicación. No se guarda en tu cuenta.</td></tr>
         <tr><td>Ubicación (domiciliarios)</td><td>Que el cliente y el negocio sepan por dónde va el pedido.</td><td>Mientras estás en turno, llevas una entrega o le debes dinero a un negocio, incluso con la pantalla apagada. La app muestra una notificación fija mientras la comparte.</td></tr>
         <tr><td>Ubicación (conductores)</td><td>Mostrarte viajes cercanos y que el pasajero vea por dónde vas.</td><td>Mientras estás en línea o llevas a un pasajero, incluso con la pantalla apagada, con notificación fija.</td></tr>
-        <tr><td>Cámara y fotos</td><td>Subir las fotos que tú eliges: de tu dirección, tu negocio, tus productos, tu fórmula, tus documentos o tu hoja de vida.</td><td>Solo cuando eliges subir una.</td></tr>
-        <tr><td>Notificaciones</td><td>Avisos de pedidos, consultas y viajes; en los negocios, la alarma de pedidos nuevos.</td><td>Mientras las tengas activadas.</td></tr>
+        <tr><td>Cámara y fotos</td><td>Subir las fotos que tú eliges: de tu dirección, tu negocio, tus productos, tus documentos o tu hoja de vida.</td><td>Solo cuando eliges subir una.</td></tr>
+        <tr><td>Notificaciones</td><td>Avisos de pedidos, listas de mercado y viajes; en los negocios, la alarma de pedidos nuevos.</td><td>Mientras las tengas activadas.</td></tr>
         <tr><td>Teléfono</td><td>Abrir la llamada al negocio, al domiciliario, al cliente o al 123.</td><td>Solo cuando tocas el botón de llamar.</td></tr>
     </tbody>
 </table>
@@ -208,7 +208,7 @@
 <ul>
     <li><strong>El negocio</strong> al que le pides y <strong>el domiciliario</strong> que toma tu pedido ven tu nombre, la dirección de entrega, el teléfono y las notas, solo para atender ese pedido. Cuando el negocio te devuelve una transferencia, ve la cuenta que escribiste para eso.</li>
     <li><strong>La ubicación del domiciliario</strong> la ve el cliente mientras le lleva su pedido, y el negocio mientras lo lleva o mientras le deba dinero de ese pedido.</li>
-    <li><strong>En una consulta abierta,</strong> los negocios cercanos de su tipo ven lo que pediste y tu barrio; el que eliges recibe los datos del pedido.</li>
+    <li><strong>En una lista de mercado,</strong> las tiendas cercanas ven lo que pediste y tu barrio; el que eliges recibe los datos del pedido.</li>
     <li><strong>En un viaje de Transporte,</strong> los conductores cercanos ven el nombre del pasajero, de dónde sale y a dónde va; el elegido, también sus apellidos y su teléfono, y los de la persona que viaja si lo pidió para ella. El pasajero ve de los conductores lo que dice el punto 7; del que elige, también su teléfono y su ubicación mientras dura el viaje.</li>
     <li><strong>Quien tenga el enlace de seguimiento</strong> que compartas de un viaje ve el nombre, la foto, el vehículo y la placa del conductor, por dónde va, de dónde salió y a dónde se dirige, sin teléfonos ni el nombre del pasajero. El enlace deja de funcionar una hora después de que el viaje termina.</li>
     <li><strong>El equipo de Vitrina</strong>, solo el personal autorizado y en lo que necesita para su trabajo (soporte, revisión de conductores y domiciliarios, reportes, moderación). El panel de administración deja registro de lo que hace cada persona.</li>
@@ -245,8 +245,7 @@
 <h2 id="automatizadas">11. Decisiones automáticas</h2>
 <ul>
     <li><strong>Reputación:</strong> el nivel de confiabilidad de negocios y domiciliarios se calcula solo, con los puntos de lo que pasa en sus pedidos (entregas a tiempo, pedidos que nunca llegaron, calificaciones). Si baja de un límite o hay dos faltas graves seguidas, la cuenta queda pausada. Siempre puedes pedir que una persona del equipo revise tu caso: si un evento fue injusto, se anula y el nivel se recalcula.</li>
-    <li><strong>Orden de las consultas abiertas:</strong> las ofertas se muestran en el orden en que llegan, no por un perfil tuyo.</li>
-    <li><strong>Aviso de urgencias:</strong> si lo que escribes a una droguería contiene frases de alarma, la app te muestra el aviso de llamar al 123 antes de publicarla. No decide por ti: puedes publicarla igual.</li>
+    <li><strong>Orden de las ofertas a tu lista de mercado:</strong> las ofertas se muestran en el orden en que llegan, no por un perfil tuyo.</li>
     <li><strong>Recomendaciones:</strong> se basan solo en lo que ya pediste en esa misma tienda.</li>
 </ul>
 
@@ -292,8 +291,8 @@
 <p>
     Puedes eliminarla desde la app (<em>Mi perfil → Eliminar mi cuenta</em>) o en
     <a href="{{ route('eliminar-cuenta') }}">esta página</a>, aunque ya no tengas la app.
-    Al hacerlo borramos tu nombre, correo, teléfono, direcciones, el texto de tus reseñas, las fotos de tus fórmulas,
-    las que enviaste para ser domiciliario o conductor,
+    Al hacerlo borramos tu nombre, correo, teléfono, direcciones, el texto de tus reseñas, las fotos
+    que enviaste para ser domiciliario o conductor,
     tus postulaciones y hojas de vida, las vacantes, propiedades y actividades que publicaste, tus sesiones y tus
     teléfonos de confianza. Conservamos, sin tus datos de contacto, el registro de los pedidos y viajes ya hechos,
     porque forma parte de la contabilidad de los negocios y sirve para atender reclamos. Si eres el único dueño de un
@@ -306,7 +305,7 @@
         <tr><th>Datos</th><th>Cuánto tiempo</th></tr>
     </thead>
     <tbody>
-        <tr><td>Cuenta, direcciones, reseñas, hojas de vida y fórmulas</td><td>Mientras tengas la cuenta, o hasta que los borres o pidas borrarlos.</td></tr>
+        <tr><td>Cuenta, direcciones, reseñas y hojas de vida</td><td>Mientras tengas la cuenta, o hasta que los borres o pidas borrarlos.</td></tr>
         <tr><td>Fotos y placa de quien pide ser domiciliario</td><td>Mientras se revisan y mientras seas domiciliario. Se borran cuando retiras la solicitud, dejas de serlo o eliminas tu cuenta.</td></tr>
         <tr><td>Pedidos, viajes y pagos de membresías (sin tus datos de contacto si eliminaste la cuenta)</td><td>Hasta 10 años, por las normas contables y comerciales (artículo 28 de la Ley 962 de 2005) y para atender reclamos.</td></tr>
         <tr><td>Registro de identificación de los negocios</td><td>Mientras el negocio esté en Vitrina y hasta 10 años después, para atender reclamos y requerimientos de autoridades.</td></tr>
@@ -322,7 +321,7 @@
 <p>
     Protegemos los datos con medidas técnicas, humanas y administrativas: tu clave se guarda cifrada, la app y el
     sitio se comunican con el servidor por conexión segura (HTTPS), los teléfonos nuevos se verifican con un código,
-    los intentos fallidos bloquean la cuenta, las fotos privadas (fórmulas, documentos, hojas de vida) no tienen
+    los intentos fallidos bloquean la cuenta, las fotos privadas (documentos, hojas de vida) no tienen
     direcciones públicas, hacemos copias de respaldo y solo el personal autorizado entra al panel de administración,
     que deja registro de lo que hace. Quienes tratan datos en Vitrina tienen deber de confidencialidad, incluso cuando
     terminan su relación con nosotros.

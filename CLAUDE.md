@@ -145,6 +145,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   Minimercado y Supermercado, 30 min, hasta 30 productos; la tienda cotiza por producto (con
   sugerencias de su catálogo por palabra completa del nombre), el cliente ve «Tiene X de Y»,
   lo que falta y lo de «otra marca» (solo si aceptó reemplazos).
+- **Droguerías apagadas** (2026-12-28): Google Play rechazó la app porque las funciones médicas exigen
+  cuenta de organización y la de Vitrina es personal. En la app se quitó la consulta «¿Te sientes mal?»;
+  en el servidor `App\Support\Droguerias` (`VITRINA_DROGUERIAS`, apagado) oculta droguerías, medicamentos
+  y sus consultas. No encenderlo hasta tener cuenta de organización, declararlo en Play y publicar una
+  versión nueva. La lista de mercado sigue.
 - **Vista pública limitada** (2026-12-27): sin sesión se ven fotos, nombres, descripciones y reseñas,
   pero no precios, salarios, quién está abierto, horarios, direcciones, mapas ni contactos. Lo quita el
   servidor (middleware `limitada`, `InformacionLimitada`): esos campos llegan en `null` con

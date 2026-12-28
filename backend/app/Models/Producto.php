@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Models\Concerns\Buscable;
 use App\Support\Busqueda;
+use App\Support\Droguerias;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -162,5 +164,22 @@ class Producto extends Model
             implode(' ', [$this->nombre, ...($this->nombres_alternos ?? [])]),
             [$this->descripcion, $this->atributos ?? []],
         );
+    }
+
+    /**
+     * Lo que se le ofrece al cliente: disponible, con precio y sin medicamentos
+     * mientras las droguerías estén apagadas (ver App\Support\Droguerias).
+     */
+    public function scopeOfrecibles(Builder $query): Builder
+    {
+        return $query->sinMedicamentos()->where('productos.disponible', true)->where('productos.precio', '>', 0);
+    }
+
+    public function scopeSinMedicamentos(Builder $query): Builder
+    {
+        $oculto = Droguerias::tipoOculto();
+
+        return $oculto === null ? $query : $query->where(fn ($q) => $q
+            ->whereNull('productos.tipo_producto_id')->orWhere('productos.tipo_producto_id', '!=', $oculto));
     }
 }

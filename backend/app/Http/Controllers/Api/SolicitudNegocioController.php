@@ -80,7 +80,7 @@ class SolicitudNegocioController extends Controller
         $buscar = trim((string) ($request->validate(['buscar' => ['nullable', 'string', 'max:80']])['buscar'] ?? ''));
 
         if ($buscar !== '') {
-            $q = $negocio->productos()->where('disponible', true)->where('precio', '>', 0);
+            $q = $negocio->productos()->ofrecibles();
             Busqueda::contieneTodos($q, 'productos.busqueda', Busqueda::terminos($buscar));
 
             return response()->json(['encontrados' => $q->orderBy('nombre')->limit(15)->get()
