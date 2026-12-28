@@ -110,7 +110,8 @@ export type RootStackParamList = {
       }
     | undefined;
   Viaje: { id: number };
-  Conductor: undefined;
+  // `aviso`: tocó la notificación de una solicitud (cambia con cada una).
+  Conductor: { aviso?: number } | undefined;
   // Viajes programados con cupos (la lista está en Transporte): uno, y publicar (conductor).
   Salida: { id: number };
   PublicarSalida: undefined;

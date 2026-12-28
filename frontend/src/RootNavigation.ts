@@ -40,9 +40,9 @@ export function abrirEntregas() {
   navigationRef.navigate('Entregas', undefined, { pop: true });
 }
 
-/** Abre la pantalla del conductor sin apilar otra. */
-export function abrirConductor() {
-  navigationRef.navigate('Conductor', undefined, { pop: true });
+/** Abre la pantalla del conductor sin apilar otra; con `aviso`, en sus solicitudes. */
+export function abrirConductor(aviso?: number) {
+  navigationRef.navigate('Conductor', aviso ? { aviso } : undefined, { pop: true });
 }
 
 type PushData = {
@@ -94,7 +94,7 @@ function navigateFromData(data: PushData, user: Usuario) {
     return;
   }
   if (data.tipo === 'viaje_solicitud' || data.tipo === 'conductor_aprobacion') {
-    abrirConductor();
+    abrirConductor(Date.now());
     return;
   }
   // Consultas a droguerías: a quien preguntó le llegan ofertas; a la droguería,

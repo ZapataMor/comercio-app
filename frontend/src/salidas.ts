@@ -30,6 +30,30 @@ export function diaTexto(dia: string, hoy = hoyColombia()): string {
 
 export const cuandoTexto = (iso: string, hoy?: string) => `${diaTexto(diaDe(iso), hoy)}, ${horaTexto(iso.slice(11, 16))}`;
 
+const DIAS_LARGOS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MESES_LARGOS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+/**
+ * Para que al conductor no se le pase su próximo viaje: «Recuerda que tienes un
+ * viaje a Riohacha mañana a las 6:00 a. m.». Dice hoy, mañana, pasado mañana,
+ * el día de la semana o, si falta una semana o más, también la fecha.
+ */
+export function recordatorioTexto(s: Pick<Salida, 'origen' | 'destino' | 'sale_at' | 'estado'>, hoy = hoyColombia()): string {
+  const dentro = s.origen === s.destino;
+  if (s.estado === 'en_camino') return dentro ? `Vas en camino, dentro de ${s.origen}` : `Vas en camino a ${s.destino}`;
+  const dia = diaDe(s.sale_at);
+  const d = new Date(`${dia}T12:00:00Z`);
+  const semana = `el ${DIAS_LARGOS[d.getUTCDay()]}`;
+  const cuando =
+    dia <= hoy ? 'hoy'
+    : dia === sumarDias(hoy, 1) ? 'mañana'
+    : dia === sumarDias(hoy, 2) ? 'pasado mañana'
+    : dia < sumarDias(hoy, 7) ? semana
+    : `${semana} ${d.getUTCDate()} de ${MESES_LARGOS[d.getUTCMonth()]}`;
+  const hora = horaTexto(s.sale_at.slice(11, 16));
+  return `Recuerda que tienes un viaje ${dentro ? `dentro de ${s.origen}` : `a ${s.destino}`} ${cuando} a ${hora.startsWith('1:') ? 'la' : 'las'} ${hora}`;
+}
+
 export const esCarga = (s: Pick<Salida, 'vehiculo'>) => s.vehiculo === 'carga';
 
 /** '1 cupo', '3 cupos'; en un camión, '2 espacios'. */

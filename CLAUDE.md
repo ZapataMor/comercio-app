@@ -156,7 +156,8 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
 - **Pantalla de inicio por rol** (`rutaInicio`): el conductor aprobado arranca en sus viajes (`Conductor`), antes que
   domiciliario (`Entregas`) y negocio (`Home`); el que está en revisión sigue en la que le toque. Conductor y
-  domiciliario son roles distintos.
+  domiciliario son roles distintos. Su pantalla abre en «Solicitudes» (mapa y lista) y tiene aparte «Programados»
+  (moto y motocarro no). Gente de ejemplo pidiendo viaje: `php artisan db:seed --class=SolicitudesViajeDemoSeeder` (dura 2 h).
 - **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
   copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con
   `measureInWindow`. Modales con `<PantallaTutorial>`.

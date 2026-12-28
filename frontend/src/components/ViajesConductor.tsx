@@ -2,6 +2,7 @@
  * Los viajes del conductor, en su pantalla de inicio (ConductorScreen):
  *
  *  - ViajeEnCurso: a quién lleva ahora, de dónde a dónde y cuánto le paga.
+ *  - AvisoProximoViaje: el recordatorio del próximo, en «Solicitudes».
  *  - ViajesProgramados: el próximo con todo a la vista (punto de encuentro,
  *    quiénes van, cuánto recibe) y los demás en corto, con publicar otro.
  *  - UltimosViajes: los que ya terminó.
@@ -11,7 +12,7 @@ import { Text, View } from 'react-native';
 import { getHistorialViajes, getMisSalidas, Salida, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
 import { navigationRef } from '../RootNavigation';
-import { cuandoTexto, cuposTexto, esCarga, estadoSalida, restantesTexto, rutaTexto, totalTexto } from '../salidas';
+import { cuandoTexto, cuposTexto, esCarga, estadoSalida, recordatorioTexto, restantesTexto, rutaTexto, totalTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLecturaEnFoco } from '../useLectura';
 import { usePolling } from '../usePolling';
@@ -40,21 +41,41 @@ export function ViajeEnCurso({ viaje: v }: { viaje: Viaje }) {
   );
 }
 
-/** Los viajes con fecha y cupos que publicó, y publicar otro. */
-export function ViajesProgramados() {
-  const { c } = useTheme();
-  const styles = useStyles();
+/** Los viajes con fecha y cupos que publicó y no han terminado (null: cargando). */
+export function useViajesPublicados(activo: boolean): Salida[] | null {
   const { auth } = useAuth();
   const token = auth!.token;
   const [salidas, setSalidas] = useState<Salida[] | null>(null);
   const cargar = useCallback(() => {
+    if (!activo) return;
     getMisSalidas(token)
       .then(r => setSalidas(r.publicadas.filter(s => s.estado === 'programada' || s.estado === 'en_camino')))
       .catch(() => {});
-  }, [token]);
+  }, [token, activo]);
   useLecturaEnFoco(cargar);
   usePolling(cargar, 60000, ['salidas']);
+  return salidas;
+}
 
+/** En «Solicitudes», un recordatorio de su próximo viaje: que no se le pase. */
+export function AvisoProximoViaje({ salidas }: { salidas: Salida[] | null }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const s = salidas?.[0];
+  if (!s) return null;
+  return (
+    <PressableScale style={styles.avisoProximo} onPress={() => abrirSalida(s.id)} accessibilityRole="button">
+      <Icon name="calendario" size={20} color={c.goldText} />
+      <Text style={[styles.avisoProximoTxt, styles.lleno]}>{recordatorioTexto(s)}</Text>
+      <Icon name="chevron" size={16} color={c.chevron} />
+    </PressableScale>
+  );
+}
+
+/** La pestaña «Programados»: el próximo, los demás y publicar otro. */
+export function ViajesProgramados({ salidas }: { salidas: Salida[] | null }) {
+  const { c } = useTheme();
+  const styles = useStyles();
   const [proximo, ...otros] = salidas ?? [];
   return (
     <>
@@ -173,6 +194,8 @@ const useStyles = makeStyles((c, shadow) => ({
   fila: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   seccion: { color: c.textStrong, fontFamily: font.display, fontSize: 18, marginTop: 22 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginTop: 6 },
+  avisoProximo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, padding: 14, borderRadius: radius.md, backgroundColor: c.accentSoft },
+  avisoProximoTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15, lineHeight: 21 },
   enCurso: { marginTop: 14, padding: 16, borderRadius: radius.lg, backgroundColor: c.accent, ...shadow.gold },
   enCursoTitulo: { color: c.onAccent, fontFamily: font.display, fontSize: 18 },
   enCursoTxt: { color: c.onAccent, fontFamily: font.medium, fontSize: 15, lineHeight: 21, marginTop: 6 },

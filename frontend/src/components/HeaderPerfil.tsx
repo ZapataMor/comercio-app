@@ -87,7 +87,7 @@ function modulosPara(roles: string[], esConductor: boolean, enNegocio: boolean, 
     modulos.push({ titulo: 'Mis entregas', icono: 'moto', abrir: abrirEntregas });
   }
   if (esConductor) {
-    modulos.push({ titulo: 'Modo conductor', icono: 'carro', abrir: abrirConductor });
+    modulos.push({ titulo: 'Modo conductor', icono: 'carro', abrir: () => abrirConductor() });
   }
   // Propiedades, actividades, vacantes, postulaciones y citas: una lista
   // aparte (MiEspacioScreen) en vez de cinco opciones aquí.

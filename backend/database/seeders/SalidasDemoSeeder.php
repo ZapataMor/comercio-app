@@ -47,7 +47,8 @@ class SalidasDemoSeeder extends Seeder
         });
     }
 
-    private function cuenta(string $celular, string $nombre, string $apellidos): User
+    /** Una cuenta de cliente con celular verificado y clave 1920. */
+    public function cuenta(string $celular, string $nombre, string $apellidos): User
     {
         $user = User::firstOrNew(['telefono' => $celular]);
         $user->forceFill([

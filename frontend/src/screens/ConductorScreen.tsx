@@ -7,9 +7,13 @@
  * El administrador lo revisa: mientras tanto ve en qué va y, si le pidieron
  * corregir algo, qué es.
  *
- * Aprobado, es la pantalla con la que arranca (ver rutaInicio): un interruptor
- * grande «En línea», lo que lleva hoy, el viaje en curso, los que programó con
- * quiénes van (ViajesConductor) y las solicitudes cercanas. En cada una ve a dónde va el pasajero, a cuánto está
+ * Aprobado, es la pantalla con la que arranca (ver rutaInicio), en dos pestañas:
+ *  - Solicitudes: el interruptor «En línea», el mapa (MapaSolicitudes) y la
+ *    lista de quienes piden viaje cerca; si ya lleva a alguien, ese viaje.
+ *  - Programados: los suyos con fecha y cupos (ViajesConductor). Moto y
+ *    motocarro no publican: para ellos no hay pestañas.
+ *
+ * En cada solicitud ve a dónde va el pasajero, a cuánto está
  * y cuánto ofrece; la acepta por ese precio o le propone uno mayor, y dice en
  * cuántos minutos llega. Si el pasajero lo elige, pasa al viaje. Cuando un
  * documento está por vencer (o venció) se lo decimos arriba, con el botón para
@@ -20,7 +24,7 @@ import CargaMascota from '../components/mascota/CargaMascota';
 import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, AppState, RefreshControl, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import {
   ClaveDocumento,
   conductorEnLinea,
@@ -43,10 +47,13 @@ import AvisoUbicacion from '../components/AvisoUbicacion';
 import { useConfirmar } from '../components/Confirmacion';
 import Icon, { IconName } from '../components/Icon';
 import { Estrellas } from '../components/PiezasViaje';
-import { IrAExplorar, Saludo } from '../components/SaludoInicio';
-import { UltimosViajes, ViajeEnCurso, ViajesProgramados } from '../components/ViajesConductor';
+import MapaSolicitudes from '../components/MapaSolicitudes';
+import SelectorSegmentos from '../components/SelectorSegmentos';
+import { IrAExplorar } from '../components/SaludoInicio';
+import { AvisoProximoViaje, UltimosViajes, useViajesPublicados, ViajeEnCurso, ViajesProgramados } from '../components/ViajesConductor';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
+import { useEstadoPantalla } from '../recordarPantallas';
 import { rutaInicio } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { avisoDocumentos, fechaCorta, isoDesdeTexto, mascaraFecha } from '../documentos';
@@ -76,7 +83,7 @@ function minutosSugeridos(km: number | null): number {
   return MINUTOS.find(m => m >= estimado) ?? MINUTOS[MINUTOS.length - 1];
 }
 
-export default function ConductorScreen({ navigation }: Props) {
+export default function ConductorScreen({ navigation, route }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
@@ -91,6 +98,19 @@ export default function ConductorScreen({ navigation }: Props) {
   const [refrescando, setRefrescando] = useState(false);
   const [cambiando, setCambiando] = useState(false);
   const [editando, setEditando] = useState(false);
+  const [pestana, setPestana] = useEstadoPantalla<'solicitudes' | 'programados'>('pestana', 'solicitudes');
+  const [elegidaId, setElegidaId] = useState<number | null>(null);
+  const scroll = useRef<ScrollView>(null);
+  const listaY = useRef(0);
+  const tarjetasY = useRef(new Map<number, number>());
+  const altoMapa = Math.round(Math.min(260, Math.max(180, useWindowDimensions().height * 0.28)));
+  const publica = estado?.conductor?.revision === 'aprobado' && publicaSalidas(estado.conductor.vehiculo);
+  const salidas = useViajesPublicados(publica);
+  // Tocó el aviso de una solicitud nueva: se ve aunque estuviera en «Programados».
+  const aviso = route.params?.aviso;
+  useEffect(() => {
+    if (aviso) setPestana('solicitudes');
+  }, [aviso, setPestana]);
   const yaAbrioViaje = useRef<number | null>(null);
 
   const cargar = useCallback(
@@ -121,6 +141,15 @@ export default function ConductorScreen({ navigation }: Props) {
 
   useLectura(() => cargar(), [cargar]);
   usePolling(() => cargar(), estado?.conductor?.en_linea ? 8000 : 60000, ['viajes', 'perfil']);
+
+  // Recién conectado el servidor aún no sabe dónde está: se pregunta seguido
+  // hasta que llegue, sin esperar el refresco de respaldo (hasta un minuto).
+  const buscandome = sinUbicacion && !!estado?.conductor?.en_linea;
+  useEffect(() => {
+    if (!buscandome) return;
+    const timer = setInterval(() => AppState.currentState !== 'background' && cargar(), 2000);
+    return () => clearInterval(timer);
+  }, [buscandome, cargar]);
 
   useCompartirUbicacion(token, auth!.user.id, estado ? estado.compartir_ubicacion : null, motivo =>
     toast.error(
@@ -221,37 +250,25 @@ export default function ConductorScreen({ navigation }: Props) {
 
   const v = vehiculo(yo.vehiculo);
   const aprobado = yo.revision === 'aprobado';
+  // Con un pasajero encima no le llegan solicitudes: su viaje ocupa ese lugar.
+  const conMapa = aprobado && !estado.viaje_actual;
+  // Si solo hay una, sale abierta: no hay nada que comparar.
+  const elegida = solicitudes.find(s => s.id === elegidaId) ?? (solicitudes.length === 1 ? solicitudes[0] : null);
+  const elegirEnMapa = (id: number) => {
+    setElegidaId(id);
+    // Al abrirse una tarjeta se cierra la otra: se espera a que se acomoden.
+    setTimeout(() => scroll.current?.scrollTo({ y: listaY.current + (tarjetasY.current.get(id) ?? 0), animated: true }), 120);
+  };
   const avisoDocs = aprobado ? avisoDocumentos(yo.documentos) : null;
 
-  return (
+  const solicitudesVista = (
     <ScrollView
-      style={styles.container}
+      ref={scroll}
+      style={styles.lleno}
       contentContainerStyle={styles.contenido}
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={() => cargar(true)} colors={[c.accent]} tintColor={c.accent} />}>
-      {aprobado && <Saludo />}
-      {/* En línea: el interruptor grande que decide si llegan solicitudes. Antes de aprobarlo, en qué va. */}
-      {!aprobado ? (
-        <EnRevision yo={yo} onCorregir={() => setEditando(true)} />
-      ) : (
-      <View style={[styles.linea, { borderColor: yo.en_linea ? c.success : c.border }]}>
-        <View style={[styles.lineaPunto, { backgroundColor: yo.en_linea ? c.success : c.mutedSoft }]} />
-        <View style={styles.lleno}>
-          <Text style={styles.lineaTitulo}>{yo.en_linea ? 'Estás en línea' : 'Estás fuera de línea'}</Text>
-          <Text style={styles.lineaTexto}>{yo.en_linea ? 'Te avisamos de las solicitudes cerca de ti.' : 'Conéctate para recibir solicitudes.'}</Text>
-        </View>
-        {cambiando ? (
-          <ActivityIndicator color={c.accent} />
-        ) : (
-          <Switch
-            value={yo.en_linea}
-            onValueChange={cambiarLinea}
-            trackColor={{ false: c.switchOff, true: c.success }}
-            thumbColor={c.switchThumb}
-            accessibilityLabel="En línea"
-          />
-        )}
-      </View>
-      )}
+      {/* Antes de aprobarlo, en qué va. */}
+      {!aprobado && <EnRevision yo={yo} onCorregir={() => setEditando(true)} />}
 
       {/* Sin su ubicación no le llegan solicitudes: por qué y cómo arreglarlo. */}
       <AvisoUbicacion conductor />
@@ -273,50 +290,40 @@ export default function ConductorScreen({ navigation }: Props) {
         <Text style={styles.docsRevision}>Recibimos tus documentos nuevos: puedes seguir trabajando mientras los revisamos.</Text>
       )}
 
-      {/* Cómo voy hoy. */}
-      {aprobado && (
-        <View style={[styles.tarjeta, styles.hoy]}>
-          <View style={styles.filaCifras}>
-            <Cifra valor={pesos(yo.hoy.ganado)} etiqueta="Hoy" />
-            <Cifra valor={String(yo.hoy.viajes)} etiqueta={yo.hoy.viajes === 1 ? 'viaje hoy' : 'viajes hoy'} />
-            <View style={styles.cifra}>
-              <Estrellas estrellas={yo.estrellas} />
-              <Text style={styles.cifraEtiqueta}>{yo.viajes} en total</Text>
-            </View>
-          </View>
-        </View>
-      )}
+      {aprobado && <AvisoProximoViaje salidas={salidas} />}
 
       {!!estado.viaje_actual && <ViajeEnCurso viaje={estado.viaje_actual} />}
 
-      {aprobado && publicaSalidas(yo.vehiculo) && <ViajesProgramados />}
-
-      {yo.en_linea && !estado.viaje_actual && (
-        <>
-          <Text style={styles.seccion}>Solicitudes cerca de ti</Text>
+      {conMapa && yo.en_linea && (
+        <View onLayout={e => (listaY.current = e.nativeEvent.layout.y)}>
+          <Text style={styles.seccion}>{solicitudes.length > 1 ? `${solicitudes.length} solicitudes cerca de ti` : 'Solicitudes cerca de ti'}</Text>
           {solicitudes.length === 0 ? (
             <View style={styles.vacio}>
-              <Icon name="lupa" size={28} color={c.chevron} />
               <Text style={styles.vacioTitulo}>{sinUbicacion ? 'Buscando dónde estás…' : 'Aún no hay solicitudes'}</Text>
               <Text style={styles.vacioTexto}>
                 {sinUbicacion
-                  ? 'Enciende la ubicación (GPS) del celular: sin ella no sabemos qué viajes te quedan cerca.'
+                  ? 'Un momento: apenas sepamos dónde estás te mostramos los viajes que te quedan cerca.'
                   : 'Deja la app abierta o en segundo plano: te avisamos apenas alguien pida un viaje cerca.'}
               </Text>
             </View>
           ) : (
-            solicitudes.map((s, i) => <Solicitud key={s.id} viaje={s} indice={i} onCambio={() => cargar()} onAsignado={id => navigation.navigate('Viaje', { id })} />)
+            solicitudes.map((s, i) => (
+              <View key={s.id} onLayout={e => tarjetasY.current.set(s.id, e.nativeEvent.layout.y)}>
+                <Solicitud
+                  viaje={s}
+                  indice={i}
+                  abierta={elegida?.id === s.id}
+                  onAbrir={() => setElegidaId(elegidaId === s.id ? null : s.id)}
+                  onCambio={() => cargar()}
+                  onAsignado={id => navigation.navigate('Viaje', { id })}
+                />
+              </View>
+            ))
           )}
-        </>
-      )}
-
-      {aprobado && !yo.en_linea && !publicaSalidas(yo.vehiculo) && (
-        <View style={styles.vacio}>
-          <Icon name="moto" size={28} color={c.chevron} />
-          <Text style={styles.vacioTitulo}>Conéctate cuando quieras trabajar</Text>
-          <Text style={styles.vacioTexto}>Tú decides cuándo y cuánto cobras. Lo que ganas es todo tuyo: Vitrina no cobra comisión.</Text>
         </View>
       )}
+
+      {conMapa && !yo.en_linea && <Text style={styles.sinComision}>Tú decides cuándo y cuánto cobras. Lo que ganas es todo tuyo: Vitrina no cobra comisión.</Text>}
 
       {!!error && <Text style={styles.errorTxt}>{error}</Text>}
 
@@ -337,6 +344,7 @@ export default function ConductorScreen({ navigation }: Props) {
               {yo.marca} · {yo.color}
             </Text>
             <Text style={styles.vehiculoPlaca}>{yo.placa}</Text>
+            <Estrellas estrellas={yo.estrellas} viajes={yo.viajes} />
           </View>
           <PressableScale onPress={() => setEditando(true)} hitSlop={8}>
             <Text style={styles.enlace}>Editar</Text>
@@ -354,20 +362,74 @@ export default function ConductorScreen({ navigation }: Props) {
       </PressableScale>
     </ScrollView>
   );
-}
 
-function Cifra({ valor, etiqueta }: { valor: string; etiqueta: string }) {
-  const styles = useStyles();
   return (
-    <View style={styles.cifra}>
-      <Text style={styles.cifraValor}>{valor}</Text>
-      <Text style={styles.cifraEtiqueta}>{etiqueta}</Text>
+    <View style={styles.container}>
+      {publica && (
+        <View style={styles.fijo}>
+          <SelectorSegmentos
+            valor={pestana}
+            opciones={[
+              { valor: 'solicitudes', texto: solicitudes.length ? `Solicitudes (${solicitudes.length})` : 'Solicitudes', icono: 'ubicacion', ayuda: 'viajes que piden ahora cerca de ti' },
+              { valor: 'programados', texto: 'Programados', icono: 'calendario', ayuda: 'tus viajes con fecha y cupos' },
+            ]}
+            onCambiar={setPestana}
+          />
+        </View>
+      )}
+      {publica && pestana === 'programados' ? (
+        <ScrollView style={styles.lleno} contentContainerStyle={styles.contenidoProgramados}>
+          <ViajesProgramados salidas={salidas} />
+        </ScrollView>
+      ) : (
+        <>
+          {/* Siempre a la vista: el interruptor que decide si llegan solicitudes, lo de hoy y el mapa. */}
+          {aprobado && (
+            <View style={styles.fijo}>
+              <View style={[styles.linea, { borderColor: yo.en_linea ? c.success : c.border }]}>
+                <View style={[styles.lineaPunto, { backgroundColor: yo.en_linea ? c.success : c.mutedSoft }]} />
+                <View style={styles.lleno}>
+                  <Text style={styles.lineaTitulo}>{yo.en_linea ? 'Estás en línea' : 'Estás fuera de línea'}</Text>
+                  <Text style={styles.lineaTexto}>{`Hoy ${pesos(yo.hoy.ganado)} · ${yo.hoy.viajes} ${yo.hoy.viajes === 1 ? 'viaje' : 'viajes'}`}</Text>
+                </View>
+                {cambiando ? (
+                  <ActivityIndicator color={c.accent} />
+                ) : (
+                  <Switch
+                    value={yo.en_linea}
+                    onValueChange={cambiarLinea}
+                    trackColor={{ false: c.switchOff, true: c.success }}
+                    thumbColor={c.switchThumb}
+                    accessibilityLabel="En línea"
+                  />
+                )}
+              </View>
+              {conMapa && (
+                <MapaSolicitudes
+                  style={[styles.mapa, { height: altoMapa }]}
+                  solicitudes={yo.en_linea ? solicitudes : []}
+                  elegida={elegida}
+                  onElegir={elegirEnMapa}
+                  icono={v.icono}
+                  enLinea={yo.en_linea}
+                  cambiando={cambiando}
+                  onConectar={() => cambiarLinea(true)}
+                />
+              )}
+            </View>
+          )}
+          {solicitudesVista}
+        </>
+      )}
     </View>
   );
 }
 
-/** Una solicitud: a dónde va, a cuánto está, cuánto ofrece; aceptar o proponer otro precio. */
-function Solicitud({ viaje: s, indice, onCambio, onAsignado }: { viaje: Viaje; indice: number; onCambio: () => void; onAsignado: (id: number) => void }) {
+/**
+ * Una solicitud. Cerrada, lo que sirve para comparar: a cuánto está, a dónde
+ * va y cuánto ofrece. Abierta, además acepta o propone otro precio.
+ */
+function Solicitud({ viaje: s, indice, abierta, onAbrir, onCambio, onAsignado }: { viaje: Viaje; indice: number; abierta: boolean; onAbrir: () => void; onCambio: () => void; onAsignado: (id: number) => void }) {
   const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
@@ -415,7 +477,7 @@ function Solicitud({ viaje: s, indice, onCambio, onAsignado }: { viaje: Viaje; i
 
   return (
     <FadeInView delay={indice * 50} style={styles.solicitud}>
-      <View style={styles.solicitudCabeza}>
+      <PressableScale style={styles.solicitudCabeza} scaleTo={0.98} onPress={onAbrir} accessibilityRole="button" accessibilityState={{ expanded: abierta }}>
         <View style={styles.lleno}>
           <Text style={styles.solicitudPasajero}>{s.pasajero ? primerNombre(s.pasajero.nombre) : 'Pasajero'}</Text>
           {!!s.pasajero?.pidio && <Text style={styles.solicitudPidio}>Lo pide {s.pasajero.pidio.nombre}</Text>}
@@ -425,15 +487,21 @@ function Solicitud({ viaje: s, indice, onCambio, onAsignado }: { viaje: Viaje; i
           <Text style={styles.solicitudMonto}>{pesos(s.precio_ofrecido)}</Text>
           <Text style={styles.solicitudOfrece}>ofrece</Text>
         </View>
-      </View>
+      </PressableScale>
 
-      <View style={styles.trayecto}>
+      {!abierta && (
+        <Text style={styles.resumen}>
+          {pendiente ? `Ofreciste ${pesos(s.mi_oferta!.precio)} · esperando respuesta` : `${s.km_hasta_recogida != null ? `A ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti · ` : ''}va a ${s.destino.texto ?? 'su destino'}`}
+        </Text>
+      )}
+
+      {abierta && <View style={styles.trayecto}>
         <Dato icono="usuario" texto={s.origen.texto || 'Punto de recogida en el mapa'} detalle={s.km_hasta_recogida != null ? `a ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti` : undefined} />
         <Dato icono="bandera" texto={s.destino.texto ?? 'Destino'} detalle={`${distanciaTexto(s.distancia_m)} · ${duracionTexto(s.duracion_s)} de viaje`} />
         {!!s.notas && <Dato icono="sobre" texto={s.notas} />}
-      </View>
+      </View>}
 
-      {pendiente ? (
+      {!abierta ? null : pendiente ? (
         <View style={styles.esperando}>
           <ActivityIndicator size="small" color={c.goldText} />
           <Text style={styles.esperandoTxt}>
@@ -856,7 +924,13 @@ function Registro({
 
 const useStyles = makeStyles((c, shadow) => ({
   container: { flex: 1, backgroundColor: c.bg },
-  contenido: { padding: 16, paddingBottom: 40 },
+  contenido: { padding: 16, paddingTop: 2, paddingBottom: 40 },
+  contenidoProgramados: { paddingHorizontal: 16, paddingBottom: 40 },
+  // Lo que no se desplaza: las pestañas, el interruptor y el mapa.
+  fijo: { paddingHorizontal: 16, paddingTop: 12 },
+  mapa: { marginTop: 12 },
+  sinComision: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 14 },
+  resumen: { color: c.text, fontFamily: font.medium, fontSize: 15, lineHeight: 21, marginTop: 8 },
   lleno: { flex: 1 },
   centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12, backgroundColor: c.bg },
   errorTxt: { color: c.danger, fontFamily: font.medium, fontSize: 14, textAlign: 'center', marginTop: 12 },
@@ -867,11 +941,11 @@ const useStyles = makeStyles((c, shadow) => ({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    padding: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
     borderRadius: radius.lg,
     borderWidth: 2,
     backgroundColor: c.surface,
-    ...shadow.soft,
   },
   lineaPunto: { width: 14, height: 14, borderRadius: 7 },
   lineaTitulo: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },
@@ -893,12 +967,7 @@ const useStyles = makeStyles((c, shadow) => ({
   fotoBoton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   vehiculoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
   vehiculoPlaca: { color: c.muted, fontFamily: font.semibold, fontSize: 13, letterSpacing: 1, marginTop: 2 },
-  hoy: { paddingVertical: 12 },
-  filaCifras: { flexDirection: 'row' },
   cliente: { marginTop: 6 },
-  cifra: { flex: 1, alignItems: 'center', gap: 2 },
-  cifraValor: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },
-  cifraEtiqueta: { color: c.muted, fontFamily: font.regular, fontSize: 12 },
   seccion: { color: c.textStrong, fontFamily: font.display, fontSize: 18, marginTop: 22, marginBottom: 4 },
   vacio: { alignItems: 'center', padding: 24, marginTop: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed', gap: 6 },
   vacioTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, textAlign: 'center' },
