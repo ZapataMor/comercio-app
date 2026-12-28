@@ -58,6 +58,17 @@ class OperacionController extends Controller
         return Parcial::o($request, 'admin.conductores', compact('conductores', 'estado', 'cuentaTexto'), ['conductores' => 'admin._conductores-lista']);
     }
 
+    /** Quienes quieren ser domiciliarios: por revisar, aprobados y los que deben corregir. */
+    public function domiciliarios(Request $request)
+    {
+        $registros = Api\AdminDomiciliarioController::listar($request);
+        $estado = $request->input('estado', 'pendientes');
+        $n = $registros->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'persona' : 'personas');
+
+        return Parcial::o($request, 'admin.domiciliarios', compact('registros', 'estado', 'cuentaTexto'), ['domiciliarios' => 'admin._domiciliarios-lista']);
+    }
+
     /** Quién tocó «Llamar al 123» durante un viaje, con los teléfonos para hacer seguimiento. */
     public function emergencias(Request $request)
     {
@@ -304,6 +315,8 @@ class OperacionController extends Controller
             'aprobar-conductor' => app(Api\AdminConductorController::class)->aprobar($request, $id),
             'rechazar-conductor' => app(Api\AdminConductorController::class)->rechazar($request, $id),
             'documentos-conductor' => app(Api\AdminConductorController::class)->documentosRevisados($id),
+            'aprobar-domiciliario' => app(Api\AdminDomiciliarioController::class)->aprobar($request, $id),
+            'rechazar-domiciliario' => app(Api\AdminDomiciliarioController::class)->rechazar($request, $id),
             'atender-emergencia' => $this->atenderEmergencia($request, $id),
             'crear-categoria' => app(Api\AdminCategoriaController::class)->store($request),
             'editar-categoria' => app(Api\AdminCategoriaController::class)->update($request, $id),

@@ -115,6 +115,8 @@ class EliminarCuenta
             $fotosConductor = array_values(array_filter($user->conductor()->first()?->only(array_map(fn ($f) => 'foto_'.$f, \App\Models\Conductor::FOTOS)) ?? []));
             $user->conductor()->delete();
             DB::afterCommit(fn () => Storage::disk('local')->delete($fotosConductor));
+            // Lo que envió para ser domiciliario: placa, cara, cédula y vehículo.
+            $user->registroDomiciliario()->first()?->borrarConFotos();
             \App\Models\ViajeOferta::where('conductor_id', $user->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);
             \App\Models\Viaje::where('pasajero_id', $user->id)->whereIn('estado', \App\Models\Viaje::ACTIVOS)
                 ->update(['estado' => 'cancelado', 'cancelado_at' => now(), 'cancelado_por' => 'pasajero', 'motivo_cancelacion' => 'Cuenta eliminada.']);

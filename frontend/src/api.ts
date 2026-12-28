@@ -38,6 +38,8 @@ export type Usuario = {
   negocios?: { id: number; nombre: string; rol: RolNegocio }[];
   /** Domiciliario: si está en turno (le llegan los avisos de pedidos). */
   en_turno?: boolean;
+  /** Pidió ser domiciliario: en qué va la revisión. */
+  registro_domiciliario?: 'pendiente' | 'rechazado' | 'aprobado' | null;
   /** Transporte: registró un vehículo para llevar pasajeros. */
   conductor?: boolean;
   /** Tiene una cuenta de Google conectada para entrar con ella. */
@@ -816,18 +818,39 @@ export async function actualizarPerfil(token: string, body: PerfilInput): Promis
   return d.user as Usuario;
 }
 
-/**
- * El cliente se vuelve domiciliario (sigue siendo cliente). Falla con 422 si
- * su cuenta no tiene teléfono.
- */
-export async function hacerseDomiciliario(token: string): Promise<{ message: string; user: Usuario }> {
-  const d = await authSend('POST', '/api/perfil/domiciliario', token);
-  return { message: d.message as string, user: d.user as Usuario };
+export type FotoDomiciliario = 'persona' | 'placa' | 'frente' | 'lado' | 'atras' | 'cedula_frente' | 'cedula_atras';
+
+/** Lo que envié para ser domiciliario. El administrador lo revisa en la web. */
+export type RegistroDomiciliario = {
+  placa: string;
+  estado: 'pendiente' | 'rechazado' | 'aprobado';
+  /** Qué me pidieron corregir. */
+  motivo: string | null;
+  /** Enlaces firmados (ver imagenUrl). */
+  fotos: Record<FotoDomiciliario, string>;
+};
+
+type EstadoRegistroDomiciliario = { registro: RegistroDomiciliario | null; user: Usuario };
+
+/** Mi registro de domiciliario (null si no lo he enviado) y mi cuenta al día. */
+export function getRegistroDomiciliario(token: string): Promise<EstadoRegistroDomiciliario> {
+  return authGet('/api/perfil/domiciliario', token);
+}
+
+/** Pedir ser domiciliario, o corregir: solo viajan las fotos nuevas. */
+export function enviarRegistroDomiciliario(
+  token: string,
+  placa: string,
+  fotos: Partial<Record<FotoDomiciliario, string>>,
+): Promise<EstadoRegistroDomiciliario & { message: string }> {
+  const archivos = Object.fromEntries(Object.entries(fotos).map(([k, uri]) => [`foto_${k}`, uri]));
+  return authUpload('POST', '/api/perfil/domiciliario', token, { placa }, undefined, undefined, archivos);
 }
 
 /**
- * El domiciliario deja de repartir y queda solo como cliente. Falla con 409
- * si tiene entregas en curso.
+ * El domiciliario deja de repartir y queda solo como cliente (o retira su
+ * solicitud si aún espera la revisión). Se borran su placa y sus fotos.
+ * Falla con 409 si tiene entregas en curso.
  */
 export async function dejarDeSerDomiciliario(token: string): Promise<{ message: string; user: Usuario }> {
   const d = await authSend('DELETE', '/api/perfil/domiciliario', token);

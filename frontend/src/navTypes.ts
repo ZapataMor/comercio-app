@@ -111,6 +111,8 @@ export type RootStackParamList = {
     | undefined;
   Viaje: { id: number };
   Conductor: undefined;
+  // Enviar la placa, las fotos y la cédula para ser domiciliario, y ver en qué va.
+  SerDomiciliario: undefined;
   // Consultas a droguerías: contar qué siento (con `texto` ya escrito, al
   // preguntar otra vez), mi consulta con sus ofertas, y del lado del negocio
   // la bandeja y responder una.

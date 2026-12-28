@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\ClienteDireccionController;
 use App\Http\Controllers\Api\ComercioPedidoController;
 use App\Http\Controllers\Api\AdminConductorController;
 use App\Http\Controllers\Api\ConductorController;
+use App\Http\Controllers\Api\RegistroDomiciliarioController;
 use App\Http\Controllers\Api\CuentaController;
 use App\Http\Controllers\Api\CuentaPagoController;
 use App\Http\Controllers\Api\DeviceTokenController;
@@ -91,6 +92,11 @@ Route::get('/barrios/centro', [BarrioController::class, 'centro'])->middleware('
 Route::get('/conductores/{conductor}/foto/{tipo}', [ConductorController::class, 'foto'])
     ->whereNumber('conductor')->whereIn('tipo', \App\Models\Conductor::FOTOS)
     ->middleware(['signed:relative', 'throttle:catalogo'])->name('conductores.foto');
+
+// Placa, vehículo, cara y cédula de quien pide ser domiciliario: igual, con enlace firmado.
+Route::get('/domiciliarios/{registro}/foto/{tipo}', [RegistroDomiciliarioController::class, 'foto'])
+    ->whereNumber('registro')->whereIn('tipo', array_keys(\App\Models\RegistroDomiciliario::FOTOS))
+    ->middleware(['signed:relative', 'throttle:catalogo'])->name('domiciliarios.foto');
 
 // Hoja de vida de quien se postuló a una vacante: enlace firmado que vence (ver
 // EmpleoPostulacion::hojaVida). Va sin token para abrirla en el navegador del teléfono.
@@ -174,7 +180,9 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // Conectar o desconectar Google para entrar con él.
     Route::post('/perfil/google', [GoogleController::class, 'conectar'])->middleware('throttle:google');
     Route::delete('/perfil/google', [GoogleController::class, 'desconectar']);
-    Route::post('/perfil/domiciliario', [AuthController::class, 'hacerseDomiciliario']);
+    // Pedir ser domiciliario: placa, fotos del vehículo, cara y cédula. Lo aprueba el administrador en la web.
+    Route::get('/perfil/domiciliario', [RegistroDomiciliarioController::class, 'show']);
+    Route::post('/perfil/domiciliario', [RegistroDomiciliarioController::class, 'guardar']);
     Route::delete('/perfil/domiciliario', [AuthController::class, 'dejarDeSerDomiciliario']);
     // Eliminar mi cuenta (anonimiza; exige la clave).
     Route::delete('/cuenta', [CuentaController::class, 'destroy']);

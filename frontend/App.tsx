@@ -118,6 +118,7 @@ import CotizacionScreen from './src/screens/CotizacionScreen';
 import PedirViajeScreen from './src/screens/PedirViajeScreen';
 import ViajeScreen from './src/screens/ViajeScreen';
 import ConductorScreen from './src/screens/ConductorScreen';
+import SerDomiciliarioScreen from './src/screens/SerDomiciliarioScreen';
 import RastreoConductor from './src/components/RastreoConductor';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -386,7 +387,7 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={{ title: 'Vitrina', headerTitle: tituloVitrina }}
             />
             {/* "Mis entregas" del domiciliario. Va sin condición de rol porque
-                "Ser domiciliario" navega aquí en cuanto activa el rol, antes
+                "Ser domiciliario" navega aquí en cuanto lo aprueban, antes
                 de que esta lista se vuelva a pintar. */}
             <Stack.Screen
               name="Entregas"
@@ -411,6 +412,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="PedirViaje" component={PedirViajeScreen} options={{ title: 'Pedir viaje', ...bordeABorde }} />
             <Stack.Screen name="Viaje" component={ViajeScreen} options={{ title: 'Tu viaje', ...bordeABorde }} />
             <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor' }} />
+            <Stack.Screen name="SerDomiciliario" component={SerDomiciliarioScreen} options={{ title: 'Ser domiciliario' }} />
             {/* «Cómo llegar» dentro de la app (cliente y domiciliario). */}
             <Stack.Screen name="Ruta" component={RutaScreen} options={{ title: 'Cómo llegar', ...bordeABorde }} />
 

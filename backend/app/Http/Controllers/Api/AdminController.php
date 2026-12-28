@@ -9,12 +9,14 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
 use App\Models\Producto;
+use App\Models\RegistroDomiciliario;
 use App\Models\Resena;
 use App\Models\User;
 use App\Models\ViajeEmergencia;
 use App\Support\AprobacionNegocios;
 use App\Support\Busqueda;
 use App\Support\HorarioNegocio;
+use App\Support\AprobacionDomiciliarios;
 use App\Support\UbicacionDomiciliario;
 use App\Support\CuentaPorAdmin;
 use Illuminate\Http\JsonResponse;
@@ -69,6 +71,8 @@ class AdminController extends Controller
             'negocios_por_aprobar' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
             // Conductores de Transporte esperando revisión (revisar en Conductores).
             'conductores_por_aprobar' => Conductor::porRevisar()->count(),
+            // Quienes quieren ser domiciliarios (Pedidos y domicilios → Revisión de domiciliarios, en la web).
+            'domiciliarios_por_aprobar' => RegistroDomiciliario::porRevisar()->count(),
             // «Llamar al 123» durante un viaje, sin seguimiento todavía (Emergencias, en el panel web).
             'emergencias_sin_atender' => ViajeEmergencia::sinAtender()->count(),
             // Reseñas con reportes sin atender (revisar en Reseñas).
@@ -197,10 +201,11 @@ class AdminController extends Controller
 
         // Con entregas en curso no se le quita el rol: esos pedidos quedarían
         // sin nadie que los pueda terminar.
-        DB::transaction(function () use ($usuario, $datos) {
+        DB::transaction(function () use ($usuario, $datos, $request) {
             $usuario = User::lockForUpdate()->findOrFail($usuario->id);
             abort_if($datos['rol'] !== 'domiciliario' && UbicacionDomiciliario::tieneEntregaEnCurso($usuario), 409, 'Tiene una recogida, entrega o devolución en curso. Debe terminarla antes de quitar el rol.');
             $usuario->syncRoles(User::rolesDelTipo($datos['rol']));
+            AprobacionDomiciliarios::alCambiarTipo($usuario, $datos['rol'] === 'domiciliario', $request->user());
             if ($datos['rol'] !== 'domiciliario') {
                 $usuario->forceFill(['en_turno' => false])->save();
                 UbicacionDomiciliario::borrar($usuario);

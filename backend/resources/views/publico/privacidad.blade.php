@@ -3,7 +3,7 @@
 @section('titulo', 'Política de privacidad')
 @section('descripcion', 'Cómo Vitrina recoge, usa, comparte y protege tus datos personales, según la Ley 1581 de 2012.')
 @section('encabezado', 'Política de tratamiento de datos personales')
-@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 16 de diciembre de 2026 (versión 3).')
+@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 27 de diciembre de 2026 (versión 4).')
 
 @php
     $responsable = config('vitrina.responsable');
@@ -107,6 +107,7 @@
     <li><strong>Reseñas</strong> que escribes de tiendas y productos, y los reportes que haces de reseñas de otros.</li>
     <li><strong>Si tienes un negocio:</strong> los datos del negocio (nombre, tipo, dirección, ubicación en el mapa, horarios, fotos, catálogo), las cuentas donde recibe transferencias, quiénes forman su equipo y sus permisos, y los datos de identificación que exige la ley a quien vende por un portal de contacto (nombre o razón social, cédula o NIT, dirección y teléfono). Si pagas una membresía, el plan y cada pago (no los datos de tu tarjeta).</li>
     <li><strong>Si trabajas en un negocio:</strong> tu nombre, celular, rol y las tareas que te asignan; si el negocio usa la marcación de llegada, las horas a las que entras y sales.</li>
+    <li><strong>Si pides ser domiciliario:</strong> la placa de tu vehículo y su foto, tres fotos del vehículo, una foto de tu cara y la foto de tu cédula por los dos lados.</li>
     <li><strong>Si eres domiciliario:</strong> las entregas que tomas y sus tiempos, el dinero que cobras por cuenta de cada negocio y lo que le entregas.</li>
     <li><strong>Si eres conductor de Transporte:</strong> tu foto, la foto de tu vehículo, la marca, el color y la placa, las fotos de tu licencia de conducción, del SOAT y de la revisión técnico-mecánica con sus fechas de vencimiento, los viajes que haces y sus calificaciones.</li>
     <li><strong>Si pides un viaje:</strong> de dónde sales, a dónde vas, el precio acordado, lo que escribas para el conductor y las calificaciones. Si lo pides para otra persona, su nombre y su celular. Si tocas «Emergencia», quién la tocó, el viaje y dónde iba.</li>
@@ -127,7 +128,7 @@
 <ul>
     <li>Datos de tarjetas ni claves bancarias: los pedidos y los viajes se pagan en efectivo o por transferencia por fuera de la app, y las membresías las cobra una pasarela de pagos bajo su propia política.</li>
     <li>Tus contactos, tus fotos (salvo las que eliges subir), tu micrófono ni tus otras apps.</li>
-    <li>Datos biométricos: las fotos de los conductores las revisa una persona; no usamos reconocimiento facial.</li>
+    <li>Datos biométricos: las fotos de los conductores y domiciliarios las revisa una persona; no usamos reconocimiento facial.</li>
 </ul>
 <p>Si no nos das un dato que una función necesita (por ejemplo, la dirección para un pedido), no podrás usar esa función, pero sí el resto de la app.</p>
 
@@ -140,6 +141,7 @@
 <ul>
     <li><strong>Consulta a droguerías:</strong> lo que cuentas sobre cómo te sientes y la foto de tu fórmula médica son datos de salud. Antes de publicar la consulta te pedimos que autorices expresamente que la lean las droguerías abiertas cercanas. Ellas ven el texto, la fórmula y tu barrio, <strong>no tu nombre ni tu celular</strong>, hasta que eliges una; esa droguería recibe entonces los datos del pedido. Ojo: si tu fórmula trae tu nombre o tu documento, las droguerías que la vean los conocerán; puedes tapar esos datos antes de tomar la foto. Usamos esta información solo para que te ofrezcan productos y para mostrarte el aviso de urgencias (línea 123) cuando escribes algo que puede ser una emergencia. No la usamos para publicidad ni para crear perfiles de salud.</li>
     <li><strong>Conductores:</strong> la foto de tu cara la ve el pasajero para reconocerte al recogerlo. Tus documentos (licencia, SOAT, revisión) solo los ve el equipo de Vitrina.</li>
+    <li><strong>Domiciliarios:</strong> las fotos de tu cara, tu cédula y tu vehículo solo las ve el equipo de Vitrina, para comprobar quién eres antes de dejarte repartir. No se las mostramos a los clientes ni a los negocios.</li>
     <li><strong>Hojas de vida:</strong> no las pedimos con datos sensibles. Te sugerimos no incluir en ella tu estado de salud, tu religión, tu orientación sexual, tu filiación política ni tu origen étnico.</li>
     <li><strong>Lo que escribes libremente</strong> (notas de pedidos, mensajes, reseñas): no pongas allí datos sensibles tuyos ni de otros.</li>
 </ul>
@@ -159,7 +161,7 @@
     <li>Crear tu cuenta, verificar tu celular con un código por WhatsApp, recordar tus teléfonos de confianza y proteger tu cuenta de accesos ajenos.</li>
     <li>Llevar tus pedidos: que el negocio los prepare, que un domiciliario los entregue y que ambos puedan contactarte.</li>
     <li>Hacer llegar tus consultas abiertas a los negocios cercanos de su tipo y mostrarte sus ofertas.</li>
-    <li>Llevar los viajes de Transporte, revisar a los conductores antes de que lleven pasajeros y atender los avisos de emergencia.</li>
+    <li>Llevar los viajes de Transporte, revisar a los conductores y a los domiciliarios antes de que trabajen y atender los avisos de emergencia.</li>
     <li>Publicar las vacantes, propiedades y actividades, y hacer llegar las postulaciones a quien publicó la vacante.</li>
     <li>Avisarte del estado de tus pedidos, consultas, viajes, postulaciones, invitaciones y novedades de tu negocio.</li>
     <li>Recomendarte en cada tienda los platos que ya pediste varias veces con los mismos ajustes.</li>
@@ -209,7 +211,7 @@
     <li><strong>En una consulta abierta,</strong> los negocios cercanos de su tipo ven lo que pediste y tu barrio; el que eliges recibe los datos del pedido.</li>
     <li><strong>En un viaje de Transporte,</strong> los conductores cercanos ven el nombre del pasajero, de dónde sale y a dónde va; el elegido, también sus apellidos y su teléfono, y los de la persona que viaja si lo pidió para ella. El pasajero ve de los conductores lo que dice el punto 7; del que elige, también su teléfono y su ubicación mientras dura el viaje.</li>
     <li><strong>Quien tenga el enlace de seguimiento</strong> que compartas de un viaje ve el nombre, la foto, el vehículo y la placa del conductor, por dónde va, de dónde salió y a dónde se dirige, sin teléfonos ni el nombre del pasajero. El enlace deja de funcionar una hora después de que el viaje termina.</li>
-    <li><strong>El equipo de Vitrina</strong>, solo el personal autorizado y en lo que necesita para su trabajo (soporte, revisión de conductores, reportes, moderación). El panel de administración deja registro de lo que hace cada persona.</li>
+    <li><strong>El equipo de Vitrina</strong>, solo el personal autorizado y en lo que necesita para su trabajo (soporte, revisión de conductores y domiciliarios, reportes, moderación). El panel de administración deja registro de lo que hace cada persona.</li>
     <li><strong>Proveedores que tratan datos por encargo nuestro</strong> y solo para prestarnos su servicio: el servidor donde funciona Vitrina; Google Firebase (notificaciones); Meta (códigos por WhatsApp); Google (acceso con tu cuenta de Google); OpenFreeMap con datos de OpenStreetMap (mapas: al ver el mapa, tu teléfono les pide las imágenes de la zona y ellos ven tu dirección IP); la pasarela de pagos (membresías); Sentry (reporte de fallas) y el proveedor de correo electrónico. Les exigimos tratar los datos con seguridad y confidencialidad.</li>
     <li><strong>Autoridades</strong>, cuando la ley lo exija o lo ordene un juez o una autoridad administrativa en ejercicio de sus funciones, y la SIC cuando pida el registro de identificación de un negocio.</li>
     <li><strong>Un comprador o sucesor</strong> si Vitrina se vende, se fusiona o pasa a otra empresa. El nuevo responsable deberá respetar esta política y te avisaremos antes.</li>
@@ -291,6 +293,7 @@
     Puedes eliminarla desde la app (<em>Mi perfil → Eliminar mi cuenta</em>) o en
     <a href="{{ route('eliminar-cuenta') }}">esta página</a>, aunque ya no tengas la app.
     Al hacerlo borramos tu nombre, correo, teléfono, direcciones, el texto de tus reseñas, las fotos de tus fórmulas,
+    las que enviaste para ser domiciliario o conductor,
     tus postulaciones y hojas de vida, las vacantes, propiedades y actividades que publicaste, tus sesiones y tus
     teléfonos de confianza. Conservamos, sin tus datos de contacto, el registro de los pedidos y viajes ya hechos,
     porque forma parte de la contabilidad de los negocios y sirve para atender reclamos. Si eres el único dueño de un
@@ -304,6 +307,7 @@
     </thead>
     <tbody>
         <tr><td>Cuenta, direcciones, reseñas, hojas de vida y fórmulas</td><td>Mientras tengas la cuenta, o hasta que los borres o pidas borrarlos.</td></tr>
+        <tr><td>Fotos y placa de quien pide ser domiciliario</td><td>Mientras se revisan y mientras seas domiciliario. Se borran cuando retiras la solicitud, dejas de serlo o eliminas tu cuenta.</td></tr>
         <tr><td>Pedidos, viajes y pagos de membresías (sin tus datos de contacto si eliminaste la cuenta)</td><td>Hasta 10 años, por las normas contables y comerciales (artículo 28 de la Ley 962 de 2005) y para atender reclamos.</td></tr>
         <tr><td>Registro de identificación de los negocios</td><td>Mientras el negocio esté en Vitrina y hasta 10 años después, para atender reclamos y requerimientos de autoridades.</td></tr>
         <tr><td>Ubicación GPS de domiciliarios y conductores</td><td>La de un pedido o viaje, junto con él; la de los turnos, solo el tiempo necesario para operar.</td></tr>

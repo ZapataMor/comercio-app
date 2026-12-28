@@ -146,6 +146,12 @@ class User extends Authenticatable
         return $this->hasOne(Conductor::class);
     }
 
+    /** Lo que envió para ser domiciliario (placa, vehículo, cara y cédula). */
+    public function registroDomiciliario(): HasOne
+    {
+        return $this->hasOne(RegistroDomiciliario::class);
+    }
+
     /** Actividades que organiza (trote, bicicleta, baile…). */
     public function actividades(): HasMany
     {

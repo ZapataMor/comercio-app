@@ -24,10 +24,9 @@ import ReembolsosPerfil from './ReembolsosPerfil';
  */
 import React from 'react';
 import { Linking, Text, View } from 'react-native';
-import { ApiError, hacerseDomiciliario, Usuario } from '../api';
+import { Usuario } from '../api';
 import { Cuenta, useAuth } from '../AuthContext';
 import { WEB_URL } from '../config';
-import { messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
 import { abrirEntregas, navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -72,7 +71,7 @@ function enSusNegocios(tieneNegocios: boolean): boolean {
 }
 
 /** Módulos del menú según la cuenta y la pantalla en la que está. */
-function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () => void): Modulo[] {
+function modulosPara(roles: string[], enNegocio: boolean, registro: Usuario['registro_domiciliario']): Modulo[] {
   // "Mi información" no va aquí: se abre tocando la cabecera con el nombre.
   const modulos: Modulo[] = [];
   // En el panel de sus negocios ya están los cuadros "Mis negocios" y
@@ -97,9 +96,14 @@ function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () =>
   if (roles.includes('usuario') && !roles.includes('domiciliario')) {
     modulos.push({
       titulo: 'Ser domiciliario',
-      detalle: 'Lleva pedidos de los negocios a los clientes',
+      detalle:
+        registro === 'pendiente'
+          ? 'Estamos revisando tus datos'
+          : registro === 'rechazado'
+            ? 'Debes corregir tus datos'
+            : 'Lleva pedidos de los negocios a los clientes',
       icono: 'moto',
-      abrir: serDomiciliario,
+      abrir: () => navigationRef.navigate('SerDomiciliario'),
       destacado: true,
     });
   }
@@ -119,7 +123,7 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
   const soporte = useSoporte();
   const styles = useStyles();
   const { c } = useTheme();
-  const { auth, cuentas, actualizarUsuario, cambiarCuenta, agregarCuenta, salir, salirDeTodas } = useAuth();
+  const { auth, cuentas, cambiarCuenta, agregarCuenta, salir, salirDeTodas } = useAuth();
   const { negocios } = useNegocio();
   const toast = useToast();
   const confirmar = useConfirmar();
@@ -152,40 +156,6 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
       peligro: true,
       accion: salirDeTodas,
     });
-  }
-
-  /** "Ser domiciliario": se confirma y, ya activo, lleva a "Mis entregas". */
-  function serDomiciliario() {
-    confirmar({
-      icono: 'moto',
-      titulo: '¿Quieres ser domiciliario?',
-      texto: 'Lleva pedidos de los negocios a los clientes de tu ciudad.',
-      puntos: [
-        { icono: 'usuario', texto: 'Sigues siendo cliente: puedes comprar como siempre.' },
-        { icono: 'moto', texto: 'Mantén presionada la moto de arriba para entrar en turno y recibir pedidos.' },
-        { icono: 'escudo', texto: 'Tu confiabilidad sube cuando entregas a tiempo.' },
-      ],
-      textoBoton: 'Quiero ser domiciliario',
-      accion: activarDomiciliario,
-    });
-  }
-
-  async function activarDomiciliario() {
-    if (!auth) return;
-    try {
-      const r = await hacerseDomiciliario(auth.token);
-      actualizarUsuario(r.user);
-      toast.exito('¡Ya eres domiciliario!', 'Mantén presionada la moto para entrar en turno.');
-      if (navigationRef.isReady()) abrirEntregas();
-    } catch (e) {
-      // Sin teléfono no se activa: lo lleva a donde lo agrega.
-      if (e instanceof ApiError && e.status === 422) {
-        toast.info('Falta tu teléfono', 'Agrégalo aquí y vuelve a intentarlo.');
-        if (navigationRef.isReady()) navigationRef.navigate('MiInformacion');
-        return;
-      }
-      toast.error('No se pudo activar', messageFromError(e, 'Error'));
-    }
   }
 
   return (elegir: Elegir) => [
@@ -231,7 +201,7 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
             </PressableScale>
           )),
           <OpcionMenu icono="mas" titulo="Agregar cuenta" onPress={() => elegir(agregarCuenta)} />,
-          ...modulosPara(user?.roles ?? [], enSusNegocios(negocios.length > 0), serDomiciliario).map(m => (
+          ...modulosPara(user?.roles ?? [], enSusNegocios(negocios.length > 0), user?.registro_domiciliario).map(m => (
             <OpcionMenu
               icono={m.icono}
               titulo={m.titulo}

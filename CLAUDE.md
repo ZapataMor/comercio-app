@@ -167,6 +167,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Identificador:** en Android `applicationId` es `com.vitrinaapp` (definitivo en Play); el
   `namespace` y el paquete de Kotlin siguen en `com.comercioapp`, así que la actividad se abre con
   `com.vitrinaapp/com.comercioapp.MainActivity`. iOS sigue en `com.comercioapp`.
+- **Ser domiciliario** (2026-12-27): el cliente envía en la app (`SerDomiciliario`) la placa escrita y en
+  foto, el vehículo por el frente, un lado y detrás, su cara y la cédula por los dos lados
+  (`registros_domiciliario`, fotos en el disco privado). El rol `domiciliario` solo se da al aprobarlo a
+  mano en la web (`/admin/domiciliarios`, `AprobacionDomiciliarios`). Los de antes siguen sin registro; el
+  administrador también puede dar el rol desde Usuarios. Al dejar de serlo se borran sus fotos.
 - **Ubicación al trabajar:** domiciliarios y conductores la aceptan en Vitrina antes del permiso de
   Android (`AceptarUbicacion.tsx`, guardado por cuenta en el teléfono); sin aceptar no se lee el GPS.
 - **Publicación:** cuenta personal de Play Console a nombre del usuario (persona natural, con

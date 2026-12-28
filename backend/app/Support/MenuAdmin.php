@@ -6,6 +6,7 @@ use App\Models\Conductor;
 use App\Models\Negocio;
 use App\Models\PedidoReporte;
 use App\Models\PreRegistro;
+use App\Models\RegistroDomiciliario;
 use App\Models\Resena;
 use App\Models\ViajeEmergencia;
 
@@ -38,6 +39,7 @@ class MenuAdmin
         ['titulo' => 'Pedidos y domicilios', 'pestanas' => [
             ['ruta' => 'admin.pedidos', 'texto' => 'Pedidos', 'activa' => ['admin.pedidos', 'admin.pedido', 'admin.exportar']],
             ['ruta' => 'admin.mapa', 'texto' => 'Domiciliarios', 'activa' => ['admin.mapa']],
+            ['ruta' => 'admin.domiciliarios', 'texto' => 'Revisión de domiciliarios', 'activa' => ['admin.domiciliarios'], 'cuenta' => 'domiciliarios'],
             ['ruta' => 'admin.configuracion', 'texto' => 'Tarifa y barrios', 'activa' => ['admin.configuracion']],
         ]],
         ['titulo' => 'Transporte', 'pestanas' => [
@@ -58,7 +60,7 @@ class MenuAdmin
     ];
 
     /** Lo que espera al administrador. Los pre-registros se cuentan todos (no se «atienden»). */
-    private const PENDIENTES = ['negocios', 'conductores', 'emergencias', 'reportes', 'resenas'];
+    private const PENDIENTES = ['negocios', 'domiciliarios', 'conductores', 'emergencias', 'reportes', 'resenas'];
 
     /**
      * El menú de la página actual: cada grupo con su enlace (su primera
@@ -98,6 +100,7 @@ class MenuAdmin
         return once(fn () => [
             'pre_registros' => PreRegistro::count(),
             'negocios' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
+            'domiciliarios' => RegistroDomiciliario::porRevisar()->count(),
             'conductores' => Conductor::porRevisar()->count() + Conductor::documentosPorRevisar()->count(),
             'emergencias' => ViajeEmergencia::sinAtender()->count(),
             'reportes' => PedidoReporte::whereNull('resuelto_at')->count(),

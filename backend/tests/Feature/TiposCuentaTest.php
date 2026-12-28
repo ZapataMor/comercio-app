@@ -61,19 +61,6 @@ test('una cuenta nueva se crea como cliente', function () {
         ->assertJsonPath('user.roles', ['usuario']);
 });
 
-test('un cliente se hace domiciliario y sigue siendo cliente', function () {
-    $cliente = cuentaDeTipo('usuario');
-    Sanctum::actingAs($cliente);
-
-    $this->postJson('/api/perfil/domiciliario')
-        ->assertOk()
-        ->assertJsonPath('user.roles', ['usuario', 'domiciliario']);
-
-    expect($cliente->fresh()->hasAllRoles(['usuario', 'domiciliario']))->toBeTrue();
-    $this->getJson('/api/domiciliario/disponibles')->assertOk();
-    $this->getJson('/api/cliente/direcciones')->assertOk();
-});
-
 test('hacerse domiciliario pide un teléfono', function () {
     $cliente = cuentaDeTipo('usuario', ['telefono' => null]);
     Sanctum::actingAs($cliente);

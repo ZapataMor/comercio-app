@@ -203,8 +203,8 @@ export default function MiInformacionScreen(_props: Props) {
       icono: 'moto',
       titulo: '¿Dejar de ser domiciliario?',
       texto:
-        'Ya no podrás tomar pedidos ni te llegarán sus avisos. Sigues siendo cliente y puedes volver ' +
-        'a serlo cuando quieras desde el menú de tu cuenta.',
+        'Ya no podrás tomar pedidos ni te llegarán sus avisos. Sigues siendo cliente. Borramos tu placa y ' +
+        'tus fotos: para volver tendrás que enviarlas otra vez y esperar la aprobación.',
       textoBoton: 'Dejar de serlo',
       textoCancelar: 'Cancelar',
       peligro: true,

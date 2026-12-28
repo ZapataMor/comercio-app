@@ -7,6 +7,7 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
 use App\Models\User;
+use App\Support\AprobacionDomiciliarios;
 use App\Support\UbicacionDomiciliario;
 use App\Support\CuentaPorAdmin;
 use App\Support\Parcial;
@@ -148,12 +149,13 @@ class AdminController extends Controller
             return back()->with('error', 'No puedes quitarte tu propio rol de administrador.');
         }
 
-        $bloqueado = DB::transaction(function () use ($usuario, $datos) {
+        $bloqueado = DB::transaction(function () use ($usuario, $datos, $request) {
             $usuario = User::lockForUpdate()->findOrFail($usuario->id);
             if ($datos['rol'] !== 'domiciliario' && UbicacionDomiciliario::tieneEntregaEnCurso($usuario)) {
                 return true;
             }
             $usuario->syncRoles(User::rolesDelTipo($datos['rol']));
+            AprobacionDomiciliarios::alCambiarTipo($usuario, $datos['rol'] === 'domiciliario', $request->user());
             if ($datos['rol'] !== 'domiciliario') {
                 $usuario->forceFill(['en_turno' => false])->save();
                 UbicacionDomiciliario::borrar($usuario);

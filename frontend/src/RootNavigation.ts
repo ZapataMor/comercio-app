@@ -80,6 +80,11 @@ function navigateFromData(data: PushData, user: Usuario) {
     navigationRef.navigate('Conductor');
     return;
   }
+  // Revisaron mis datos para ser domiciliario.
+  if (data.tipo === 'domiciliario_aprobacion') {
+    navigationRef.navigate('SerDomiciliario');
+    return;
+  }
   // Consultas a droguerías: a quien preguntó le llegan ofertas; a la droguería,
   // una consulta cerca (o que eligieron otra); y si la eligieron, el pedido.
   if (data.tipo === 'solicitud_cliente') {

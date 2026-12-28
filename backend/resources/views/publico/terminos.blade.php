@@ -3,7 +3,7 @@
 @section('titulo', 'Términos y condiciones')
 @section('descripcion', 'Las reglas para usar Vitrina como cliente, negocio, domiciliario, pasajero, conductor o anunciante.')
 @section('encabezado', 'Términos y condiciones de uso')
-@section('vigencia', 'Vigentes desde el 23 de noviembre de 2026 · Última actualización: 16 de diciembre de 2026 (versión 3).')
+@section('vigencia', 'Vigentes desde el 23 de noviembre de 2026 · Última actualización: 27 de diciembre de 2026 (versión 4).')
 
 @php
     $responsable = config('vitrina.responsable');
@@ -134,6 +134,7 @@
 
 <h2 id="domiciliarios">7. Si eres domiciliario</h2>
 <ul>
+    <li>Antes de dejarte repartir revisamos la placa y las fotos de tu vehículo, la de tu cara y tu cédula. Deben ser tuyas y recientes: enviar datos falsos o de otra persona lleva a cerrar tu cuenta de domiciliario.</li>
     <li>Eres independiente: decides cuándo activas tu turno y qué entregas tomas. Usar Vitrina no crea una relación laboral con Vitrina ni con los negocios.</li>
     <li>Cumple las normas de tránsito y ten al día tu licencia, el SOAT y la revisión de tu vehículo si los necesitas. Responde por tu seguridad social como independiente.</li>
     <li>Cuida los pedidos y entrégalos completos, cerrados y en buen estado en la dirección indicada.</li>

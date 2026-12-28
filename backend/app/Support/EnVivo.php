@@ -19,6 +19,7 @@ use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
+use App\Models\RegistroDomiciliario;
 use App\Models\ReputacionEvento;
 use App\Models\Resena;
 use App\Models\Solicitud;
@@ -526,7 +527,7 @@ class EnVivo
             Api\ClaveController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\GoogleController::class.'@desconectar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             AuthController::class.'@actualizarPerfil' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
-            AuthController::class.'@hacerseDomiciliario' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
+            Api\RegistroDomiciliarioController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             // Verificar el celular cambia el número que ven negocios y domiciliarios.
             Api\TelefonoController::class.'@verificarPerfil' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             AuthController::class.'@dejarDeSerDomiciliario' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
@@ -805,6 +806,8 @@ class EnVivo
                     case 'aprobar-negocio': case 'rechazar-negocio': self::datosNegocio($id);
                         break;
                     case 'aprobar-conductor': case 'rechazar-conductor': case 'documentos-conductor': self::perfil(Conductor::whereKey($id)->value('user_id'));
+                        break;
+                    case 'aprobar-domiciliario': case 'rechazar-domiciliario': self::perfil(RegistroDomiciliario::whereKey($id)->value('user_id'));
                         break;
                     case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
                         break;
