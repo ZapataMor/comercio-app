@@ -16,6 +16,7 @@ import {
   documentosConductorRevisados,
   avisarEmergenciaViaje,
   buscarDestinosViaje,
+  calcularRuta,
   cotizarViaje,
   getAdminConductores,
   getConductor,
@@ -36,12 +37,14 @@ import {
 import { avisoDocumentos, isoDesdeTexto, mascaraFecha } from '../src/documentos';
 import AdminConductoresScreen from '../src/screens/AdminConductoresScreen';
 import { recordatorioTexto } from '../src/salidas';
+import { LineaViaje } from '../src/components/PiezasViaje';
+import { paletas } from '../src/theme';
 import MapaSolicitudes from '../src/components/MapaSolicitudes';
 import ConductorScreen from '../src/screens/ConductorScreen';
 import ExplorarScreen from '../src/screens/ExplorarScreen';
 import PedirViajeScreen from '../src/screens/PedirViajeScreen';
 import ViajeScreen from '../src/screens/ViajeScreen';
-import { miUbicacion, permisoUbicacion } from '../src/ubicacion';
+import { miUbicacion, permisoUbicacion, useMiPosicion } from '../src/ubicacion';
 import { aumentos, conEmergencia, contraofertas, distanciaTexto, duracionTexto, estadoTexto, estrellasTexto, mensajeCompartir, mensajeParaPersona, redondearPrecio, restanteTexto, vehiculoDescripcion } from '../src/viajes';
 
 const mockSesion: { auth: any } = {
@@ -61,7 +64,7 @@ jest.mock('../src/components/BarraCatalogo', () => ({
   default: () => null,
 }));
 jest.mock('../src/components/Mapa', () => ({
-  MapaVitrina: () => null,
+  MapaVitrina: ({ children }: any) => children ?? null,
   PinEntrega: () => null,
   PinDomiciliario: () => null,
   PinSolicitud: () => null,
@@ -81,6 +84,7 @@ jest.mock('../src/ubicacion', () => ({
   permisoUbicacion: jest.fn().mockResolvedValue('denegado'),
   miUbicacion: jest.fn(),
   useCompartirUbicacion: jest.fn(),
+  useMiPosicion: jest.fn(() => null),
 }));
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
@@ -634,7 +638,23 @@ test('las solicitudes salen en el mapa y en la lista: al tocar un pin se abre su
 
   const mapa = () => raiz.root.findByType(MapaSolicitudes).props;
   expect(mapa().solicitudes).toHaveLength(2);
+  const lineas = () => raiz.root.findAllByType(LineaViaje).map(l => l.props);
+  expect(lineas()).toHaveLength(0);
+  const yoEstoy = { lat: 11.39, lng: -72.25, at: 0 };
+  (useMiPosicion as jest.Mock).mockReturnValue(yoEstoy);
+  (calcularRuta as jest.Mock).mockImplementation((_t, desde) =>
+    Promise.resolve({ distancia_m: desde === yoEstoy ? 1900 : 2400, duracion_s: 300, pasos: [], linea: [[desde.lng, desde.lat], [-72.24, 11.38]] }));
   await act(async () => mapa().onElegir(2));
+  await espera();
+  // Verde: del pasajero a su destino. Azul: del conductor al pasajero.
+  // Las pruebas corren a cualquier hora: vale el color de día o el de noche.
+  const tono = (k: 'success' | 'info') => new RegExp(`${paletas.dia[k]}|${paletas.noche[k]}`);
+  const [verde, azul] = lineas();
+  expect([verde.color, verde.linea[0]]).toEqual([expect.stringMatching(tono('success')), [-72.24, 11.38]]);
+  expect([azul.color, azul.linea[0]]).toEqual([expect.stringMatching(tono('info')), [-72.25, 11.39]]);
+  expect(textos(raiz)).toContain('Hasta el pasajero|1,9 km · 5 min|Hasta su destino|2,4 km · 7 min');
+  (useMiPosicion as jest.Mock).mockReturnValue(null);
+  (calcularRuta as jest.Mock).mockRejectedValue(new Error('sin ruta'));
   expect(mapa().elegida.id).toBe(2);
   expect(boton(raiz, 'Llevarlo por $8.000')).toBeTruthy();
   expect(boton(raiz, 'Llevarlo por $5.000')).toBeFalsy();

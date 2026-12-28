@@ -406,7 +406,8 @@ export default function ConductorScreen({ navigation, route }: Props) {
               </View>
               {conMapa && (
                 <MapaSolicitudes
-                  style={[styles.mapa, { height: altoMapa }]}
+                  style={styles.mapa}
+                  alto={altoMapa}
                   solicitudes={yo.en_linea ? solicitudes : []}
                   elegida={elegida}
                   onElegir={elegirEnMapa}

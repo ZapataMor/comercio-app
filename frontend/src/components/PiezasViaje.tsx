@@ -28,8 +28,10 @@ export function PinConductor({ punto, tipo, nombre }: { punto: Coordenadas; tipo
 /**
  * Línea del recorrido. Con la ruta por calles, esa; si no hay, una recta
  * punteada entre los dos puntos (se entiende igual de dónde a dónde va).
+ * Azul, salvo que se pida otro `color`. `carril` la corre a la derecha de su
+ * sentido: una que va y otra que vuelve por la misma calle quedan lado a lado.
  */
-export function LineaViaje({ linea, desde, hasta, id = 'viaje' }: { linea?: [number, number][] | null; desde: Coordenadas; hasta: Coordenadas; id?: string }) {
+export function LineaViaje({ linea, desde, hasta, id = 'viaje', color, carril = 0 }: { linea?: [number, number][] | null; desde: Coordenadas; hasta: Coordenadas; id?: string; color?: string; carril?: number }) {
   const { c } = useTheme();
   const recta = !linea || linea.length < 2;
   const datos = useMemo(
@@ -54,14 +56,14 @@ export function LineaViaje({ linea, desde, hasta, id = 'viaje' }: { linea?: [num
         id={`${id}-${capa}-borde`}
         type="line"
         layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-        paint={{ 'line-color': c.surface, 'line-width': 9 }}
+        paint={{ 'line-color': c.surface, 'line-width': 9, 'line-offset': carril }}
       />
       <Layer
         key={`${capa}-linea`}
         id={`${id}-${capa}-linea`}
         type="line"
         layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-        paint={{ 'line-color': c.info, 'line-width': 5, ...(recta ? { 'line-dasharray': [1.2, 1.6] } : null) }}
+        paint={{ 'line-color': color ?? c.info, 'line-width': 5, 'line-offset': carril, ...(recta ? { 'line-dasharray': [1.2, 1.6] } : null) }}
       />
     </GeoJSONSource>
   );
