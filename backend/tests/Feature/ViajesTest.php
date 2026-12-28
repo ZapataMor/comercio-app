@@ -713,3 +713,15 @@ it('mientras busca conductor no hay enlace de seguimiento', function () {
     $viaje = pedirViaje(pasajero());
     expect($viaje['seguimiento'])->toBeNull();
 });
+
+test('la sesión dice si es conductor y si ya lo aprobaron, para que la app arranque en sus viajes', function () {
+    $sesion = fn (User $u) => $this->actingAs($u, 'sanctum')->putJson('/api/perfil', ['name' => $u->name, 'apellidos' => 'Pérez', 'email' => $u->email, 'telefono' => $u->telefono])->assertOk();
+
+    $sesion(pasajero())->assertJsonFragment(['conductor' => false, 'conductor_aprobado' => false]);
+
+    $u = conductor();
+    $sesion($u->fresh())->assertJsonFragment(['conductor' => true, 'conductor_aprobado' => true]);
+
+    $u->conductor()->update(['aprobado_at' => null]);
+    $sesion($u->fresh())->assertJsonFragment(['conductor' => true, 'conductor_aprobado' => false]);
+});

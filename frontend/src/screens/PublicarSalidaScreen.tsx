@@ -75,7 +75,7 @@ export default function PublicarSalidaScreen({ navigation }: Props) {
         <Text style={styles.noTexto}>
           {yo && !publicaSalidas(yo.vehiculo) ? 'Con moto o motocarro recibes solicitudes dentro de la ciudad.' : 'Necesitas estar aprobado como conductor y con los documentos al día.'}
         </Text>
-        <PressableScale style={styles.boton} onPress={() => navigation.navigate('Conductor')}>
+        <PressableScale style={styles.boton} onPress={() => navigation.navigate('Conductor', undefined, { pop: true })}>
           <Text style={styles.botonTxt}>Ir al modo conductor</Text>
         </PressableScale>
       </View>

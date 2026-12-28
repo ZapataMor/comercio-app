@@ -29,7 +29,7 @@ import { Cuenta, useAuth } from '../AuthContext';
 import { WEB_URL } from '../config';
 import { messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
-import { abrirEntregas, navigationRef } from '../RootNavigation';
+import { abrirConductor, abrirEntregas, navigationRef } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { PressableScale } from './anim';
@@ -72,7 +72,7 @@ function enSusNegocios(tieneNegocios: boolean): boolean {
 }
 
 /** Módulos del menú según la cuenta y la pantalla en la que está. */
-function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () => void): Modulo[] {
+function modulosPara(roles: string[], esConductor: boolean, enNegocio: boolean, serDomiciliario: () => void): Modulo[] {
   // "Mi información" no va aquí: se abre tocando la cabecera con el nombre.
   const modulos: Modulo[] = [];
   // En el panel de sus negocios ya están los cuadros "Mis negocios" y
@@ -85,6 +85,9 @@ function modulosPara(roles: string[], enNegocio: boolean, serDomiciliario: () =>
   }
   if (roles.includes('domiciliario')) {
     modulos.push({ titulo: 'Mis entregas', icono: 'moto', abrir: abrirEntregas });
+  }
+  if (esConductor) {
+    modulos.push({ titulo: 'Modo conductor', icono: 'carro', abrir: abrirConductor });
   }
   // Propiedades, actividades, vacantes, postulaciones y citas: una lista
   // aparte (MiEspacioScreen) en vez de cinco opciones aquí.
@@ -231,7 +234,7 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
             </PressableScale>
           )),
           <OpcionMenu icono="mas" titulo="Agregar cuenta" onPress={() => elegir(agregarCuenta)} />,
-          ...modulosPara(user?.roles ?? [], enSusNegocios(negocios.length > 0), serDomiciliario).map(m => (
+          ...modulosPara(user?.roles ?? [], !!user?.conductor, enSusNegocios(negocios.length > 0), serDomiciliario).map(m => (
             <OpcionMenu
               icono={m.icono}
               titulo={m.titulo}

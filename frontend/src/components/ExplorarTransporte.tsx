@@ -90,7 +90,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
   function conducir() {
     if (!exigirCuenta('Para ser conductor entra con tu celular o crea tu cuenta.')) return;
-    navigation.navigate('Conductor');
+    navigation.navigate('Conductor', undefined, { pop: true });
   }
 
   const andando = actual && actual.estado !== 'cancelado' ? actual : null;

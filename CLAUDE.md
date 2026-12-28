@@ -154,6 +154,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
   cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
+- **Pantalla de inicio por rol** (`rutaInicio`): el conductor aprobado arranca en sus viajes (`Conductor`), antes que
+  domiciliario (`Entregas`) y negocio (`Home`); el que está en revisión sigue en la que le toque. Conductor y
+  domiciliario son roles distintos.
 - **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
   copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con
   `measureInWindow`. Modales con `<PantallaTutorial>`.

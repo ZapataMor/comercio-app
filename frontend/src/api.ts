@@ -40,6 +40,8 @@ export type Usuario = {
   en_turno?: boolean;
   /** Transporte: registró un vehículo para llevar pasajeros. */
   conductor?: boolean;
+  /** Y el administrador ya lo aprobó: arranca en sus viajes. */
+  conductor_aprobado?: boolean;
   /** Tiene una cuenta de Google conectada para entrar con ella. */
   google?: boolean;
   /** Tiene clave de 4 números. */

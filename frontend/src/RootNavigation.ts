@@ -14,13 +14,18 @@ export function esComerciante(user: Usuario): boolean {
 
 /**
  * Pantalla con la que arranca cada quien al abrir la app o iniciar sesión: el
- * domiciliario en "Mis entregas" (aunque también sea comerciante), quien es
+ * conductor de Transporte ya aprobado en sus viajes (aunque tenga otros roles;
+ * los demás los abre desde su menú), el domiciliario en "Mis entregas" (aunque también sea comerciante), quien es
  * dueño o trabajador de un negocio en el Inicio de ese negocio (con sus
  * permisos y sus tareas; ver NegocioContext), el cliente en Explorar y los
  * demás en el Inicio.
  */
-export function rutaInicio(user: Usuario): 'Entregas' | 'Explorar' | 'Home' {
+export function rutaInicio(user: Usuario): 'Conductor' | 'Entregas' | 'Explorar' | 'Home' {
   const roles = user.roles ?? [];
+  // Sin el dato (sesión guardada por una versión anterior) vale que registró su vehículo.
+  if (user.conductor_aprobado ?? user.conductor) {
+    return 'Conductor';
+  }
   if (roles.includes('domiciliario')) {
     return 'Entregas';
   }
@@ -33,6 +38,11 @@ export function rutaInicio(user: Usuario): 'Entregas' | 'Explorar' | 'Home' {
 /** Abre "Mis entregas"; si ya está en el historial vuelve a ella, no apila otra. */
 export function abrirEntregas() {
   navigationRef.navigate('Entregas', undefined, { pop: true });
+}
+
+/** Abre la pantalla del conductor sin apilar otra. */
+export function abrirConductor() {
+  navigationRef.navigate('Conductor', undefined, { pop: true });
 }
 
 type PushData = {
@@ -84,7 +94,7 @@ function navigateFromData(data: PushData, user: Usuario) {
     return;
   }
   if (data.tipo === 'viaje_solicitud' || data.tipo === 'conductor_aprobacion') {
-    navigationRef.navigate('Conductor');
+    abrirConductor();
     return;
   }
   // Consultas a droguerías: a quien preguntó le llegan ofertas; a la droguería,

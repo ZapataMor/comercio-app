@@ -415,7 +415,7 @@ function Navegacion({ listo }: { listo: boolean }) {
                 pide viajes o se registra como conductor. */}
             <Stack.Screen name="PedirViaje" component={PedirViajeScreen} options={{ title: 'Pedir viaje', ...bordeABorde }} />
             <Stack.Screen name="Viaje" component={ViajeScreen} options={{ title: 'Tu viaje', ...bordeABorde }} />
-            <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor' }} />
+            <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor', headerTitle: tituloVitrina }} />
             <Stack.Screen name="Salida" component={SalidaScreen} options={{ title: 'Viaje programado' }} />
             <Stack.Screen name="PublicarSalida" component={PublicarSalidaScreen} options={{ title: 'Publicar un viaje' }} />
             {/* «Cómo llegar» dentro de la app (cliente y domiciliario). */}

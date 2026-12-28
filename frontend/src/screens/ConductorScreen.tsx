@@ -7,8 +7,9 @@
  * El administrador lo revisa: mientras tanto ve en qué va y, si le pidieron
  * corregir algo, qué es.
  *
- * Aprobado: un interruptor grande «En línea», lo que lleva hoy, y las
- * solicitudes cercanas. En cada una ve a dónde va el pasajero, a cuánto está
+ * Aprobado, es la pantalla con la que arranca (ver rutaInicio): un interruptor
+ * grande «En línea», lo que lleva hoy, el viaje en curso, los que programó con
+ * quiénes van (ViajesConductor) y las solicitudes cercanas. En cada una ve a dónde va el pasajero, a cuánto está
  * y cuánto ofrece; la acepta por ese precio o le propone uno mayor, y dice en
  * cuántos minutos llega. Si el pasajero lo elige, pasa al viaje. Cuando un
  * documento está por vencer (o venció) se lo decimos arriba, con el botón para
@@ -27,14 +28,12 @@ import {
   dejarDeSerConductor,
   EstadoConductor,
   getConductor,
-  getMisSalidas,
   getSolicitudesViaje,
   guardarConductor,
   imagenUrl,
   MiConductor,
   ofertarViaje,
   retirarOfertaViaje,
-  Salida,
   Vehiculo,
   Viaje,
 } from '../api';
@@ -44,14 +43,16 @@ import AvisoUbicacion from '../components/AvisoUbicacion';
 import { useConfirmar } from '../components/Confirmacion';
 import Icon, { IconName } from '../components/Icon';
 import { Estrellas } from '../components/PiezasViaje';
-import TarjetaSalida from '../components/TarjetaSalida';
+import { IrAExplorar, Saludo } from '../components/SaludoInicio';
+import { UltimosViajes, ViajeEnCurso, ViajesProgramados } from '../components/ViajesConductor';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
+import { rutaInicio } from '../RootNavigation';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { avisoDocumentos, fechaCorta, isoDesdeTexto, mascaraFecha } from '../documentos';
 import { useToast } from '../Toast';
 import { useCompartirUbicacion } from '../ubicacion';
-import { useLectura, useLecturaEnFoco } from '../useLectura';
+import { useLectura } from '../useLectura';
 import { publicaSalidas } from './PublicarSalidaScreen';
 import { usePolling } from '../usePolling';
 import { contraofertas, distanciaTexto, duracionTexto, pesos, primerNombre, vehiculo, VEHICULOS } from '../viajes';
@@ -137,6 +138,13 @@ export default function ConductorScreen({ navigation }: Props) {
     }
   }, [actual, navigation]);
 
+  // Lo aprobaron (o le quitaron el permiso): cambia la pantalla con la que arranca.
+  const aprobadoAhora = estado?.conductor ? estado.conductor.revision === 'aprobado' : null;
+  const user = auth!.user;
+  useEffect(() => {
+    if (aprobadoAhora !== null && user.conductor_aprobado !== aprobadoAhora) actualizarUsuario({ ...user, conductor: true, conductor_aprobado: aprobadoAhora });
+  }, [aprobadoAhora, user, actualizarUsuario]);
+
   async function cambiarLinea(enLinea: boolean) {
     if (cambiando) return;
     setCambiando(true);
@@ -164,7 +172,10 @@ export default function ConductorScreen({ navigation }: Props) {
         try {
           const r = await dejarDeSerConductor(token);
           setEstado(r);
-          actualizarUsuario({ ...auth!.user, conductor: false });
+          const user = { ...auth!.user, conductor: false, conductor_aprobado: false };
+          actualizarUsuario(user);
+          // Si arrancó aquí no hay a dónde volver: pasa a su inicio de cliente.
+          if (!navigation.canGoBack()) navigation.replace(rutaInicio(user));
           toast.exito('Listo', r.message);
         } catch (e) {
           toast.error('No se pudo', messageFromError(e));
@@ -217,6 +228,7 @@ export default function ConductorScreen({ navigation }: Props) {
       style={styles.container}
       contentContainerStyle={styles.contenido}
       refreshControl={<RefreshControl refreshing={refrescando} onRefresh={() => cargar(true)} colors={[c.accent]} tintColor={c.accent} />}>
+      {aprobado && <Saludo />}
       {/* En línea: el interruptor grande que decide si llegan solicitudes. Antes de aprobarlo, en qué va. */}
       {!aprobado ? (
         <EnRevision yo={yo} onCorregir={() => setEditando(true)} />
@@ -261,45 +273,23 @@ export default function ConductorScreen({ navigation }: Props) {
         <Text style={styles.docsRevision}>Recibimos tus documentos nuevos: puedes seguir trabajando mientras los revisamos.</Text>
       )}
 
-      {/* Mi vehículo y cómo me ha ido. */}
-      <View style={styles.tarjeta}>
-        <View style={styles.vehiculoFila}>
-          {yo.foto_vehiculo ? (
-            <ImagenConCarga source={{ uri: imagenUrl(yo.foto_vehiculo) }} style={styles.vehiculoFoto} resizeMethod="resize" accessibilityLabel="Foto de mi vehículo" />
-          ) : (
-            <View style={styles.vehiculoIcono}>
-              <Icon name={v.icono} size={24} color={c.goldText} />
+      {/* Cómo voy hoy. */}
+      {aprobado && (
+        <View style={[styles.tarjeta, styles.hoy]}>
+          <View style={styles.filaCifras}>
+            <Cifra valor={pesos(yo.hoy.ganado)} etiqueta="Hoy" />
+            <Cifra valor={String(yo.hoy.viajes)} etiqueta={yo.hoy.viajes === 1 ? 'viaje hoy' : 'viajes hoy'} />
+            <View style={styles.cifra}>
+              <Estrellas estrellas={yo.estrellas} />
+              <Text style={styles.cifraEtiqueta}>{yo.viajes} en total</Text>
             </View>
-          )}
-          <View style={styles.lleno}>
-            <Text style={styles.vehiculoTitulo}>
-              {yo.marca} · {yo.color}
-            </Text>
-            <Text style={styles.vehiculoPlaca}>{yo.placa}</Text>
-          </View>
-          <PressableScale onPress={() => setEditando(true)} hitSlop={8}>
-            <Text style={styles.enlace}>Editar</Text>
-          </PressableScale>
-        </View>
-        <View style={styles.cifras}>
-          <Cifra valor={pesos(yo.hoy.ganado)} etiqueta="Hoy" />
-          <Cifra valor={String(yo.hoy.viajes)} etiqueta={yo.hoy.viajes === 1 ? 'viaje hoy' : 'viajes hoy'} />
-          <View style={styles.cifra}>
-            <Estrellas estrellas={yo.estrellas} />
-            <Text style={styles.cifraEtiqueta}>{yo.viajes} en total</Text>
           </View>
         </View>
-      </View>
-
-      {!!estado.viaje_actual && (
-        <PressableScale style={styles.actual} onPress={() => navigation.navigate('Viaje', { id: estado.viaje_actual!.id })}>
-          <Icon name={v.icono} size={20} color={c.onAccent} />
-          <Text style={styles.actualTxt}>Tienes un viaje en curso · ábrelo</Text>
-          <Icon name="chevron" size={18} color={c.onAccent} />
-        </PressableScale>
       )}
 
-      {aprobado && publicaSalidas(yo.vehiculo) && <MisProgramados navigation={navigation} />}
+      {!!estado.viaje_actual && <ViajeEnCurso viaje={estado.viaje_actual} />}
+
+      {aprobado && publicaSalidas(yo.vehiculo) && <ViajesProgramados />}
 
       {yo.en_linea && !estado.viaje_actual && (
         <>
@@ -320,7 +310,7 @@ export default function ConductorScreen({ navigation }: Props) {
         </>
       )}
 
-      {aprobado && !yo.en_linea && (
+      {aprobado && !yo.en_linea && !publicaSalidas(yo.vehiculo) && (
         <View style={styles.vacio}>
           <Icon name="moto" size={28} color={c.chevron} />
           <Text style={styles.vacioTitulo}>Conéctate cuando quieras trabajar</Text>
@@ -330,37 +320,39 @@ export default function ConductorScreen({ navigation }: Props) {
 
       {!!error && <Text style={styles.errorTxt}>{error}</Text>}
 
+      <UltimosViajes />
+
+      {/* Mi vehículo. */}
+      <View style={styles.tarjeta}>
+        <View style={styles.vehiculoFila}>
+          {yo.foto_vehiculo ? (
+            <ImagenConCarga source={{ uri: imagenUrl(yo.foto_vehiculo) }} style={styles.vehiculoFoto} resizeMethod="resize" accessibilityLabel="Foto de mi vehículo" />
+          ) : (
+            <View style={styles.vehiculoIcono}>
+              <Icon name={v.icono} size={24} color={c.goldText} />
+            </View>
+          )}
+          <View style={styles.lleno}>
+            <Text style={styles.vehiculoTitulo}>
+              {yo.marca} · {yo.color}
+            </Text>
+            <Text style={styles.vehiculoPlaca}>{yo.placa}</Text>
+          </View>
+          <PressableScale onPress={() => setEditando(true)} hitSlop={8}>
+            <Text style={styles.enlace}>Editar</Text>
+          </PressableScale>
+        </View>
+      </View>
+
+      {/* Al final, su lado de cliente: lo primero es el trabajo. */}
+      <View style={styles.cliente}>
+        <IrAExplorar comoCliente />
+      </View>
+
       <PressableScale style={styles.dejar} onPress={dejar}>
         <Text style={styles.dejarTxt}>Dejar de ser conductor</Text>
       </PressableScale>
     </ScrollView>
-  );
-}
-
-/** Los viajes con fecha y cupos que publicó, y publicar otro. */
-function MisProgramados({ navigation }: Pick<Props, 'navigation'>) {
-  const styles = useStyles();
-  const { auth } = useAuth();
-  const token = auth!.token;
-  const [salidas, setSalidas] = useState<Salida[]>([]);
-  const cargar = useCallback(() => {
-    getMisSalidas(token)
-      .then(r => setSalidas(r.publicadas.filter(s => s.estado === 'programada' || s.estado === 'en_camino')))
-      .catch(() => {});
-  }, [token]);
-  useLecturaEnFoco(cargar);
-  usePolling(cargar, 60000, ['salidas']);
-  return (
-    <>
-      <Text style={styles.seccion}>Tus viajes programados</Text>
-      {salidas.map(s => (
-        <TarjetaSalida key={s.id} salida={s} onPress={() => navigation.navigate('Salida', { id: s.id })} />
-      ))}
-      {salidas.length === 0 && <Text style={styles.vacioProgramados}>Publica cuándo sales y cuántos cupos llevas: la gente los aparta desde la app.</Text>}
-      <PressableScale style={styles.aceptar} onPress={() => navigation.navigate('PublicarSalida')} accessibilityRole="button">
-        <Text style={styles.aceptarTxt}>Publicar un viaje</Text>
-      </PressableScale>
-    </>
   );
 }
 
@@ -901,23 +893,14 @@ const useStyles = makeStyles((c, shadow) => ({
   fotoBoton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   vehiculoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
   vehiculoPlaca: { color: c.muted, fontFamily: font.semibold, fontSize: 13, letterSpacing: 1, marginTop: 2 },
-  cifras: { flexDirection: 'row', marginTop: 14, paddingTop: 14, borderTopWidth: 1, borderTopColor: c.border },
+  hoy: { paddingVertical: 12 },
+  filaCifras: { flexDirection: 'row' },
+  cliente: { marginTop: 6 },
   cifra: { flex: 1, alignItems: 'center', gap: 2 },
   cifraValor: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },
   cifraEtiqueta: { color: c.muted, fontFamily: font.regular, fontSize: 12 },
-  actual: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    marginTop: 14,
-    padding: 14,
-    borderRadius: radius.md,
-    backgroundColor: c.accent,
-  },
-  actualTxt: { flex: 1, color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
   seccion: { color: c.textStrong, fontFamily: font.display, fontSize: 18, marginTop: 22, marginBottom: 4 },
   vacio: { alignItems: 'center', padding: 24, marginTop: 14, borderRadius: radius.lg, borderWidth: 1, borderColor: c.border, borderStyle: 'dashed', gap: 6 },
-  vacioProgramados: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 19, marginTop: 4 },
   vacioTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15, textAlign: 'center' },
   vacioTexto: { color: c.muted, fontFamily: font.regular, fontSize: 13, textAlign: 'center', lineHeight: 18 },
   solicitud: { marginTop: 12, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border, ...shadow.low },

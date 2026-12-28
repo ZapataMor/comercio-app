@@ -307,7 +307,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
                   hacer(paso, () => avanzarViaje(token, v.id, paso), paso === 'terminar' ? ['Viaje terminado', `Cobra ${pesos(precio)}.`] : undefined)
                 }
                 onCalificar={n => hacer('calificar', () => calificarViaje(token, v.id, n), ['¡Gracias por calificar!'])}
-                onVolver={() => navigation.navigate('Conductor')}
+                onVolver={() => navigation.navigate('Conductor', undefined, { pop: true })}
               />
             )}
 

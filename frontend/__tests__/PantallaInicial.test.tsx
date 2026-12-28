@@ -24,6 +24,7 @@ jest.mock('../src/screens/ExplorarScreen', () => mockPantalla);
 jest.mock('../src/screens/EscaparateScreen', () => mockPantalla);
 jest.mock('../src/screens/HomeScreen', () => mockPantalla);
 jest.mock('../src/screens/EntregasScreen', () => mockPantalla);
+jest.mock('../src/screens/ConductorScreen', () => mockPantalla);
 jest.mock('../src/screens/NegocioScreen', () => mockPantalla);
 
 // Sin dispositivo no llegan las medidas de la pantalla y la app no se pintaría.
@@ -49,6 +50,10 @@ const cliente = persona(1, ['usuario']);
 const comerciante = persona(2, ['usuario'], [NEGOCIO]);
 const domiciliario = persona(3, ['usuario', 'domiciliario']);
 const ambos = persona(4, ['usuario', 'domiciliario'], [NEGOCIO]);
+
+const conductor: Usuario = { ...persona(5, ['usuario']), conductor: true, conductor_aprobado: true };
+const conductorEnRevision: Usuario = { ...persona(6, ['usuario']), conductor: true, conductor_aprobado: false };
+const conductorYDomiciliario: Usuario = { ...persona(7, ['usuario', 'domiciliario']), conductor: true, conductor_aprobado: true };
 
 const rutaActual = () => navigationRef.getCurrentRoute()?.name;
 
@@ -84,6 +89,9 @@ test.each([
   ['el comerciante', comerciante, 'Home'],
   ['el domiciliario', domiciliario, 'Entregas'],
   ['el domiciliario que también es comerciante', ambos, 'Entregas'],
+  ['el conductor aprobado', conductor, 'Conductor'],
+  ['el conductor que también es domiciliario', conductorYDomiciliario, 'Conductor'],
+  ['el conductor en revisión', conductorEnRevision, 'Explorar'],
 ])('%s, al iniciar sesión', async (_quien, user, esperada) => {
   await abrirApp();
   // Sin cuenta se abre la vitrina pública; la cuenta se pide al comprar.
@@ -98,6 +106,9 @@ test.each([
   ['el comerciante', comerciante, 'Home'],
   ['el domiciliario', domiciliario, 'Entregas'],
   ['el domiciliario que también es comerciante', ambos, 'Entregas'],
+  ['el conductor aprobado', conductor, 'Conductor'],
+  ['el conductor que también es domiciliario', conductorYDomiciliario, 'Conductor'],
+  ['el conductor en revisión', conductorEnRevision, 'Explorar'],
 ])('%s, al abrir la app con la sesión guardada', async (_quien, user, esperada) => {
   await AsyncStorage.setItem('sesion', JSON.stringify({ token: 't', user }));
 

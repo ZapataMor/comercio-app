@@ -184,7 +184,7 @@ test('Transporte en Explorar invita a pedir, muestra el viaje andando y lleva al
   expect(navigation.navigate).toHaveBeenLastCalledWith('Viaje', { id: 1 });
 
   await act(async () => boton(raiz, '¿Tienes moto, motocarro, taxi o camión?').props.onPress());
-  expect(navigation.navigate).toHaveBeenLastCalledWith('Conductor');
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Conductor', undefined, { pop: true });
   act(() => raiz.unmount());
 
   // Sin viaje, el vehículo elegido abre el pedido con ese ya puesto.
@@ -552,6 +552,35 @@ test('al conductor rechazado se le dice qué corregir', async () => {
   expect(textos(raiz)).toContain('No se ve la placa');
   await act(async () => boton(raiz, 'Corregir').props.onPress());
   expect(boton(raiz, 'Guardar y enviar')).toBeTruthy();
+  act(() => raiz.unmount());
+});
+
+test('el conductor ve primero los detalles de su próximo viaje, y los otros después', async () => {
+  const yo = { ...conductor, vehiculo: 'carro', revision: 'aprobado', documentos: [], puede_trabajar: true, en_linea: false, hoy: { viajes: 2, ganado: 40000 } };
+  (getSolicitudesViaje as jest.Mock).mockResolvedValue({ conductor: yo, viaje_actual: null, compartir_ubicacion: false, solicitudes: [] });
+  (getHistorialViajes as jest.Mock).mockResolvedValue([
+    viaje({ id: 4, soy: 'conductor', estado: 'terminado', pasajero: { nombre: 'Pedro Ruiz' } as any }),
+    viaje({ id: 5, soy: 'pasajero', estado: 'terminado', destino: { texto: 'Viaje como pasajero', lat: 1, lng: 1 } }),
+  ]);
+  const base = {
+    soy_conductor: true, estado: 'programada', abierta: true, vehiculo: 'carro', origen: 'Maicao', destino: 'Riohacha', punto_encuentro: 'Terminal',
+    sale_at: '2030-01-05T06:00:00-05:00', cupos: 4, apartados: 2, restantes: 2, precio_cupo: 25000, notas: null, motivo_cancelacion: null, conductor: null, mi_reserva: null,
+    pasajeros: [{ id: 3, nombre: 'Laura Gómez', telefono: '3001112233', cupos: 2, notas: 'Una maleta' }],
+  };
+  (getMisSalidas as jest.Mock).mockResolvedValue({
+    publicadas: [{ ...base, id: 1 }, { ...base, id: 2, destino: 'Uribia', pasajeros: [] }, { ...base, id: 3, estado: 'cancelada' }], apartadas: [], municipios: [], cupos_maximos: {},
+  });
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<ConductorScreen navigation={{ navigate: jest.fn() } as any} route={{ key: 'c', name: 'Conductor' } as any} />);
+  });
+  await espera();
+  const t = textos(raiz);
+  for (const texto of ['Tu próximo viaje', 'Terminal', 'Laura Gómez', 'Una maleta', 'Después', 'Los últimos que hiciste']) expect(t).toContain(texto);
+  expect(t).toContain('$50.000');
+  expect(t.indexOf('Tu próximo viaje')).toBeLessThan(t.indexOf('AKT 125'));
+  expect(t).not.toContain('Viaje como pasajero');
+  expect((mockSesion as any).actualizarUsuario).toHaveBeenCalledWith(expect.objectContaining({ conductor_aprobado: true }));
   act(() => raiz.unmount());
 });
 
