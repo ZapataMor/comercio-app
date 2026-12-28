@@ -1,22 +1,22 @@
 /**
- * Viajes programados: quién sale, qué día y cuántos cupos le quedan. Arriba se
- * elige carros a otra ciudad o camiones, la ruta y el día (cada día dice
- * cuántos viajes tiene). Primero van los que ya aparté. Se ve sin cuenta; para
- * apartar hay que entrar. El conductor publica los suyos desde aquí.
+ * La pestaña «Programados» de Transporte: quién sale, qué día y cuántos cupos
+ * le quedan. Se elige carros a otra ciudad o camiones, la ruta y el día (cada
+ * día dice cuántos viajes tiene). Los que ya aparté salen arriba y no se
+ * repiten abajo. Se ve sin cuenta; para apartar hay que entrar.
  */
-import { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
-import { getMisSalidas, getSalidas, Salida } from '../api';
+import { ScrollView, Text, View } from 'react-native';
+import { getSalidas, Salida } from '../api';
 import { useAuth } from '../AuthContext';
-import { PressableScale } from '../components/anim';
-import { Dropdown } from '../components/Dropdown';
-import ErrorCarga from '../components/ErrorCarga';
-import Icon from '../components/Icon';
-import CargaMascota from '../components/mascota/CargaMascota';
-import MascotaVacia from '../components/mascota/MascotaVacia';
-import SelectorSegmentos from '../components/SelectorSegmentos';
-import TarjetaSalida from '../components/TarjetaSalida';
+import { PressableScale } from './anim';
+import { Dropdown } from './Dropdown';
+import ErrorCarga from './ErrorCarga';
+import Icon from './Icon';
+import CargaMascota from './mascota/CargaMascota';
+import MascotaVacia from './mascota/MascotaVacia';
+import SelectorSegmentos from './SelectorSegmentos';
+import TarjetaSalida from './TarjetaSalida';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { diasParaElegir, diaTexto } from '../salidas';
@@ -24,36 +24,33 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLecturaEnFoco } from '../useLectura';
 import { usePolling } from '../usePolling';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Salidas'>;
+type Props = {
+  navigation: NativeStackNavigationProp<RootStackParamList>;
+  /** Los que aparté (los lee Transporte, que también los anuncia arriba). */
+  mias: Salida[];
+};
 
 const CUALQUIERA = '';
 
-export default function SalidasScreen({ navigation, route }: Props) {
+export default function SalidasProgramadas({ navigation, mias }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const { auth } = useAuth();
   const token = auth?.token ?? '';
-  const [tipo, setTipo] = useState<'personas' | 'carga'>(route.params?.tipo ?? 'personas');
+  const [tipo, setTipo] = useState<'personas' | 'carga'>('personas');
   const [origen, setOrigen] = useState(CUALQUIERA);
   const [destino, setDestino] = useState(CUALQUIERA);
   const [fecha, setFecha] = useState<string | null>(null);
   const [salidas, setSalidas] = useState<Salida[] | null>(null);
   const [dias, setDias] = useState<Record<string, number>>({});
   const [municipios, setMunicipios] = useState<string[]>([]);
-  const [mias, setMias] = useState<Salida[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [refrescando, setRefrescando] = useState(false);
   const pedido = useRef(0);
 
   const cargar = useCallback(() => {
     // Si cambia el filtro mientras carga, la respuesta vieja no pisa la nueva.
     const este = ++pedido.current;
-    if (token) {
-      getMisSalidas(token)
-        .then(r => setMias(r.apartadas.filter(s => s.estado !== 'terminada')))
-        .catch(() => {});
-    }
-    return getSalidas(token, { tipo, origen, destino, fecha })
+    getSalidas(token, { tipo, origen, destino, fecha })
       .then(r => {
         if (este !== pedido.current) return;
         setSalidas(r.salidas);
@@ -64,29 +61,17 @@ export default function SalidasScreen({ navigation, route }: Props) {
       .catch(e => este === pedido.current && setError(messageFromError(e)));
   }, [token, tipo, origen, destino, fecha]);
 
-  // Sin devolver la promesa: React la tomaría por la función de limpieza.
-  useLecturaEnFoco(useCallback(() => void cargar(), [cargar]));
+  useLecturaEnFoco(cargar);
   usePolling(cargar, 30000, ['salidas']);
 
   const opciones = [{ value: CUALQUIERA, label: 'Cualquiera' }, ...municipios.map(m => ({ value: m, label: m }))];
   const abrir = (s: Salida) => navigation.navigate('Salida', { id: s.id });
   const filtrado = !!(fecha || origen || destino);
+  const otras = salidas?.filter(s => !mias.some(m => m.id === s.id));
+  const quedanMias = !!salidas?.length && !otras?.length;
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.contenido}
-      refreshControl={
-        <RefreshControl
-          refreshing={refrescando}
-          onRefresh={() => {
-            setRefrescando(true);
-            cargar().finally(() => setRefrescando(false));
-          }}
-          colors={[c.accent]}
-          tintColor={c.accent}
-        />
-      }>
+    <View style={styles.contenido}>
       <SelectorSegmentos
         valor={tipo}
         opciones={[
@@ -133,16 +118,16 @@ export default function SalidasScreen({ navigation, route }: Props) {
       <Text style={styles.seccion}>{tipo === 'personas' ? 'Carros disponibles' : 'Camiones disponibles'}</Text>
       {error && !salidas ? (
         <ErrorCarga mensaje={error} reintentar={cargar} />
-      ) : !salidas ? (
+      ) : !otras ? (
         <CargaMascota accion="ruta" texto="Buscando viajes" compacto />
-      ) : salidas.length === 0 ? (
+      ) : otras.length === 0 ? (
         <View style={styles.vacio}>
           <MascotaVacia objeto={tipo === 'personas' ? 'carro' : 'camion'} />
-          <Text style={styles.vacioTitulo}>{filtrado ? 'No hay viajes con esos datos' : 'Todavía no hay viajes programados'}</Text>
-          <Text style={styles.vacioTexto}>{filtrado ? 'Prueba con otro día u otra ruta.' : 'Cuando un conductor publique uno, aparece aquí.'}</Text>
+          <Text style={styles.vacioTitulo}>{quedanMias ? 'No hay más viajes' : filtrado ? 'No hay viajes con esos datos' : 'Todavía no hay viajes programados'}</Text>
+          <Text style={styles.vacioTexto}>{filtrado ? 'Prueba con otro día u otra ruta.' : 'Cuando un conductor publique otro, aparece aquí.'}</Text>
         </View>
       ) : (
-        salidas.map(s => <TarjetaSalida key={s.id} salida={s} onPress={() => abrir(s)} />)
+        otras.map(s => <TarjetaSalida key={s.id} salida={s} onPress={() => abrir(s)} />)
       )}
 
       {!!auth?.user.conductor && (
@@ -151,7 +136,7 @@ export default function SalidasScreen({ navigation, route }: Props) {
           <Text style={styles.publicarTxt}>Publicar un viaje</Text>
         </PressableScale>
       )}
-    </ScrollView>
+    </View>
   );
 }
 
@@ -174,14 +159,13 @@ function Dia({ texto, viajes, activo, onPress }: { texto: string; viajes?: numbe
 }
 
 const useStyles = makeStyles(c => ({
-  container: { flex: 1, backgroundColor: c.bg },
-  contenido: { padding: 16, paddingBottom: 40 },
+  contenido: { paddingHorizontal: 20, marginTop: 14 },
   lleno: { flex: 1 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 14, marginTop: 10 },
   ruta: { flexDirection: 'row', gap: 12 },
   etiqueta: { color: c.text, fontFamily: font.semibold, fontSize: 14, marginTop: 16, marginBottom: 6 },
-  dias: { marginHorizontal: -16 },
-  diasContenido: { gap: 8, paddingHorizontal: 16 },
+  dias: { marginHorizontal: -20 },
+  diasContenido: { gap: 8, paddingHorizontal: 20 },
   dia: { minWidth: 78, minHeight: 54, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12, borderRadius: radius.md, borderWidth: 1 },
   diaTxt: { fontFamily: font.bold, fontSize: 14 },
   diaViajes: { fontFamily: font.medium, fontSize: 12, marginTop: 1 },

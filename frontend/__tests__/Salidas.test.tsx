@@ -9,9 +9,9 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import { apartarCupos, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
 import { hoyColombia, sumarDias } from '../src/citas';
 import { cuandoTexto, cuposTexto, diasParaElegir, horasParaPublicar, restantesTexto, rutaTexto } from '../src/salidas';
+import SalidasProgramadas from '../src/components/SalidasProgramadas';
 import PublicarSalidaScreen from '../src/screens/PublicarSalidaScreen';
 import SalidaScreen from '../src/screens/SalidaScreen';
-import SalidasScreen from '../src/screens/SalidasScreen';
 
 const mockSesion: { auth: any } = { auth: null };
 const mockConfirmar = jest.fn();
@@ -83,12 +83,20 @@ test('fechas, horas y cupos en palabras', () => {
 test('la lista dice cuántos cupos quedan y filtra por día y por camiones', async () => {
   const dia = sumarDias(hoy, 3);
   (getSalidas as jest.Mock).mockResolvedValue({ salidas: [salida()], dias: { [dia]: 1 }, municipios: ['Maicao', 'Riohacha'] });
-  const r = await abrir(<SalidasScreen navigation={navigation} route={{ params: undefined } as any} />);
+  const r = await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />);
   expect(textos(r)).toContain('Quedan 2 de 4 cupos');
   await act(async () => { r.root.findAll(n => n.props.onPress && String(n.props.accessibilityLabel).endsWith(', 1 viaje'))[0].props.onPress(); });
   await espera();
   expect(getSalidas).toHaveBeenLastCalledWith('t', expect.objectContaining({ tipo: 'personas', fecha: dia }));
   expect(boton(r, 'Publicar un viaje')).toBeUndefined();
+});
+
+test('lo que ya aparté sale arriba y no se repite abajo', async () => {
+  const mia = salida({ mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' } });
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [mia], dias: {}, municipios: [] });
+  const t = textos(await abrir(<SalidasProgramadas navigation={navigation} mias={[mia]} />));
+  expect(t.split('Apartaste 2 cupos')).toHaveLength(2);
+  expect(t).toContain('No hay más viajes');
 });
 
 test('apartar no deja pasar de los que quedan', async () => {

@@ -21,7 +21,9 @@ import {
   getConductor,
   getDestinosViaje,
   getHistorialViajes,
+  getMisSalidas,
   getNegocios,
+  getSalidas,
   getSolicitudesViaje,
   getViaje,
   getViajeActual,
@@ -47,6 +49,10 @@ const mockSesion: { auth: any } = {
 const mockConfirmar = jest.fn();
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (efecto: () => void) => require('react').useEffect(efecto, [efecto]),
+}));
 jest.mock('../src/components/BarraCatalogo', () => ({
   ...jest.requireActual('../src/components/BarraCatalogo'),
   __esModule: true,
@@ -83,6 +89,8 @@ jest.mock('../src/api', () => ({
   ofertarViaje: jest.fn(),
   getViajeActual: jest.fn(),
   getHistorialViajes: jest.fn(),
+  getMisSalidas: jest.fn(),
+  getSalidas: jest.fn(),
   getViaje: jest.fn(),
   calcularRuta: jest.fn().mockRejectedValue(new Error('sin ruta')),
   aceptarOfertaViaje: jest.fn(),
@@ -129,6 +137,8 @@ const hospital = { nombre: 'Hospital', detalle: 'Hospital San José', icono: 'ho
 beforeEach(() => {
   jest.clearAllMocks();
   (getDestinosViaje as jest.Mock).mockResolvedValue({ casa: null, recientes: [], lugares: [hospital] });
+  (getMisSalidas as jest.Mock).mockResolvedValue({ publicadas: [], apartadas: [], municipios: [], cupos_maximos: {} });
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [], dias: {}, municipios: [] });
 });
 
 test('distancias, tiempos, estrellas y precios en palabras', () => {
@@ -192,6 +202,36 @@ test('Transporte en Explorar invita a pedir, muestra el viaje andando y lleva al
   // Y el botón de un sitio lo abre con el destino ya puesto.
   await act(async () => boton(raiz, 'Hospital').props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { destino: hospital });
+  act(() => raiz.unmount());
+});
+
+test('Transporte: el próximo viaje apartado sale arriba y «Programados» abre la lista con cupos', async () => {
+  (getViajeActual as jest.Mock).mockResolvedValue(null);
+  (getHistorialViajes as jest.Mock).mockResolvedValue([viaje({ estado: 'terminado', soy: 'pasajero' })]);
+  const mia = {
+    id: 8, soy_conductor: false, estado: 'programada', abierta: true, vehiculo: 'carro', origen: 'Maicao', destino: 'Riohacha', punto_encuentro: 'Terminal',
+    sale_at: '2030-01-05T06:00:00-05:00', cupos: 4, apartados: 2, restantes: 2, precio_cupo: 25000, notas: null, motivo_cancelacion: null, conductor,
+    mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' }, pasajeros: [],
+  };
+  (getMisSalidas as jest.Mock).mockResolvedValue({ publicadas: [], apartadas: [mia], municipios: [], cupos_maximos: {} });
+  const navigation = { navigate: jest.fn(), setParams: jest.fn() };
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(
+      <ExplorarScreen navigation={navigation as any} route={{ key: 'e', name: 'Explorar', params: { seccion: 'transporte' } } as any} />,
+    );
+  });
+  await espera();
+  // Quien ya ha viajado no necesita la explicación.
+  expect(textos(raiz)).not.toContain('Así de fácil');
+  const proximo = raiz.root.findAll(n => n.props.onPress && String(n.props.accessibilityLabel).startsWith('Tu próximo viaje: Maicao → Riohacha'))[0];
+  act(() => proximo.props.onPress());
+  expect(navigation.navigate).toHaveBeenLastCalledWith('Salida', { id: 8 });
+
+  await act(async () => boton(raiz, 'Programados').props.onPress());
+  await espera();
+  expect(textos(raiz)).toContain('Tus viajes apartados');
+  expect(textos(raiz)).not.toContain('¿A dónde vas?');
   act(() => raiz.unmount());
 });
 
