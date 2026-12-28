@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\InformacionLimitada;
 use App\Http\Resources\ProductoResource;
 use App\Models\CategoriaCatalogo;
 use App\Models\Negocio;
@@ -106,8 +107,9 @@ class CatalogoController extends Controller
         }
 
         $pagina = $query
-            // Primero los abiertos, y dentro de cada grupo por nombre.
-            ->orderByDesc('activo')
+            // Primero los abiertos, y dentro de cada grupo por nombre. Sin cuenta,
+            // solo por nombre: el orden diría cuáles están abiertos.
+            ->unless(InformacionLimitada::aplica($request), fn ($q) => $q->orderByDesc('activo'))
             ->orderBy('nombre')
             ->orderBy('id')
             ->paginate(50);
@@ -333,11 +335,12 @@ class CatalogoController extends Controller
             })
             ->when($categoria, fn ($q) => $q->whereHas('categoriasCatalogo', fn ($c) => $c->whereKey($categoria->id)))
             ->with(['categoria', 'negocio'])
-            ->orderByDesc(
+            // Los de tiendas abiertas primero; sin cuenta no, que lo revelaría.
+            ->unless(InformacionLimitada::aplica($request), fn ($q) => $q->orderByDesc(
                 Negocio::select('activo')
                     ->whereColumn('negocios.id', 'productos.negocio_id')
                     ->limit(1)
-            )
+            ))
             // Ranking de cercanía de la coincidencia (0 = más cercana): nombre
             // igual, nombre que empieza por, nombre que contiene, otros campos
             // y, al final, lo que solo coincide palabra por palabra.

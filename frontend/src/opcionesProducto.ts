@@ -60,6 +60,8 @@ export const cop = (n: number) => '$' + Math.round(n).toLocaleString('es-CO');
 
 /** Precio para el cliente: la unidad solo se dice cuando no es por unidad ("/ kg"). */
 export function precioDe(p: Producto) {
+  // Sin sesión el precio no llega: quien lo pinta deja la línea por fuera.
+  if (p.limitado) return '';
   if (p.unidad_medida && p.unidad_medida !== 'unidad' && p.precio_formateado) {
     return p.precio_formateado;
   }
@@ -67,7 +69,7 @@ export function precioDe(p: Producto) {
 }
 
 /** Lo que cuesta una porción de un extra, para mostrarlo junto a su nombre. */
-export const precioExtra = (precio: number) => (precio > 0 ? `+ ${cop(precio)}` : 'Gratis');
+export const precioExtra = (precio: number | null) => (precio == null ? '' : precio > 0 ? `+ ${cop(precio)}` : 'Gratis');
 
 /**
  * El cliente cambió algo de lo que trae el producto. Elegir talla o color solo

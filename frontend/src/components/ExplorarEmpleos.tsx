@@ -290,7 +290,7 @@ export const TarjetaEmpleo = React.memo(function Tarjeta({
         style={styles.tarjeta}
         scaleTo={0.98}
         accessibilityRole="button"
-        accessibilityLabel={`${e.titulo}. ${quien}. ${pago}. ${jornada}${e.me_postule ? '. Ya te postulaste' : ''}`}
+        accessibilityLabel={`${[e.titulo, quien, pago, jornada].filter(Boolean).join('. ')}${e.me_postule ? '. Ya te postulaste' : ''}`}
         onPress={onPress}>
         <View style={styles.tarjetaIcono}>
           {uri ? <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={area.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
@@ -306,7 +306,7 @@ export const TarjetaEmpleo = React.memo(function Tarjeta({
             )}
           </View>
           <Text style={styles.quien} numberOfLines={1}>{quien}</Text>
-          <Text style={styles.pago} numberOfLines={1}>{pago}</Text>
+          {!!pago && <Text style={styles.pago} numberOfLines={1}>{pago}</Text>}
           <View style={styles.fila}>
             <View style={styles.etiqueta}>
               <Text style={styles.etiquetaTxt}>{jornada}</Text>

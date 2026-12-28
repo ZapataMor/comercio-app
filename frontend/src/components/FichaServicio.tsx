@@ -24,6 +24,7 @@ import { Descripcion, TituloSeccion } from './FichaDatos';
 import { FotoOrigen, IconoSinFoto } from './FotoViajera';
 import Icon from './Icon';
 import ImagenConCarga from './ImagenConCarga';
+import InfoConCuenta from './InfoConCuenta';
 import QuienLoOfrece, { TiendaQueOfrece } from './QuienLoOfrece';
 import { PuntajeResenas } from './Resenas';
 import { useVueloFoto } from './useVueloFoto';
@@ -177,7 +178,11 @@ export default function FichaServicio({
 
             <View style={styles.cuerpo}>
               <Text style={styles.nombre}>{servicio.nombre}</Text>
-              <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+              {servicio.limitado ? (
+                <InfoConCuenta que="el precio y cómo contactar al negocio" style={styles.conCuenta} />
+              ) : (
+                <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+              )}
               {/* De quién es y cómo lo califican, antes del botón de la cita. */}
               {!!tienda && !!onVerTienda && (
                 <PressableScale
@@ -301,6 +306,7 @@ const useStyles = makeStyles((c, shadow) => ({
   cuerpo: { paddingHorizontal: 18, paddingTop: 16 },
   nombre: { color: c.textStrong, fontFamily: font.display, fontSize: 23, lineHeight: 29, letterSpacing: -0.3 },
   precio: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 21, marginTop: 6 },
+  conCuenta: { marginTop: 14 },
   negocio: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', maxWidth: '100%', gap: 6, marginTop: 10 },
   negocioNombre: { flexShrink: 1, color: c.textStrong, fontFamily: font.semibold, fontSize: 14.5 },
   duracion: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },

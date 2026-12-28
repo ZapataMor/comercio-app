@@ -144,6 +144,8 @@ export type Negocio = {
   /** Barrio de Maicao donde queda (null en negocios de antes de pedirlo). */
   barrio?: string | null;
   telefono: string | null;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   activo: boolean;
   desactivado?: boolean;
   estado_texto?: 'Abierto' | 'Cerrado' | 'Almorzando';
@@ -222,6 +224,8 @@ export type TipoProducto = {
 
 export type Producto = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   descripcion: string | null;
   precio: number;
@@ -261,6 +265,8 @@ export type ExtraProducto = { nombre: string; precio: number };
 /** Negocio tal como aparece en la lista de "Explorar". */
 export type NegocioLista = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   descripcion: string | null;
   /** Tipo de negocio: Restaurante, Almacén de ropa, Farmacia, etc. */
@@ -1544,7 +1550,7 @@ export async function cerrarSesionWeb(token: string, id: number): Promise<void> 
 // ---------- Cliente: explorar negocios y ver catálogo ----------
 
 /** Página del listado de negocios (50 por página). */
-export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>
+export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'limitado' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>
   // Con lo que la tienda pinta su cabecera al abrir (un servidor anterior no lo manda).
   & Partial<Pick<NegocioLista, 'descripcion' | 'categoria' | 'categorias' | 'direccion' | 'barrio' | 'horario_hoy' | 'tiempo_preparacion' | 'hace_domicilios'>>;
 export type NegociosPagina<T = NegocioLista> = {
@@ -1617,7 +1623,8 @@ export type ServicioEscaparate = {
  * Vitrina pública: lo que ve quien abre la app sin cuenta, en forma de
  * anuncios. En `destacados`, los primeros `vendidos` productos son lo más
  * vendido (en orden) y el resto completa al azar; `mas_vendidos` es false si
- * aún no hay ventas.
+ * aún no hay ventas. Va sin precios, sin ubicación y sin decir quién está
+ * abierto: eso se ve al iniciar sesión.
  */
 export type Escaparate = {
   destacados: { mas_vendidos: boolean; vendidos: number; productos: ProductoConNegocio[] };
@@ -1679,6 +1686,8 @@ export async function getServiciosGenerales(token: string): Promise<ServiciosGen
 /** Servicio de un negocio en la lista de una sección. */
 export type ServicioDeSeccion = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   descripcion: string;
   precio: number | null;
@@ -1729,6 +1738,8 @@ export async function buscarProductos(
 /** Lo esencial de la tienda que vende el producto de una vista previa. */
 export type NegocioVistaPrevia = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   categoria: string | null;
   barrio: string | null;
@@ -2825,7 +2836,7 @@ export async function calificarPedido(token: string, id: number, body: NuevaCali
   return d.message as string;
 }
 
-export type Servicio = { id: number; nombre: string; descripcion: string; disponible?: boolean; duracion_minutos?: number; precio?: number | null; permite_citas?: boolean; galeria?: string[] | null;
+export type Servicio = { id: number; limitado?: boolean; nombre: string; descripcion: string; disponible?: boolean; duracion_minutos?: number; precio?: number | null; permite_citas?: boolean; galeria?: string[] | null;
   /** Secciones de la ciudad donde el negocio lo puso (solo en las listas del negocio). */
   secciones?: { id: number; nombre: string }[];
 };
@@ -3137,6 +3148,8 @@ export type TipoPropiedad = 'venta' | 'alquiler' | 'eventos';
 /** Lo que muestran la tarjeta del listado y el pin del mapa. */
 export type PropiedadResumen = Coordenadas & {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   tipo: TipoPropiedad;
   titulo: string;
   /** Pesos: precio de venta, canon mensual o valor por evento. */
@@ -3306,6 +3319,8 @@ export type TipoActividad = 'trote' | 'bicicleta' | 'baile' | 'carreras' | 'otra
 /** Lo que muestra la tarjeta del listado. */
 export type ActividadResumen = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   tipo: TipoActividad;
   titulo: string;
   /** Una sola vez: 'AAAA-MM-DD'. Cada semana: null. */
@@ -3440,6 +3455,8 @@ export type PeriodoPago = 'mes' | 'quincena' | 'semana' | 'dia' | 'turno' | 'hor
 /** Lo que muestra la tarjeta del listado. */
 export type EmpleoResumen = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   area: AreaEmpleo;
   titulo: string;
   /** Quién contrata: el negocio o la persona. */

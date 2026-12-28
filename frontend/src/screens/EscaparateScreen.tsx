@@ -7,12 +7,14 @@
  *  2. Atajos a cada parte de la app (solo los módulos encendidos).
  *  3. Destacados: tarjetas grandes con foto que avanzan solas.
  *  4. Lo más pedido (lista con puestos), para antojarse y para descubrir.
- *  5. Las tiendas, como círculos con su foto (anillo verde si están abiertas).
+ *  5. Las tiendas, como círculos con su foto.
  *  6. «También en Vitrina»: propiedades, empleos, planes y servicios en un
  *     solo bloque con pestañas, para no alargar la pantalla.
  *  7. Cómo funciona en tres pasos y la invitación a crear la cuenta.
  *
- * Solo se mira: tocar algo abre su detalle (que también se ve sin cuenta) y
+ * Solo se mira y con lo básico: fotos, nombres y quién lo ofrece. Los precios,
+ * quién está abierto, las direcciones y los mapas se ven al iniciar sesión (el
+ * servidor ni siquiera los manda). Tocar algo abre su detalle, también limitado;
  * para pedir, agendar o publicar está «Iniciar sesión o registrarse», arriba a
  * la derecha en la barra (al lado del logo).
  */
@@ -47,7 +49,7 @@ import {
   PropiedadResumen,
   ServicioEscaparate,
 } from '../api';
-import { precioTexto, proximaTexto, tipoActividad } from '../actividades';
+import { proximaTexto, tipoActividad } from '../actividades';
 import { PressableScale } from '../components/anim';
 import CarruselAnuncios from '../components/escaparate/CarruselAnuncios';
 import { Degradado, Revelar, useReducirMovimiento } from '../components/escaparate/movimiento';
@@ -57,12 +59,12 @@ import { BordeDestello } from '../components/BordeDestello';
 import LucesVidrio, { Luz } from '../components/LucesVidrio';
 import { marca } from '../components/Logo';
 import SuperficieVidrio from '../components/SuperficieVidrio';
-import { areaEmpleo, jornadaTexto, salarioTexto } from '../empleos';
+import { areaEmpleo, jornadaTexto } from '../empleos';
 import { ANUNCIO_BIENVENIDA, Anuncio, armarAnuncios, DestinoAnuncio, escaparateVacio } from '../escaparate';
 import { messageFromError } from '../formErrors';
 import { useModulos } from '../modulos';
 import { RootStackParamList, SeccionCatalogo } from '../navTypes';
-import { datosClave, periodoPrecio, precioCorto, tipoPropiedad } from '../propiedades';
+import { datosClave, tipoPropiedad } from '../propiedades';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Escaparate'>;
@@ -295,7 +297,6 @@ export default function EscaparateScreen({ navigation }: Props) {
                 visible={vistas.has('negocios')}
                 onLayout={medir('negocios')}
                 titulo="Tiendas"
-                nota={abiertasTexto(datos.negocios)}
                 onVerTodo={() => verTodo(modulos.productos ? 'productos' : 'servicios')}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.fila, styles.filaTiendas]}>
                   {datos.negocios.map((n, i) => (
@@ -358,12 +359,6 @@ export default function EscaparateScreen({ navigation }: Props) {
   );
 }
 
-function abiertasTexto(negocios: NegocioEscaparate[]): string | null {
-  const n = negocios.filter(x => x.abierto).length;
-  if (n === 0) return null;
-  return n === 1 ? '1 abierta ahora' : `${n} abiertas ahora`;
-}
-
 // ---------------------------------------------------------------------------
 // Saludo
 
@@ -416,7 +411,7 @@ function Saludo({ palabras, onBuscar }: { palabras: string[]; onBuscar?: () => v
         </Animated.Text>
       </View>
       <Text style={styles.saludoTexto} maxFontSizeMultiplier={1.3}>
-        Mira todo sin cuenta. Pides y le pagas directo al negocio, en efectivo o por transferencia.
+        Mira los negocios y lo que ofrecen. Inicia sesión para ver precios, horarios y ubicación, y para pedir.
       </Text>
       {onBuscar && (
         <BordeDestello radio={25} style={styles.buscar}>
@@ -457,15 +452,13 @@ type SeccionProps = {
   visible: boolean;
   onLayout: (e: LayoutChangeEvent) => void;
   titulo: string;
-  /** Un dato corto junto al título («3 abiertas ahora»). */
-  nota?: string | null;
   etiquetaVerTodo?: string;
   onVerTodo: () => void;
   children: React.ReactNode;
 };
 
 /** Título de una línea, «Ver todo» y su contenido (aparece al llegar). */
-function Seccion({ clave, visible, onLayout, titulo, nota, etiquetaVerTodo, onVerTodo, children }: SeccionProps) {
+function Seccion({ clave, visible, onLayout, titulo, etiquetaVerTodo, onVerTodo, children }: SeccionProps) {
   const styles = useStyles();
   const { c } = useTheme();
   return (
@@ -475,12 +468,6 @@ function Seccion({ clave, visible, onLayout, titulo, nota, etiquetaVerTodo, onVe
           <Text style={styles.titulo} accessibilityRole="header" numberOfLines={1} maxFontSizeMultiplier={1.3}>
             {titulo}
           </Text>
-          {!!nota && (
-            <View style={styles.nota}>
-              <View style={[styles.punto, { backgroundColor: c.success }]} />
-              <Text style={styles.notaTexto} numberOfLines={1} maxFontSizeMultiplier={1.2}>{nota}</Text>
-            </View>
-          )}
         </View>
         <PressableScale onPress={onVerTodo} hitSlop={10} style={styles.verTodo} accessibilityRole="button" accessibilityLabel={etiquetaVerTodo ?? `Ver todo: ${titulo}`}>
           <Text style={styles.verTodoTexto} maxFontSizeMultiplier={1.2}>Ver todo</Text>
@@ -518,17 +505,14 @@ function FilaRanking({ producto: p, puesto, ultimo, onPress }: { producto: Produ
       scaleTo={0.98}
       style={[styles.filaRanking, !ultimo && styles.filaRankingLinea]}
       accessibilityRole="button"
-      accessibilityLabel={`Número ${puesto} en ventas. ${p.nombre}, ${p.precio_formateado ?? ''}, en ${p.negocio.nombre}`}>
+      accessibilityLabel={`Número ${puesto} en ventas. ${p.nombre}, en ${p.negocio.nombre}`}>
       <Text style={[styles.puesto, puesto === 1 && styles.puestoPrimero]} maxFontSizeMultiplier={1.1}>
         {String(puesto)}
       </Text>
       <Foto ruta={p.imagen} icono="bolsa" style={styles.rankingFoto} tamanoIcono={22} />
       <View style={styles.rankingTextos}>
         <Text style={styles.rankingNombre} numberOfLines={1}>{p.nombre}</Text>
-        <Text style={styles.rankingTienda} numberOfLines={1}>
-          {!!p.precio_formateado && <Text style={styles.rankingPrecio}>{`${p.precio_formateado}  `}</Text>}
-          {p.negocio.nombre}
-        </Text>
+        <Text style={styles.rankingTienda} numberOfLines={1}>{p.negocio.nombre}</Text>
       </View>
       <Icon name="chevron" size={16} color={c.chevron} />
     </PressableScale>
@@ -540,13 +524,12 @@ const ANCHO_COMIDA = 200;
 function TarjetaComida({ producto: p, onPress }: { producto: ProductoConNegocio; onPress: () => void }) {
   const styles = useStyles();
   return (
-    <PressableScale onPress={onPress} style={styles.comida} accessibilityRole="button" accessibilityLabel={`${p.nombre}, ${p.precio_formateado ?? ''}, en ${p.negocio.nombre}`}>
+    <PressableScale onPress={onPress} style={styles.comida} accessibilityRole="button" accessibilityLabel={`${p.nombre}, en ${p.negocio.nombre}`}>
       <Foto ruta={p.imagen} icono="bolsa" style={StyleSheet.absoluteFill} />
       <Degradado arriba="rgba(10,8,6,0)" abajo="rgba(10,8,6,0.86)" medio={0.42} />
       <View style={styles.comidaTextos}>
         <Text style={styles.comidaNombre} numberOfLines={2}>{p.nombre}</Text>
         <Text style={styles.comidaTienda} numberOfLines={1}>{p.negocio.nombre}</Text>
-        {!!p.precio_formateado && <Text style={styles.comidaPrecio} numberOfLines={1}>{p.precio_formateado}</Text>}
       </View>
     </PressableScale>
   );
@@ -555,23 +538,21 @@ function TarjetaComida({ producto: p, onPress }: { producto: ProductoConNegocio;
 function TarjetaProducto({ producto: p, onPress }: { producto: ProductoConNegocio; onPress: () => void }) {
   const styles = useStyles();
   return (
-    <PressableScale onPress={onPress} style={styles.producto} accessibilityRole="button" accessibilityLabel={`${p.nombre}, ${p.precio_formateado ?? ''}, en ${p.negocio.nombre}`}>
+    <PressableScale onPress={onPress} style={styles.producto} accessibilityRole="button" accessibilityLabel={`${p.nombre}, en ${p.negocio.nombre}`}>
       <Foto ruta={p.imagen} icono="bolsa" style={styles.productoFoto} />
       <Text style={styles.productoNombre} numberOfLines={2}>{p.nombre}</Text>
       <Text style={styles.productoTienda} numberOfLines={1}>{p.negocio.nombre}</Text>
-      {!!p.precio_formateado && <Text style={styles.productoPrecio} numberOfLines={1}>{p.precio_formateado}</Text>}
     </PressableScale>
   );
 }
 
-/** Una tienda como círculo con su foto; el anillo es verde si está abierta. */
+/** Una tienda como círculo con su foto. */
 function Tienda({ negocio: n, onPress }: { negocio: NegocioEscaparate; onPress: () => void }) {
   const styles = useStyles();
-  const { c } = useTheme();
   const calificacion = n.resenas && n.resenas.total > 0 ? n.resenas.promedio : null;
   return (
-    <PressableScale onPress={onPress} style={styles.tienda} accessibilityRole="button" accessibilityLabel={`${n.nombre}${n.categoria ? `, ${n.categoria}` : ''}${n.abierto ? ', abierto ahora' : ''}${calificacion != null ? `, ${calificacion.toFixed(1)} estrellas` : ''}`}>
-      <View style={[styles.tiendaAnillo, { borderColor: n.abierto ? c.success : c.border }]}>
+    <PressableScale onPress={onPress} style={styles.tienda} accessibilityRole="button" accessibilityLabel={`${n.nombre}${n.categoria ? `, ${n.categoria}` : ''}${calificacion != null ? `, ${calificacion.toFixed(1)} estrellas` : ''}`}>
+      <View style={styles.tiendaAnillo}>
         <Foto ruta={n.imagen} icono="tienda" style={styles.tiendaFoto} tamanoIcono={26} />
       </View>
       <Text style={styles.tiendaNombre} numberOfLines={2}>{n.nombre}</Text>
@@ -642,21 +623,15 @@ function TarjetaPropiedad({ propiedad: p, ancho, onPress }: { propiedad: Propied
   const tipo = tipoPropiedad(p.tipo);
   const datos = datosClave(p);
   return (
-    <PressableScale onPress={onPress} style={{ width: ancho }} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}, ${precioCorto(p.precio)}${periodoPrecio(p.tipo)}, ${p.barrio}`}>
+    <PressableScale onPress={onPress} style={{ width: ancho }} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}`}>
       <View>
         <Foto ruta={p.foto} icono={tipo.icono} style={styles.propiedadFoto} tamanoIcono={40} />
         <View style={styles.propiedadTipo}>
           <Text style={styles.propiedadTipoTexto}>{tipo.corto}</Text>
         </View>
       </View>
-      <View style={styles.propiedadFila}>
-        <Text style={styles.propiedadTitulo} numberOfLines={1}>{p.titulo}</Text>
-        <Text style={styles.propiedadPrecio} numberOfLines={1}>
-          {precioCorto(p.precio)}
-          <Text style={styles.propiedadPeriodo}>{periodoPrecio(p.tipo)}</Text>
-        </Text>
-      </View>
-      <Text style={styles.secundario} numberOfLines={1}>{[datos, p.barrio].filter(Boolean).join(' · ')}</Text>
+      <Text style={styles.propiedadTitulo} numberOfLines={1}>{p.titulo}</Text>
+      {!!datos && <Text style={styles.secundario} numberOfLines={1}>{datos}</Text>}
     </PressableScale>
   );
 }
@@ -666,7 +641,7 @@ function TarjetaEmpleo({ empleo: v, onPress }: { empleo: EmpleoResumen; onPress:
   const { c } = useTheme();
   const area = areaEmpleo(v.area);
   return (
-    <PressableScale onPress={onPress} scaleTo={0.98} style={styles.empleo} accessibilityRole="button" accessibilityLabel={`${v.titulo} en ${v.empresa}, ${salarioTexto(v)}, ${jornadaTexto(v.jornada)}`}>
+    <PressableScale onPress={onPress} scaleTo={0.98} style={styles.empleo} accessibilityRole="button" accessibilityLabel={`${v.titulo} en ${v.empresa}, ${jornadaTexto(v.jornada)}`}>
       {v.logo ? (
         <Foto ruta={v.logo} icono={area.icono} style={styles.empleoIcono} />
       ) : (
@@ -678,7 +653,7 @@ function TarjetaEmpleo({ empleo: v, onPress }: { empleo: EmpleoResumen; onPress:
         <Text style={styles.empleoTitulo} numberOfLines={1}>{v.titulo}</Text>
         <Text style={styles.secundario} numberOfLines={1}>{[v.empresa, jornadaTexto(v.jornada)].filter(Boolean).join(' · ')}</Text>
       </View>
-      <Text style={styles.empleoSalario} numberOfLines={1}>{salarioTexto(v)}</Text>
+      <Icon name="chevron" size={16} color={c.chevron} />
     </PressableScale>
   );
 }
@@ -688,11 +663,10 @@ function TarjetaActividad({ actividad: a, onPress }: { actividad: ActividadResum
   const tipo = tipoActividad(a.tipo);
   const cuando = proximaTexto(a.proxima);
   return (
-    <PressableScale onPress={onPress} style={styles.actividad} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${a.titulo}${cuando ? `, ${cuando}` : ''}, ${precioTexto(a.precio)}`}>
+    <PressableScale onPress={onPress} style={styles.actividad} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${a.titulo}${cuando ? `, ${cuando}` : ''}`}>
       <Foto ruta={a.foto} icono={tipo.icono} style={styles.actividadFoto} />
       <Text style={styles.actividadTipo} numberOfLines={1}>{[tipo.texto, cuando].filter(Boolean).join(' · ')}</Text>
       <Text style={styles.actividadTitulo} numberOfLines={2}>{a.titulo}</Text>
-      <Text style={styles.secundario} numberOfLines={1}>{[a.lugar, precioTexto(a.precio)].filter(Boolean).join(' · ')}</Text>
     </PressableScale>
   );
 }
@@ -704,7 +678,6 @@ function TarjetaServicio({ servicio: s, onPress }: { servicio: ServicioEscaparat
       <Foto ruta={s.imagen} icono="herramientas" style={styles.productoFoto} />
       <Text style={styles.productoNombre} numberOfLines={2}>{s.nombre}</Text>
       <Text style={styles.productoTienda} numberOfLines={1}>{s.negocio.nombre}</Text>
-      {!!s.precio && <Text style={styles.productoPrecio} numberOfLines={1}>{`Desde ${precioTexto(s.precio)}`}</Text>}
     </PressableScale>
   );
 }
@@ -764,9 +737,6 @@ const useStyles = makeStyles(c => ({
   encabezado: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 14, gap: 12 },
   encabezadoTextos: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   titulo: { fontFamily: font.display, fontSize: 21, lineHeight: 27, letterSpacing: -0.3, color: c.textStrong, flexShrink: 1 },
-  nota: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  punto: { width: 7, height: 7, borderRadius: 3.5 },
-  notaTexto: { fontFamily: font.medium, fontSize: 12.5, color: c.muted },
   verTodo: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 4 },
   verTodoTexto: { fontFamily: font.semibold, fontSize: 13.5, color: c.goldText },
   fila: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingBottom: 4 },
@@ -805,26 +775,23 @@ const useStyles = makeStyles(c => ({
   rankingTextos: { flex: 1 },
   rankingNombre: { fontFamily: font.semibold, fontSize: 14.5, color: c.textStrong },
   rankingTienda: { fontFamily: font.regular, fontSize: 12.5, color: c.muted, marginTop: 3 },
-  rankingPrecio: { fontFamily: font.bold, fontSize: 13.5, color: c.textStrong },
 
   // Comidas
   comida: { width: ANCHO_COMIDA, height: 250, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: c.surface2 },
   comidaTextos: { position: 'absolute', left: 14, right: 14, bottom: 14 },
   comidaNombre: { fontFamily: font.display, fontSize: 17, lineHeight: 22, color: '#FFFFFF' },
   comidaTienda: { fontFamily: font.regular, fontSize: 12.5, color: 'rgba(255,255,255,0.78)', marginTop: 2 },
-  comidaPrecio: { fontFamily: font.bold, fontSize: 14.5, color: marca.arena, marginTop: 8 },
 
   // Productos y servicios
   producto: { width: 148 },
   productoFoto: { width: 148, height: 148, borderRadius: radius.md },
   productoNombre: { fontFamily: font.semibold, fontSize: 14, lineHeight: 18, color: c.textStrong, marginTop: 9 },
   productoTienda: { fontFamily: font.regular, fontSize: 12.5, color: c.muted, marginTop: 2 },
-  productoPrecio: { fontFamily: font.bold, fontSize: 14, color: c.textStrong, marginTop: 5 },
 
   // Tiendas
   filaTiendas: { gap: 14 },
   tienda: { width: 84, alignItems: 'center' },
-  tiendaAnillo: { width: ANILLO, height: ANILLO, borderRadius: ANILLO / 2, borderWidth: 2, padding: 3 },
+  tiendaAnillo: { width: ANILLO, height: ANILLO, borderRadius: ANILLO / 2, borderWidth: 2, borderColor: c.border, padding: 3 },
   tiendaFoto: { width: ANILLO - 10, height: ANILLO - 10, borderRadius: (ANILLO - 10) / 2 },
   tiendaNombre: { fontFamily: font.semibold, fontSize: 12.5, lineHeight: 16, color: c.textStrong, textAlign: 'center', marginTop: 8 },
   tiendaDato: { fontFamily: font.regular, fontSize: 11.5, color: c.muted, textAlign: 'center', marginTop: 2 },
@@ -837,15 +804,11 @@ const useStyles = makeStyles(c => ({
   propiedadFoto: { width: '100%', height: 180, borderRadius: radius.lg },
   propiedadTipo: { position: 'absolute', top: 12, left: 12, height: ALTO_TIPO, borderRadius: ALTO_TIPO / 2, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: marca.arena },
   propiedadTipoTexto: { fontFamily: font.bold, fontSize: 11.5, color: marca.indigo },
-  propiedadFila: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 10 },
-  propiedadTitulo: { flex: 1, fontFamily: font.semibold, fontSize: 15, color: c.textStrong },
-  propiedadPrecio: { fontFamily: font.bold, fontSize: 15, color: c.textStrong },
-  propiedadPeriodo: { fontFamily: font.regular, fontSize: 12.5, color: c.muted },
+  propiedadTitulo: { marginTop: 10, fontFamily: font.semibold, fontSize: 15, color: c.textStrong },
   empleo: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: c.border },
   empleoIcono: { width: 46, height: 46, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   empleoTextos: { flex: 1 },
   empleoTitulo: { fontFamily: font.semibold, fontSize: 14.5, color: c.textStrong },
-  empleoSalario: { fontFamily: font.bold, fontSize: 13, color: c.success, maxWidth: 130, textAlign: 'right' },
   actividad: { width: 200 },
   actividadFoto: { width: 200, height: 128, borderRadius: radius.md },
   actividadTipo: { fontFamily: font.semibold, fontSize: 12, color: c.goldText, marginTop: 9 },

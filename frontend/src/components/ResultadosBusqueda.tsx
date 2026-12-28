@@ -68,7 +68,7 @@ export function TarjetaProducto({
         style={styles.tarjeta}
         scaleTo={0.97}
         accessibilityRole="button"
-        accessibilityLabel={`${producto.nombre}, ${precioDe(producto)}`}
+        accessibilityLabel={[producto.nombre, precioDe(producto)].filter(Boolean).join(', ')}
         onPress={() => onPress({ medir, aspecto: aspecto.current, opacidad })}>
         <View ref={caja} collapsable={false} style={styles.tarjetaFoto}>
           {uri ? (
@@ -98,9 +98,11 @@ export function TarjetaProducto({
           <Text style={styles.tarjetaNombre} numberOfLines={2}>
             {producto.nombre}
           </Text>
-          <Text style={styles.tarjetaPrecio} numberOfLines={1}>
-            {precioDe(producto)}
-          </Text>
+          {!producto.limitado && (
+            <Text style={styles.tarjetaPrecio} numberOfLines={1}>
+              {precioDe(producto)}
+            </Text>
+          )}
           {!!tienda && (
             <View style={styles.tarjetaTienda}>
               <Icon name="tienda" size={12} color={c.muted} strokeWidth={2} />
@@ -136,11 +138,12 @@ export function TarjetaServicio({
   const { c } = useTheme();
   const styles = useStyles();
   const uri = imagenUrl(servicio.imagen);
-  const precio = servicio.precio == null ? 'Consultar precio' : cop(servicio.precio);
+  const precio = servicio.limitado ? null : servicio.precio == null ? 'Consultar precio' : cop(servicio.precio);
   const { negocio } = servicio;
   const caja = useRef<View>(null);
   const aspecto = useRef<number | null>(null);
-  const opacidad = !negocio.abierto && uri ? 0.55 : 1;
+  const cerrado = !negocio.abierto && !servicio.limitado;
+  const opacidad = cerrado && uri ? 0.55 : 1;
   const medir: FotoOrigen['medir'] = listo =>
     caja.current?.measureInWindow((x, y, ancho, alto) => ancho > 0 && listo({ x, y, ancho, alto }));
   return (
@@ -149,7 +152,7 @@ export function TarjetaServicio({
         style={styles.tarjeta}
         scaleTo={0.97}
         accessibilityRole="button"
-        accessibilityLabel={`${servicio.nombre}, ${precio}, de ${negocio.nombre}`}
+        accessibilityLabel={[servicio.nombre, precio, `de ${negocio.nombre}`].filter(Boolean).join(', ')}
         onPress={() => onPress({ medir, aspecto: aspecto.current, opacidad })}>
         <View ref={caja} collapsable={false} style={styles.tarjetaFoto}>
           {uri ? (
@@ -167,7 +170,7 @@ export function TarjetaServicio({
               <Icon name={ICONO_SERVICIO_HALLADO.nombre} size={ICONO_SERVICIO_HALLADO.tarjeta} color={c.mutedSoft} />
             </View>
           )}
-          {!negocio.abierto && (
+          {cerrado && (
             <View style={styles.sello}>
               <Icon name="reloj" size={11} color={c.muted} strokeWidth={2.2} />
               <Text style={styles.selloTxt}>{negocio.estado_texto ?? 'Cerrado'}</Text>
@@ -176,7 +179,7 @@ export function TarjetaServicio({
         </View>
         <View style={styles.tarjetaTexto}>
           <Text style={styles.tarjetaNombre} numberOfLines={2}>{servicio.nombre}</Text>
-          <Text style={styles.tarjetaPrecio} numberOfLines={1}>{precio}</Text>
+          {!!precio && <Text style={styles.tarjetaPrecio} numberOfLines={1}>{precio}</Text>}
           <View style={styles.tarjetaTienda}>
             <Icon name="reloj" size={12} color={c.muted} strokeWidth={2} />
             <Text style={styles.tarjetaTiendaTxt} numberOfLines={1}>{textoDuracion(servicio.duracion_minutos)}</Text>

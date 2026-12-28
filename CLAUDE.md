@@ -145,6 +145,12 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   Minimercado y Supermercado, 30 min, hasta 30 productos; la tienda cotiza por producto (con
   sugerencias de su catálogo por palabra completa del nombre), el cliente ve «Tiene X de Y»,
   lo que falta y lo de «otra marca» (solo si aceptó reemplazos).
+- **Vista pública limitada** (2026-12-27): sin sesión se ven fotos, nombres, descripciones y reseñas,
+  pero no precios, salarios, quién está abierto, horarios, direcciones, mapas ni contactos. Lo quita el
+  servidor (middleware `limitada`, `InformacionLimitada`): esos campos llegan en `null` con
+  `limitado: true`, y los mapas piden sesión (401). Un campo nuevo de ese tipo va en `OCULTOS`. En la
+  app, `null` con `limitado` no es «Gratis» ni «Cerrado»: se muestra `InfoConCuenta`. Sin sesión,
+  propiedades, actividades y empleos se buscan solo por el título.
 - **Módulos de la app:** el admin enciende o apaga los catálogos (Productos, Servicios,
   Propiedades, Empleos, Transporte, Actividades) en `/admin/modulos` (`ModulosApp`, ajuste
   `modulos_apagados`). La app los lee de `/api/ajustes` (`modulos.ts`) y solo los oculta en la

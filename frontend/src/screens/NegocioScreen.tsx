@@ -1,4 +1,5 @@
 import ImagenConCarga from '../components/ImagenConCarga';
+import InfoConCuenta from '../components/InfoConCuenta';
 import { abrirTienda } from '../abrirTienda';
 import CargaMascota from '../components/mascota/CargaMascota';
 import MascotaVacia from '../components/mascota/MascotaVacia';
@@ -208,7 +209,7 @@ function TarjetaProducto({ producto, destacado, abierto, textoCerrado, fotoFuera
         </View>
         <View style={styles.tarjetaTexto}>
           <Text style={styles.nombre} numberOfLines={2}>{producto.nombre}</Text>
-          <Text style={styles.precio} numberOfLines={1}>{precioDe(producto)}</Text>
+          {!producto.limitado && <Text style={styles.precio} numberOfLines={1}>{precioDe(producto)}</Text>}
           <PuntajeResenas resenas={producto.resenas} size={11.5} style={styles.puntaje} />
         </View>
       </PressableScale>
@@ -275,7 +276,7 @@ function TarjetaServicio({ servicio, destacado, fotoFuera, onVer }: TarjetaServi
       <View style={styles.tarjetaTexto}>
         <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
         {!!servicio.descripcion && <Text style={styles.servicioDescripcion} numberOfLines={2}>{servicio.descripcion}</Text>}
-        <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+        {!servicio.limitado && <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>}
         <Text style={styles.dato}>{textoDuracion(servicio.duracion_minutos)}</Text>
       </View>
     </PressableScale>
@@ -359,6 +360,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
   // El tutorial señala la primera fila del catálogo.
   const primeraFila = catalogo.findIndex(f => f.tipo !== 'categoria');
   const listaRef = useRef<FlatList<CatalogoFila>>(null);
+  // Sin sesión no se sabe (null): «Agregar» pide entrar.
   const negocioAbierto = negocio?.activo !== false;
   // Al bajar, el nombre sube a la barra en una píldora.
   const { onScroll, onLayoutTitulo, estiloTitulo } = useTituloEnBarra(navigation, {
@@ -619,7 +621,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
       }
       if (n.hace_domicilios === false) {
         datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'Sin domicilios' });
-      } else if (domicilio != null) {
+      } else if (domicilio != null && !n.limitado) {
         datos.push({ icono: 'moto', valor: domicilio === 0 ? 'Gratis' : cop(domicilio), rotulo: 'Domicilio' });
       }
     }
@@ -688,7 +690,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
             </View>
             {/* Borde de arriba con el destello de la barra de búsqueda. */}
             <BordeSuperiorDestello radio={HOJA_SOBRE_PORTADA} style={styles.hoja}>
-              {!negocio.activo && (
+              {!negocio.activo && !negocio.limitado && (
                 <View style={styles.cerrado} accessibilityRole="alert">
                   <View style={styles.cerradoIcono}>
                     <Icon name="reloj" size={22} color={c.danger} />
@@ -704,7 +706,9 @@ export default function NegocioScreen({ navigation, route }: Props) {
               )}
               <Etiquetas textos={categoriasNegocio(negocio)} />
               <Animated.Text style={[styles.titulo, estiloTitulo]} numberOfLines={2} onLayout={onLayoutTitulo}>{negocio.nombre}</Animated.Text>
-              <Objetivo id="negocio.estado" style={styles.estadoFila}>
+              {negocio.limitado ? (
+                <InfoConCuenta que="los precios, el horario y la ubicación" style={styles.conCuenta} />
+              ) : <Objetivo id="negocio.estado" style={styles.estadoFila}>
                 {/* Cambia la key al abrir o cerrar: el fondo nuevo conserva las esquinas (Android). */}
                 <View
                   key={negocio.activo ? 'abierto' : 'cerrado'}
@@ -714,7 +718,7 @@ export default function NegocioScreen({ navigation, route }: Props) {
                     {negocio.estado_texto ?? (negocio.activo ? 'Abierto' : 'Cerrado')}
                   </Text>
                 </View>
-              </Objetivo>
+              </Objetivo>}
 
               <FichaDatos datos={datosTienda(negocio)} style={styles.ficha} />
 
@@ -855,6 +859,7 @@ const useStyles = makeStyles((c, shadow) => ({
   contenido: { paddingBottom: 170 },
   velo: { position: 'absolute', top: 0, left: 0, right: 0 },
   sinFondo: { backgroundColor: 'transparent' },
+  conCuenta: { marginTop: 14 },
   nombreCargando: { marginTop: 0, marginBottom: 18 },
   // Alto según la barra: portadaAlta.
   portada: {

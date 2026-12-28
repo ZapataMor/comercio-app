@@ -16,6 +16,8 @@ export type TiendaQueOfrece = {
   imagen?: string | null;
   /** Tipo de negocio y barrio; sin ellos (aún cargan) no se muestra la línea. */
   meta?: string;
+  /** Sin sesión (`limitado`) no se dice si está abierto. */
+  limitado?: boolean;
   abierto: boolean;
   estado_texto?: string | null;
   abre_texto?: string | null;
@@ -47,9 +49,11 @@ export default function QuienLoOfrece({ tienda, onPress }: { tienda: TiendaQueOf
             {tienda.meta}
           </Text>
         )}
-        <Text style={tienda.abierto ? styles.abierto : styles.cerrado} numberOfLines={1}>
-          {tienda.abierto ? 'Abierto ahora' : [tienda.estado_texto ?? 'Cerrado', tienda.abre_texto].filter(Boolean).join(' · ')}
-        </Text>
+        {!tienda.limitado && (
+          <Text style={tienda.abierto ? styles.abierto : styles.cerrado} numberOfLines={1}>
+            {tienda.abierto ? 'Abierto ahora' : [tienda.estado_texto ?? 'Cerrado', tienda.abre_texto].filter(Boolean).join(' · ')}
+          </Text>
+        )}
       </View>
       <Icon name="chevron" size={16} color={c.chevron} strokeWidth={2.2} />
     </PressableScale>

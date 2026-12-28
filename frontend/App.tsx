@@ -300,8 +300,6 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={opcionesNegocio}
             />
             <Stack.Screen name="Resenas" component={ResenasScreen} options={{ title: 'Reseñas' }} />
-            <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
-            <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
             <Stack.Screen name="Propiedad" component={PropiedadScreen} options={opcionesPropiedad} />
             <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
             <Stack.Screen name="Empleo" component={EmpleoScreen} options={{ title: 'Vacante' }} />

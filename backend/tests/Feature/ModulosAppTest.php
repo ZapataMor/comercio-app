@@ -45,10 +45,11 @@ it('con un módulo apagado la API no deja verlo ni empezar algo nuevo', function
     ModulosApp::guardar(['productos', 'servicios']);
     $u = User::factory()->create();
 
-    foreach (['/api/propiedades', '/api/propiedades/mapa', '/api/empleos', '/api/actividades', '/api/viajes/destinos'] as $ruta) {
+    foreach (['/api/propiedades', '/api/empleos', '/api/actividades', '/api/viajes/destinos'] as $ruta) {
         $this->getJson($ruta)->assertForbidden()->assertJsonPath('codigo', 'modulo_apagado');
     }
     $this->actingAs($u, 'sanctum');
+    $this->getJson('/api/propiedades/mapa')->assertForbidden()->assertJsonPath('codigo', 'modulo_apagado');
     $this->postJson('/api/propiedades', [])->assertForbidden()->assertJsonPath('modulo', 'propiedades');
     $this->postJson('/api/empleos', [])->assertForbidden()->assertJsonPath('modulo', 'empleos');
     $this->postJson('/api/actividades', [])->assertForbidden()->assertJsonPath('modulo', 'actividades');

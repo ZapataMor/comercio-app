@@ -31,6 +31,7 @@ function adminLugares(): User
 }
 
 it('trae los lugares y negocios a menos de 5 cuadras, del más cercano al más lejano', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum');
     $casa = casaCercanos();
     // 0,001° de latitud ≈ 111 m.
     LugarReferencia::create(['nombre' => 'Gasolinera Terpel', 'categoria' => 'gasolinera', 'lat' => 11.3866, 'lng' => -72.2432]);
@@ -69,6 +70,7 @@ it('pone cada negocio en su categoría por el nombre de su tipo', function () {
 });
 
 it('una propiedad oculta no muestra sus alrededores', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum');
     $casa = casaCercanos(['disponible' => false]);
 
     $this->getJson("/api/propiedades/{$casa->id}/cercanos")->assertNotFound();

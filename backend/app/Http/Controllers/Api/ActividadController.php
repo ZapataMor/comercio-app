@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\InformacionLimitada;
 use App\Models\Actividad;
 use App\Models\User;
 use App\Rules\Telefono;
@@ -41,7 +42,11 @@ class ActividadController extends Controller
         $query = Actividad::query()->publicadas()->withCount('participantes')
             ->when($filtros['tipo'] ?? null, fn ($q, $tipo) => $q->where('tipo', $tipo));
         if (filled($filtros['buscar'] ?? null)) {
-            Busqueda::contieneTodos($query, 'actividades.busqueda', Busqueda::terminos($filtros['buscar']));
+            $terminos = Busqueda::terminos($filtros['buscar']);
+            // Sin cuenta se busca solo por el título: lo demás trae la ubicación.
+            InformacionLimitada::aplica($request)
+                ? Busqueda::nombreContieneTodos($query, 'actividades.busqueda', $terminos)
+                : Busqueda::contieneTodos($query, 'actividades.busqueda', $terminos);
         }
 
         // Pocas por ciudad: se ordenan aquí por la próxima fecha (en las

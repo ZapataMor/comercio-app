@@ -15,6 +15,7 @@ beforeEach(function () {
 });
 
 test('trae el producto, su tienda y los relacionados de la misma tienda, los más parecidos primero', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum');
     $negocio = User::factory()->create()->negocio()->create(['nombre' => 'Supermercado El Ahorro', 'activo' => true, 'barrio' => 'Centro']);
     $granos = $negocio->categorias()->create(['nombre' => 'Granos']);
     $aseo = $negocio->categorias()->create(['nombre' => 'Aseo']);

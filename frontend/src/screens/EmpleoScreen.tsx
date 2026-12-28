@@ -8,6 +8,7 @@
  * y botones para escribirles o llamarlos, y «Editar».
  */
 import ImagenConCarga from '../components/ImagenConCarga';
+import InfoConCuenta from '../components/InfoConCuenta';
 import CargaMascota from '../components/mascota/CargaMascota';
 import { errorCodes, isErrorWithCode, pick } from '@react-native-documents/picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -127,9 +128,9 @@ export default function EmpleoScreen({ navigation, route }: Props) {
   const mensaje = `Hola, vi en Vitrina la vacante «${e.titulo}» de ${e.empresa}. Quisiera más información.`;
 
   const datos: { icono: IconName; titulo: string; texto: string }[] = [
-    { icono: 'efectivo', titulo: salarioTexto(e), texto: 'Se acuerda y se paga directo, sin Vitrina' },
+    ...(e.limitado ? [] : [{ icono: 'efectivo' as IconName, titulo: salarioTexto(e), texto: 'Se acuerda y se paga directo, sin Vitrina' }]),
     { icono: 'reloj', titulo: jornada?.texto ?? '', texto: jornada?.detalle ?? '' },
-    { icono: 'ubicacion', titulo: e.lugar || e.barrio || 'Maicao', texto: e.lugar ? e.barrio ?? '' : '' },
+    ...(e.limitado ? [] : [{ icono: 'ubicacion' as IconName, titulo: e.lugar || e.barrio || 'Maicao', texto: e.lugar ? e.barrio ?? '' : '' }]),
     { icono: 'usuarios', titulo: vacantesTexto(e.vacantes), texto: e.vacantes === 1 ? 'Necesitan una persona' : `Necesitan ${e.vacantes} personas` },
   ];
 
@@ -250,6 +251,8 @@ export default function EmpleoScreen({ navigation, route }: Props) {
             ))}
           </View>
 
+          {e.limitado && <InfoConCuenta que="el salario, el lugar y el contacto" style={styles.conCuenta} />}
+
           <Text style={styles.seccion}>Qué harás</Text>
           <Text style={styles.texto}>{e.descripcion}</Text>
 
@@ -260,6 +263,7 @@ export default function EmpleoScreen({ navigation, route }: Props) {
             </>
           )}
 
+          {!e.limitado && <>
           <Text style={styles.seccion}>Contacto</Text>
           <View style={styles.contacto}>
             <View style={styles.avatar}>
@@ -270,6 +274,7 @@ export default function EmpleoScreen({ navigation, route }: Props) {
               <Text style={styles.contactoSub}>Escríbele si tienes preguntas</Text>
             </View>
           </View>
+          </>}
 
           {e.es_mia && (
             <>
@@ -299,12 +304,12 @@ export default function EmpleoScreen({ navigation, route }: Props) {
 
       {/* Postularse y escribir, siempre a la vista. */}
       <View style={[styles.barra, { paddingBottom: insets.bottom + 12 }]}>
-        <PressableScale
+        {!e.limitado && <PressableScale
           style={styles.whatsapp}
           onPress={() => escribir(e.contacto_telefono, mensaje)}
           accessibilityLabel={`Escribir por WhatsApp a ${e.contacto_nombre}`}>
           <Icon name="whatsapp" size={20} color={c.textStrong} />
-        </PressableScale>
+        </PressableScale>}
         {/* Para el tutorial: «Me postulo» (no se señala en las propias). */}
         <Objetivo id="empleo.postular" activo={!e.es_mia && abierta && !e.me_postule} style={styles.lleno}>
           {e.es_mia ? (
@@ -583,6 +588,7 @@ const useStyles = makeStyles((c, shadow) => ({
   datoTexto: { color: c.muted, fontFamily: font.regular, fontSize: 12.5, marginTop: 1 },
   seccion: { color: c.textStrong, fontFamily: font.displaySemi, fontSize: 16, marginTop: 24, marginBottom: 8 },
   texto: { color: c.text, fontFamily: font.regular, fontSize: 15, lineHeight: 22 },
+  conCuenta: { marginTop: 14 },
   contacto: {
     flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg,
     backgroundColor: c.surface, ...shadow.soft,

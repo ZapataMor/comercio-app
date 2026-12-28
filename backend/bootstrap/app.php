@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\AvisarEnVivo;
 use App\Http\Middleware\CuentaActiva;
+use App\Http\Middleware\InformacionLimitada;
 use App\Http\Middleware\ModuloActivo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -32,6 +33,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             // Módulos de la app que el admin apaga: ->middleware('modulo:transporte').
             'modulo' => ModuloActivo::class,
+            // Sin cuenta, el catálogo va sin precios, horarios, ubicación ni contacto.
+            'limitada' => InformacionLimitada::class,
         ]);
 
         // Una cuenta suspendida por el admin pierde el acceso a la API al instante.

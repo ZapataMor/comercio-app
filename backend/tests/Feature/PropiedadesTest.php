@@ -170,10 +170,10 @@ it('sin cuenta se ven las publicadas, pero publicar exige iniciar sesión', func
     $propiedad = publicarPropiedad(User::factory()->create());
 
     $this->getJson('/api/propiedades')->assertOk()->assertJsonPath('propiedades.0.id', $propiedad->id);
-    $this->getJson('/api/propiedades/mapa')->assertOk();
     $this->getJson('/api/propiedades/opciones')->assertOk();
     $this->getJson("/api/propiedades/{$propiedad->id}")->assertOk()->assertJsonPath('propiedad.es_mia', false);
 
+    $this->getJson('/api/propiedades/mapa')->assertUnauthorized();
     $this->getJson('/api/propiedades/mias')->assertUnauthorized();
     $this->postJson('/api/propiedades', [])->assertUnauthorized();
 });

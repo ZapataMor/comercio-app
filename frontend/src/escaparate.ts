@@ -1,14 +1,15 @@
 /**
  * Vitrina pública (lo que ve quien abre la app sin cuenta): arma los anuncios
  * del carrusel grande a partir de lo que trae /api/escaparate. Sin React, para
- * poder probarlo solo.
+ * poder probarlo solo. Los anuncios no llevan precios, ubicación ni quién está
+ * abierto: eso se ve al iniciar sesión.
  */
 import { Escaparate } from './api';
-import { cuandoTexto, precioTexto, tipoActividad } from './actividades';
+import { cuandoTexto, tipoActividad } from './actividades';
 import { IconName } from './components/Icon';
-import { areaEmpleo, salarioTexto } from './empleos';
+import { areaEmpleo } from './empleos';
 import { RootStackParamList } from './navTypes';
-import { periodoPrecio, precioCorto, tipoPropiedad } from './propiedades';
+import { tipoPropiedad } from './propiedades';
 
 /** A dónde lleva tocar un anuncio (pantallas que se ven sin cuenta). */
 export type DestinoAnuncio =
@@ -29,8 +30,6 @@ export type Anuncio = {
   titulo: string;
   /** Quién lo ofrece o un dato clave. */
   detalle: string | null;
-  /** Precio o salario, si hay. */
-  precio: string | null;
   /** Ruta de la foto (relativa, como la da la API) o null: va el ícono. */
   imagen: string | null;
   icono: IconName;
@@ -46,8 +45,7 @@ export const ANUNCIO_BIENVENIDA: Anuncio = {
   rotulo: 'Bienvenido a Vitrina',
   frase: 'Todo lo que buscas, en una sola vitrina',
   titulo: 'Comida, tiendas, servicios, casas y empleos de tu ciudad',
-  detalle: 'Mira todo sin cuenta. Para pedir, entra o regístrate.',
-  precio: null,
+  detalle: 'Inicia sesión para ver precios, horarios y ubicación.',
   imagen: null,
   icono: 'tienda',
   destino: { name: 'Login' },
@@ -66,7 +64,6 @@ export function armarAnuncios(e: Escaparate, ahora = new Date()): Anuncio[] {
     frase: i < vendidos ? 'Lo que todos están pidiendo' : 'Descubre algo nuevo hoy',
     titulo: p.nombre,
     detalle: p.negocio.nombre,
-    precio: p.precio_formateado ?? null,
     imagen: p.imagen ?? null,
     icono: 'bolsa',
     destino: { name: 'Negocio', params: { id: p.negocio.id, nombre: p.negocio.nombre, productoId: p.id } },
@@ -77,7 +74,6 @@ export function armarAnuncios(e: Escaparate, ahora = new Date()): Anuncio[] {
     frase: 'Encuentra tus comidas favoritas',
     titulo: p.nombre,
     detalle: p.negocio.nombre,
-    precio: p.precio_formateado ?? null,
     imagen: p.imagen ?? null,
     icono: 'bolsa',
     destino: { name: 'Negocio', params: { id: p.negocio.id, nombre: p.negocio.nombre, productoId: p.id } },
@@ -87,8 +83,7 @@ export function armarAnuncios(e: Escaparate, ahora = new Date()): Anuncio[] {
     rotulo: n.categoria ?? 'Tienda',
     frase: 'Conoce las tiendas de tu ciudad',
     titulo: n.nombre,
-    detalle: [n.barrio, n.abierto ? 'Abierto ahora' : null].filter(Boolean).join(' · ') || null,
-    precio: null,
+    detalle: n.descripcion,
     imagen: n.imagen ?? null,
     icono: 'tienda',
     destino: { name: 'Negocio', params: { id: n.id, nombre: n.nombre } },
@@ -100,8 +95,7 @@ export function armarAnuncios(e: Escaparate, ahora = new Date()): Anuncio[] {
       rotulo: p.tipo === 'venta' ? 'En venta' : p.tipo === 'alquiler' ? 'En alquiler' : 'Para eventos',
       frase: p.tipo === 'eventos' ? 'El lugar perfecto para tu evento' : 'Encuentra propiedades en venta o alquiler',
       titulo: p.titulo,
-      detalle: [tipo.texto, p.barrio].filter(Boolean).join(' · '),
-      precio: `${precioCorto(p.precio)}${periodoPrecio(p.tipo)}`,
+      detalle: tipo.texto,
       imagen: p.foto,
       icono: tipo.icono,
       destino: { name: 'Propiedad', params: { id: p.id, titulo: p.titulo } },
@@ -112,8 +106,7 @@ export function armarAnuncios(e: Escaparate, ahora = new Date()): Anuncio[] {
     rotulo: `Empleo · ${areaEmpleo(v.area).texto}`,
     frase: '¿Estás buscando empleo?',
     titulo: v.titulo,
-    detalle: [v.empresa, v.barrio].filter(Boolean).join(' · '),
-    precio: salarioTexto(v),
+    detalle: v.empresa,
     imagen: v.logo,
     icono: areaEmpleo(v.area).icono,
     destino: { name: 'Empleo', params: { id: v.id, titulo: v.titulo } },
@@ -124,7 +117,6 @@ export function armarAnuncios(e: Escaparate, ahora = new Date()): Anuncio[] {
     frase: 'Planes para compartir',
     titulo: a.titulo,
     detalle: cuandoTexto(a, ahora),
-    precio: precioTexto(a.precio),
     imagen: a.foto,
     icono: tipoActividad(a.tipo).icono,
     destino: { name: 'Actividad', params: { id: a.id, titulo: a.titulo } },
@@ -135,7 +127,6 @@ export function armarAnuncios(e: Escaparate, ahora = new Date()): Anuncio[] {
     frase: 'Servicios a tu medida',
     titulo: s.nombre,
     detalle: s.negocio.nombre,
-    precio: s.precio ? `Desde ${precioTexto(s.precio)}` : null,
     imagen: s.imagen,
     icono: 'herramientas',
     destino: { name: 'Negocio', params: { id: s.negocio.id, nombre: s.negocio.nombre, seccion: 'servicios' } },

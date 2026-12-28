@@ -83,11 +83,11 @@ describe('los anuncios del carrusel', () => {
 
   test('cada anuncio trae su frase y lleva al detalle que se ve sin cuenta', () => {
     const porClave = Object.fromEntries(armarAnuncios(lleno()).map(a => [a.clave, a]));
-    expect(porClave['producto-1']).toMatchObject({ rotulo: 'El más vendido', frase: 'Lo que todos están pidiendo', precio: '$5.000 c/u', destino: { name: 'Negocio', params: { id: 31, nombre: 'Tienda 1', productoId: 1 } } });
+    expect(porClave['producto-1']).toMatchObject({ rotulo: 'El más vendido', frase: 'Lo que todos están pidiendo', destino: { name: 'Negocio', params: { id: 31, nombre: 'Tienda 1', productoId: 1 } } });
     expect(porClave['producto-2']).toMatchObject({ rotulo: 'Recomendado', frase: 'Descubre algo nuevo hoy' });
     expect(porClave['producto-3'].frase).toBe('Encuentra tus comidas favoritas');
-    expect(porClave['propiedad-4']).toMatchObject({ rotulo: 'En alquiler', frase: 'Encuentra propiedades en venta o alquiler', precio: '$900 mil/mes', destino: { name: 'Propiedad', params: { id: 4 } } });
-    expect(porClave['empleo-8']).toMatchObject({ frase: '¿Estás buscando empleo?', precio: '$1.500.000 al mes', destino: { name: 'Empleo', params: { id: 8 } } });
+    expect(porClave['propiedad-4']).toMatchObject({ rotulo: 'En alquiler', frase: 'Encuentra propiedades en venta o alquiler', destino: { name: 'Propiedad', params: { id: 4 } } });
+    expect(porClave['empleo-8']).toMatchObject({ frase: '¿Estás buscando empleo?', destino: { name: 'Empleo', params: { id: 8 } } });
     expect(porClave['servicio-5'].destino).toEqual({ name: 'Negocio', params: { id: 12, nombre: 'Barbería Estilo', seccion: 'servicios' } });
   });
 
@@ -121,7 +121,9 @@ describe('la pantalla', () => {
       expect(t).toContain(titulo);
     }
     expect(t).toContain('Hamburguesa doble');
-    expect(t).toContain('1 abierta ahora');
+    // Los precios y quién está abierto se ven con la sesión iniciada.
+    expect(t).not.toMatch(/\$|abiert/i);
+    expect(t).not.toContain('Centro');
     // Solo lleva puesto lo que de verdad es de lo más vendido.
     expect(tocable(r, /^Número 1 en ventas\. Hamburguesa doble/)).toBeTruthy();
     expect(tocable(r, /^Número 2 en ventas/)).toBeUndefined();

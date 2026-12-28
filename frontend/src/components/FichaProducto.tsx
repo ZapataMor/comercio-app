@@ -46,6 +46,7 @@ import {
   tallasDe,
 } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { irAEntrar } from '../RootNavigation';
 import { useAgregarAlCarrito } from '../useAgregarAlCarrito';
 import { animarDespliegue, FadeInView, PressableScale } from './anim';
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from './BarraCliente';
@@ -57,6 +58,7 @@ import { MedirTarjeta, useFlyToCart } from './FlyToCart';
 import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
+import InfoConCuenta from './InfoConCuenta';
 import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
 import { ResenasDeProducto } from './Resenas';
 import { useVueloFoto } from './useVueloFoto';
@@ -383,7 +385,7 @@ export default function FichaProducto({
   }
   if (producto.domicilio === false || !haceDomicilios) {
     datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'En la tienda' });
-  } else if (tarifaDomicilio != null) {
+  } else if (tarifaDomicilio != null && !producto.limitado) {
     datos.push({ icono: 'moto', valor: tarifaDomicilio === 0 ? 'Gratis' : cop(tarifaDomicilio), rotulo: 'Domicilio' });
   }
   const resenas = (producto.resenas?.total ?? 0) > 0 ? datoResenas(producto.resenas, onVerResenas) : null;
@@ -457,13 +459,17 @@ export default function FichaProducto({
               )}
               <Etiquetas textos={producto.categoria?.nombre ? [producto.categoria.nombre] : []} />
               <Text style={styles.nombre}>{producto.nombre}</Text>
-              <View style={styles.precioFila}>
-                <Animated.Text style={[styles.precio, { transform: [{ scale: latido }] }]}>
-                  {cop(precioUnidad)}
-                </Animated.Text>
-                {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
-              </View>
-              {extrasActiva > 0 && (
+              {producto.limitado ? (
+                <InfoConCuenta que="el precio y pedir" style={styles.conCuenta} />
+              ) : (
+                <View style={styles.precioFila}>
+                  <Animated.Text style={[styles.precio, { transform: [{ scale: latido }] }]}>
+                    {cop(precioUnidad)}
+                  </Animated.Text>
+                  {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
+                </View>
+              )}
+              {extrasActiva > 0 && !producto.limitado && (
                 <Text style={styles.precioNota}>{precioDe(producto)} + {cop(extrasActiva)} de extras</Text>
               )}
 
@@ -557,7 +563,11 @@ export default function FichaProducto({
           )}
 
           <View style={styles.pie}>
-            {puedeAgregar ? (
+            {producto.limitado && !retirado ? (
+              <PressableScale style={styles.boton} accessibilityRole="button" onPress={irAEntrar}>
+                <Text style={styles.botonTxt} numberOfLines={1}>Inicia sesión para pedir</Text>
+              </PressableScale>
+            ) : puedeAgregar ? (
               <>
                 {conPestanas && (
                   <View style={styles.pieFila}>
@@ -720,6 +730,7 @@ const useStyles = makeStyles((c, shadow) => ({
     marginBottom: 8,
   },
   nombre: { color: c.textStrong, fontFamily: font.display, fontSize: 23, lineHeight: 29, letterSpacing: -0.3, marginTop: 10 },
+  conCuenta: { marginTop: 12 },
   precioFila: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 6 },
   precio: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 23 },
   unidad: { color: c.muted, fontFamily: font.medium, fontSize: 14 },

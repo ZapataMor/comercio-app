@@ -96,6 +96,7 @@ it('ordena por la próxima vez que se hace y oculta las que ya pasaron o están 
 });
 
 it('filtra por tipo y busca por lugar', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum');
     $ana = User::factory()->create();
     crearActividad($ana, ['titulo' => 'Rodada a Paraguachón', 'tipo' => 'bicicleta', 'lugar' => 'Plaza Majupay']);
     crearActividad($ana, ['titulo' => 'Bailoterapia', 'tipo' => 'baile', 'lugar' => 'Cancha de San José']);

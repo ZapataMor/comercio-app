@@ -180,7 +180,7 @@ export default function ExplorarActividades({ navigation }: Props) {
                 style={styles.buscadorTexto}
                 value={busqueda}
                 onChangeText={setBusqueda}
-                placeholder="Busca trote, baile, un parque…"
+                placeholder={auth ? 'Busca trote, baile, un parque…' : 'Busca trote, baile, bicicleta…'}
                 placeholderTextColor={c.mutedSoft}
                 autoCapitalize="none"
                 returnKeyType="search"
@@ -281,7 +281,7 @@ export const TarjetaActividad = React.memo(function Tarjeta({
         style={styles.tarjeta}
         scaleTo={0.98}
         accessibilityRole="button"
-        accessibilityLabel={`${a.titulo}. ${cuando}. ${donde}. ${precioTexto(a.precio)}. ${cuposTexto(a)}${a.me_uni ? '. Ya te uniste' : ''}`}
+        accessibilityLabel={`${[a.titulo, cuando, donde, !a.limitado && precioTexto(a.precio), cuposTexto(a)].filter(Boolean).join('. ')}${a.me_uni ? '. Ya te uniste' : ''}`}
         onPress={onPress}>
         <View style={styles.tarjetaIcono}>
           {uri ? <ImagenConCarga source={{ uri }} resizeMethod="resize" style={styles.tarjetaFoto} /> : <Icon name={tipo.icono} size={24} color={c.textStrong} strokeWidth={1.9} />}
@@ -297,12 +297,12 @@ export const TarjetaActividad = React.memo(function Tarjeta({
             )}
           </View>
           <Text style={styles.titulo} numberOfLines={2}>{a.titulo}</Text>
-          <Text style={styles.donde} numberOfLines={1}>{donde}</Text>
+          {!!donde && <Text style={styles.donde} numberOfLines={1}>{donde}</Text>}
           <View style={styles.fila}>
             <View style={styles.etiqueta}>
               <Text style={styles.etiquetaTxt}>{tipo.texto}</Text>
             </View>
-            <Text style={styles.precio}>{precioTexto(a.precio)}</Text>
+            {!a.limitado && <Text style={styles.precio}>{precioTexto(a.precio)}</Text>}
           </View>
           <Text style={styles.cupos} numberOfLines={1}>{cuposTexto(a)}</Text>
         </View>

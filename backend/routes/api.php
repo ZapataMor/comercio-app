@@ -101,7 +101,22 @@ Route::get('/empleos/postulaciones/{postulacion}/hoja-vida', [EmpleoController::
 // Quien abre la app sin entrar puede explorar negocios, productos, reseñas y
 // propiedades; la cuenta se pide al pedir, agendar o publicar. Si llega un
 // token válido, los controladores lo leen con $request->user('sanctum').
+// «limitada»: sin cuenta van sin precios, si está abierto, horario, ubicación
+// ni contacto (ver InformacionLimitada). Los mapas piden la cuenta.
 Route::middleware('throttle:catalogo')->group(function () {
+    // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
+    Route::get('/ajustes', [AjusteController::class, 'publicos']);
+    // Transporte: destinos que se eligen con un toque o buscando por nombre.
+    Route::get('/viajes/destinos', [ViajeController::class, 'destinos'])->middleware('modulo:transporte');
+});
+Route::middleware(['throttle:catalogo', 'auth:sanctum'])->group(function () {
+    // Negocios con su pin, para el mapa (sin paginar).
+    Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
+    Route::get('/propiedades/mapa', [PropiedadController::class, 'mapa'])->middleware('modulo:propiedades');
+    // Lo que hay a menos de 5 cuadras: supermercados, tiendas, gasolineras…
+    Route::get('/propiedades/{id}/cercanos', [PropiedadController::class, 'cercanos'])->whereNumber('id')->middleware('modulo:propiedades');
+});
+Route::middleware(['throttle:catalogo', 'limitada'])->group(function () {
     Route::get('/tipos-negocio', [CatalogoController::class, 'tiposNegocio']);
     // Tipos globales de producto (Comida, Medicamento...) con la config del
     // formulario de creación (atributos y sugerencias).
@@ -110,10 +125,6 @@ Route::middleware('throttle:catalogo')->group(function () {
     // opciones del formulario de producto. Las crea el administrador.
     Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
     Route::get('/negocios', [CatalogoController::class, 'index']);
-    // Transporte: destinos que se eligen con un toque o buscando por nombre.
-    Route::get('/viajes/destinos', [ViajeController::class, 'destinos'])->middleware('modulo:transporte');
-    // Negocios con su pin, para el mapa (sin paginar).
-    Route::get('/negocios/mapa', [CatalogoController::class, 'mapa']);
     // Búsqueda de productos (por relevancia) con el negocio que los vende.
     Route::get('/productos', [CatalogoController::class, 'buscarProductos'])->middleware('modulo:productos');
     // Vista previa de un producto de la búsqueda, con otros de su misma tienda.
@@ -126,20 +137,15 @@ Route::middleware('throttle:catalogo')->group(function () {
     Route::get('/negocios/{id}/resenas', [ResenaController::class, 'index'])->whereNumber('id');
     // Propiedades publicadas: casas en venta o alquiler y patios para eventos.
     Route::get('/propiedades', [PropiedadController::class, 'index'])->middleware('modulo:propiedades');
-    Route::get('/propiedades/mapa', [PropiedadController::class, 'mapa'])->middleware('modulo:propiedades');
     Route::get('/propiedades/opciones', [PropiedadController::class, 'opciones']);
     // whereNumber: «/propiedades/mias» (con sesión) no se toma como un id.
     Route::get('/propiedades/{id}', [PropiedadController::class, 'show'])->whereNumber('id')->middleware('modulo:propiedades');
-    // Lo que hay a menos de 5 cuadras: supermercados, tiendas, gasolineras…
-    Route::get('/propiedades/{id}/cercanos', [PropiedadController::class, 'cercanos'])->whereNumber('id')->middleware('modulo:propiedades');
     // Actividades para reunirse: trote, bicicleta, baile, carreras…
     Route::get('/actividades', [ActividadController::class, 'index'])->middleware('modulo:actividades');
     Route::get('/actividades/{id}', [ActividadController::class, 'show'])->whereNumber('id')->middleware('modulo:actividades');
     // Empleos: vacantes de trabajo en la ciudad.
     Route::get('/empleos', [EmpleoController::class, 'index'])->middleware('modulo:empleos');
     Route::get('/empleos/{id}', [EmpleoController::class, 'show'])->whereNumber('id')->middleware('modulo:empleos');
-    // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
-    Route::get('/ajustes', [AjusteController::class, 'publicos']);
     // Servicios generales (plomería, latonería…): «Servicios más pedidos» y «Más servicios».
     Route::get('/servicios-generales', [ServicioGeneralController::class, 'index'])->middleware('modulo:servicios');
     // Los servicios de los negocios en una de esas secciones.

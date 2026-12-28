@@ -26,6 +26,7 @@ import { FadeInView, PressableScale } from './anim';
 import { DatoFicha, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
 import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
+import InfoConCuenta from './InfoConCuenta';
 import ImagenConCarga from './ImagenConCarga';
 import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
 import QuienLoOfrece from './QuienLoOfrece';
@@ -81,6 +82,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   const tienda = {
     id: negocio?.id ?? inicial.negocio.id,
     nombre: negocio?.nombre ?? inicial.negocio.nombre,
+    limitado: producto.limitado,
     abierto: negocio?.abierto ?? inicial.negocio.abierto,
     estado_texto: negocio?.estado_texto ?? inicial.negocio.estado_texto,
   };
@@ -158,7 +160,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   }
   if (producto.domicilio === false || negocio?.hace_domicilios === false) {
     datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'En la tienda' });
-  } else if (negocio?.hace_domicilios && tarifa !== null) {
+  } else if (negocio?.hace_domicilios && tarifa !== null && !producto.limitado) {
     datos.push({ icono: 'moto', valor: tarifa === 0 ? 'Gratis' : cop(tarifa), rotulo: 'Domicilio' });
   }
 
@@ -215,10 +217,14 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
           <View style={styles.cuerpo}>
             <Etiquetas textos={producto.categoria?.nombre ? [producto.categoria.nombre] : []} />
             <Text style={styles.nombre}>{producto.nombre}</Text>
-            <View style={styles.precioFila}>
-              <Text style={styles.precio}>{cifra}</Text>
-              {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
-            </View>
+            {producto.limitado ? (
+              <InfoConCuenta que="el precio y si la tienda está abierta" style={styles.conCuenta} />
+            ) : (
+              <View style={styles.precioFila}>
+                <Text style={styles.precio}>{cifra}</Text>
+                {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
+              </View>
+            )}
 
             <FichaDatos datos={datos} style={styles.ficha} />
             <View onLayout={e => setDebajoFicha(e.nativeEvent.layout.y)} />
@@ -356,6 +362,7 @@ const useStyles = makeStyles((c, shadow) => ({
   precioFila: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 6 },
   precio: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 23 },
   unidad: { color: c.muted, fontFamily: font.medium, fontSize: 14 },
+  conCuenta: { marginTop: 14 },
   ficha: { marginTop: 16 },
   seccion: { marginTop: 22 },
   seccionTitulo: { marginBottom: 10 },

@@ -104,6 +104,7 @@ it('lista en cada sección los servicios que los negocios pusieron ahí, se llam
 });
 
 it('suma a la sección los servicios sin sección que traen su palabra, y primero van los abiertos', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum');
     $aires = ServicioGeneral::where('nombre', 'Técnico de aires')->sole();
     $barberia = ServicioGeneral::where('nombre', 'Barbería')->sole();
     $dueno = User::factory()->create();

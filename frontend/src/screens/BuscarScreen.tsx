@@ -160,7 +160,9 @@ export default function BuscarScreen({ navigation, route }: Props) {
   // La categoría elegida en Explorar llega ya puesta.
   const [filtroId, setFiltroId] = useEstadoPantalla<number | null>('filtroId', route.params?.filtroId ?? null);
   const [modo, setModo] = useEstadoPantalla<Modo>('modo', 'todo');
-  const [soloAbiertos, setSoloAbiertos] = useEstadoPantalla('soloAbiertos', false);
+  const [abiertosElegido, setSoloAbiertos] = useEstadoPantalla('soloAbiertos', false);
+  // Quién está abierto solo se ve con la sesión iniciada.
+  const soloAbiertos = !!auth && abiertosElegido;
   const [cargando, setCargando] = useState(false);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -486,9 +488,11 @@ export default function BuscarScreen({ navigation, route }: Props) {
                 <SelectorSegmentos opciones={OPCIONES_MODO} valor={modo} onCambiar={elegirModo} />
               </FilaFiltros>
             )}
-            <FilaFiltros titulo="Mostrar">
-              <SelectorSegmentos opciones={OPCIONES_ABIERTOS} valor={soloAbiertos} onCambiar={elegirAbiertos} />
-            </FilaFiltros>
+            {!!auth && (
+              <FilaFiltros titulo="Mostrar">
+                <SelectorSegmentos opciones={OPCIONES_ABIERTOS} valor={soloAbiertos} onCambiar={elegirAbiertos} />
+              </FilaFiltros>
+            )}
             {opciones.length > 0 && (
               // Una sola píldora: abre la lista, la píldora de la lista baja hasta
               // la categoría tocada, se recoge y aquí queda la elegida.
@@ -543,7 +547,7 @@ export default function BuscarScreen({ navigation, route }: Props) {
                   imagen={item.negocio.imagen}
                   nombre={item.negocio.nombre}
                   linea={metaNegocio(item.negocio, seccion === 'productos')}
-                  detalle={item.negocio.abierto
+                  detalle={item.negocio.abierto || item.negocio.limitado
                     ? null
                     : [item.negocio.estado_texto ?? 'Cerrado', item.negocio.abre_texto].filter(Boolean).join(' · ')}
                   abierto={item.negocio.abierto}
@@ -559,8 +563,8 @@ export default function BuscarScreen({ navigation, route }: Props) {
                     <TarjetaProducto
                       key={p.id}
                       producto={p}
-                      tienda={p.negocio.abierto ? p.negocio.nombre : `${p.negocio.nombre} · ${p.negocio.estado_texto ?? 'Cerrado'}`}
-                      cerrada={!p.negocio.abierto}
+                      tienda={p.negocio.abierto || p.limitado ? p.negocio.nombre : `${p.negocio.nombre} · ${p.negocio.estado_texto ?? 'Cerrado'}`}
+                      cerrada={!p.negocio.abierto && !p.limitado}
                       index={index}
                       fotoFuera={fotoFuera && previa?.producto.id === p.id}
                       onPress={foto => abrirProducto(p, foto)}

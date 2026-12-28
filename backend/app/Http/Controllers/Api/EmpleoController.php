@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\InformacionLimitada;
 use App\Models\Empleo;
 use App\Models\EmpleoPostulacion;
 use App\Models\Negocio;
@@ -47,7 +48,11 @@ class EmpleoController extends Controller
             ->when($filtros['jornada'] ?? null, fn ($q, $jornada) => $q->where('jornada', $jornada))
             ->orderByDesc('publicada_at')->orderByDesc('id');
         if (filled($filtros['buscar'] ?? null)) {
-            Busqueda::contieneTodos($query, 'empleos.busqueda', Busqueda::terminos($filtros['buscar']));
+            $terminos = Busqueda::terminos($filtros['buscar']);
+            // Sin cuenta se busca solo por el título: lo demás trae la ubicación.
+            InformacionLimitada::aplica($request)
+                ? Busqueda::nombreContieneTodos($query, 'empleos.busqueda', $terminos)
+                : Busqueda::contieneTodos($query, 'empleos.busqueda', $terminos);
         }
 
         $pagina = $query->paginate(self::POR_PAGINA);
