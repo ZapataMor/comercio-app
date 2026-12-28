@@ -1,12 +1,10 @@
 @extends('layouts.app')
 @section('titulo', 'Negocios')
 @section('contenido')
-@include('admin._nav')
-
-<h1>Negocios</h1>
+<x-admin.encabezado titulo="Negocios" />
 @php $nuevos = $porAprobar->whereNull('rechazado_at')->count(); @endphp
 @if($nuevos > 0)
-    <p class="card revision-negocio"><strong>{{ $nuevos }} {{ $nuevos === 1 ? 'negocio nuevo espera' : 'negocios nuevos esperan' }} tu revisión.</strong> <a href="#por-aprobar-titulo">Revisar ahora ↓</a></p>
+    <div class="aviso"><x-admin.icono nombre="negocios" /><p><strong>{{ $nuevos }} {{ $nuevos === 1 ? 'negocio nuevo espera' : 'negocios nuevos esperan' }} tu revisión.</strong></p><a href="#por-aprobar-titulo">Revisar ahora ↓</a></div>
 @endif
 <section class="negocios-map-section" aria-label="Ubicación de los negocios">
     <div id="mapa-negocios" aria-label="Mapa de negocios"></div>
@@ -22,7 +20,7 @@
     <label>Estado<select name="abiertos"><option value="0">Todos</option><option value="1" @selected(request('abiertos')==='1')>Abiertos</option></select></label>
     <button class="sin-js">Buscar</button><a href="{{ route('admin.negocios') }}" data-parcial-nav="resultados" data-quitar-filtros @unless($filtrado) hidden @endunless>Quitar filtros</a>
 </form>
-<p class="muted">Los filtros se aplican al mapa y a las tarjetas.</p>
+<p class="resultados-cuenta">Los filtros se aplican al mapa y a las tarjetas.</p>
 <p class="resultados-cuenta" data-parcial-cuenta="resultados" aria-live="polite">{{ $cuentaTexto }}</p>
 <div data-parcial="resultados" data-parcial-vivo="negocio">
     @include('admin._negocios-resultados')

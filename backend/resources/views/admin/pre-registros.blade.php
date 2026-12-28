@@ -1,25 +1,21 @@
 @extends('layouts.app')
 @section('titulo', 'Pre-registros')
 @section('contenido')
-@include('admin._nav')
 @php
     use App\Models\PreRegistro;
     $filtroUrl = fn (string $f) => route('admin.pre-registros', array_filter(['filtro' => $f === 'todos' ? null : $f, 'buscar' => request('buscar')]));
     $buscando = filled(request('buscar'));
 @endphp
 
-<div class="prereg-cabeza">
-    <div>
-        <h1>Pre-registros</h1>
-        <p class="muted">Personas, negocios y propiedades que llegaron del formulario público <a href="{{ route('pre-registro') }}" target="_blank" rel="noopener">{{ url('/pre-registro') }}</a>. No son cuentas: cada persona crea la suya en la app con su celular.</p>
-    </div>
-    <a class="button" href="{{ route('admin.pre-registros.exportar', request()->only(['filtro', 'buscar'])) }}">Descargar en Excel</a>
-</div>
+<x-admin.encabezado titulo="Pre-registros">
+    Personas, negocios y propiedades que llegaron del formulario público <a href="{{ route('pre-registro') }}" target="_blank" rel="noopener">{{ url('/pre-registro') }}</a>. No son cuentas: cada persona crea la suya en la app con su celular.
+    <x-slot:acciones><a class="button secundario" href="{{ route('admin.pre-registros.exportar', request()->only(['filtro', 'buscar'])) }}"><x-admin.icono nombre="descargar" :tamano="18" />Descargar en Excel</a></x-slot:acciones>
+</x-admin.encabezado>
 
 <div class="stats prereg-stats">
     @foreach(\App\Http\Controllers\Web\PreRegistroController::FILTROS as $clave => $texto)
         <a href="{{ $filtroUrl($clave) }}" @class(['card', 'prereg-filtro', 'activo' => $filtro === $clave]) @if($filtro === $clave) aria-current="true" @endif>
-            <span class="muted">{{ $texto }}</span>
+            <span class="rotulo-dato">{{ $texto }}</span>
             <strong class="stat">{{ $cuentas[$clave] }}</strong>
         </a>
     @endforeach
@@ -55,7 +51,7 @@
     <a href="{{ route('admin.pre-registros.ver', $r) }}"><strong>{{ $r->nombreCompleto() }}</strong></a>
     <small><a href="https://wa.me/57{{ $r->telefono }}" target="_blank" rel="noopener">{{ $r->telefono }}</a> · WhatsApp</small>
     @if($r->email)<small>{{ $r->email }}</small>@endif
-    @if(isset($conCuenta[$r->telefono]))<small><span class="badge prereg-cuenta">Ya tiene cuenta</span></small>@endif
+    @if(isset($conCuenta[$r->telefono]))<small><span class="badge badge-exito">Ya tiene cuenta</span></small>@endif
 </td>
 <td>
     {{ $r->direccion }}
@@ -87,10 +83,10 @@
 <td>{{ $r->created_at->timezone(config('app.timezone'))->format('d/m/Y') }}<small>{{ $r->created_at->timezone(config('app.timezone'))->format('g:i a') }}</small><small><a href="{{ route('admin.pre-registros.ver', $r) }}">Ver todo</a></small></td>
 </tr>
 @empty
-<tr><td colspan="6">@if($buscando || $filtro !== 'todos')No hay pre-registros con ese filtro.@else Todavía no ha llegado ningún pre-registro.@endif</td></tr>
+<tr><td colspan="6" class="celda-vacia">@if($buscando || $filtro !== 'todos')No hay pre-registros con ese filtro.@else Todavía no ha llegado ningún pre-registro.@endif</td></tr>
 @endforelse
 </tbody></table></div>
-{{ $registros->links() }}
+{{ $registros->links('negocio._paginas') }}
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>

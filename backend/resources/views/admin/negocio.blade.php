@@ -1,19 +1,20 @@
 @extends('layouts.app')
 @section('titulo', $negocio->nombre)
 @section('contenido')
-@include('admin._nav')
-<p><a href="{{ route('admin.negocios') }}">← Todos los negocios</a></p>
+<x-admin.volver :href="route('admin.negocios')">Todos los negocios</x-admin.volver>
 <header class="negocio-ficha-header">
     @include('admin._foto', ['rutaFoto'=>$negocio->imagen, 'textoFoto'=>'Imagen de '.$negocio->nombre, 'claseFoto'=>'negocio-portada'])
-    <div><span class="muted">NEGOCIO #{{ $negocio->id }}</span><h1>{{ $negocio->nombre }}</h1>
-        <p>{{ \App\Support\HorarioNegocio::estadoTexto($negocio) }} · {{ $negocio->barrio ?: 'Sin barrio' }}</p>
-        <p>{{ $negocio->tiposNegocio->pluck('nombre')->join(' · ') ?: $negocio->categoria }}</p>
-        @if($negocio->archivado_at)<span class="badge">Archivado</span>@endif
-        @if($negocio->desactivado_at)<span class="badge">Desactivado</span>@endif
-        @if($negocio->vetado_at)<span class="badge">Vetado</span>@endif
+    <div><span class="negocio-numero">NEGOCIO #{{ $negocio->id }}</span><h1>{{ $negocio->nombre }}</h1>
+        <div class="badges">
+            <span @class(['badge', $negocio->activo ? 'badge-exito' : 'badge-neutro'])>{{ \App\Support\HorarioNegocio::estadoTexto($negocio) }}</span>
+            @if($negocio->archivado_at)<span class="badge badge-neutro">Archivado</span>@endif
+            @if($negocio->desactivado_at)<span class="badge badge-peligro">Desactivado</span>@endif
+            @if($negocio->vetado_at)<span class="badge badge-peligro">Vetado</span>@endif
+        </div>
+        <p class="muted">{{ $negocio->barrio ?: 'Sin barrio' }} · {{ $negocio->tiposNegocio->pluck('nombre')->join(' · ') ?: $negocio->categoria }}</p>
         @if($negocio->aprobado_at === null)
             {{-- Revisión: no lo ve el público hasta aprobarlo. --}}
-            <div class="card revision-negocio">
+            <div class="aviso revision-negocio">
                 @if($negocio->rechazado_at)
                     <p><strong>Esperando corrección.</strong> Le pediste: {{ $negocio->rechazo_motivo }}</p>
                 @else

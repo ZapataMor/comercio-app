@@ -4,12 +4,11 @@
     registra, corrige sus datos o lo revisa otro administrador.
 --}}
 <span hidden data-cuenta="{{ $cuentaTexto }}"></span>
-<nav class="admin-pestanas" aria-label="Filtrar conductores">
+<nav class="admin-pestanas admin-filtro-pestanas" aria-label="Filtrar conductores">
     @foreach (['pendientes' => 'Por revisar', 'documentos' => 'Documentos nuevos', 'aprobados' => 'Aprobados', 'rechazados' => 'Deben corregir', 'incompletos' => 'Incompletos'] as $clave => $nombre)
         <a href="{{ route('admin.conductores', ['estado' => $clave]) }}" data-parcial-nav data-precargar @class(['selected' => $estado === $clave]) @if($estado === $clave) aria-current="page" @endif>{{ $nombre }}</a>
     @endforeach
 </nav>
-@if ($errors->any()) <p role="alert" class="text-red-600 mb-4">{{ $errors->first() }}</p> @endif
 <div class="negocios-cards conductores-cards">
     @forelse ($conductores as $c)
         <article class="negocio-card">
@@ -51,11 +50,11 @@
             <dl>
                 <dt>Vehículo</dt><dd>{{ \App\Models\Conductor::NOMBRES[$c->vehiculo] ?? $c->vehiculo }} · {{ $c->marca }} · {{ $c->color }}</dd>
                 <dt>Celular</dt><dd>{{ $c->user->telefono ?? 'Sin celular' }}</dd>
-                @if ($c->aprobado())<dt>Estado</dt><dd>{{ $c->en_linea ? 'En línea' : 'Fuera de línea' }}</dd>@endif
+                @if ($c->aprobado())<dt>Estado</dt><dd><span @class(['badge', $c->en_linea ? 'badge-exito' : 'badge-neutro'])>{{ $c->en_linea ? 'En línea' : 'Fuera de línea' }}</span></dd>@endif
                 @if ($c->rechazo_motivo)<dt>Le pediste corregir</dt><dd>{{ $c->rechazo_motivo }}</dd>@endif
             </dl>
             @if ($c->documentos_revisar_at)
-                <p class="badge">Renovó documentos el {{ $c->documentos_revisar_at->format('d/m/Y H:i') }}: revisa que la fecha sea la de la foto.</p>
+                <p class="cita">Renovó documentos el {{ $c->documentos_revisar_at->format('d/m/Y H:i') }}: revisa que la fecha sea la de la foto.</p>
                 @include('admin._accion', ['accion' => 'documentos-conductor', 'id' => $c->id, 'label' => 'Documentos revisados', 'confirmar' => '¿La foto y la fecha de cada documento coinciden?'])
             @endif
             @if (! $c->aprobado() && $c->tieneFotos())
@@ -68,7 +67,7 @@
             @endif
         </article>
     @empty
-        <p class="card">{{ ['pendientes' => 'No hay conductores esperando revisión.', 'aprobados' => 'Todavía no hay conductores aprobados.', 'rechazados' => 'Nadie tiene correcciones pendientes.', 'incompletos' => 'Todos los registrados subieron sus fotos y documentos.', 'documentos' => 'Nadie ha renovado documentos.'][$estado] }}</p>
+        <x-admin.vacio icono="transporte"><p>{{ ['pendientes' => 'No hay conductores esperando revisión.', 'aprobados' => 'Todavía no hay conductores aprobados.', 'rechazados' => 'Nadie tiene correcciones pendientes.', 'incompletos' => 'Todos los registrados subieron sus fotos y documentos.', 'documentos' => 'Nadie ha renovado documentos.'][$estado] }}</p></x-admin.vacio>
     @endforelse
 </div>
 {{ $conductores->links('negocio._paginas') }}

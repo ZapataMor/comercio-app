@@ -12,12 +12,12 @@
 @if($seccion === 'informacion')
     <div class="negocio-info-grid">
         <section class="card"><h2>Información del negocio</h2><p>{{ $negocio->descripcion ?: 'Sin descripción registrada.' }}</p>
-            <dl><dt>Dirección</dt><dd>{{ $negocio->direccion ?: 'Sin dirección' }} · {{ $negocio->barrio }}</dd>
-                <dt>Teléfono</dt><dd>{{ $negocio->telefono ?: 'Sin teléfono' }}</dd>
-                <dt>Propietario</dt><dd>@if($negocio->user)<a href="{{ route('admin.usuario',$negocio->user) }}">{{ $negocio->user->nombre_completo }}</a>@else Sin propietario @endif</dd>
-                <dt>Preparación estimada</dt><dd>{{ $negocio->tiempo_preparacion }} minutos</dd>
-                <dt>Registrado</dt><dd>{{ $negocio->created_at?->format('d/m/Y H:i') }}</dd>
-                <dt>Ubicación</dt><dd>@if($negocio->tieneUbicacion()){{ $negocio->lat }}, {{ $negocio->lng }} · <a href="https://www.openstreetmap.org/?mlat={{ $negocio->lat }}&mlon={{ $negocio->lng }}#map=17/{{ $negocio->lat }}/{{ $negocio->lng }}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>@else Sin ubicación registrada @endif</dd>
+            <dl class="ficha-datos"><div><dt>Dirección</dt><dd>{{ $negocio->direccion ?: 'Sin dirección' }} · {{ $negocio->barrio }}</dd></div>
+                <div><dt>Teléfono</dt><dd>{{ $negocio->telefono ?: 'Sin teléfono' }}</dd></div>
+                <div><dt>Propietario</dt><dd>@if($negocio->user)<a href="{{ route('admin.usuario',$negocio->user) }}">{{ $negocio->user->nombre_completo }}</a>@else Sin propietario @endif</dd></div>
+                <div><dt>Preparación estimada</dt><dd>{{ $negocio->tiempo_preparacion }} minutos</dd></div>
+                <div><dt>Registrado</dt><dd>{{ $negocio->created_at?->format('d/m/Y H:i') }}</dd></div>
+                <div><dt>Ubicación</dt><dd>@if($negocio->tieneUbicacion()){{ $negocio->lat }}, {{ $negocio->lng }} · <a href="https://www.openstreetmap.org/?mlat={{ $negocio->lat }}&mlon={{ $negocio->lng }}#map=17/{{ $negocio->lat }}/{{ $negocio->lng }}" target="_blank" rel="noopener noreferrer">Ver ubicación</a>@else Sin ubicación registrada @endif</dd></div>
             </dl>
         </section>
         <section class="card"><h2>Horario</h2>
@@ -36,38 +36,38 @@
         @include('admin._foto', ['rutaFoto'=>$negocio->imagen, 'textoFoto'=>$negocio->nombre, 'claseFoto'=>'negocio-foto-grande'])
     </section>
 @elseif($seccion === 'productos')
-    <h2>Productos e imágenes</h2>
+    <h2 class="admin-subtitulo">Productos e imágenes</h2>
     <div class="negocios-cards">
         @forelse($productos as $producto)
             <article class="negocio-card producto-card">
                 @include('admin._foto', ['rutaFoto'=>$producto->imagen, 'textoFoto'=>$producto->nombre, 'claseFoto'=>'producto-foto'])
-                <h3>{{ $producto->nombre }}</h3><p>{{ $producto->descripcion }}</p>
-                <p><strong>$ {{ number_format($producto->precio,0,',','.') }} COP</strong> / {{ $producto->unidad_medida }}</p>
-                <p>{{ $producto->disponible ? 'Disponible' : 'No disponible' }} · {{ $producto->categoria?->nombre ?? 'Sin categoría' }}</p>
+                <h3>{{ $producto->nombre }}</h3>@if($producto->descripcion)<p class="muted">{{ $producto->descripcion }}</p>@endif
+                <p class="precio">$ {{ number_format($producto->precio,0,',','.') }} COP <small>/ {{ $producto->unidad_medida }}</small></p>
+                <p class="badges" style="margin:8px 0"><span @class(['badge', $producto->disponible ? 'badge-exito' : 'badge-neutro'])>{{ $producto->disponible ? 'Disponible' : 'No disponible' }}</span><span class="badge badge-neutro">{{ $producto->categoria?->nombre ?? 'Sin categoría' }}</span></p>
                 @foreach(['atributos'=>'Opciones','colores'=>'Colores','ingredientes_fijos'=>'Ingredientes fijos'] as $campo=>$label)
                     @if($producto->$campo)<p><strong>{{ $label }}:</strong> {{ implode(' · ', $producto->$campo) }}</p>@endif
                 @endforeach
                 @if($producto->extras)<details><summary>Extras</summary>@foreach($producto->extras as $extra)<p>{{ $extra['nombre'] }} · $ {{ number_format($extra['precio'] ?? 0,0,',','.') }}</p>@endforeach</details>@endif
             </article>
-        @empty<p class="card">Este negocio todavía no tiene productos.</p>@endforelse
+        @empty<x-admin.vacio icono="vacio"><p>Este negocio todavía no tiene productos.</p></x-admin.vacio>@endforelse
     </div>{{ $productos->links('negocio._paginas') }}
 @elseif($seccion === 'servicios')
-    <h2>Servicios e imágenes</h2><div class="negocios-cards">
-        @forelse($servicios as $servicio)<article class="negocio-card"><h3>{{ $servicio->nombre }}</h3><p>{{ $servicio->descripcion }}</p><p>{{ $servicio->precio === null ? 'Precio a consultar' : '$ '.number_format($servicio->precio,0,',','.').' COP' }} · {{ $servicio->duracion_minutos }} minutos</p><p>{{ $servicio->disponible ? 'Disponible':'No disponible' }} · {{ $servicio->permite_citas ? 'Permite citas':'Sin citas' }}</p>
-            <div class="servicio-galeria">@forelse($servicio->galeria ?? [] as $foto)@include('admin._foto', ['rutaFoto'=>$foto,'textoFoto'=>$servicio->nombre,'claseFoto'=>'producto-foto'])@empty<p>Sin imágenes registradas.</p>@endforelse</div>
-        </article>@empty<p class="card">Sin servicios registrados.</p>@endforelse
+    <h2 class="admin-subtitulo">Servicios e imágenes</h2><div class="negocios-cards">
+        @forelse($servicios as $servicio)<article class="negocio-card"><h3>{{ $servicio->nombre }}</h3><p class="muted">{{ $servicio->descripcion }}</p><p class="precio">{{ $servicio->precio === null ? 'Precio a consultar' : '$ '.number_format($servicio->precio,0,',','.').' COP' }} <small>· {{ $servicio->duracion_minutos }} minutos</small></p><p class="badges" style="margin-top:8px"><span @class(['badge', $servicio->disponible ? 'badge-exito' : 'badge-neutro'])>{{ $servicio->disponible ? 'Disponible':'No disponible' }}</span><span class="badge badge-neutro">{{ $servicio->permite_citas ? 'Permite citas':'Sin citas' }}</span></p>
+            <div class="servicio-galeria">@forelse($servicio->galeria ?? [] as $foto)@include('admin._foto', ['rutaFoto'=>$foto,'textoFoto'=>$servicio->nombre,'claseFoto'=>'producto-foto'])@empty<p class="muted">Sin imágenes registradas.</p>@endforelse</div>
+        </article>@empty<x-admin.vacio icono="vacio"><p>Sin servicios registrados.</p></x-admin.vacio>@endforelse
     </div>{{ $servicios->links('negocio._paginas') }}
 @elseif($seccion === 'pedidos')
-    <h2>Pedidos e historial de {{ $negocio->nombre }}</h2>
+    <h2 class="admin-subtitulo">Pedidos e historial de {{ $negocio->nombre }}</h2>
     @include('admin._pedidos-contenido')
 @elseif($seccion === 'resenas')
-    <h2>Reseñas del negocio y sus productos</h2>
+    <h2 class="admin-subtitulo">Reseñas del negocio y sus productos</h2>
     @include('admin._resenas-contenido')
 @elseif($seccion === 'reputacion')
-    <h2>Reputación de {{ $negocio->nombre }}</h2>
+    <h2 class="admin-subtitulo">Reputación de {{ $negocio->nombre }}</h2>
     @include('admin._reputacion-detalle-contenido')
 @elseif($seccion === 'equipo')
-    <h2>Equipo del negocio</h2><div class="negocios-cards">
-    @forelse($negocio->miembros as $miembro)<article class="card"><h3><a href="{{ route('admin.usuario',$miembro) }}">{{ $miembro->nombre_completo }}</a></h3><p>{{ ucfirst($miembro->pivot->rol) }} · {{ $miembro->pivot->activo ? 'Activo':'Inactivo' }}</p><p>{{ $miembro->telefono }}<br>{{ $miembro->email }}</p><p class="muted">Permisos: {{ collect($negocio->permisosPara($miembro))->filter()->keys()->map(fn($p)=>ucfirst(str_replace('_',' ',$p)))->join(' · ') ?: 'Sin permisos activos' }}</p></article>@empty<p>Sin miembros registrados.</p>@endforelse
+    <h2 class="admin-subtitulo">Equipo del negocio</h2><div class="negocios-cards">
+    @forelse($negocio->miembros as $miembro)<article class="negocio-card"><div class="negocio-card-top"><span class="inicial" aria-hidden="true">{{ mb_strtoupper(mb_substr($miembro->nombre_completo, 0, 1)) }}</span><span @class(['badge', $miembro->pivot->activo ? 'badge-exito' : 'badge-neutro'])>{{ $miembro->pivot->activo ? 'Activo':'Inactivo' }}</span></div><h3><a href="{{ route('admin.usuario',$miembro) }}">{{ $miembro->nombre_completo }}</a></h3><p>{{ ucfirst($miembro->pivot->rol) }}</p><p>{{ $miembro->telefono }}<br>{{ $miembro->email }}</p><p class="muted">Permisos: {{ collect($negocio->permisosPara($miembro))->filter()->keys()->map(fn($p)=>ucfirst(str_replace('_',' ',$p)))->join(' · ') ?: 'Sin permisos activos' }}</p></article>@empty<x-admin.vacio icono="usuarios"><p>Sin miembros registrados.</p></x-admin.vacio>@endforelse
     </div>
 @endif

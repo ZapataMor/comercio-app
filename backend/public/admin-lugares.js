@@ -1,5 +1,5 @@
 // Lugares cercanos (panel del administrador): tocar el mapa o arrastrar el pin
-// verde llena la latitud y la longitud; los guardados se ven como puntos grises.
+// oscuro llena la latitud y la longitud; los guardados se ven como puntos grises.
 (() => {
     const caja = document.getElementById('mapa-lugares');
     const estado = document.getElementById('lugares-estado');
@@ -16,7 +16,7 @@
 
     const guardados = JSON.parse(caja.dataset.lugares || '[]');
     for (const l of guardados) {
-        L.circleMarker([l.lat, l.lng], {radius: 7, color: '#fff', weight: 2, fillColor: l.activo ? '#64748b' : '#cbd5e1', fillOpacity: 1})
+        L.circleMarker([l.lat, l.lng], {radius: 7, color: '#fff', weight: 2, fillColor: l.activo ? '#7A7266' : '#C9BEAD', fillOpacity: 1})
             .bindTooltip(l.nombre + (l.activo ? '' : ' (oculto)')).addTo(mapa);
     }
 

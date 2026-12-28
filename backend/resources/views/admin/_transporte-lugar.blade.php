@@ -6,5 +6,5 @@
 <label>Dibujo<select name="lugares[{{ $i }}][icono]">@foreach($iconos as $icono => $texto)<option value="{{ $icono }}" @selected(($l['icono'] ?? '') === $icono)>{{ $texto }}</option>@endforeach</select></label>
 <label>Latitud<input type="number" step="any" name="lugares[{{ $i }}][lat]" data-dato="lat" required value="{{ $l['lat'] ?? '' }}"></label>
 <label>Longitud<input type="number" step="any" name="lugares[{{ $i }}][lng]" data-dato="lng" required value="{{ $l['lng'] ?? '' }}"></label>
-<div class="transporte-acciones"><button type="button" data-ver class="transporte-secundario">Ver en el mapa</button><button type="button" data-subir class="transporte-secundario">Subir</button><button type="button" data-quitar class="transporte-secundario">Quitar</button></div>
+<div class="transporte-acciones"><button type="button" data-ver class="secundario">Ver en el mapa</button><button type="button" data-subir class="secundario">Subir</button><button type="button" data-quitar class="peligro">Quitar</button></div>
 </fieldset>
