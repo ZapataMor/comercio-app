@@ -107,7 +107,7 @@ class AdminController extends Controller
             // Las cuentas de prueba terminan en « - prueba» (en los apellidos o, si no tiene, en el nombre).
             ->when($filtros['cuentas'] ?? null, fn ($q, $v) => $v === 'prueba'
                 ? $q->where(fn ($q) => $q->where('name', 'like', '%- prueba')->orWhere('apellidos', 'like', '%- prueba'))
-                : $q->where('name', 'not like', '%- prueba')->where(fn ($q) => $q->whereNull('apellidos')->orWhere('apellidos', 'not like', '%- prueba')))
+                : $q->reales())
             ->withCount('pedidos')
             ->withMax('dispositivosConfianza as ultima_entrada', 'ultimo_uso_at');
 

@@ -29,6 +29,7 @@ class MenuAdmin
         ['titulo' => 'Usuarios', 'pestanas' => [
             ['ruta' => 'admin.usuarios', 'texto' => 'Usuarios', 'activa' => ['admin.usuarios*', 'admin.usuario']],
             ['ruta' => 'admin.pre-registros', 'texto' => 'Pre-registros', 'activa' => ['admin.pre-registros*'], 'cuenta' => 'pre_registros'],
+            ['ruta' => 'admin.probadores', 'texto' => 'Probadores', 'activa' => ['admin.probadores*']],
         ]],
         ['titulo' => 'Negocios', 'pestanas' => [
             ['ruta' => 'admin.negocios', 'texto' => 'Negocios', 'activa' => ['admin.negocios', 'admin.negocio', 'admin.negocio.*'], 'cuenta' => 'negocios'],

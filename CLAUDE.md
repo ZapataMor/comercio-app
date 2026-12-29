@@ -179,6 +179,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   cambie datos lleva ahí su entrada (o `null`): lo exige `HistorialTest`. No guarda claves, celulares,
   direcciones ni IP. Se borra a los 12 meses (`historial:limpiar`) y al eliminar la cuenta; lo dice la política
   de privacidad. Lo del administrador en su panel sigue en «Registro de acciones» (`admin_acciones`).
+- **Probadores** (2026-12-29, `/admin/probadores`, **temporal** mientras dura la prueba cerrada de Play): tabla de cuentas reales
+  por días con ✓ o ✕. Se marca sola con el historial (solo lo hecho en la app) y con el último uso de la sesión, que
+  `probadores:anotar` guarda cada 10 minutos (el historial no ve a quien solo mira); un clic lo cambia a mano. Cómo quitarla: `App\Support\Probadores`.
 - **Tiendas eliminadas** (2026-12-29, `/admin/negocios/eliminados`): la que el administrador elimina desde su ficha queda
   archivada con todos sus datos (`archivado_at` + `eliminado_at`, `EliminarNegocio::retirar`); desde ahí la restaura
   o la borra para siempre escribiendo el nombre. No se elimina con pedidos en curso. En «Por revisar» hay «Pedir

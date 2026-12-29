@@ -138,6 +138,10 @@ class EliminarCuenta
             $user->dispositivosConfianza()->delete();
             // Lo que hizo en Vitrina: solo queda que eliminó la cuenta (se anota después).
             DB::table('historial')->where('user_id', $user->id)->delete();
+            // Y su asistencia como probador (temporal, App\Support\Probadores).
+            foreach (['probador_aperturas', 'probador_marcas', 'probador_excluidos'] as $tabla) {
+                DB::table($tabla)->where('user_id', $user->id)->delete();
+            }
             \App\Models\CodigoTelefono::where('user_id', $user->id)->delete();
 
             // Los pedidos terminados se conservan para el negocio, sin los

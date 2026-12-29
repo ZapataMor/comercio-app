@@ -459,3 +459,33 @@ body.admin{min-height:100vh;font-size:15px;line-height:1.55}
 .categoria-form{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,5fr) 88px auto;gap:12px 14px;align-items:end}
 .categoria-form .casilla{min-height:44px;white-space:nowrap}
 @media(max-width:1180px){.categoria-form{grid-template-columns:minmax(0,1fr) 88px}.categoria-form label:nth-of-type(2){grid-column:1/-1;order:3}.categoria-form .casilla{order:4;grid-column:1/-1}}
+
+/* Probadores (temporal): días en columnas; el nombre queda fijo al desplazar. */
+.solo-lector{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.prob-caja{position:relative;margin:0 0 18px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--elevada)}
+.admin .prob-tabla{border-collapse:separate;border-spacing:0}
+.admin .prob-tabla :is(th,td){padding:6px 8px;text-align:center;white-space:nowrap}
+.admin .prob-tabla :is(td,tbody th,tfoot th){border-top:1px solid var(--line)}
+.admin .prob-tabla thead small{display:block;font-size:11px}
+.admin .prob-tabla thead .prob-hoy{color:var(--strong)}
+.admin .prob-tabla tr>:first-child{position:sticky;left:0;z-index:1;min-width:190px;padding-left:20px;text-align:left;background:var(--surface);border-right:1px solid var(--line)}
+.admin .prob-tabla thead tr>:first-child{background:var(--surface2)}
+.admin .prob-tabla tfoot :is(th,td){font-weight:700;color:var(--strong)}
+.admin .prob-tabla .prob-total{font-weight:700;color:var(--strong);font-variant-numeric:tabular-nums}
+.admin .prob-dia,.admin main button.prob-dia{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;min-height:40px;padding:0;border:1px solid transparent;border-radius:10px;font:700 17px/1 system-ui,sans-serif}
+.admin .prob-si,.admin main button.prob-si,.admin main button.prob-si:hover{background:var(--success-soft);color:var(--success)}
+.admin .prob-no,.admin main button.prob-no,.admin main button.prob-no:hover{background:var(--peligro-soft);color:var(--peligro)}
+.admin .prob-vacio,.admin main button.prob-vacio,.admin main button.prob-vacio:hover{background:transparent;border:1px dashed var(--input-line)}
+.admin main button.prob-dia:hover{border:1px solid var(--strong)}
+.admin main button.prob-dia[aria-busy=true]{opacity:.45}
+.prob-antes{color:var(--muted)}
+.prob-manual::after{content:"";position:absolute;right:4px;top:4px;width:6px;height:6px;border-radius:50%;background:currentColor}
+.admin main button.prob-quitar{min-height:40px;padding:6px 10px;background:transparent;color:var(--muted);font-weight:500}
+.admin main button.prob-quitar:hover{color:var(--peligro)}
+.prob-leyenda{display:flex;flex-wrap:wrap;gap:10px 20px;margin:0 0 14px;padding:0;list-style:none;font-size:14px;color:var(--muted)}
+.prob-leyenda li{display:flex;align-items:center;gap:8px}
+.admin .prob-leyenda .prob-dia{width:28px;min-height:28px;border-radius:8px;font-size:13px}
+.prob-fuera summary{cursor:pointer;font-weight:600;color:var(--strong)}
+.prob-fuera ul{margin:12px 0 0;padding:0;list-style:none}
+.prob-fuera li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+@media(max-width:760px){.admin .prob-tabla tr>:first-child{min-width:130px;max-width:130px;padding-left:12px;white-space:normal;overflow-wrap:anywhere}}

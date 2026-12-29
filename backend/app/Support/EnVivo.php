@@ -872,6 +872,10 @@ class EnVivo
             // Pre-registro público (temporal): la lista del administrador no se refresca en vivo.
             Web\PreRegistroController::class.'@guardar' => null,
             Web\PreRegistroController::class.'@eliminar' => null,
+            // Asistencia de los probadores (temporal): solo la ve quien la marca.
+            Web\ProbadoresController::class.'@marcar' => null,
+            Web\ProbadoresController::class.'@quitar' => null,
+            Web\ProbadoresController::class.'@volver' => null,
 
             Api\AdminController::class.'@storeUsuario' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
             Api\AdminController::class.'@updateRol' => ['despues' => fn (Request $r) => self::perfil(self::idUsuarioRuta($r))],

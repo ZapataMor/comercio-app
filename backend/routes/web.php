@@ -18,6 +18,7 @@ use App\Http\Controllers\Web\OperacionController;
 use App\Http\Controllers\Web\PanelNegocioController;
 use App\Http\Controllers\Web\PantallaSedeController;
 use App\Http\Controllers\Web\PreRegistroController;
+use App\Http\Controllers\Web\ProbadoresController;
 use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
 use App\Http\Controllers\Web\SeguimientoViajeController;
@@ -164,6 +165,14 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/{preRegistro}', 'ver')->whereNumber('preRegistro')->name('.ver');
         Route::get('/{preRegistro}/foto/{cual}', 'foto')->whereNumber('preRegistro')->name('.foto');
         Route::delete('/{preRegistro}', 'eliminar')->whereNumber('preRegistro')->name('.eliminar');
+    });
+
+    // Asistencia de los probadores de Google Play (temporal, App\Support\Probadores).
+    Route::controller(ProbadoresController::class)->prefix('probadores')->name('probadores')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/marcar', 'marcar')->name('.marcar');
+        Route::post('/{usuario}/quitar', 'quitar')->whereNumber('usuario')->name('.quitar');
+        Route::post('/{usuario}/volver', 'volver')->whereNumber('usuario')->name('.volver');
     });
 
     // --- Vitrina Gestión: configuración del super administrador (ADR-005) ---

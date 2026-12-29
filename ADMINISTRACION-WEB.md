@@ -32,6 +32,10 @@ Acceso local: http://localhost:8000/admin (cuenta con rol administrador).
 - Historial (`/admin/historial`): cuándo entra y sale cada persona y qué hace (crear un
   negocio, hacer un pedido…), desde la app o la web, con búsqueda y filtros. Se guarda 12
   meses y empieza a llenarse desde su instalación.
+- Probadores (`/admin/probadores`, temporal): qué días entró a la app cada cuenta real
+  durante la prueba cerrada de Google Play. Se marca solo con el historial y con el último
+  uso de su sesión (`probadores:anotar`, cada diez minutos); un clic en el día lo cambia a
+  mano. Las cuentas que no son de probadores se quitan de la tabla sin tocarlas.
 - Registro de acciones: administrador, ruta/recurso, fecha y campos permitidos de
   la operación. No almacena contraseñas. Cubre cambios desde la web a partir de la
   instalación; no reconstruye acciones históricas ni registra cambios desde la app.
