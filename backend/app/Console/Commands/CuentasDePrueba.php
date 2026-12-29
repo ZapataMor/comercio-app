@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Negocio;
 use App\Models\User;
 use App\Support\Reputacion;
+use App\Support\Resenas;
 use Illuminate\Console\Command;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -97,6 +98,8 @@ class CuentasDePrueba extends Command
         // Sin pedidos, la confiabilidad vuelve a contarse desde lo que quede.
         Negocio::query()->each(fn (Negocio $n) => Reputacion::recalcular(Reputacion::NEGOCIO, $n, puedeLevantarVeto: true));
         User::whereIn('id', $domiciliarios)->each(fn (User $u) => Reputacion::recalcular(Reputacion::DOMICILIARIO, $u, puedeLevantarVeto: true));
+        // Y las tiendas dejan de anunciar las reseñas que se borraron.
+        Resenas::cuadrar();
 
         $filas = User::whereIn('id', $duenos->merge($domiciliarios))->orderBy('telefono')->get()->map(fn (User $u) => [
             $u->telefono,

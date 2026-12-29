@@ -16,6 +16,7 @@ use App\Models\Sede;
 use App\Models\TipoNegocio;
 use App\Models\TipoProducto;
 use App\Models\User;
+use App\Support\Resenas;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -584,6 +585,7 @@ class GrumarDePrueba extends Command
             DB::table('personal_access_tokens')->where('tokenable_type', User::class)->whereIn('tokenable_id', $ids)->delete();
             DB::table('model_has_roles')->where('model_type', User::class)->whereIn('model_id', $ids)->delete();
             User::whereIn('id', $ids)->delete();
+            Resenas::cuadrar();
         });
         foreach (['productos/grumar', 'servicios/grumar', 'inventario/grumar'] as $carpeta) {
             Storage::disk('public')->deleteDirectory($carpeta);
