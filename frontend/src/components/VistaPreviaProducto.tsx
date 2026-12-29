@@ -19,7 +19,7 @@ import { Animated, BackHandler, Pressable, StyleSheet, Text, View } from 'react-
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { getVistaProducto, imagenUrl, NegocioVistaPrevia, Producto, ProductoConNegocio } from '../api';
 import { useAuth } from '../AuthContext';
-import { coloresDe, cop, informacionDe, ingredientesDe, precioDe, tallasDe } from '../opcionesProducto';
+import { coloresDe, cop, informacionDe, ingredientesDe, precioDe, saboresDe, saboresQueHay, tallasDe } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
 import { FadeInView, PressableScale } from './anim';
@@ -147,6 +147,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   const tallas = tallasDe(producto);
   const colores = coloresDe(producto);
   const informacion = informacionDe(producto);
+  const sabores = saboresDe(producto);
   const esComida = ingredientes.length > 0;
 
   // Cuánto tarda y cómo llega desde esa tienda.
@@ -236,6 +237,12 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
               </View>
             )}
 
+            {sabores && saboresQueHay(sabores).length > 0 && (
+              <View style={styles.seccion}>
+                <TituloSeccion texto="Sabores" style={styles.seccionTitulo} />
+                {chips(saboresQueHay(sabores), false)}
+              </View>
+            )}
             {esComida && (
               <View style={styles.seccion}>
                 <TituloSeccion texto="Ingredientes" style={styles.seccionTitulo} />

@@ -335,8 +335,26 @@ body:has(dialog:modal){overflow:hidden}
 .producto-form fieldset{margin:0;padding:0;border:0;min-width:0}
 .producto-form legend{padding:0;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--strong)}
 .producto-extras{display:grid;gap:8px}
+.producto-sabores,.producto-sabores-nueva{display:grid;gap:12px}
+.producto-sabores-datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.producto-sabores-datos .ancho{grid-column:1/-1}
+.producto-sabores [hidden],.producto-extra [hidden]{display:none!important}
+.lista-item-hay{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;white-space:nowrap}
+.lista-item-hay input{width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:var(--success)}
+.lista-item-hay:has(input:checked){color:var(--success)}
+.chip-apagado{opacity:.6}
+.sabores-lista{border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px}
+.sabores-lista summary{cursor:pointer;font-weight:600;color:var(--strong)}
+.sabores-lista form{display:grid;gap:12px;margin-top:12px}
+.sabores-lista form+form{justify-items:start}
+.sabores-lista .lista-items-agregar input{min-height:42px;padding:8px 12px;border-radius:11px;border:1px solid var(--input-line);background:var(--surface);color:var(--strong);font:14px SitioInter,system-ui,sans-serif}
+.lista-item-hay:has(input:checked) .hay-no,.lista-item-hay:not(:has(input:checked)) .hay-si{display:none}
+.lista-item-hay .hay-no{color:#B23A17}
+:root[data-mode="noche"] .lista-item-hay .hay-no{color:#FF9C7E}
 .producto-extra{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:8px}
 .producto-extra input{min-height:42px;padding:8px 12px;border-radius:11px;border:1px solid var(--input-line);background:var(--surface);color:var(--strong);font:14px SitioInter,system-ui,sans-serif}
+.producto-extra .producto-extra-sabor{grid-column:1/-1;font-size:13px;align-items:center;margin-bottom:6px}
+.producto-extra .producto-extra-sabor input{width:18px;height:18px;min-height:0;margin:0;padding:0}
 .producto-categorias > div{display:flex;flex-wrap:wrap;gap:8px}
 .chip-casilla{position:relative;cursor:pointer}
 .chip-casilla input{position:absolute;opacity:0;pointer-events:none}

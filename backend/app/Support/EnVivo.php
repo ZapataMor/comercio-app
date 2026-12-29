@@ -6,6 +6,7 @@ use App\Events\CambioEnVivo;
 use App\Http\Controllers\Api;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriaController;
+use App\Http\Controllers\ListaSaboresController;
 use App\Http\Controllers\NegocioController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ServicioController;
@@ -504,6 +505,8 @@ class EnVivo
             Web\PanelNegocioController::class.'@guardarProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@disponibilidadProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@eliminarProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@guardarSabores' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@eliminarSabores' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@guardarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@disponibilidadServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@eliminarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
@@ -619,6 +622,10 @@ class EnVivo
             ServicioController::class.'@store' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             ServicioController::class.'@update' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             ServicioController::class.'@destroy' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@store' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@update' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@disponible' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@destroy' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             CategoriaController::class.'@store' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             CategoriaController::class.'@update' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             CategoriaController::class.'@destroy' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],

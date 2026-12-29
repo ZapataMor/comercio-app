@@ -312,6 +312,12 @@ class Negocio extends Model
         return $this->hasMany(Categoria::class);
     }
 
+    /** Sus listas de sabores («Sabores de helado»). */
+    public function listasSabores(): HasMany
+    {
+        return $this->hasMany(ListaSabores::class);
+    }
+
     /**
      * Tipos del negocio para busqueda y filtros: panaderia, ferreteria, etc.
      */

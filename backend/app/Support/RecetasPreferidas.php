@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Recetas preferidas del cliente en una tienda: un plato con los mismos
- * ingredientes quitados y los mismos extras en MIN_PEDIDOS pedidos entregados o más.
+ * ingredientes quitados, los mismos extras y los mismos sabores en MIN_PEDIDOS pedidos entregados o más.
  *
  * No se guardan aparte: salen del historial, así que aparecen solas al
  * entregarse el pedido y se van con él. Cada pedido cuenta una vez, aunque
@@ -36,7 +36,9 @@ class RecetasPreferidas
                 'linea' => $linea,
                 'opciones' => OpcionesPedido::normalizar($linea->producto, $linea->opciones),
             ])
-            ->filter(fn (array $fila) => $fila['opciones'] !== null)
+            // Con un sabor agotado o con otro número de porciones ya no se puede pedir igual.
+            ->filter(fn (array $fila) => $fila['opciones'] !== null
+                && OpcionesPedido::problema($fila['linea']->producto, $fila['opciones']) === null)
             ->groupBy(fn (array $fila) => $fila['linea']->producto_id.json_encode($fila['opciones']))
             ->map(fn (Collection $filas) => [
                 'producto' => $filas->first()['linea']->producto,

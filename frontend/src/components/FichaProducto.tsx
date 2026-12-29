@@ -31,9 +31,11 @@ import {
 import { imagenTarjetaUrl, imagenUrl, Producto } from '../api';
 import { esPorPeso } from '../cantidades';
 import {
+  ajustarSabores,
   coloresDe,
   cop,
   costoExtras,
+  cuantosSabores,
   detalleOpciones,
   estaModificado,
   ExtraElegido,
@@ -42,7 +44,12 @@ import {
   ingredientesDe,
   ingredientesFijosDe,
   OpcionesLinea,
+  porcionesConSabor,
+  porcionesTexto,
   precioDe,
+  SaborElegido,
+  saboresDe,
+  saboresQueHay,
   tallasDe,
 } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -58,6 +65,7 @@ import { MedirTarjeta, useFlyToCart } from './FlyToCart';
 import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
+import PersonalizarSabores from './PersonalizarSabores';
 import InfoConCuenta from './InfoConCuenta';
 import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
 import { ResenasDeProducto } from './Resenas';
@@ -88,6 +96,7 @@ type Variante = {
   color?: string;
   sin: string[];
   extras: ExtraElegido[];
+  sabores: SaborElegido[];
   cantidad: number;
 };
 
@@ -149,6 +158,8 @@ export default function FichaProducto({
   const ingredientes = ingredientesDe(producto);
   const fijos = ingredientesFijosDe(producto);
   const extrasDisponibles = extrasDe(producto);
+  const saboresProducto = saboresDe(producto);
+  const sinSabores = !!saboresProducto && saboresQueHay(saboresProducto).length === 0;
   const informacion = informacionDe(producto);
   const porPeso = esPorPeso(producto);
   const uri = imagenUrl(producto.imagen);
@@ -160,6 +171,7 @@ export default function FichaProducto({
     color: colores.length === 1 ? colores[0] : undefined,
     sin: [],
     extras: [],
+    sabores: [],
     cantidad: 1,
   });
 
@@ -179,13 +191,15 @@ export default function FichaProducto({
    */
   function opcionesDe(v: Variante): OpcionesLinea {
     const vigentes = new Map(extrasDisponibles.map(e => [e.nombre, e.precio]));
+    const extras = v.extras.filter(e => vigentes.has(e.nombre)).map(e => ({ ...e, precio: vigentes.get(e.nombre)! }));
     return {
       talla: v.talla,
       color: v.color,
       sin: v.sin.filter(i => ingredientes.includes(i) && !fijos.includes(i)),
-      extras: v.extras
-        .filter(e => vigentes.has(e.nombre))
-        .map(e => ({ ...e, precio: vigentes.get(e.nombre)! })),
+      extras,
+      sabores: saboresProducto
+        ? ajustarSabores(saboresProducto, v.sabores, porcionesConSabor(saboresProducto, extrasDisponibles, extras))
+        : undefined,
     };
   }
 
@@ -194,6 +208,9 @@ export default function FichaProducto({
   const precioUnidad = producto.precio + extrasActiva;
   const faltaTalla = tallas.length > 0 && !activa.talla;
   const faltaColor = colores.length > 0 && !activa.color;
+  // Porciones con sabor: las que trae más las de los extras (bola adicional).
+  const totalSabores = saboresProducto ? porcionesConSabor(saboresProducto, extrasDisponibles, opciones.extras) : 0;
+  const faltanPorElegir = totalSabores - cuantosSabores(opciones.sabores);
 
   const actualizar = (cambios: Partial<Variante>) =>
     setVariantes(vs => vs.map(v => (v.numero === activa.numero ? { ...v, ...cambios } : v)));
@@ -298,8 +315,10 @@ export default function FichaProducto({
   }
 
   function onAgregar(e: GestureResponderEvent) {
-    if (faltaTalla || faltaColor) {
+    if (faltaTalla || faltaColor || faltanPorElegir > 0) {
       setAvisarFaltantes(true);
+      // Los sabores pueden haber quedado fuera de la vista: se lleva hasta ellos.
+      if (faltanPorElegir > 0) masAbajo.ir(altoFoto + dondeSabores.current - ALTO_FRANJA - 8);
       return;
     }
     // Desde el punto del toque sale el paquetito que vuela hasta Carrito.
@@ -340,6 +359,7 @@ export default function FichaProducto({
   ).current;
   // Dónde empieza lo que no se ve al abrir (justo después de la ficha de datos).
   const [debajoFicha, setDebajoFicha] = useState(0);
+  const dondeSabores = useRef(0);
 
   // Termina encima de los botones «Carrito» y «Mis pedidos». La pantalla llega
   // hasta el borde de abajo (detrás de la barra de navegación del sistema), y
@@ -358,7 +378,7 @@ export default function FichaProducto({
     extrapolate: 'clamp',
   });
   const detalleActiva = detalleOpciones(opciones);
-  const puedeAgregar = abierto && !retirado;
+  const puedeAgregar = abierto && !retirado && !sinSabores;
 
   // El precio como en la vista previa de la búsqueda: la cifra grande y la unidad aparte.
   const unidad = precioDe(producto).replace(cop(producto.precio), '').trim();
@@ -366,7 +386,9 @@ export default function FichaProducto({
   const datos: DatoFicha[] = [];
   // Lo que hay más abajo, para la pista: lo que se elige primero.
   const sePuedeQuitar = ingredientes.some(i => !fijos.includes(i));
-  const textoPista = sePuedeQuitar && extrasDisponibles.length > 0
+  const textoPista = saboresProducto
+    ? 'Elige tus sabores'
+    : sePuedeQuitar && extrasDisponibles.length > 0
     ? 'Quita ingredientes o agrega extras'
     : sePuedeQuitar
       ? 'Puedes quitarle ingredientes'
@@ -505,6 +527,23 @@ export default function FichaProducto({
                 />
               )}
 
+              {saboresProducto && (
+                <View onLayout={e => { dondeSabores.current = e.nativeEvent.layout.y; }}>
+                  <PersonalizarSabores
+                    sabores={saboresProducto}
+                    total={totalSabores}
+                    elegidos={opciones.sabores ?? []}
+                    onChange={sabores => actualizar({ sabores })}
+                    avisar={avisarFaltantes && faltanPorElegir > 0}
+                  />
+                  {activa.cantidad > 1 && (
+                    <Text style={styles.mismosSabores}>
+                      Las {activa.cantidad} van con estos sabores. Para pedir otra distinta, agrega esta y vuelve a abrir el producto.
+                    </Text>
+                  )}
+                </View>
+              )}
+
               {(ingredientes.length > 0 || extrasDisponibles.length > 0) && (
                 <View>
                   <PersonalizarComida
@@ -615,14 +654,16 @@ export default function FichaProducto({
                   </View>
                   <PressableScale style={styles.boton} onPress={onAgregar}>
                     <Text style={styles.botonTxt} numberOfLines={1}>
-                      Agregar · {cop(Math.round(precioUnidad * activa.cantidad * 100) / 100)}
+                      {faltanPorElegir > 0 && saboresProducto
+                        ? `Elige ${porcionesTexto(faltanPorElegir, saboresProducto.unidad)}${faltanPorElegir < totalSabores ? ' más' : ''}`
+                        : `Agregar · ${cop(Math.round(precioUnidad * activa.cantidad * 100) / 100)}`}
                     </Text>
                   </PressableScale>
                 </View>
               </>
             ) : (
               <View style={[styles.boton, styles.botonOff]}>
-                <Text style={styles.botonOffTxt}>{retirado ? 'Ya no está disponible' : 'Negocio cerrado'}</Text>
+                <Text style={styles.botonOffTxt}>{retirado ? 'Ya no está disponible' : !abierto ? 'Negocio cerrado' : 'Sin sabores por ahora'}</Text>
               </View>
             )}
           </View>
@@ -687,6 +728,7 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   zona: { flex: 1 },
   contenido: { paddingBottom: 18 },
+  mismosSabores: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: 10 },
   foto: { aspectRatio: 4 / 3, alignItems: 'center', justifyContent: 'center', backgroundColor: c.surface2 },
   fotoImagen: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
   franja: {

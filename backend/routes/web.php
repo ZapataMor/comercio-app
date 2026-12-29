@@ -198,6 +198,9 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/catalogo/productos/{producto}', 'guardarProducto')->whereNumber('producto')->name('productos.guardar');
         Route::patch('/catalogo/productos/{producto}/disponible', 'disponibilidadProducto')->whereNumber('producto')->name('productos.disponible');
         Route::delete('/catalogo/productos/{producto}', 'eliminarProducto')->whereNumber('producto')->name('productos.eliminar');
+        Route::post('/catalogo/sabores', 'guardarSabores')->name('sabores.crear');
+        Route::put('/catalogo/sabores/{lista}', 'guardarSabores')->whereNumber('lista')->name('sabores.guardar');
+        Route::delete('/catalogo/sabores/{lista}', 'eliminarSabores')->whereNumber('lista')->name('sabores.eliminar');
         Route::post('/catalogo/servicios', 'guardarServicio')->name('servicios.crear');
         Route::put('/catalogo/servicios/{servicio}', 'guardarServicio')->whereNumber('servicio')->name('servicios.guardar');
         Route::patch('/catalogo/servicios/{servicio}/disponible', 'disponibilidadServicio')->whereNumber('servicio')->name('servicios.disponible');

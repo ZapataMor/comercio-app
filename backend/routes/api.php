@@ -50,6 +50,7 @@ use App\Http\Controllers\Api\VisitaNegocioController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ListaSaboresController;
 use App\Http\Controllers\NegocioController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ServicioController;
@@ -316,6 +317,13 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
         Route::get('/productos/{id}', [ProductoController::class, 'show']);
         Route::put('/productos/{id}', [ProductoController::class, 'update']);
         Route::delete('/productos/{id}', [ProductoController::class, 'destroy']);
+
+        // Listas de sabores («Sabores de helado»), compartidas por varios productos.
+        Route::get('/sabores', [ListaSaboresController::class, 'index']);
+        Route::post('/sabores', [ListaSaboresController::class, 'store']);
+        Route::put('/sabores/{id}', [ListaSaboresController::class, 'update'])->whereNumber('id');
+        Route::put('/sabores/{id}/disponible', [ListaSaboresController::class, 'disponible'])->whereNumber('id');
+        Route::delete('/sabores/{id}', [ListaSaboresController::class, 'destroy'])->whereNumber('id');
 
         // Categorías del catálogo.
         Route::get('/categorias', [CategoriaController::class, 'index']);

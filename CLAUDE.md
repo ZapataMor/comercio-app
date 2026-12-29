@@ -133,6 +133,13 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   un modal sobre la lista (`VistaPreviaServicio`); desde ahí se pide la cita o se va a la tienda, ya
   en él (`Negocio` con `servicioId`). Los servicios sin ninguna sección salen si su nombre o
   el tipo de su negocio traen la palabra `buscar`; la descripción no cuenta.
+- **Sabores por porciones** (2026-12-28): un producto puede traer N porciones (`porciones_sabor`, llamadas bolas,
+  porciones o sabores) que el cliente reparte entre los sabores de una lista, repitiendo si quiere. Las listas
+  (`listas_sabores`) son del negocio y sirven para varios productos: marcar «Se acabó» una vez lo quita de todos.
+  Un extra «con_sabor» (bola adicional) suma una porción por elegir. La suma debe ser exacta: la app no deja
+  agregar y el servidor lo valida (`OpcionesPedido`). Todos los sabores valen lo mismo. Una app vieja que edita
+  el producto no borra sus sabores. App: `PersonalizarSabores` (cliente), `EditorSabores` y `HojaSabores`
+  (comerciante); web: «Sabores» en el catálogo. Demo: `SaboresDemoSeeder` (Helados La Nieve).
 - **Fotos del catálogo demo:** reales, nunca hechas con IA. Están en
   `database/seeders/imagenes/catalogo/` (Wikimedia Commons, autor y licencia en
   `FUENTES.md`; `catalogo.json` las asigna por nombre de producto y tipo de negocio).

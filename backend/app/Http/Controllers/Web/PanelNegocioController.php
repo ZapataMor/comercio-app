@@ -25,6 +25,7 @@ use App\Support\ClavePin;
 use App\Support\Droguerias;
 use App\Support\EditorCuentaPago;
 use App\Support\EditorProducto;
+use App\Support\EditorSabores;
 use App\Support\EditorServicio;
 use App\Support\ExcelSimple;
 use App\Support\FotoOptimizada;
@@ -39,6 +40,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -294,6 +296,7 @@ class PanelNegocioController extends Controller
             'campos' => $negocio->plantillaGestion?->campos_producto ?? [],
             'puedeEditar' => $negocio->puede($request->user(), 'modificar_inventario'),
             'categorias' => $negocio->categorias()->orderBy('nombre')->get(['id', 'nombre']),
+            'listasSabores' => $negocio->listasSabores()->withCount('productos')->orderBy('nombre')->get(),
             'tipos' => TipoProducto::orderBy('orden')->orderBy('nombre')->get()->reject(fn (TipoProducto $t) => $t->id === Droguerias::tipoOculto())->values(),
             'categoriasCatalogo' => CategoriaCatalogo::orderBy('nombre')->get(['id', 'nombre']),
             'modelosActivos' => $modelos,
@@ -312,6 +315,8 @@ class PanelNegocioController extends Controller
         $modelo = $producto ? $negocio->productos()->findOrFail($producto) : null;
 
         $request->merge($this->datosDeFormulario($request));
+        // «Nueva lista» en los sabores: se crea al final, con el producto ya revisado.
+        $listaNueva = $request->boolean('con_sabores') && $request->input('lista_sabores') === 'nueva' ? $this->validarListaNueva($request, $negocio) : null;
         $data = $request->validate(EditorProducto::reglas($negocio, creando: $modelo === null), EditorProducto::mensajes(), [
             'nombre' => 'nombre', 'precio' => 'precio', 'tipo_producto_id' => 'tipo de producto',
             'categoria_id' => 'sección', 'imagen' => 'imagen', 'descripcion' => 'descripción',
@@ -324,6 +329,9 @@ class PanelNegocioController extends Controller
             throw ValidationException::withMessages(['existencias' => 'Las unidades en stock deben ser un número, por ejemplo 3 (o vacío si no llevas la cuenta).']);
         }
 
+        if ($listaNueva) {
+            $data['lista_sabores_id'] = EditorSabores::guardar($negocio, $listaNueva)->id;
+        }
         if ($modelo) {
             EditorProducto::actualizar($modelo, $data, $request->file('imagen'));
         } else {
@@ -334,6 +342,46 @@ class PanelNegocioController extends Controller
         }
 
         return redirect()->to(url()->previous())->with('ok', 'Se guardó «'.$modelo->nombre.'».');
+    }
+
+    /** La lista de sabores escrita en el mismo formulario del producto. */
+    private function validarListaNueva(Request $request, Negocio $negocio): array
+    {
+        $datos = ['nombre' => trim((string) $request->input('lista_nueva_nombre')), 'sabores' => $this->saboresDeFormulario($request)];
+
+        return Validator::make($datos, EditorSabores::reglas($negocio), EditorSabores::mensajes())->validate();
+    }
+
+    /** @return array<int, array{nombre: string, disponible: bool}> */
+    private function saboresDeFormulario(Request $request): array
+    {
+        $hay = array_map('strval', array_filter((array) $request->input('hay_lista', []), 'is_scalar'));
+
+        return collect((array) $request->input('sabores_lista', []))->filter(fn ($s) => is_scalar($s) && trim((string) $s) !== '')
+            ->map(fn ($s) => ['nombre' => trim((string) $s), 'disponible' => in_array((string) $s, $hay, true)])->values()->all();
+    }
+
+    /** Crear (sin lista) o editar una lista de sabores: nombre, sabores y cuáles hay. */
+    public function guardarSabores(Request $request, ?int $lista = null): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $lista ? $negocio->listasSabores()->findOrFail($lista) : null;
+        $datos = ['nombre' => trim((string) $request->input('nombre')), 'sabores' => $this->saboresDeFormulario($request)];
+        $guardada = EditorSabores::guardar($negocio, Validator::make($datos, EditorSabores::reglas($negocio, $modelo), EditorSabores::mensajes())->validate(), $modelo);
+
+        return redirect()->route('negocio.catalogo')->with('ok', 'Se guardó «'.$guardada->nombre.'».');
+    }
+
+    /** Los productos que la usaban siguen a la venta, ya sin elegir sabor. */
+    public function eliminarSabores(Request $request, int $lista): RedirectResponse
+    {
+        $negocio = $this->negocio($request);
+        abort_unless($negocio->puede($request->user(), 'modificar_inventario'), 403, 'No tienes permiso para cambiar el catálogo.');
+        $modelo = $negocio->listasSabores()->findOrFail($lista);
+        $modelo->delete();
+
+        return redirect()->route('negocio.catalogo')->with('ok', 'Se eliminó «'.$modelo->nombre.'».');
     }
 
     /**
@@ -447,7 +495,14 @@ class PanelNegocioController extends Controller
             ? ['minutos_preparacion' => ($m = preg_replace('/\D/', '', (string) $request->input('minutos_preparacion'))) === '' ? null : (int) $m]
             : [];
 
-        return $minutos + [
+        // Sabores: solo si el formulario los trae (una página abierta de antes no los borra).
+        $sabores = $request->has('sabores_presente') ? [
+            'lista_sabores_id' => $request->boolean('con_sabores') && ctype_digit((string) $request->input('lista_sabores')) ? (int) $request->input('lista_sabores') : null,
+            'porciones_sabor' => $request->boolean('con_sabores') ? $request->input('porciones_sabor') : null,
+            'unidad_sabor' => $request->boolean('con_sabores') ? $request->input('unidad_sabor') : null,
+        ] : [];
+
+        return $minutos + $sabores + [
             'precio' => $precio === '' ? null : (int) $precio,
             'categoria_id' => $request->input('categoria_id') ?: null,
             'atributos' => $lista('atributos_lista'),
@@ -456,7 +511,7 @@ class PanelNegocioController extends Controller
             'nombres_alternos' => $lista('otros_nombres_lista'),
             'extras' => collect($request->input('extras_lista', []))
                 ->filter(fn ($e) => is_array($e) && trim((string) ($e['nombre'] ?? '')) !== '')
-                ->map(fn ($e) => ['nombre' => $e['nombre'], 'precio' => (int) preg_replace('/\D/', '', (string) ($e['precio'] ?? '0'))])
+                ->map(fn ($e) => ['nombre' => $e['nombre'], 'precio' => (int) preg_replace('/\D/', '', (string) ($e['precio'] ?? '0')), 'con_sabor' => ! empty($e['con_sabor'])])
                 ->values()->all(),
             'categorias_catalogo' => array_map('intval', (array) $request->input('categorias_marcadas', [])),
             'tipo_venta' => $venta[0],

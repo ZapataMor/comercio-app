@@ -18,6 +18,9 @@ class Producto extends Model
 
     protected $table = 'productos';
 
+    /** Los sabores viajan con el producto; no cuesta consulta si ninguno los usa. */
+    protected $with = ['listaSabores'];
+
     protected static function booted(): void
     {
         static::saving(function (Producto $producto) {
@@ -87,6 +90,11 @@ class Producto extends Model
         'colores',
         'ingredientes_fijos',
         'extras',
+        // De qué lista elige sabores el cliente, cuántas porciones trae y cómo
+        // se llama cada una (bola, porción o sabor).
+        'lista_sabores_id',
+        'porciones_sabor',
+        'unidad_sabor',
     ];
 
     /** Tipos de venta válidos (cómo se selecciona la cantidad del producto). */
@@ -104,6 +112,7 @@ class Producto extends Model
             'colores' => 'array',
             'ingredientes_fijos' => 'array',
             'extras' => 'array',
+            'porciones_sabor' => 'integer',
             'resenas_total' => 'integer',
             // Unidades listas para vender (null = no se lleva la cuenta).
             'existencias' => 'float',
@@ -133,6 +142,18 @@ class Producto extends Model
     public function tipoProducto(): BelongsTo
     {
         return $this->belongsTo(TipoProducto::class);
+    }
+
+    /** Lista de sabores de la que elige el cliente (null: no se eligen sabores). */
+    public function listaSabores(): BelongsTo
+    {
+        return $this->belongsTo(ListaSabores::class);
+    }
+
+    /** ¿El cliente tiene que repartir porciones entre sabores al pedirlo? */
+    public function pideSabores(): bool
+    {
+        return $this->porciones_sabor > 0 && $this->listaSabores !== null;
     }
 
     /**

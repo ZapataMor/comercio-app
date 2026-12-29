@@ -257,12 +257,35 @@ export type Producto = {
   ingredientes_fijos?: string[];
   /** Comida: extras que se piden aparte, con su precio por porción (0 = gratis). */
   extras?: ExtraProducto[];
+  /** Porciones con sabor que reparte el cliente; null si no se eligen. */
+  sabores?: SaboresProducto | null;
   /** Tipo global; null en productos creados antes de existir esta función. */
   tipo_producto?: { id: number; nombre: string; slug: string; atributo_label: string } | null;
 };
 
 /** Un extra que ofrece un plato: "Porción de papas", $3.000 cada una. */
-export type ExtraProducto = { nombre: string; precio: number };
+export type ExtraProducto = {
+  nombre: string;
+  precio: number;
+  /** «Bola adicional»: por cada una el cliente elige un sabor más. */
+  con_sabor?: boolean;
+};
+
+export type Sabor = { nombre: string; disponible: boolean };
+/** Cómo se llama cada porción: «Elige 3 bolas». */
+export type UnidadSabor = 'bola' | 'porcion' | 'sabor';
+
+/** Lo que el cliente reparte al pedir el producto: 3 bolas entre los sabores que hay. */
+export type SaboresProducto = {
+  lista_id: number;
+  lista: string;
+  porciones: number;
+  unidad: UnidadSabor;
+  opciones: Sabor[];
+};
+
+/** Lista de sabores del negocio; la misma sirve para varios productos. */
+export type ListaSabores = { id: number; nombre: string; sabores: Sabor[]; productos: number };
 
 /** Negocio tal como aparece en la lista de "Explorar". */
 export type NegocioLista = {
@@ -751,7 +774,7 @@ async function authUpload(
     if (Array.isArray(v)) {
       // Una lista de objetos (los extras de un plato) va campo por campo: extras[0][nombre].
       v.forEach((item, i) => item && typeof item === 'object'
-        ? Object.entries(item).forEach(([campo, valor]) => form.append(`${k}[${i}][${campo}]`, String(valor)))
+        ? Object.entries(item).forEach(([campo, valor]) => form.append(`${k}[${i}][${campo}]`, typeof valor === 'boolean' ? (valor ? '1' : '0') : String(valor)))
         : form.append(`${k}[]`, String(item)));
     } else if (typeof v === 'boolean') form.append(k, v ? '1' : '0');
     else if (v === null) form.append(k, ''); // '' -> null en el backend
@@ -1055,6 +1078,10 @@ export type ProductoInput = {
   ingredientes_fijos?: string[] | null;
   /** Comida: extras con su precio por porción. */
   extras?: ExtraProducto[] | null;
+  /** Lista de la que el cliente elige sabores (null = no elige) y cuántas porciones trae. */
+  lista_sabores_id?: number | null;
+  porciones_sabor?: number | null;
+  unidad_sabor?: UnidadSabor | null;
   /** Otros nombres («bolígrafo» para un lapicero). `null` los borra. */
   nombres_alternos?: string[] | null;
   /** Ids de categorías globales (opcionales, varias). `null` las quita. */
@@ -1128,6 +1155,35 @@ export async function cambiarDisponibleProducto(token: string, negocioId: number
 
 export async function eliminarProducto(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('DELETE', `/api/negocios/${negocioId}/productos/${id}`, token);
+}
+
+// ---------- Listas de sabores del negocio ----------
+
+export async function getListasSabores(token: string, negocioId: number): Promise<ListaSabores[]> {
+  const d = await authGet(`/api/negocios/${negocioId}/sabores`, token);
+  return (d.listas ?? []) as ListaSabores[];
+}
+
+/** Crea la lista (sin `id`) o guarda sus cambios. */
+export async function guardarListaSabores(
+  token: string,
+  negocioId: number,
+  datos: { nombre?: string; sabores?: Sabor[] },
+  id?: number | null,
+): Promise<ListaSabores> {
+  const path = `/api/negocios/${negocioId}/sabores`;
+  const d = id ? await authSend('PUT', `${path}/${id}`, token, datos) : await authSend('POST', path, token, datos);
+  return d.lista as ListaSabores;
+}
+
+/** «Se acabó la fresa»: sale al instante de todos los productos que usan la lista. */
+export async function cambiarDisponibleSabor(token: string, negocioId: number, id: number, nombre: string, disponible: boolean): Promise<ListaSabores> {
+  const d = await authSend('PUT', `/api/negocios/${negocioId}/sabores/${id}/disponible`, token, { nombre, disponible });
+  return d.lista as ListaSabores;
+}
+
+export async function eliminarListaSabores(token: string, negocioId: number, id: number): Promise<void> {
+  await authSend('DELETE', `/api/negocios/${negocioId}/sabores/${id}`, token);
 }
 
 // ---------- Pago por transferencia ----------
@@ -1884,7 +1940,7 @@ export async function getVisitasNegocio(token: string, negocioId: number): Promi
 /** Un plato que el cliente ya pidió varias veces con los mismos ajustes. */
 export type RecetaPreferida = {
   producto: Producto;
-  opciones: Pick<OpcionesLinea, 'sin' | 'extras'>;
+  opciones: Pick<OpcionesLinea, 'sin' | 'extras' | 'sabores'>;
   /** En cuántos pedidos entregados. */
   veces: number;
 };

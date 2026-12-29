@@ -51,8 +51,18 @@ class ProductoResource extends JsonResource
             // que pide aparte, cada uno con su precio por porción.
             'ingredientes_fijos' => $this->ingredientes_fijos ?? [],
             'extras' => collect($this->extras ?? [])
-                ->map(fn ($e) => ['nombre' => $e['nombre'], 'precio' => (float) ($e['precio'] ?? 0)])
+                ->map(fn ($e) => ['nombre' => $e['nombre'], 'precio' => (float) ($e['precio'] ?? 0)]
+                    + (empty($e['con_sabor']) ? [] : ['con_sabor' => true]))
                 ->values()->all(),
+            // Sabores que reparte el cliente entre las porciones que trae (las 3
+            // bolas de una banana split); null si no se eligen.
+            'sabores' => $this->resource->pideSabores() ? [
+                'lista_id' => $this->lista_sabores_id,
+                'lista' => $this->listaSabores->nombre,
+                'porciones' => $this->porciones_sabor,
+                'unidad' => $this->unidad_sabor ?? 'porcion',
+                'opciones' => $this->listaSabores->sabores,
+            ] : null,
             // Solo incluye la categoría si fue cargada (evita consultas N+1).
             'categoria' => new CategoriaResource($this->whenLoaded('categoria')),
             // Categorías globales (Comida, Bebidas...), si se cargaron.

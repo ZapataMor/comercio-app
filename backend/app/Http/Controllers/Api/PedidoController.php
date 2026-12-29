@@ -6,6 +6,7 @@ use App\Gestion\ClientesPreferenciales;
 use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
 use App\Models\BloqueoDomiciliario;
+use App\Models\ListaSabores;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\Producto;
@@ -59,6 +60,10 @@ class PedidoController extends Controller
             'items.*.extras' => ['nullable', 'array', 'max:20'],
             'items.*.extras.*.nombre' => ['required', 'string', 'max:100'],
             'items.*.extras.*.cantidad' => ['required', 'integer', 'min:0', 'max:'.OpcionesPedido::MAX_PORCIONES_EXTRA],
+            // Sabores: cuántas porciones de cada uno (3 bolas: 2 de vainilla y 1 de mora).
+            'items.*.sabores' => ['nullable', 'array', 'max:'.ListaSabores::MAX_SABORES],
+            'items.*.sabores.*.nombre' => ['required', 'string', 'max:60'],
+            'items.*.sabores.*.cantidad' => ['required', 'integer', 'min:0', 'max:999'],
             // De versiones anteriores de la app; ya no cuenta.
             'items.*.extra' => ['nullable', 'array', 'max:30'],
             'items.*.extra.*' => ['string', 'max:100'],

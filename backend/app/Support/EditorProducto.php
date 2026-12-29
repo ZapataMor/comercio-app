@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\ListaSabores;
 use App\Models\Negocio;
 use App\Models\Producto;
 use App\Models\User;
@@ -57,6 +58,12 @@ class EditorProducto
             'extras' => ['sometimes', 'nullable', 'array', 'max:20'],
             'extras.*.nombre' => ['nullable', 'string', 'max:100'],
             'extras.*.precio' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            // «Bola adicional»: cada porción de este extra es un sabor más por elegir.
+            'extras.*.con_sabor' => ['sometimes', 'boolean'],
+            // Sabores: de cuál lista de ESTE negocio y cuántas porciones trae (null = no se eligen).
+            'lista_sabores_id' => ['sometimes', 'nullable', Rule::exists('listas_sabores', 'id')->where('negocio_id', $negocio->id)],
+            'porciones_sabor' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.ListaSabores::MAX_PORCIONES],
+            'unidad_sabor' => ['sometimes', 'nullable', Rule::in(ListaSabores::UNIDADES)],
             // Cómo se selecciona la cantidad: cantidad | peso | volumen | longitud.
             'tipo_venta' => ['sometimes', Rule::in(Producto::TIPOS_VENTA)],
             // Etiqueta de la medida del precio: 'unidad', 'kg', 'litro', 'metro', 'combo'...
@@ -91,6 +98,8 @@ class EditorProducto
             'precio.min' => 'El precio debe ser de al menos $1.',
             'precio.max' => 'El precio no puede pasar de $'.number_format(Producto::PRECIO_MAX, 0, ',', '.').'. Revisa que no le sobren ceros.',
             'precio.integer' => 'Escribe el precio en pesos, sin puntos ni comas.',
+            'lista_sabores_id.exists' => 'Esa lista de sabores ya no existe. Elige otra.',
+            'porciones_sabor.*' => 'Escribe cuántas porciones trae, entre 1 y '.ListaSabores::MAX_PORCIONES.'.',
         ];
     }
 
@@ -99,6 +108,9 @@ class EditorProducto
     {
         [$data, $categorias] = self::separarCategorias(self::normalizar($data));
         unset($data['imagen']);
+        if (isset($data['extras'])) {
+            $data['extras'] = self::marcarConSabor($data['extras']);
+        }
 
         $producto = $negocio->productos()->create($data);
         if ($categorias !== null) {
@@ -118,8 +130,15 @@ class EditorProducto
             // El nombre principal puede venir o no en la misma petición.
             $data['nombres_alternos'] = NombresAlternos::limpiar($data['nombres_alternos'], $data['nombre'] ?? $producto->nombre);
         }
+        if (isset($data['extras'])) {
+            // Una versión anterior de la app no manda «con sabor»: se conserva lo que tenía.
+            $data['extras'] = self::marcarConSabor($data['extras'], $producto->extras ?? []);
+        }
 
         $producto->update($data);
+        if ($producto->wasChanged('lista_sabores_id')) {
+            $producto->unsetRelation('listaSabores');
+        }
         if ($categorias !== null) {
             $producto->categoriasCatalogo()->sync($categorias);
         }
@@ -131,6 +150,22 @@ class EditorProducto
         self::guardarImagen($producto, $imagen);
 
         return $producto;
+    }
+
+    /**
+     * Deja «con_sabor» solo en los extras que lo llevan. Los que no lo dicen
+     * conservan lo que tenían en `$antes`.
+     */
+    private static function marcarConSabor(array $extras, array $antes = []): array
+    {
+        $tenian = collect($antes)->filter(fn ($e) => ! empty($e['con_sabor']))->pluck('nombre')->all();
+
+        return array_map(function (array $e) use ($tenian) {
+            $conSabor = $e['con_sabor'] ?? in_array($e['nombre'], $tenian, true);
+            unset($e['con_sabor']);
+
+            return $e + ($conSabor ? ['con_sabor' => true] : []);
+        }, $extras);
     }
 
     /**
@@ -185,11 +220,18 @@ class EditorProducto
             // Sin nombre no es un extra; con el mismo nombre (sin importar
             // mayúsculas) vale el primero, para que el cliente no vea dos iguales.
             $data['extras'] = collect($data['extras'] ?? [])
-                ->map(fn ($e) => ['nombre' => trim((string) ($e['nombre'] ?? '')), 'precio' => (int) ($e['precio'] ?? 0)])
+                ->map(fn ($e) => ['nombre' => trim((string) ($e['nombre'] ?? '')), 'precio' => (int) ($e['precio'] ?? 0)]
+                    + (isset($e['con_sabor']) ? ['con_sabor' => (bool) $e['con_sabor']] : []))
                 ->filter(fn ($e) => $e['nombre'] !== '')
                 ->unique(fn ($e) => mb_strtolower($e['nombre']))
                 ->values()
                 ->all();
+        }
+
+        if (array_key_exists('lista_sabores_id', $data)) {
+            // Sin lista no hay porciones; con lista, al menos una.
+            $data['porciones_sabor'] = $data['lista_sabores_id'] ? ($data['porciones_sabor'] ?? 1) : null;
+            $data['unidad_sabor'] = $data['lista_sabores_id'] ? ($data['unidad_sabor'] ?? 'porcion') : null;
         }
 
         return $data;

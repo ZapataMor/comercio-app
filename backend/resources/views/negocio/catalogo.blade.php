@@ -9,6 +9,7 @@
     </div>
     @if($puedeEditar)
         {{-- Cambia con la pestaña: en Servicios se añade un servicio. --}}
+        <button type="button" class="boton boton-claro" data-abrir="sabores" data-solo-pestana="productos" @if($pestana !== 'productos') hidden @endif>Sabores</button>
         <button type="button" class="boton boton-acento" data-abrir="producto-nuevo" data-solo-pestana="productos" @if($pestana !== 'productos') hidden @endif>+ Añadir producto</button>
         <button type="button" class="boton boton-acento" data-abrir="servicio-nuevo" data-solo-pestana="servicios" @if($pestana !== 'servicios') hidden @endif>+ Añadir servicio</button>
     @endif
@@ -58,6 +59,14 @@
         <div class="modal-edicion">@include('negocio._producto_form', ['p' => null])</div>
     </dialog>
 
+    <dialog class="modal modal-solo-edicion modal-mediano" id="sabores" aria-labelledby="sabores-titulo">
+        <div class="modal-cabeza">
+            <h2 id="sabores-titulo">Sabores</h2>
+            <button type="button" class="modal-cerrar" data-cerrar aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-edicion">@include('negocio._sabores')</div>
+    </dialog>
+
     <dialog class="modal modal-solo-edicion modal-mediano" id="servicio-nuevo" aria-labelledby="servicio-nuevo-titulo">
         <div class="modal-cabeza">
             <h2 id="servicio-nuevo-titulo">Nuevo servicio</h2>
@@ -88,6 +97,7 @@
         <span class="lista-item-texto"></span>
         <input type="hidden">
         <label class="lista-item-obligatorio"><input type="checkbox" name="fijos_lista[]"> Obligatorio</label>
+        <label class="lista-item-hay"><input type="checkbox" name="hay_lista[]" checked> <span class="hay-si">Hay</span><span class="hay-no">Se acabó</span></label>
         <button type="button" class="lista-item-quitar" data-lista-quitar>✕</button>
     </li>
 </template>
@@ -98,6 +108,9 @@
 @if($errors->any() && old('_producto'))
     {{-- Volvió con errores: reabrir el formulario de ese producto. --}}
     <script>window.panelCatalogo && window.panelCatalogo.abrir('producto-{{ preg_replace('/[^0-9a-z]/', '', old('_producto')) }}', true);</script>
+@endif
+@if($errors->any() && old('_sabores'))
+    <script>window.panelCatalogo && window.panelCatalogo.abrir('sabores', true);</script>
 @endif
 @if(($errors->any() || session('error')) && old('_servicio'))
     {{-- Volvió con errores: reabrir el formulario de ese servicio (o el nuevo). --}}
