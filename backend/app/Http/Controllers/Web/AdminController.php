@@ -219,7 +219,7 @@ class AdminController extends Controller
     public function negocios(Request $request): View|Response
     {
         $request->validate(['buscar' => ['nullable', 'string', 'max:100']]);
-        $query = Negocio::query()
+        $query = Negocio::whereNull('eliminado_at')
             ->when($request->boolean('abiertos'), fn ($q) => $q->where('activo', true))
             ->when($request->buscar, fn ($q, $v) => $q->where('nombre', 'like', '%'.$v.'%'));
         // El mapa incluye todos los resultados, no solo la página de tarjetas.

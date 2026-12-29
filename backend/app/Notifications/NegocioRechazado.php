@@ -12,13 +12,14 @@ use NotificationChannels\Fcm\FcmMessage;
 use NotificationChannels\Fcm\Resources\Notification as FcmNotification;
 
 /**
- * Al dueño: el administrador pidió corregir algo antes de publicar el negocio.
+ * Al dueño: el administrador pidió corregir algo antes de publicar el negocio,
+ * o lo rechazó del todo (con `$rechazo`, el motivo).
  */
 class NegocioRechazado extends Notification implements ShouldQueue
 {
     use Queueable, UsaCanalPedidosFcm;
 
-    public function __construct(public Negocio $negocio)
+    public function __construct(public Negocio $negocio, public ?string $rechazo = null)
     {
     }
 
@@ -33,8 +34,10 @@ class NegocioRechazado extends Notification implements ShouldQueue
 
         return (new FcmMessage(
             notification: new FcmNotification(
-                title: 'Revisa tu negocio',
-                body: "«{$nombre}» aún no se publica: {$this->negocio->rechazo_motivo}",
+                title: $this->rechazo === null ? 'Revisa tu negocio' : 'Tu negocio no fue aprobado',
+                body: $this->rechazo === null
+                    ? "«{$nombre}» aún no se publica: {$this->negocio->rechazo_motivo}"
+                    : "«{$nombre}» no se publicará en Vitrina: {$this->rechazo}",
             ),
         ))
             ->android($this->androidAlertaAlta())

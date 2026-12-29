@@ -38,6 +38,10 @@
                             @include('admin._accion', ['accion'=>'rechazar-negocio', 'id'=>$n->id, 'motivo'=>true, 'label'=>'Enviar al dueño', 'confirmar'=>'¿Pedir al dueño que corrija su negocio?'])
                         </details>
                     @endunless
+                    <details><summary>Rechazar</summary>
+                        <p class="muted">No se publicará y el dueño no podrá pedir otra revisión. Le avisamos con el motivo.</p>
+                        @include('admin._accion', ['accion'=>'descartar-negocio', 'id'=>$n->id, 'motivo'=>true, 'label'=>'Rechazar negocio', 'confirmar'=>'¿Rechazar «'.$n->nombre.'»? Pasará a «Tiendas eliminadas».'])
+                    </details>
                 </article>
             @endforeach
         </div>

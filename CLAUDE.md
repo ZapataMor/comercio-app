@@ -179,9 +179,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   cambie datos lleva ahí su entrada (o `null`): lo exige `HistorialTest`. No guarda claves, celulares,
   direcciones ni IP. Se borra a los 12 meses (`historial:limpiar`) y al eliminar la cuenta; lo dice la política
   de privacidad. Lo del administrador en su panel sigue en «Registro de acciones» (`admin_acciones`).
-- **Eliminar un negocio desde el panel** (2026-12-29, al final de `/admin/negocios/{id}`): borrado definitivo con
-  motivo y el nombre escrito (`EliminarNegocio::porAdministrador`, mismas reglas que el dueño en la app): no con
-  pedidos en curso; los terminados se conservan y la cuenta del dueño sigue.
+- **Tiendas eliminadas** (2026-12-29, `/admin/negocios/eliminados`): la que el administrador elimina desde su ficha queda
+  archivada con todos sus datos (`archivado_at` + `eliminado_at`, `EliminarNegocio::retirar`); desde ahí la restaura
+  o la borra para siempre escribiendo el nombre. No se elimina con pedidos en curso. En «Por revisar» hay «Pedir
+  corrección» y «Rechazar» (`AprobacionNegocios::rechazarDelTodo`): esta avisa al dueño, no admite otra revisión y va al
+  mismo apartado. El dueño que borra su negocio en la app sí lo borra del todo.
 - **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
   cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).

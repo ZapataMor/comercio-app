@@ -11,6 +11,7 @@ use App\Models\Pedido;
 use App\Models\Resena;
 use App\Models\User;
 use App\Models\ViajeEmergencia;
+use App\Support\AprobacionNegocios;
 use App\Support\EliminarNegocio;
 use App\Support\ModeracionResenas;
 use App\Support\Parcial;
@@ -147,6 +148,20 @@ class OperacionController extends Controller
 
         // La paginación de sus pedidos cambia solo esa lista.
         return Parcial::o($request, 'admin.usuario', compact('usuario', 'pedidos'), ['pedidos' => 'admin._usuario-pedidos']);
+    }
+
+    /** Las tiendas que el administrador eliminó o rechazó, de la más reciente a la más vieja. */
+    public function negociosEliminados(Request $request)
+    {
+        $request->validate(['buscar' => ['nullable', 'string', 'max:100']]);
+        $negocios = Negocio::whereNotNull('eliminado_at')
+            ->when($request->buscar, fn ($q, $v) => $q->where('nombre', 'like', '%'.$v.'%'))
+            ->with(['user', 'eliminadoPor'])->withCount('productos')
+            ->orderByDesc('eliminado_at')->orderByDesc('id')->paginate(25)->withQueryString();
+        $n = $negocios->total();
+        $cuentaTexto = $n.' '.($n === 1 ? 'tienda' : 'tiendas');
+
+        return Parcial::o($request, 'admin.negocios-eliminados', compact('negocios', 'cuentaTexto'), ['resultados' => 'admin._negocios-eliminados-lista']);
     }
 
     public function negocio(Request $request, Negocio $negocio)
@@ -298,9 +313,14 @@ class OperacionController extends Controller
             return back()->with('error', $e->getMessage());
         }
         $request->attributes->set('admin_accion_ok', $response->getStatusCode() < 400);
-        if ($accion === 'eliminar-negocio') {
-            // Su ficha ya no existe: se vuelve a la lista.
-            return redirect()->route('admin.negocios')->with('ok', $response->getData(true)['message']);
+        // Eliminar, rechazar o borrar una tienda lleva a «Tiendas eliminadas»; restaurarla, a su ficha.
+        $destino = match ($accion) {
+            'eliminar-negocio', 'descartar-negocio', 'borrar-negocio' => route('admin.negocios.eliminados'),
+            'restaurar-negocio' => route('admin.negocio', $id),
+            default => null,
+        };
+        if ($destino) {
+            return redirect($destino)->with('ok', $response->getData(true)['message']);
         }
 
         return back()->with($response->getStatusCode() < 400 ? 'ok' : 'error', $response->getData(true)['message'] ?? 'Guardado.');
@@ -318,7 +338,7 @@ class OperacionController extends Controller
             'rechazar-barrio' => app(Api\BarrioController::class)->rechazar($id),
             'aprobar-negocio' => app(Api\AdminController::class)->aprobarNegocio($request, Negocio::findOrFail($id)),
             'rechazar-negocio' => app(Api\AdminController::class)->rechazarNegocio($request, Negocio::findOrFail($id)),
-            'eliminar-negocio' => $this->eliminarNegocio($request, Negocio::findOrFail($id)),
+            'eliminar-negocio', 'descartar-negocio', 'restaurar-negocio', 'borrar-negocio' => $this->tienda($request, $accion, Negocio::findOrFail($id)),
             'aprobar-conductor' => app(Api\AdminConductorController::class)->aprobar($request, $id),
             'rechazar-conductor' => app(Api\AdminConductorController::class)->rechazar($request, $id),
             'documentos-conductor' => app(Api\AdminConductorController::class)->documentosRevisados($id),
@@ -337,19 +357,45 @@ class OperacionController extends Controller
         };
     }
 
-    /** Borrado definitivo: pide el motivo y el nombre escrito, porque no se puede deshacer. */
-    private function eliminarNegocio(Request $request, Negocio $negocio)
+    /** Eliminar una tienda, rechazarla al revisarla, restaurarla o borrarla para siempre. */
+    private function tienda(Request $request, string $accion, Negocio $negocio)
+    {
+        // El registro de acciones dice de cuál tienda se trataba, aunque ya no exista.
+        $request->attributes->set('admin_detalle', ['nombre' => $negocio->nombre]);
+        if ($accion === 'restaurar-negocio') {
+            $negocio = EliminarNegocio::restaurar($negocio);
+
+            return response()->json(['message' => '«'.$negocio->nombre.'» se restauró'.($negocio->aprobado_at === null ? ' y espera tu revisión.' : ' tal como estaba.')]);
+        }
+        if ($accion === 'borrar-negocio') {
+            return $this->borrarNegocio($request, $negocio);
+        }
+        $motivo = trim($request->validate(['motivo' => ['required', 'string', 'min:5', 'max:200']], [
+            'motivo.required' => 'Escribe el motivo.',
+            'motivo.min' => 'Explica un poco más el motivo.',
+        ])['motivo']);
+        if ($accion === 'descartar-negocio') {
+            AprobacionNegocios::rechazarDelTodo($negocio, $request->user(), $motivo);
+
+            return response()->json(['message' => 'Rechazaste «'.$negocio->nombre.'». Le avisamos al dueño con el motivo.']);
+        }
+        EliminarNegocio::retirar($negocio, $request->user(), $motivo);
+
+        return response()->json(['message' => '«'.$negocio->nombre.'» ya no está en la app. Quedó aquí por si la quieres restaurar.']);
+    }
+
+    /** Borrado definitivo: pide el nombre escrito, porque no se puede deshacer. */
+    private function borrarNegocio(Request $request, Negocio $negocio)
     {
         $limpio = fn (?string $texto) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $texto)));
         $request->validate([
-            'motivo' => ['required', 'string', 'max:200'],
             'nombre' => ['required', 'string', 'max:255', function ($campo, $valor, $falla) use ($negocio, $limpio) {
                 if ($limpio($valor) !== $limpio($negocio->nombre)) {
                     $falla('El nombre no coincide: escribe «'.$negocio->nombre.'» para confirmar que lo quieres eliminar.');
                 }
             }],
-        ], ['motivo.required' => 'Escribe por qué eliminas el negocio.', 'nombre.required' => 'Escribe el nombre del negocio para confirmar.']);
-        EliminarNegocio::porAdministrador($negocio);
+        ], ['nombre.required' => 'Escribe el nombre del negocio para confirmar.']);
+        EliminarNegocio::definitivamente($negocio);
 
         return response()->json(['message' => '«'.$negocio->nombre.'» y sus datos se eliminaron definitivamente.']);
     }

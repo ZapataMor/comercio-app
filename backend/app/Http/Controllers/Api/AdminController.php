@@ -58,15 +58,16 @@ class AdminController extends Controller
             'citas_proximas' => Cita::where('estado', 'confirmada')->where('inicio', '>=', now())->count(),
             'citas_completadas' => Cita::where('estado', 'completada')->count(),
             'usuarios' => User::count(),
-            'negocios' => Negocio::count(),
-            'negocios_activos' => Negocio::where('activo', true)->count(),
-            'productos' => Producto::count(),
+            // Las tiendas eliminadas no cuentan: tienen su propio apartado.
+            'negocios' => Negocio::whereNull('eliminado_at')->count(),
+            'negocios_activos' => Negocio::whereNull('eliminado_at')->where('activo', true)->count(),
+            'productos' => Producto::whereHas('negocio', fn ($q) => $q->whereNull('eliminado_at'))->count(),
             // Pedidos vivos (revisar en Pedidos si alguno se atascó).
             'pedidos_en_curso' => Pedido::whereIn('estado', Pedido::EN_CURSO)->count(),
             'reportes_pendientes' => PedidoReporte::whereNull('resuelto_at')->count(),
             // Vetados por baja confiabilidad (revisar en Reputación).
             'domiciliarios_vetados' => User::whereNotNull('domiciliario_vetado_at')->count(),
-            'negocios_vetados' => Negocio::whereNotNull('vetado_at')->count(),
+            'negocios_vetados' => Negocio::whereNull('eliminado_at')->whereNotNull('vetado_at')->count(),
             // Negocios nuevos esperando revisión (revisar en Negocios).
             'negocios_por_aprobar' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
             // Conductores de Transporte esperando revisión (revisar en Conductores).
@@ -250,6 +251,7 @@ class AdminController extends Controller
         $buscar = trim((string) $request->get('buscar', ''));
         $aprobacion = $request->get('aprobacion');
         $pagina = Negocio::with('user')
+            ->whereNull('eliminado_at')
             ->withCount('productos')
             ->when($buscar !== '', fn ($q) => Busqueda::contieneTodos($q, 'negocios.busqueda', Busqueda::terminos($buscar)))
             ->when($aprobacion === 'pendiente', fn ($q) => $q->whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->oldest())

@@ -814,7 +814,7 @@ class EnVivo
             Api\CotizacionClienteController::class.'@rechazar' => ['despues' => fn (Request $r) => self::medida(Cotizacion::whereKey($id($r))->value('negocio_id'))],
 
             // --- Administración ---
-            Web\OperacionController::class.'@accion' => ['antes' => fn (Request $r) => $r->route('accion') === 'eliminar-negocio' ? self::miembros((int) $r->route('id')) : [], 'despues' => function (Request $r, Response $res, array $miembros) {
+            Web\OperacionController::class.'@accion' => ['antes' => fn (Request $r) => str_ends_with((string) $r->route('accion'), '-negocio') ? self::miembros((int) $r->route('id')) : [], 'despues' => function (Request $r, Response $res, array $miembros) {
                 if (! $r->attributes->get('admin_accion_ok')) {
                     return;
                 }
@@ -832,7 +832,7 @@ class EnVivo
                         break;
                     case 'aprobar-negocio': case 'rechazar-negocio': self::datosNegocio($id);
                         break;
-                    case 'eliminar-negocio':
+                    case 'eliminar-negocio': case 'descartar-negocio': case 'restaurar-negocio': case 'borrar-negocio':
                         self::datosNegocio($id);
                         self::equipo($id, $miembros);
                         break;

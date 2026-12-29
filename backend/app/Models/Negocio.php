@@ -68,6 +68,8 @@ class Negocio extends Model
             'cierre_preguntado' => 'datetime',
             'archivado_at' => 'datetime',
             'desactivado_at' => 'datetime',
+            'eliminado_at' => 'datetime',
+            'rechazo_definitivo' => 'boolean',
             'lat' => 'float',
             'lng' => 'float',
             'gestion_activa' => 'boolean',
@@ -119,6 +121,20 @@ class Negocio extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** El administrador que lo eliminó (Tiendas eliminadas). */
+    public function eliminadoPor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'eliminado_por');
+    }
+
+    /** Lo que confirma el administrador antes de restaurarlo. */
+    public function preguntaRestaurar(): string
+    {
+        return '¿Restaurar «'.$this->nombre.'»? '.($this->aprobado_at === null
+            ? 'Vuelve a «Por revisar» y su dueño la recupera.'
+            : 'Vuelve a la app con su catálogo y su equipo.');
     }
 
     /** Miembros del negocio (propietarios y trabajadores) con su rol. */
