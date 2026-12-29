@@ -179,6 +179,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   cambie datos lleva ahí su entrada (o `null`): lo exige `HistorialTest`. No guarda claves, celulares,
   direcciones ni IP. Se borra a los 12 meses (`historial:limpiar`) y al eliminar la cuenta; lo dice la política
   de privacidad. Lo del administrador en su panel sigue en «Registro de acciones» (`admin_acciones`).
+- **Eliminar un negocio desde el panel** (2026-12-29, al final de `/admin/negocios/{id}`): borrado definitivo con
+  motivo y el nombre escrito (`EliminarNegocio::porAdministrador`, mismas reglas que el dueño en la app): no con
+  pedidos en curso; los terminados se conservan y la cuenta del dueño sigue.
 - **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
   cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
@@ -297,7 +300,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
   `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
-- **Último despliegue: 2026-12-29**, `develop` completo (`eb4c656`, historial de actividad) con el guion
+- **Último despliegue: 2026-12-29**, `develop` completo (`2893acf`, eliminar negocios desde el panel) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
   prueba en seco). APK del VPS desde `514a222` (17 dic, vidrio nativo en la barra y el acceso). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
