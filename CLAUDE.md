@@ -179,6 +179,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   administrador también puede dar el rol desde Usuarios. Al dejar de serlo se borran sus fotos.
 - **Ubicación al trabajar:** domiciliarios y conductores la aceptan en Vitrina antes del permiso de
   Android (`AceptarUbicacion.tsx`, guardado por cuenta en el teléfono); sin aceptar no se lee el GPS.
+- **Ubicación del teléfono apagada:** `useUbicacionApagada` (`UbicacionApagada.tsx`) muestra el diálogo
+  con «Encender ubicación» y reintenta al volver de los ajustes. Su `dialogo` va dentro de la pantalla o
+  del `<Modal>` que lo usa: un toast queda detrás de los `<Modal>` y no se ve.
 - **Publicación:** cuenta personal de Play Console a nombre del usuario (persona natural, con
   RUT): prueba cerrada de 12 personas por 14 días. Lo que falta está en
   `PENDIENTES-PUBLICACION.md` (pospuesto; ahora se siguen funcionalidades) y en

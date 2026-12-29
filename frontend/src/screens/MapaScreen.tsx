@@ -40,6 +40,7 @@ import { useEstadoPantalla } from '../recordarPantallas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo, useObjetivo } from '../tutorial/Objetivo';
 import { conservarIguales, Estado, ESTADOS, filtrarNegocios, mismoNegocio, tiposDe } from '../filtrosMapa';
+import { useUbicacionApagada } from '../components/UbicacionApagada';
 import { useToast } from '../Toast';
 import { miUbicacion, pedirPermisoUbicacion } from '../ubicacion';
 import { REFRESCO_NEGOCIOS, usePolling } from '../usePolling';
@@ -69,6 +70,8 @@ export default function MapaScreen({ navigation, route }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
+  const apagada = useUbicacionApagada();
+  const { revisarAlAbrir } = apagada;
   const insets = useSafeAreaInsets();
   const { auth } = useAuth();
   // Sin cuenta también se ve el mapa de negocios (vacío = petición sin sesión).
@@ -91,6 +94,7 @@ export default function MapaScreen({ navigation, route }: Props) {
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [conPermiso, setConPermiso] = useState(false);
   const [ubicando, setUbicando] = useState(false);
+  const centrar = useRef<() => void>(() => {});
   const esCliente = puedeVerTienda && !admin;
 
   // El cliente ve su casa (la dirección principal con punto)...
@@ -108,9 +112,14 @@ export default function MapaScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (!esCliente) return;
     pedirPermisoUbicacion()
-      .then(si => si && setConPermiso(true))
+      .then(si => {
+        if (!si) return;
+        setConPermiso(true);
+        // Apagada, el punto azul no sale: se dice y se ofrece encenderla.
+        return revisarAlAbrir(() => centrar.current());
+      })
       .catch(() => {});
-  }, [esCliente]);
+  }, [esCliente, revisarAlAbrir]);
 
   // La lista se conserva donde nada cambió: un refresco igual no redibuja los pines.
   useLectura(() => {
@@ -184,11 +193,12 @@ export default function MapaScreen({ navigation, route }: Props) {
       const punto = await miUbicacion();
       mapa.current?.irA(punto, ZOOM.zona);
     } catch (e) {
-      toast.error('No se pudo ubicar', e instanceof Error ? e.message : 'Error');
+      if (!apagada.avisarSi(e, centrarEnMi)) toast.error('No se pudo ubicar', e instanceof Error ? e.message : 'Error');
     } finally {
       setUbicando(false);
     }
   }
+  centrar.current = centrarEnMi;
 
   // En el mapa no va la barra del cliente (Carrito / Mis pedidos): solo el borde.
   const abajo = insets.bottom + 20;
@@ -353,6 +363,7 @@ export default function MapaScreen({ navigation, route }: Props) {
           </View>
         </FadeInView>
       )}
+      {apagada.dialogo}
     </View>
   );
 }

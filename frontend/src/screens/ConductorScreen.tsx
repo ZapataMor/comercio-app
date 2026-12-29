@@ -119,7 +119,7 @@ export default function ConductorScreen({ navigation }: Props) {
 
   useCompartirUbicacion(token, auth!.user.id, estado ? estado.compartir_ubicacion : null, motivo =>
     toast.error(
-      motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS',
+      motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende la ubicación',
       'Así te llegan las solicitudes cercanas y el pasajero te ve llegar.',
     ),
   );

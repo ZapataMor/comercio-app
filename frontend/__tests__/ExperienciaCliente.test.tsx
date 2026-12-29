@@ -5,13 +5,14 @@
  * @format
  */
 import React from 'react';
-import { Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { ApiError } from '../src/api';
 import { billetesPara } from '../src/billetes';
 import { barrioValido, limpiarBarrio, limpiarIndicaciones } from '../src/direccion';
 import { MENSAJE_FALLO, messageFromError } from '../src/formErrors';
 import SelectorUbicacion from '../src/components/SelectorUbicacion';
+import { miUbicacion, pedirPermisoUbicacion } from '../src/ubicacion';
 
 let mockMapa: any;
 jest.mock('../src/components/Mapa', () => ({
@@ -26,6 +27,8 @@ jest.mock('../src/components/Mapa', () => ({
   PinNegocio: () => null,
 }));
 jest.mock('../src/ubicacion', () => ({
+  ErrorUbicacion: jest.requireActual('../src/ubicacion').ErrorUbicacion,
+  abrirAjustesUbicacion: jest.fn(async () => {}),
   permisoUbicacion: jest.fn(async () => 'denegado'),
   pedirPermisoUbicacion: jest.fn(async () => false),
   miUbicacion: jest.fn(),
@@ -89,6 +92,32 @@ describe('mapa de la casa', () => {
     expect(textos()).toContain('Primero mueve el mapa hasta tu casa, o toca «Estoy en mi casa».');
     expect(textos()).not.toContain('¿Esta es la puerta de tu casa?');
     expect(onCambiar).not.toHaveBeenCalled();
+  });
+
+  test('con la ubicación del teléfono apagada lo dice, abre los ajustes y al volver reintenta', async () => {
+    const { ErrorUbicacion, abrirAjustesUbicacion } = jest.requireMock('../src/ubicacion');
+    (pedirPermisoUbicacion as jest.Mock).mockResolvedValue(true);
+    (miUbicacion as jest.Mock).mockRejectedValueOnce(new ErrorUbicacion('apagada', 'Apagada.'));
+    await tocarTexto('Estoy en mi casa: usar mi ubicación');
+    expect(textos()).toContain('Tu ubicación está apagada');
+
+    await tocarTexto('Encender ubicación');
+    expect(abrirAjustesUbicacion).toHaveBeenCalledTimes(1);
+
+    (miUbicacion as jest.Mock).mockClear().mockResolvedValue({ lat: 11.39, lng: -72.25 });
+    await act(async () => {
+      (AppState.addEventListener as jest.Mock).mock.calls.forEach(([, oyente]) => oyente('active'));
+    });
+    expect(miUbicacion).toHaveBeenCalledTimes(1);
+  });
+
+  test('sin señal del GPS, el motivo sale dentro del mapa (un toast quedaría detrás)', async () => {
+    const { ErrorUbicacion } = jest.requireMock('../src/ubicacion');
+    (pedirPermisoUbicacion as jest.Mock).mockResolvedValue(true);
+    (miUbicacion as jest.Mock).mockRejectedValue(new ErrorUbicacion('sin-senal', 'No llega señal.'));
+    await tocarTexto('Estoy en mi casa: usar mi ubicación');
+    expect(textos()).toContain('No llega señal.');
+    expect(textos()).not.toContain('Tu ubicación está apagada');
   });
 
   test('después de moverlo pregunta si es la puerta de la casa y guarda el punto', async () => {

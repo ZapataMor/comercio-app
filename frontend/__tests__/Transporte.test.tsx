@@ -64,7 +64,7 @@ jest.mock('../src/components/Mapa', () => ({
 jest.mock('@maplibre/maplibre-react-native', () => ({ GeoJSONSource: () => null, Layer: () => null }));
 jest.mock('@react-native-documents/picker', () => ({ pick: jest.fn(), types: { images: 'image/*' }, isErrorWithCode: () => false, errorCodes: {} }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
-jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
+jest.mock('../src/components/Confirmacion', () => ({ __esModule: true, default: () => null, useConfirmar: () => mockConfirmar }));
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
 jest.mock('../src/useSoporte', () => ({ useSoporte: () => ({ disponible: false, horario: '', abrir: jest.fn() }) }));
 jest.mock('../src/ubicacion', () => ({

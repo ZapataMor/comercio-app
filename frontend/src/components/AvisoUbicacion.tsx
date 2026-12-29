@@ -8,7 +8,7 @@
  * volver a Vitrina se comprueba solo y el aviso desaparece.
  */
 import React, { useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Text, View } from 'react-native';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { arreglarUbicacion, EstadoUbicacion, useEstadoUbicacion } from '../ubicacion';
 import { PressableScale } from './anim';
@@ -39,10 +39,17 @@ const TEXTOS: Record<Problema, { titulo: string; texto: string; boton: string }>
     boton: 'Abrir ajustes',
   },
   'gps-apagado': {
-    titulo: 'No encontramos tu ubicación',
-    texto: 'Revisa que la ubicación (GPS) del teléfono esté encendida.',
+    titulo: 'Tu ubicación está apagada',
+    texto: 'Enciende la ubicación del teléfono: apagada, nadie ve por dónde vas.',
     boton: 'Encender ubicación',
   },
+};
+
+/** En iOS también llega aquí cuando solo falta señal: no se asegura que esté apagada. */
+const SIN_GPS_IOS = {
+  titulo: 'No encontramos tu ubicación',
+  texto: 'Revisa que la ubicación del teléfono esté encendida.',
+  boton: 'Encender ubicación',
 };
 
 /** Al conductor de Transporte lo ve el pasajero, no un cliente ni un negocio. */
@@ -58,7 +65,7 @@ export default function AvisoUbicacion({ conductor }: { conductor?: boolean }) {
   const [abriendo, setAbriendo] = useState(false);
 
   if (!estado || estado === 'activa' || estado === 'buscando') return null;
-  const { titulo, texto: deDomiciliario, boton } = TEXTOS[estado];
+  const { titulo, texto: deDomiciliario, boton } = estado === 'gps-apagado' && Platform.OS === 'ios' ? SIN_GPS_IOS : TEXTOS[estado];
   const texto = (conductor && TEXTOS_CONDUCTOR[estado]) || deDomiciliario;
 
   async function arreglar() {

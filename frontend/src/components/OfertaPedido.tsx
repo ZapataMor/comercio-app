@@ -55,7 +55,7 @@ export default function OfertaPedido() {
 
   useCompartirUbicacion(token, auth!.user.id, compartir, motivo =>
     toast.error(
-      motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS',
+      motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende la ubicación',
       'Así el cliente y el negocio te ven en el mapa mientras llevas el pedido.',
     ),
   );

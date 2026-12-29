@@ -10,11 +10,12 @@ import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import Icon, { IconName } from '../components/Icon';
 import { abrirEnGoogleMaps, MapaRef, MapaVitrina, PinEntrega, PinNegocio, vistaDe, ZOOM } from '../components/Mapa';
+import { useUbicacionApagada } from '../components/UbicacionApagada';
 import SuperficieVidrio, { useTintaVidrio } from '../components/SuperficieVidrio';
 import { RootStackParamList } from '../navTypes';
 import { estadoRuta, hayQueRecalcular, puntosDe, textoDistancia, textoMinutos } from '../ruta';
 import { font, makeStyles, radius, useTheme } from '../theme';
-import { miUbicacion, pedirPermisoUbicacion } from '../ubicacion';
+import { ErrorUbicacion, miUbicacion, pedirPermisoUbicacion } from '../ubicacion';
 
 /**
  * «Cómo llegar» sin salir de la app: la ruta por calles desde donde está la
@@ -78,6 +79,9 @@ export default function RutaScreen({ route, navigation }: Props) {
   const [permiso, setPermiso] = useState<'pidiendo' | 'si' | 'no'>('pidiendo');
   const [yo, setYo] = useState<Coordenadas | null>(null);
   const [sinGps, setSinGps] = useState(false);
+  /** La ubicación del teléfono está apagada (no es que falte señal). */
+  const [apagada, setApagada] = useState(false);
+  const { encender } = useUbicacionApagada();
   const [ruta, setRuta] = useState<Ruta | null>(null);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,13 +117,19 @@ export default function RutaScreen({ route, navigation }: Props) {
         if (!montado.current || este !== intento.current) return;
         setPermiso(si ? 'si' : 'no');
         if (!si) return;
+        setApagada(false);
         miUbicacion()
           .then(p => montado.current && setYo(p))
-          .catch(() => montado.current && setSinGps(true));
+          .catch(e => {
+            if (!montado.current || este !== intento.current) return;
+            setSinGps(true);
+            setApagada(e instanceof ErrorUbicacion && e.motivo === 'apagada');
+          });
         watchId = Geolocation.watchPosition(
           p => {
             if (!montado.current) return;
             setSinGps(false);
+            setApagada(false);
             setYo({ lat: p.coords.latitude, lng: p.coords.longitude });
           },
           e => {
@@ -225,7 +235,8 @@ export default function RutaScreen({ route, navigation }: Props) {
 
   const reintentar = () => {
     setError(null);
-    if (permiso === 'no') setReintento(n => n + 1);
+    if (apagada && !yoRef.current) encender(() => setReintento(n => n + 1));
+    else if (permiso === 'no') setReintento(n => n + 1);
     else if (yoRef.current) pedirRuta(yoRef.current, modo);
   };
 
@@ -283,6 +294,7 @@ export default function RutaScreen({ route, navigation }: Props) {
         <Indicacion
           permiso={permiso}
           sinGps={sinGps && !yo}
+          apagada={apagada && !yo}
           ruta={ruta}
           error={error}
           cargando={cargando}
@@ -394,6 +406,7 @@ export default function RutaScreen({ route, navigation }: Props) {
 function Indicacion({
   permiso,
   sinGps,
+  apagada,
   ruta,
   error,
   cargando,
@@ -403,6 +416,7 @@ function Indicacion({
 }: {
   permiso: 'pidiendo' | 'si' | 'no';
   sinGps: boolean;
+  apagada: boolean;
   ruta: Ruta | null;
   error: string | null;
   cargando: boolean;
@@ -434,6 +448,9 @@ function Indicacion({
 
   if (permiso === 'no') {
     return aviso('ubicacion', 'Activa tu ubicación', 'Para trazar la ruta necesitamos saber dónde estás.', 'Dar permiso');
+  }
+  if (apagada) {
+    return aviso('ubicacion', 'Tu ubicación está apagada', 'Enciende la ubicación del teléfono para trazar la ruta.', 'Encender ubicación');
   }
   if (!ruta && error) return aviso('alerta', 'Sin ruta', error, 'Reintentar');
   if (sinGps) return aviso('ubicacion', 'Buscando tu ubicación', 'No llega señal del GPS. ¿Está encendido?');

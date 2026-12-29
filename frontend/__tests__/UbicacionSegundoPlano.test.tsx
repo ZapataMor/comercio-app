@@ -20,6 +20,7 @@ import { ID_AVISO_UBICACION } from '../src/servicioUbicacion';
 import {
   detenerRastreo,
   EstadoUbicacion,
+  miUbicacion,
   ProblemaUbicacion,
   rastreoActivo,
   useCompartirUbicacion,
@@ -341,7 +342,7 @@ describe('Cuando el domiciliario no puede compartir, se lo dice fijo hasta arreg
     await act(async () => alFallar({ code: 2, message: 'Location not available (FusedLocationProvider/settings).' }));
 
     expect(estadoVisto).toBe('gps-apagado');
-    expect(textos()).toContain('No encontramos tu ubicación');
+    expect(textos()).toContain('Tu ubicación está apagada');
     await act(async () => {
       raiz.root.findByProps({ accessibilityLabel: 'Encender ubicación' }).props.onPress();
     });
@@ -356,6 +357,37 @@ describe('Cuando el domiciliario no puede compartir, se lo dice fijo hasta arreg
     await leerGps(MAICAO, 0);
     expect(estadoVisto).toBe('activa');
     expect(mockEnviar).toHaveBeenCalledTimes(1);
+  });
+
+  it('la apaga desde la cortina mientras trabaja: lo avisa, y al encenderla retoma solo', async () => {
+    const leer = Geolocation.getCurrentPosition as jest.Mock;
+    const problema = jest.fn();
+    await montar(problema);
+    await leerGps(MAICAO, 0);
+    expect(estadoVisto).toBe('activa');
+
+    // Las lecturas dejan de llegar y la librería contesta que no hay por dónde ubicarse.
+    leer.mockImplementation((_ok, mal) => mal({ code: 2 }));
+    await act(async () => { jest.advanceTimersByTime(10000); });
+    expect(estadoVisto).toBe('gps-apagado');
+    expect(textos()).toContain('Tu ubicación está apagada');
+    expect(problema).toHaveBeenCalledWith('gps');
+
+    // Encendida otra vez: la primera respuesta (aunque sea «se acabó el tiempo») basta para retomar.
+    leer.mockImplementation((_ok, mal) => mal({ code: 3 }));
+    await act(async () => { jest.advanceTimersByTime(10000); });
+    expect(estadoVisto).toBe('buscando');
+    expect(watch).toHaveBeenCalledTimes(2);
+    leer.mockReset();
+  });
+
+  it('miUbicacion distingue apagada de sin señal', async () => {
+    const leer = Geolocation.getCurrentPosition as jest.Mock;
+    leer.mockImplementation((_ok, mal) => mal({ code: 2 }));
+    await expect(miUbicacion()).rejects.toMatchObject({ motivo: 'apagada' });
+    leer.mockImplementation((_ok, mal) => mal({ code: 3 }));
+    await expect(miUbicacion()).rejects.toMatchObject({ motivo: 'sin-senal' });
+    leer.mockReset();
   });
 
   it('le quitan el permiso con la app abierta: apaga todo y lo avisa', async () => {
