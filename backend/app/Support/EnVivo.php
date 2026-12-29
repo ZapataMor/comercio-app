@@ -809,7 +809,7 @@ class EnVivo
                         break;
                     case 'aprobar-domiciliario': case 'rechazar-domiciliario': self::perfil(RegistroDomiciliario::whereKey($id)->value('user_id'));
                         break;
-                    case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
+                    case 'crear-barrio': case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
                         break;
                     case 'ocultar': case 'restaurar': self::resenas(Resena::whereKey($id)->value('negocio_id'));
                         break;

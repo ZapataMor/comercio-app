@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 #[Fillable(['nombre', 'aprobado', 'creado_por'])]
 class Barrio extends Model
@@ -24,6 +25,14 @@ class Barrio extends Model
     public function creador(): \Illuminate\Database\Eloquent\Relations\BelongsTo
     {
         return $this->belongsTo(User::class, 'creado_por');
+    }
+
+    /** El barrio que se llama igual sin contar mayúsculas ni tildes («san jose» y «San José»). */
+    public static function parecido(string $nombre): ?self
+    {
+        $clave = fn (string $n) => mb_strtolower(Str::ascii(trim($n)));
+
+        return static::all()->first(fn (self $b) => $clave($b->nombre) === $clave($nombre));
     }
 
     /**

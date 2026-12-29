@@ -17,7 +17,7 @@ Acceso local: http://localhost:8000/admin (cuenta con rol administrador).
   Se actualiza manualmente. Los marcadores se retiran al vencer su vigencia.
   El mapa necesita acceso a Leaflet/Unpkg y las teselas de OpenStreetMap; la tabla
   continúa disponible si el mapa no carga.
-- Configuración: tarifa para pedidos nuevos y aprobación/rechazo de barrios.
+- Configuración: tarifa para pedidos nuevos, barrios nuevos (salen de una vez en la app) y aprobación/rechazo de los sugeridos.
 - Lugares cercanos: supermercados (D1, ARA, Olímpica), gasolineras, bancos y demás
   sitios sin cuenta en Vitrina, marcados en un mapa Leaflet. Solo se ven en el mapa
   de propiedades de la app («¿Qué hay cerca?», de 1 a 5 cuadras de 100 m), junto con

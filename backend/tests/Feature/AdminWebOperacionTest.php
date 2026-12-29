@@ -102,6 +102,37 @@ test('tarifa y barrios validan y persisten cambios', function () {
     $this->post('/admin/acciones/rechazar-barrio/'.$b->id)->assertNotFound();
 });
 
+test('el administrador agrega barrios y salen en la lista de la app', function () {
+    EnVivo::olvidar();
+    Event::fake([CambioEnVivo::class]);
+    $this->actingAs($this->operador)->get('/admin/configuracion')->assertOk()->assertSee('Agregar barrio');
+    $this->post('/admin/acciones/crear-barrio', ['nombre' => '  Villa   Esperanza '])->assertSessionHasNoErrors()->assertSessionHas('ok');
+    expect($this->getJson('/api/barrios')->json('barrios.*.nombre'))->toBe(['Villa Esperanza']);
+    Event::assertDispatched(CambioEnVivo::class, fn ($e) => $e->tema === 'barrios' && in_array('catalogo', $e->canales));
+    expect(DB::table('admin_acciones')->value('detalle'))->toContain('Villa Esperanza');
+});
+
+test('agregar un barrio repetido o con un nombre inválido no lo guarda', function () {
+    Barrio::create(['nombre' => 'San José', 'aprobado' => true]);
+    $this->actingAs($this->operador);
+    foreach (['', 'san jose', 'Barrio #5', str_repeat('a', 101)] as $nombre) {
+        $this->post('/admin/acciones/crear-barrio', ['nombre' => $nombre])->assertSessionHasErrors('nombre');
+    }
+    expect(Barrio::count())->toBe(1)->and(DB::table('admin_acciones')->count())->toBe(0);
+});
+
+test('agregar un barrio que un cliente ya sugirió lo aprueba sin duplicarlo', function () {
+    $sugerido = Barrio::create(['nombre' => 'villa maria', 'aprobado' => false, 'creado_por' => $this->clienteWeb->id]);
+    $this->actingAs($this->operador)->post('/admin/acciones/crear-barrio', ['nombre' => 'Villa María'])->assertSessionHas('ok');
+    expect(Barrio::count())->toBe(1)
+        ->and($sugerido->fresh()->only(['nombre', 'aprobado', 'creado_por']))->toBe(['nombre' => 'Villa María', 'aprobado' => true, 'creado_por' => $this->clienteWeb->id]);
+});
+
+test('solo el administrador agrega barrios', function () {
+    $this->actingAs($this->clienteWeb)->post('/admin/acciones/crear-barrio', ['nombre' => 'Villa Esperanza'])->assertForbidden();
+    expect(Barrio::count())->toBe(0);
+});
+
 test('moderación y reputación web ejecutan reglas existentes', function () {
     $r = Resena::create(['user_id' => $this->clienteWeb->id, 'negocio_id' => $this->tiendaWeb->id, 'pedido_id' => $this->pedidoWeb->id, 'objeto' => 'negocio', 'estrellas' => 1, 'comentario' => 'Comentario de prueba']);
     $this->actingAs($this->operador)->get('/admin/resenas?filtro=todas')->assertOk()->assertSee('Comentario de prueba');

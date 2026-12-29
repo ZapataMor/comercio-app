@@ -308,6 +308,7 @@ class OperacionController extends Controller
             'reactivar' => app(Api\AdminController::class)->reactivar(User::findOrFail($id)),
             'cerrar' => app(Api\AdminPedidoController::class)->cerrar($request, $id),
             'tarifa' => app(Api\AjusteController::class)->actualizar($request),
+            'crear-barrio' => app(Api\BarrioController::class)->crear($request),
             'aprobar-barrio' => app(Api\BarrioController::class)->aprobar($id),
             'rechazar-barrio' => app(Api\BarrioController::class)->rechazar($id),
             'aprobar-negocio' => app(Api\AdminController::class)->aprobarNegocio($request, Negocio::findOrFail($id)),
