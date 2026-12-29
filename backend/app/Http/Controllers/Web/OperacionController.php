@@ -11,6 +11,7 @@ use App\Models\Pedido;
 use App\Models\Resena;
 use App\Models\User;
 use App\Models\ViajeEmergencia;
+use App\Support\EliminarNegocio;
 use App\Support\ModeracionResenas;
 use App\Support\Parcial;
 use Illuminate\Http\Request;
@@ -154,7 +155,7 @@ class OperacionController extends Controller
         $seccion = $datos['seccion'] ?? 'informacion';
         $negocio->load(['user', 'miembros', 'tiposNegocio'])->loadCount(['productos', 'servicios', 'pedidos']);
         $contextoNegocio = $negocio;
-        $data = compact('negocio', 'contextoNegocio', 'seccion');
+        $data = compact('negocio', 'contextoNegocio', 'seccion') + ['enCurso' => $negocio->pedidos()->whereIn('estado', Pedido::EN_CURSO)->count()];
         if ($seccion === 'productos') {
             $data['productos'] = $negocio->productos()->with('categoria')->orderBy('nombre')->paginate(12)->withQueryString();
         } elseif ($seccion === 'servicios') {
@@ -297,6 +298,10 @@ class OperacionController extends Controller
             return back()->with('error', $e->getMessage());
         }
         $request->attributes->set('admin_accion_ok', $response->getStatusCode() < 400);
+        if ($accion === 'eliminar-negocio') {
+            // Su ficha ya no existe: se vuelve a la lista.
+            return redirect()->route('admin.negocios')->with('ok', $response->getData(true)['message']);
+        }
 
         return back()->with($response->getStatusCode() < 400 ? 'ok' : 'error', $response->getData(true)['message'] ?? 'Guardado.');
     }
@@ -313,6 +318,7 @@ class OperacionController extends Controller
             'rechazar-barrio' => app(Api\BarrioController::class)->rechazar($id),
             'aprobar-negocio' => app(Api\AdminController::class)->aprobarNegocio($request, Negocio::findOrFail($id)),
             'rechazar-negocio' => app(Api\AdminController::class)->rechazarNegocio($request, Negocio::findOrFail($id)),
+            'eliminar-negocio' => $this->eliminarNegocio($request, Negocio::findOrFail($id)),
             'aprobar-conductor' => app(Api\AdminConductorController::class)->aprobar($request, $id),
             'rechazar-conductor' => app(Api\AdminConductorController::class)->rechazar($request, $id),
             'documentos-conductor' => app(Api\AdminConductorController::class)->documentosRevisados($id),
@@ -329,6 +335,23 @@ class OperacionController extends Controller
             'vetar', 'levantar-veto' => $this->veto($request, $accion, $id),
             default => abort(404),
         };
+    }
+
+    /** Borrado definitivo: pide el motivo y el nombre escrito, porque no se puede deshacer. */
+    private function eliminarNegocio(Request $request, Negocio $negocio)
+    {
+        $limpio = fn (?string $texto) => mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $texto)));
+        $request->validate([
+            'motivo' => ['required', 'string', 'max:200'],
+            'nombre' => ['required', 'string', 'max:255', function ($campo, $valor, $falla) use ($negocio, $limpio) {
+                if ($limpio($valor) !== $limpio($negocio->nombre)) {
+                    $falla('El nombre no coincide: escribe «'.$negocio->nombre.'» para confirmar que lo quieres eliminar.');
+                }
+            }],
+        ], ['motivo.required' => 'Escribe por qué eliminas el negocio.', 'nombre.required' => 'Escribe el nombre del negocio para confirmar.']);
+        EliminarNegocio::porAdministrador($negocio);
+
+        return response()->json(['message' => '«'.$negocio->nombre.'» y sus datos se eliminaron definitivamente.']);
     }
 
     private function veto(Request $request, string $accion, int $id)

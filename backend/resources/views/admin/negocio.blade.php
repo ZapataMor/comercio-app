@@ -38,4 +38,21 @@
 <div data-parcial="seccion" data-parcial-vivo="negocio reputacion">
     @include('admin._negocio-seccion')
 </div>
+{{-- Fuera de la zona en vivo: un refresco no borra lo que se está escribiendo. --}}
+<section class="card">
+    <h2>Eliminar negocio</h2>
+    <p class="muted">Borra para siempre «{{ $negocio->nombre }}» con su catálogo, sus fotos, reseñas, citas, equipo y lo que tenga en Vitrina Gestión. No se puede deshacer. Los pedidos terminados se conservan en el historial de cada cliente, y la cuenta del dueño sigue activa.</p>
+    @if($enCurso > 0)
+        <p><strong>Ahora no se puede eliminar:</strong> tiene {{ $enCurso === 1 ? '1 pedido en curso' : $enCurso.' pedidos en curso' }}. <a href="{{ route('admin.negocio', [$negocio, 'seccion' => 'pedidos']) }}">Ver sus pedidos</a></p>
+    @else
+        <details @if($errors->hasAny(['nombre', 'motivo'])) open @endif><summary>Eliminar definitivamente</summary>
+            <form method="POST" action="{{ route('admin.accion', ['eliminar-negocio', $negocio->id]) }}" class="action-form" data-confirm="¿Eliminar para siempre «{{ $negocio->nombre }}»? No se puede deshacer.">
+                @csrf
+                <label>Motivo<input name="motivo" required maxlength="200" value="{{ old('motivo') }}"></label>
+                <label>Escribe el nombre del negocio para confirmar<input name="nombre" required maxlength="255" autocomplete="off" placeholder="{{ $negocio->nombre }}"></label>
+                <button class="peligro">Eliminar negocio</button>
+            </form>
+        </details>
+    @endif
+</section>
 @endsection

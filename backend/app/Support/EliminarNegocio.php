@@ -7,15 +7,28 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\ReputacionEvento;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\DB;
 
 class EliminarNegocio
 {
+    /** El dueño elimina su negocio (desde la app). */
     public static function ejecutar(Negocio $negocio, User $usuario): void
     {
-        DB::transaction(function () use ($negocio, $usuario) {
+        self::borrar($negocio, fn (Negocio $negocio) => abort_unless($negocio->esPropietario($usuario), 403));
+    }
+
+    /** El administrador lo elimina desde su panel: mismas reglas, sin ser el dueño. */
+    public static function porAdministrador(Negocio $negocio): void
+    {
+        self::borrar($negocio);
+    }
+
+    private static function borrar(Negocio $negocio, ?Closure $permiso = null): void
+    {
+        DB::transaction(function () use ($negocio, $permiso) {
             $negocio = Negocio::lockForUpdate()->findOrFail($negocio->id);
-            abort_unless($negocio->esPropietario($usuario), 403);
+            $permiso && $permiso($negocio);
             abort_if($negocio->pedidos()->whereIn('estado', Pedido::EN_CURSO)->exists(), 409,
                 'Termina o cancela los pedidos activos antes de eliminar el negocio. Los pedidos en camino deben finalizar su entrega o devolución.');
 

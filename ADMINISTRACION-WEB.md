@@ -12,7 +12,9 @@ Acceso local: http://localhost:8000/admin (cuenta con rol administrador).
   neutraliza fórmulas en texto. Las ventas incluyen domicilio; no son utilidad.
 - Usuarios: búsqueda, paginación, ficha, roles con motivo, suspensión y reactivación.
 - Negocios: búsqueda, filtro de abiertos, propietario, contacto, horario, equipo,
-  catálogo de productos paginado y acceso a todos sus pedidos.
+  catálogo de productos paginado y acceso a todos sus pedidos. Al final de la ficha se
+  puede eliminar para siempre (motivo y nombre escrito para confirmar; no si tiene pedidos
+  en curso). Los pedidos terminados quedan en el historial de cada cliente.
 - Domiciliarios: mapa y tabla de posiciones recientes (vigencia de cinco minutos).
   Se actualiza manualmente. Los marcadores se retiran al vencer su vigencia.
   El mapa necesita acceso a Leaflet/Unpkg y las teselas de OpenStreetMap; la tabla
