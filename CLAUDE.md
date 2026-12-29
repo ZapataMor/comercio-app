@@ -302,7 +302,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
   `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
-- **Último despliegue: 2026-12-29**, `develop` completo (`2893acf`, eliminar negocios desde el panel) con el guion
+- **Último despliegue: 2026-12-29**, `develop` completo (`1e6ab72`, tiendas eliminadas y rechazo de negocios) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
   prueba en seco). APK del VPS desde `514a222` (17 dic, vidrio nativo en la barra y el acceso). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
