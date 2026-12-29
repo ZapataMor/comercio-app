@@ -136,6 +136,8 @@ class EliminarCuenta
             $user->deviceTokens()->delete();
             $user->tokens()->delete();
             $user->dispositivosConfianza()->delete();
+            // Lo que hizo en Vitrina: solo queda que eliminó la cuenta (se anota después).
+            DB::table('historial')->where('user_id', $user->id)->delete();
             \App\Models\CodigoTelefono::where('user_id', $user->id)->delete();
 
             // Los pedidos terminados se conservan para el negocio, sin los

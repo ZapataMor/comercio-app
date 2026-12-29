@@ -24,6 +24,9 @@ Acceso local: http://localhost:8000/admin (cuenta con rol administrador).
   los negocios de Vitrina, que salen solos. Se pueden ocultar sin borrarlos.
 - Reportes, reseñas y reputación: resolución, moderación, historial, vetos y anulación
   de eventos, conservando las reglas existentes de la API.
+- Historial (`/admin/historial`): cuándo entra y sale cada persona y qué hace (crear un
+  negocio, hacer un pedido…), desde la app o la web, con búsqueda y filtros. Se guarda 12
+  meses y empieza a llenarse desde su instalación.
 - Registro de acciones: administrador, ruta/recurso, fecha y campos permitidos de
   la operación. No almacena contraseñas. Cubre cambios desde la web a partir de la
   instalación; no reconstruye acciones históricas ni registra cambios desde la app.

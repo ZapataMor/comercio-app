@@ -1,7 +1,7 @@
-{{-- Menú lateral del panel: siete entradas (ver App\Support\MenuAdmin). Lo pone el layout; las páginas de la abierta van en admin._secciones. --}}
+{{-- Menú lateral del panel: ocho entradas (ver App\Support\MenuAdmin). Lo pone el layout; las páginas de la abierta van en admin._secciones. --}}
 @php
     $menu = \App\Support\MenuAdmin::grupos();
-    $iconos = ['Resumen' => 'resumen', 'Usuarios' => 'usuarios', 'Negocios' => 'negocios', 'Pedidos y domicilios' => 'pedidos', 'Transporte' => 'transporte', 'Quejas y calidad' => 'quejas', 'Ajustes' => 'ajustes'];
+    $iconos = ['Resumen' => 'resumen', 'Usuarios' => 'usuarios', 'Negocios' => 'negocios', 'Pedidos y domicilios' => 'pedidos', 'Transporte' => 'transporte', 'Quejas y calidad' => 'quejas', 'Historial' => 'reloj', 'Ajustes' => 'ajustes'];
     $urgente = collect($menu)->contains('urgente', true);
 @endphp
 <aside class="admin-lateral" id="admin-lateral">

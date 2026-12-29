@@ -174,6 +174,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   barra de Explorar y en «Mi espacio». La API (`modulo:x`, middleware `ModuloActivo`) frena
   ver y empezar algo nuevo (403 `modulo_apagado`); lo en curso y lo propio siguen andando. «Mi perfil» va siempre arriba a
   la derecha (ya no en la barra inferior).
+- **Historial de actividad** (2026-12-29, `/admin/historial`, solo web): el middleware `RegistrarHistorial`
+  anota las entradas y cada acción que sale bien, con el texto de `Historial::acciones()`. Toda ruta nueva que
+  cambie datos lleva ahí su entrada (o `null`): lo exige `HistorialTest`. No guarda claves, celulares,
+  direcciones ni IP. Se borra a los 12 meses (`historial:limpiar`) y al eliminar la cuenta; lo dice la política
+  de privacidad. Lo del administrador en su panel sigue en «Registro de acciones» (`admin_acciones`).
 - **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
   cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).

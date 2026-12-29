@@ -9,6 +9,7 @@ use App\Http\Controllers\Web\ClientesController;
 use App\Http\Controllers\Web\GarantiasController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
+use App\Http\Controllers\Web\HistorialController;
 use App\Http\Controllers\Web\InventarioController;
 use App\Http\Controllers\Web\LugaresController;
 use App\Http\Controllers\Web\ModelosController;
@@ -122,6 +123,9 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/auditoria', 'auditoria')->name('auditoria');
         Route::post('/acciones/{accion}/{id?}', 'accion')->whereNumber('id')->name('accion');
     });
+
+    // Inicios de sesión y acciones de los usuarios (App\Support\Historial).
+    Route::get('/historial', HistorialController::class)->name('historial');
 
     // Tarifas de Transporte, recargo nocturno y sitios que se piden con un toque.
     Route::controller(TransporteController::class)->prefix('transporte')->name('transporte')->group(function () {

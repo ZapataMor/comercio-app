@@ -4,6 +4,7 @@ use App\Http\Middleware\AvisarEnVivo;
 use App\Http\Middleware\CuentaActiva;
 use App\Http\Middleware\InformacionLimitada;
 use App\Http\Middleware\ModuloActivo;
+use App\Http\Middleware\RegistrarHistorial;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -43,9 +44,11 @@ return Application::configure(basePath: dirname(__DIR__))
             CuentaActiva::class,
             // Avisa a los demás dispositivos de lo que cambió (tiempo real).
             AvisarEnVivo::class,
+            // Quién hizo qué y cuándo, para el panel del administrador.
+            RegistrarHistorial::class,
         ]);
         // El panel web del admin también cambia datos que se ven en la app.
-        $middleware->web(append: [AvisarEnVivo::class]);
+        $middleware->web(append: [AvisarEnVivo::class, RegistrarHistorial::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Reporte de errores: sin SENTRY_LARAVEL_DSN no se envía nada.

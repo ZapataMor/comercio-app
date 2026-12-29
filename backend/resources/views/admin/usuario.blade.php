@@ -12,6 +12,7 @@
         <div><dt>Tipo de cuenta</dt><dd>{{ \App\Models\User::TIPOS[$usuario->tipoCuenta()] }}</dd></div>
         <div><dt>Estado</dt><dd>{{ $usuario->suspendido_at ? 'Suspendido: '.$usuario->motivo_suspension : 'Activo' }}</dd></div>
     </dl>
+    <p><a href="{{ route('admin.historial', ['usuario' => $usuario->id]) }}">Ver su historial de actividad</a></p>
 @if($usuario->id !== auth()->id())
 @include('admin._accion',['accion'=>$usuario->suspendido_at?'reactivar':'suspender','id'=>$usuario->id,'motivo'=>!$usuario->suspendido_at,'label'=>$usuario->suspendido_at?'Reactivar cuenta':'Suspender cuenta'])
 @endif

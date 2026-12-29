@@ -3,7 +3,7 @@
 @section('titulo', 'Política de privacidad')
 @section('descripcion', 'Cómo Vitrina recoge, usa, comparte y protege tus datos personales, según la Ley 1581 de 2012.')
 @section('encabezado', 'Política de tratamiento de datos personales')
-@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 28 de diciembre de 2026 (versión 5).')
+@section('vigencia', 'Vigente desde el 6 de noviembre de 2026 · Última actualización: 29 de diciembre de 2026 (versión 6).')
 
 @php
     $responsable = config('vitrina.responsable');
@@ -121,6 +121,7 @@
     <li><strong>Identificador de notificaciones</strong> de tu teléfono (Firebase Cloud Messaging) y la lista de teléfonos de confianza desde los que entraste.</li>
     <li><strong>Visitas a tiendas:</strong> cuándo entras a ver un negocio. El negocio solo ve cuántas visitas y cuántas personas distintas tuvo, nunca quién lo visitó.</li>
     <li><strong>Reputación:</strong> los puntos que suben o bajan el nivel de confiabilidad de los negocios y domiciliarios según lo que pasa en sus pedidos (ver el punto 11).</li>
+    <li><strong>Historial de actividad:</strong> cuándo inicias y cierras sesión, desde qué teléfono o navegador, y qué haces en Vitrina (por ejemplo, crear un negocio, hacer un pedido o publicar una vacante). Lo usamos por seguridad, para dar soporte y atender reclamos, y solo lo ve la administración de Vitrina.</li>
     <li><strong>Informes de fallas:</strong> el modelo del teléfono, la versión de Android y de la app y lo que la app estaba haciendo cuando falló. No incluyen tu nombre, tu correo ni tu teléfono.</li>
     <li><strong>Registros técnicos</strong> del servidor (dirección IP, fecha, página o función pedida), que guardamos por seguridad, y las cookies necesarias del sitio (ver la <a href="{{ route('cookies') }}">política de cookies</a>).</li>
 </ul>
@@ -293,7 +294,7 @@
     <a href="{{ route('eliminar-cuenta') }}">esta página</a>, aunque ya no tengas la app.
     Al hacerlo borramos tu nombre, correo, teléfono, direcciones, el texto de tus reseñas, las fotos
     que enviaste para ser domiciliario o conductor,
-    tus postulaciones y hojas de vida, las vacantes, propiedades y actividades que publicaste, tus sesiones y tus
+    tus postulaciones y hojas de vida, las vacantes, propiedades y actividades que publicaste, tu historial de actividad, tus sesiones y tus
     teléfonos de confianza. Conservamos, sin tus datos de contacto, el registro de los pedidos y viajes ya hechos,
     porque forma parte de la contabilidad de los negocios y sirve para atender reclamos. Si eres el único dueño de un
     negocio, el negocio se cierra y deja de aparecer en la app.
@@ -312,6 +313,7 @@
         <tr><td>Ubicación GPS de domiciliarios y conductores</td><td>La de un pedido o viaje, junto con él; la de los turnos, solo el tiempo necesario para operar.</td></tr>
         <tr><td>Avisos de emergencia</td><td>El tiempo necesario para atenderlos y para entregarlos a las autoridades que los pidan.</td></tr>
         <tr><td>Pre-registros</td><td>Hasta crear tu cuenta o, si no se crea, hasta que lo pidas o se publique la app.</td></tr>
+        <tr><td>Historial de actividad</td><td>12 meses, o hasta que elimines tu cuenta (solo queda anotado, sin tus datos, que la eliminaste).</td></tr>
         <tr><td>Informes de fallas y registros del servidor</td><td>Se borran periódicamente.</td></tr>
         <tr><td>Datos de Vitrina Gestión</td><td>Lo que diga el negocio responsable; al terminar el servicio se le devuelven o se borran, según las condiciones de Gestión.</td></tr>
     </tbody>

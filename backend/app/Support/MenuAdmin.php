@@ -52,10 +52,13 @@ class MenuAdmin
             ['ruta' => 'admin.resenas', 'texto' => 'Reseñas', 'activa' => ['admin.resenas'], 'cuenta' => 'resenas'],
             ['ruta' => 'admin.reputacion', 'texto' => 'Reputación', 'activa' => ['admin.reputacion*']],
         ]],
+        ['titulo' => 'Historial', 'pestanas' => [
+            ['ruta' => 'admin.historial', 'texto' => 'Actividad de los usuarios', 'activa' => ['admin.historial']],
+            ['ruta' => 'admin.auditoria', 'texto' => 'Registro de acciones', 'activa' => ['admin.auditoria']],
+        ]],
         ['titulo' => 'Ajustes', 'pestanas' => [
             ['ruta' => 'admin.modulos', 'texto' => 'Módulos de la app', 'activa' => ['admin.modulos*']],
             ['ruta' => 'admin.lugares', 'texto' => 'Lugares cercanos', 'activa' => ['admin.lugares*']],
-            ['ruta' => 'admin.auditoria', 'texto' => 'Registro de acciones', 'activa' => ['admin.auditoria']],
         ]],
     ];
 

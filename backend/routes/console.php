@@ -131,6 +131,11 @@ Artisan::command('salidas:al-dia', function () {
 })->purpose('Recuerda los viajes programados que salen pronto y cierra los que el conductor olvidó terminar');
 Schedule::command('salidas:al-dia')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('historial:limpiar', function () {
+    $this->info('Filas viejas borradas del historial: '.\App\Support\Historial::limpiar());
+})->purpose('Borra del historial de actividad lo que pasó hace más de un año');
+Schedule::command('historial:limpiar')->dailyAt('03:30')->withoutOverlapping();
+
 Artisan::command('busqueda:reindexar', function () {
     $this->info('Filas reindexadas para la búsqueda: '.\App\Support\Busqueda::reindexar());
 })->purpose('Recalcula el texto normalizado de la búsqueda tolerante a errores');
