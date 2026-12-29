@@ -45,10 +45,11 @@ import EditorHorario, { DIAS, errorHorario, hora12 } from '../components/EditorH
 import FieldError from '../components/FieldError';
 import Icon, { IconName } from '../components/Icon';
 import CalendariosActividad from '../components/CalendariosActividad';
+import { useConfirmar } from '../components/Confirmacion';
 import ListaAtributos from '../components/ListaAtributos';
 import { PuntajeResenas } from '../components/Resenas';
 import SelectorImagen from '../components/SelectorImagen';
-import SelectorUbicacion from '../components/SelectorUbicacion';
+import SelectorUbicacion, { ModalMapa } from '../components/SelectorUbicacion';
 import { FieldErrors, fieldErrorsFromError, messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
 import { RootStackParamList } from '../navTypes';
@@ -129,6 +130,9 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
   const [barrio, setBarrio] = useState('');
   // Pin en el mapa (null = el negocio no sale en el mapa).
   const [ubicacion, setUbicacion] = useState<Coordenadas | null>(null);
+  // El mapa que se abre desde la pregunta «Tu negocio no saldrá en el mapa».
+  const [fijando, setFijando] = useState(false);
+  const confirmar = useConfirmar();
   const [telefono, setTelefono] = useState('');
   const [activo, setActivo] = useState(true);
   const [haceDomicilios, setHaceDomicilios] = useState(true);
@@ -171,6 +175,21 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
       if (!direccionValida(direccion)) { setErrores({ direccion: errorDireccion }); return; }
       if (!barrio.trim()) { setErrores({ barrio: 'Elige el barrio donde queda el negocio.' }); return; }
       if (telefono && !telefonoValido(telefono)) { setErrores({ telefono: errorTelefono }); return; }
+      // El punto es opcional (hay quien atiende desde su casa), pero que no se quede sin saberlo.
+      if (!ubicacion) {
+        setErrores({});
+        confirmar({
+          icono: 'mapa',
+          titulo: 'Tu negocio no saldrá en el mapa',
+          texto: 'Aún no has fijado el punto donde queda. Sin él, los clientes no lo verán en el mapa de Vitrina.',
+          textoBoton: 'Fijar en el mapa',
+          textoCancelar: 'Seguir sin el mapa',
+          // Un instante: iOS no abre un modal mientras otro se está cerrando.
+          accion: () => { setTimeout(() => setFijando(true), 350); },
+          alCancelar: () => irAlPaso(2),
+        });
+        return;
+      }
     }
     setErrores({});
     irAlPaso(pasoGuia + 1);
@@ -708,6 +727,19 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
         )}
       </ScrollView>
       </DesplazableTutorial>
+      {fijando && (
+        <ModalMapa
+          tipo="negocio"
+          inicial={null}
+          barrio={barrio}
+          direccion={direccion}
+          onCerrar={() => setFijando(false)}
+          onGuardar={punto => {
+            setUbicacion(punto);
+            setFijando(false);
+          }}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }

@@ -28,6 +28,7 @@ import MiLlegada from '../components/MiLlegada';
 import MinutosPreparacion, { horaListo } from '../components/MinutosPreparacion';
 import MisTareas from '../components/MisTareas';
 import AvisoRevisionNegocio from '../components/AvisoRevisionNegocio';
+import AvisoSinMapa from '../components/AvisoSinMapa';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -463,6 +464,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         <>
           {/* En revisión o con corrección pedida: los clientes aún no lo ven. */}
           {!!negocio && <AvisoRevisionNegocio negocio={negocio} />}
+          {!!negocio && <AvisoSinMapa negocio={negocio} />}
           {/* Lo primero que ve el trabajador al abrir la app: su llegada y lo que le toca hacer. */}
           {!!negocio?.marca_llegada && <MiLlegada token={token} negocioId={negocio.id} />}
           {!!negocio && <MisTareas token={token} negocioId={negocio.id} siempre={negocio.rol !== 'propietario'} />}

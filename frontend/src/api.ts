@@ -1011,7 +1011,7 @@ export type NegocioInput = {
  * El horario viaja como texto JSON: el formulario con foto es multipart y ahí
  * no caben objetos anidados (el backend lo convierte de vuelta).
  */
-function cuerpoNegocio(body: NegocioInput): Record<string, any> {
+function cuerpoNegocio(body: Partial<NegocioInput>): Record<string, any> {
   const { horario, ...resto } = body;
   return horario === undefined ? resto : { ...resto, horario: JSON.stringify(horario) };
 }
@@ -1033,7 +1033,8 @@ export async function crearNegocio(
 export async function actualizarNegocio(
   token: string,
   negocioId: number,
-  body: NegocioInput,
+  /** Solo lo que cambia: el servidor conserva lo demás. */
+  body: Partial<NegocioInput>,
   imagenUri?: string,
 ): Promise<Negocio> {
   const datos = cuerpoNegocio(body);

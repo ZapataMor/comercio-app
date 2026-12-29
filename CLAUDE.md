@@ -168,6 +168,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   `limitado: true`, y los mapas piden sesión (401). Un campo nuevo de ese tipo va en `OCULTOS`. En la
   app, `null` con `limitado` no es «Gratis» ni «Cerrado»: se muestra `InfoConCuenta`. Sin sesión,
   propiedades, actividades y empleos se buscan solo por el título.
+- **Negocio sin punto en el mapa** (2026-12-29): el punto es opcional (hay quien atiende desde su casa) y sin él no
+  sale en el mapa con ningún filtro. La guía de crear negocio lo pregunta antes de seguir, y el Inicio del
+  comerciante lo avisa (`AvisoSinMapa`) y deja fijarlo ahí mismo; «Prefiero no salir en el mapa» lo calla en ese teléfono.
 - **Módulos de la app:** el admin enciende o apaga los catálogos (Productos, Servicios,
   Propiedades, Empleos, Transporte, Actividades) en `/admin/modulos` (`ModulosApp`, ajuste
   `modulos_apagados`). La app los lee de `/api/ajustes` (`modulos.ts`) y solo los oculta en la

@@ -149,7 +149,8 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
   );
 }
 
-function ModalMapa({
+/** El mapa a pantalla completa para fijar el punto (también lo abren el aviso del Inicio y la guía de crear negocio). */
+export function ModalMapa({
   tipo,
   inicial,
   barrio,
