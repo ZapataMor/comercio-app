@@ -61,7 +61,17 @@ class AdminController extends Controller
         return Parcial::o($request, 'admin.index', compact('stats'), ['resumen' => 'admin._resumen']);
     }
 
-    /** Lista de usuarios filtrada POR TIPO (rol), con pestañas. */
+    /** Órdenes de la lista de usuarios; el primero es el que sale sin elegir nada. */
+    public const ORDENES_USUARIOS = [
+        'recientes' => 'Más recientes',
+        'antiguos' => 'Más antiguos',
+        'entrada' => 'Última entrada',
+        'pedidos' => 'Más pedidos',
+        'nombre' => 'Nombre (A a Z)',
+        'nombre_desc' => 'Nombre (Z a A)',
+    ];
+
+    /** Lista de usuarios POR TIPO (rol), con pestañas, filtros y orden. */
     public function usuarios(Request $request): View|Response
     {
         $roles = self::ROLES;
@@ -79,15 +89,44 @@ class AdminController extends Controller
         }
 
         // Solo los usuarios del tipo seleccionado.
-        $request->validate(['buscar' => ['nullable', 'string', 'max:100']]);
-        $usuarios = User::deTipo($rolActual)->when($request->buscar, fn ($q, $v) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$v.'%')->orWhere('username', 'like', '%'.$v.'%')->orWhere('email', 'like', '%'.$v.'%')->orWhere('telefono', 'like', '%'.$v.'%')))->orderBy('name')->paginate(25)->withQueryString();
+        $filtros = array_filter($request->validate([
+            'buscar' => ['nullable', 'string', 'max:100'],
+            'desde' => ['nullable', 'date_format:Y-m-d'],
+            'hasta' => ['nullable', 'date_format:Y-m-d'],
+            'estado' => ['nullable', Rule::in(['activas', 'suspendidas'])],
+            'cuentas' => ['nullable', Rule::in(['reales', 'prueba'])],
+            'orden' => ['nullable', Rule::in(array_keys(self::ORDENES_USUARIOS))],
+        ]), 'filled');
+        $orden = $filtros['orden'] ?? array_key_first(self::ORDENES_USUARIOS);
+        $filtrado = array_diff_key($filtros, ['orden' => 1]) !== [];
+
+        $consulta = User::deTipo($rolActual)->when($request->buscar, fn ($q, $v) => $q->where(fn ($q) => $q->where('name', 'like', '%'.$v.'%')->orWhere('apellidos', 'like', '%'.$v.'%')->orWhere('username', 'like', '%'.$v.'%')->orWhere('email', 'like', '%'.$v.'%')->orWhere('telefono', 'like', '%'.$v.'%')))
+            ->when($filtros['desde'] ?? null, fn ($q, $v) => $q->whereDate('users.created_at', '>=', $v))
+            ->when($filtros['hasta'] ?? null, fn ($q, $v) => $q->whereDate('users.created_at', '<=', $v))
+            ->when($filtros['estado'] ?? null, fn ($q, $v) => $q->whereNull('suspendido_at', 'and', $v === 'suspendidas'))
+            // Las cuentas de prueba terminan en « - prueba» (en los apellidos o, si no tiene, en el nombre).
+            ->when($filtros['cuentas'] ?? null, fn ($q, $v) => $v === 'prueba'
+                ? $q->where(fn ($q) => $q->where('name', 'like', '%- prueba')->orWhere('apellidos', 'like', '%- prueba'))
+                : $q->where('name', 'not like', '%- prueba')->where(fn ($q) => $q->whereNull('apellidos')->orWhere('apellidos', 'not like', '%- prueba')))
+            ->withCount('pedidos')
+            ->withMax('dispositivosConfianza as ultima_entrada', 'ultimo_uso_at');
+
+        match ($orden) {
+            'antiguos' => $consulta->orderBy('users.created_at')->orderBy('users.id'),
+            'entrada' => $consulta->orderByDesc('ultima_entrada')->orderByDesc('users.id'),
+            'pedidos' => $consulta->orderByDesc('pedidos_count')->orderByDesc('users.id'),
+            'nombre' => $consulta->orderBy('name')->orderBy('apellidos')->orderBy('users.id'),
+            'nombre_desc' => $consulta->orderByDesc('name')->orderByDesc('apellidos')->orderByDesc('users.id'),
+            default => $consulta->orderByDesc('users.created_at')->orderByDesc('users.id'),
+        };
+        $usuarios = $consulta->paginate(25)->withQueryString();
         $tipos = User::TIPOS;
 
         $n = $usuarios->total();
         $cuentaTexto = $n.' '.($n === 1 ? 'cuenta' : 'cuentas').' de tipo «'.$tipos[$rolActual].'»';
 
         // La búsqueda, las pestañas por tipo y la paginación cambian solo la zona «usuarios».
-        return Parcial::o($request, 'admin.usuarios', compact('usuarios', 'roles', 'rolActual', 'conteos', 'tipos', 'cuentaTexto'), ['usuarios' => 'admin._usuarios-lista']);
+        return Parcial::o($request, 'admin.usuarios', compact('usuarios', 'roles', 'rolActual', 'conteos', 'tipos', 'cuentaTexto', 'filtros', 'filtrado', 'orden') + ['ordenes' => self::ORDENES_USUARIOS], ['usuarios' => 'admin._usuarios-lista']);
     }
 
     /**

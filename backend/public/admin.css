@@ -232,6 +232,7 @@ body.admin{min-height:100vh;font-size:15px;line-height:1.55}
 .lista-quien{flex:1 1 200px;min-width:0}
 .lista-quien p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lista-quien .muted{font-size:14px}
+.lista-quien .lista-datos{white-space:normal}
 .lista-fila form{display:flex;align-items:center;gap:10px;flex:0 1 520px}
 .inicial,.negocio-avatar{display:grid;place-items:center;flex-shrink:0;width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--gold);font:700 18px SitioSora,Sora,system-ui,sans-serif}
 .pedidos-lista{margin:14px 0 0;padding:0;list-style:none}

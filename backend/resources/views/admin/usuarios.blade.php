@@ -39,8 +39,15 @@
     </details>
 </div>
 
-{{-- Buscar dentro del tipo que se ve: el rol oculto sigue a la pestaña (panel-parcial.js). --}}
-<form class="filters" method="GET" action="{{ route('admin.usuarios') }}" data-parcial-filtros="usuarios"><input type="hidden" name="rol" value="{{ $rolActual }}"><label>Buscar usuario<input type="search" name="buscar" value="{{ request('buscar') }}" placeholder="Nombre, usuario, correo o teléfono" maxlength="100"></label><button class="sin-js">Buscar</button></form>
+{{-- Buscar, filtrar y ordenar dentro del tipo que se ve: el rol oculto sigue a la pestaña (panel-parcial.js). --}}
+<form class="filters" method="GET" action="{{ route('admin.usuarios') }}" data-parcial-filtros="usuarios"><input type="hidden" name="rol" value="{{ $rolActual }}"><label>Buscar usuario<input type="search" name="buscar" value="{{ request('buscar') }}" placeholder="Nombre, usuario, correo o teléfono" maxlength="100"></label>
+    <label>Ordenar por<select name="orden">@foreach($ordenes as $clave => $texto)<option value="{{ $clave }}" @selected($orden === $clave)>{{ $texto }}</option>@endforeach</select></label>
+    <label>Registrados desde<input type="date" name="desde" value="{{ request('desde') }}"></label>
+    <label>Registrados hasta<input type="date" name="hasta" value="{{ request('hasta') }}"></label>
+    <label>Estado<select name="estado"><option value="">Todas</option><option value="activas" @selected(request('estado') === 'activas')>Activas</option><option value="suspendidas" @selected(request('estado') === 'suspendidas')>Suspendidas</option></select></label>
+    <label>Cuentas<select name="cuentas"><option value="">Todas</option><option value="reales" @selected(request('cuentas') === 'reales')>Reales</option><option value="prueba" @selected(request('cuentas') === 'prueba')>De prueba</option></select></label>
+    <button class="sin-js">Buscar</button>
+</form>
 <p class="resultados-cuenta" data-parcial-cuenta="usuarios" aria-live="polite">{{ $cuentaTexto }}</p>
 <div data-parcial="usuarios" data-parcial-vivo="usuarios perfil">
     @include('admin._usuarios-lista')
