@@ -407,6 +407,8 @@ class AuthController extends Controller
             'registro_domiciliario' => $user->registroDomiciliario()->first()?->estado(),
             // Transporte: si registró un vehículo para llevar pasajeros.
             'conductor' => $user->conductor()->exists(),
+            // Y ya lo aprobaron: la app arranca en sus viajes.
+            'conductor_aprobado' => $user->conductor()->whereNotNull('aprobado_at')->exists(),
             // Código único para que un negocio lo invite como trabajador.
             'codigo_publico' => $user->codigo_publico,
             // Negocios donde es miembro activo, con su rol en cada uno.

@@ -110,7 +110,11 @@ export type RootStackParamList = {
       }
     | undefined;
   Viaje: { id: number };
-  Conductor: undefined;
+  // `aviso`: tocó la notificación de una solicitud (cambia con cada una).
+  Conductor: { aviso?: number } | undefined;
+  // Viajes programados con cupos (la lista está en Transporte): uno, y publicar (conductor).
+  Salida: { id: number };
+  PublicarSalida: undefined;
   // Enviar la placa, las fotos y la cédula para ser domiciliario, y ver en qué va.
   SerDomiciliario: undefined;
   // Lista de mercado: escribirla (con `lista` al pedir otra vez), verla con sus

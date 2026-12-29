@@ -91,7 +91,7 @@ export default function EditarDireccion({ direccion, onCerrar, onGuardada }: {
       />
       <Text style={styles.ayuda}>Lo verá el domiciliario. Sirve mucho si tu casa no tiene número.</Text>
       <FieldError mensaje={errores.indicaciones} />
-      <Objetivo id="direccion.mapa" style={styles.mapa}><SelectorUbicacion tipo="entrega" valor={punto} onCambiar={setPunto} disabled={guardando} barrio={barrio} /></Objetivo>
+      <Objetivo id="direccion.mapa" style={styles.mapa}><SelectorUbicacion tipo="entrega" valor={punto} onCambiar={setPunto} disabled={guardando} barrio={barrio} direccion={calle} /></Objetivo>
       <FieldError mensaje={errores.lat ?? errores.lng} />
       <Objetivo id="direccion.fotos"><FotosDireccion fotos={fotos} onChange={setFotos} token={auth!.token} disabled={guardando} /></Objetivo>
       <FieldError mensaje={errores.fotos ?? errores.foto_frente ?? errores.foto_izquierda ?? errores.foto_derecha} />

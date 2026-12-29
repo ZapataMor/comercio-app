@@ -42,6 +42,8 @@ export type Usuario = {
   registro_domiciliario?: 'pendiente' | 'rechazado' | 'aprobado' | null;
   /** Transporte: registró un vehículo para llevar pasajeros. */
   conductor?: boolean;
+  /** Y el administrador ya lo aprobó: arranca en sus viajes. */
+  conductor_aprobado?: boolean;
   /** Tiene una cuenta de Google conectada para entrar con ella. */
   google?: boolean;
   /** Tiene clave de 4 números. */
@@ -3845,7 +3847,16 @@ const puntosViaje = (origen: Coordenadas, destino: Coordenadas) => ({
 });
 
 /** Un sitio al que se va con un toque. `icono` lo decide el servidor (ver iconoSeguro). */
-export type DestinoViaje = { nombre: string; detalle: string | null; icono: string; lat: number; lng: number; municipio?: boolean };
+export type DestinoViaje = { nombre: string; detalle: string | null; icono: string; lat: number; lng: number; municipio?: boolean; direccion?: boolean; aproximado?: boolean };
+
+/** Lo que encuentra el buscador de los mapas. `aproximado`: hay que mover el pin hasta la puerta. */
+export type LugarMapa = DestinoViaje;
+
+/** Direcciones («Calle 15 # 10-20»), sitios, barrios y negocios, para cualquier mapa y sin cuenta. */
+export async function buscarEnMapa(texto: string, cerca?: Coordenadas): Promise<LugarMapa[]> {
+  const donde = cerca ? `&lat=${cerca.lat.toFixed(3)}&lng=${cerca.lng.toFixed(3)}` : '';
+  return ((await authGet(`/api/mapa/buscar?buscar=${encodeURIComponent(texto)}${donde}`, '')).resultados ?? []) as LugarMapa[];
+}
 
 export type DestinosViaje = { casa: DestinoViaje | null; recientes: DestinoViaje[]; lugares: DestinoViaje[]; municipios?: DestinoViaje[] };
 
@@ -3855,7 +3866,7 @@ export async function getDestinosViaje(token: string): Promise<DestinosViaje> {
   return { casa: d.casa ?? null, recientes: d.recientes ?? [], lugares: d.lugares ?? [], municipios: d.municipios ?? [] };
 }
 
-/** Sitios conocidos, barrios y negocios que se llaman así. */
+/** Direcciones, sitios conocidos, barrios y negocios que se llaman así. */
 export async function buscarDestinosViaje(token: string, texto: string): Promise<DestinoViaje[]> {
   return ((await authGet(`/api/viajes/destinos?buscar=${encodeURIComponent(texto)}`, token)).resultados ?? []) as DestinoViaje[];
 }
@@ -4030,6 +4041,83 @@ export async function retirarOfertaViaje(token: string, id: number): Promise<voi
 /** «Ya llegué», «Empezar viaje» y «Terminar viaje». */
 export async function avanzarViaje(token: string, id: number, paso: 'llegue' | 'iniciar' | 'terminar'): Promise<Viaje> {
   return (await authSend('PUT', `/api/conductor/viajes/${id}/${paso}`, token)).viaje as Viaje;
+}
+
+// ---------- Transporte: viajes programados con cupos ----------
+
+/** programada: se apartan cupos hasta la hora de salir. en_camino: el conductor tocó «Ya salimos». */
+export type EstadoSalida = 'programada' | 'en_camino' | 'terminada' | 'cancelada';
+
+/** Un viaje programado que publicó un conductor. En camión (carga) los cupos son espacios de carga. */
+export type Salida = {
+  id: number;
+  soy_conductor: boolean;
+  estado: EstadoSalida;
+  /** Todavía se pueden apartar cupos. */
+  abierta: boolean;
+  vehiculo: Vehiculo;
+  origen: string;
+  destino: string;
+  punto_encuentro: string;
+  /** Con la hora de Colombia ya puesta (ver salidas.ts). */
+  sale_at: string;
+  cupos: number;
+  apartados: number;
+  restantes: number;
+  precio_cupo: number;
+  /** Sin iniciar sesión: el precio y el punto de encuentro llegan vacíos. */
+  limitado?: boolean;
+  notas: string | null;
+  motivo_cancelacion: string | null;
+  /** El celular, solo para quien apartó. Sin cuenta no trae placa ni fotos. */
+  conductor: ConductorViaje | null;
+  mi_reserva: { cupos: number; notas: string | null; estado: 'confirmada' | 'cancelada' } | null;
+  /** Quienes apartaron: solo para el conductor. */
+  pasajeros: { id: number; nombre: string; telefono: string | null; cupos: number; notas: string | null }[];
+};
+
+export type FiltrosSalidas = { tipo?: 'personas' | 'carga'; origen?: string; destino?: string; fecha?: string | null };
+
+/** Las que vienen, la más próxima primero. `dias`: cuántas hay cada día con los mismos filtros. */
+export async function getSalidas(token: string, f: FiltrosSalidas): Promise<{ salidas: Salida[]; dias: Record<string, number>; municipios: string[] }> {
+  const q = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
+  return authGet(`/api/salidas${q ? `?${q}` : ''}`, token);
+}
+
+export type MisSalidas = { publicadas: Salida[]; apartadas: Salida[]; municipios: string[]; cupos_maximos: Record<string, number> };
+
+export function getMisSalidas(token: string): Promise<MisSalidas> {
+  return authGet('/api/salidas/mias', token);
+}
+
+export async function getSalida(token: string, id: number): Promise<Salida> {
+  return (await authGet(`/api/salidas/${id}`, token)).salida as Salida;
+}
+
+type RespuestaSalida = Promise<{ salida: Salida; message?: string }>;
+
+export type DatosSalida = { origen: string; destino: string; punto_encuentro: string; fecha: string; hora: string; cupos: number; precio_cupo: number; notas: string | null };
+
+export function publicarSalida(token: string, d: DatosSalida): RespuestaSalida {
+  return authSend('POST', '/api/salidas', token, d);
+}
+
+/** Apartar cupos o cambiar cuántos tengo. */
+export function apartarCupos(token: string, id: number, cupos: number, notas: string | null): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/reserva`, token, { cupos, notas });
+}
+
+export function soltarCupos(token: string, id: number): RespuestaSalida {
+  return authSend('DELETE', `/api/salidas/${id}/reserva`, token);
+}
+
+export function cancelarSalida(token: string, id: number): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/cancelar`, token);
+}
+
+/** «Ya salimos» y «Terminar viaje». */
+export function avanzarSalida(token: string, id: number, paso: 'salir' | 'terminar'): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/${paso}`, token);
 }
 
 // ---------- Devolución de una transferencia ----------

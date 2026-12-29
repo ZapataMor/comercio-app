@@ -194,6 +194,11 @@ export const TUTORIALES: Tutorial[] = [
         texto: 'Toca a dónde vas, elige en qué y toca «Pedir». El precio ya viene puesto y el primer conductor que acepte va por ti.',
       },
       {
+        objetivo: 'transporte.modos',
+        titulo: 'Viaja otro día',
+        texto: 'En «Programados» ves qué carros y camiones salen cada día y cuántos cupos les quedan, y apartas los tuyos.',
+      },
+      {
         objetivo: 'transporte.conductor',
         titulo: '¿Tienes vehículo?',
         texto: 'Regístrate como conductor y gana llevando pasajeros. Tú pones el precio y Vitrina no cobra comisión.',

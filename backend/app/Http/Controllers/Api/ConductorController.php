@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Conductor;
+use App\Models\Salida;
 use App\Models\User;
 use App\Models\Viaje;
 use App\Models\ViajeOferta;
 use App\Support\AprobacionConductores;
 use App\Support\FotoOptimizada;
+use App\Support\Salidas;
 use App\Support\TarifaViaje;
 use App\Support\TiempoEntrega;
 use App\Support\UbicacionDomiciliario;
@@ -127,6 +129,9 @@ class ConductorController extends Controller
         $renueva = ! $nuevo && $conductor->aprobado() && ! $cambioVehiculo && $cambioDocumentos;
         $revisar = ! $renueva && ($nuevo || $cambioVehiculo || $cambioDocumentos || $conductor->rechazado_at !== null);
         abort_if($revisar && ! $nuevo && Viajes::conduciendo($yo) !== null, 409, 'Termina el viaje que llevas antes de cambiar tus datos.');
+        // Quien apartó cupos espera ese vehículo.
+        abort_if(! $nuevo && $conductor->isDirty(['vehiculo', 'placa']) && Salida::where('conductor_id', $yo->id)->whereIn('estado', Salida::ACTIVAS)->exists(),
+            409, 'Tienes viajes programados con este vehículo: cancélalos o termínalos antes de cambiarlo.');
         if ($renueva) {
             // Una fecha nueva con la foto vieja no se puede revisar.
             foreach (Conductor::DOCUMENTOS as $doc => $nombre) {
@@ -190,6 +195,8 @@ class ConductorController extends Controller
     {
         $yo = $request->user();
         abort_if(Viajes::conduciendo($yo) !== null, 409, 'Tienes un viaje en curso. Termínalo antes de dejar de ser conductor.');
+        abort_if(Salida::where('conductor_id', $yo->id)->where('estado', 'en_camino')->exists(), 409, 'Tienes un viaje programado en camino. Termínalo antes de dejar de ser conductor.');
+        Salidas::cancelarDeConductor($yo->id, 'El conductor ya no trabaja en Vitrina.');
         $fotos = array_filter($yo->conductor()->first()?->only(array_map(fn ($f) => 'foto_'.$f, Conductor::FOTOS)) ?? []);
         DB::transaction(function () use ($yo) {
             ViajeOferta::where('conductor_id', $yo->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);

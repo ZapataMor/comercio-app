@@ -11,8 +11,8 @@ use Illuminate\View\View;
 
 /**
  * Panel del administrador → «Lugares cercanos»: supermercados (D1, ARA,
- * Olímpica), gasolineras, bancos… que no tienen cuenta en Vitrina. Solo se
- * ven en el mapa de propiedades, alrededor de la casa que se está mirando.
+ * Olímpica), restaurantes, bancos… que no tienen cuenta en Vitrina. Salen en el
+ * buscador de los mapas de la app y alrededor de la casa que se está mirando.
  */
 class LugaresController extends Controller
 {
@@ -31,7 +31,7 @@ class LugaresController extends Controller
         $lugar = LugarReferencia::create($this->validar($request));
         $request->attributes->set('admin_detalle', $this->detalle($lugar));
 
-        return redirect()->route('admin.lugares')->with('ok', "«{$lugar->nombre}» quedó en el mapa de propiedades.");
+        return redirect()->route('admin.lugares')->with('ok', "«{$lugar->nombre}» ya se encuentra en los mapas de la app.");
     }
 
     public function update(Request $request, LugarReferencia $lugar): RedirectResponse

@@ -118,6 +118,8 @@ import PedirViajeScreen from './src/screens/PedirViajeScreen';
 import ViajeScreen from './src/screens/ViajeScreen';
 import ConductorScreen from './src/screens/ConductorScreen';
 import SerDomiciliarioScreen from './src/screens/SerDomiciliarioScreen';
+import SalidaScreen from './src/screens/SalidaScreen';
+import PublicarSalidaScreen from './src/screens/PublicarSalidaScreen';
 import RastreoConductor from './src/components/RastreoConductor';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -303,6 +305,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="Propiedad" component={PropiedadScreen} options={opcionesPropiedad} />
             <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
             <Stack.Screen name="Empleo" component={EmpleoScreen} options={{ title: 'Vacante' }} />
+            <Stack.Screen name="Salida" component={SalidaScreen} options={{ title: 'Viaje programado' }} />
             {/* Las tres pantallas de acceso comparten fondo y tarjeta
                 (EscenaAcceso): sin animación de pantalla el fondo no se mueve
                 y solo cambia lo de la tarjeta. */}
@@ -409,7 +412,9 @@ function Navegacion({ listo }: { listo: boolean }) {
                 pide viajes o se registra como conductor. */}
             <Stack.Screen name="PedirViaje" component={PedirViajeScreen} options={{ title: 'Pedir viaje', ...bordeABorde }} />
             <Stack.Screen name="Viaje" component={ViajeScreen} options={{ title: 'Tu viaje', ...bordeABorde }} />
-            <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor' }} />
+            <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor', headerTitle: tituloVitrina }} />
+            <Stack.Screen name="Salida" component={SalidaScreen} options={{ title: 'Viaje programado' }} />
+            <Stack.Screen name="PublicarSalida" component={PublicarSalidaScreen} options={{ title: 'Publicar un viaje' }} />
             <Stack.Screen name="SerDomiciliario" component={SerDomiciliarioScreen} options={{ title: 'Ser domiciliario' }} />
             {/* «Cómo llegar» dentro de la app (cliente y domiciliario). */}
             <Stack.Screen name="Ruta" component={RutaScreen} options={{ title: 'Cómo llegar', ...bordeABorde }} />

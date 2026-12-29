@@ -1,0 +1,250 @@
+<?php
+
+use App\Models\Salida;
+use App\Models\User;
+use App\Notifications\AvisoSalida;
+use App\Support\AjustesTransporte;
+use App\Support\AprobacionConductores;
+use App\Support\Salidas;
+use Illuminate\Support\Facades\Notification;
+use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Role;
+
+// Transporte: viajes programados con cupos (el conductor publica; la gente aparta).
+
+beforeEach(function () {
+    Role::findOrCreate('administrador', 'web');
+    $this->travelTo(now()->setTime(10, 0));
+});
+
+function celular(): string
+{
+    static $n = 3010000000;
+
+    return (string) ++$n;
+}
+
+function chofer(string $vehiculo = 'carro', array $documentos = []): User
+{
+    $u = User::factory()->create(['name' => 'Carlos', 'apellidos' => 'Pérez', 'telefono' => celular()]);
+    $u->conductor()->create(['vehiculo' => $vehiculo, 'marca' => 'Chevrolet Spark', 'color' => 'Rojo', 'placa' => 'ABC123'])->forceFill($documentos + [
+        'foto_persona' => 'c/a.jpg', 'foto_vehiculo' => 'c/b.jpg', 'aprobado_at' => now(),
+        'foto_licencia' => 'c/c.jpg', 'licencia_vence' => today()->addYears(5),
+        'foto_soat' => 'c/d.jpg', 'soat_vence' => today()->addMonths(10),
+        'foto_tecnomecanica' => 'c/e.jpg', 'tecnomecanica_vence' => today()->addMonths(10),
+    ])->save();
+
+    return $u;
+}
+
+function viajero(string $nombre = 'Laura'): User
+{
+    return User::factory()->create(['name' => $nombre, 'apellidos' => 'Gómez', 'telefono' => celular()]);
+}
+
+function datosSalida(array $cambios = []): array
+{
+    return $cambios + [
+        'origen' => 'Maicao', 'destino' => 'Riohacha', 'punto_encuentro' => 'Terminal de transportes',
+        'fecha' => today()->addDays(2)->toDateString(), 'hora' => '06:00', 'cupos' => 4, 'precio_cupo' => 25000,
+    ];
+}
+
+function salidaDe(User $chofer, array $cambios = []): Salida
+{
+    return Salida::create($cambios + [
+        'conductor_id' => $chofer->id, 'vehiculo' => $chofer->conductor()->value('vehiculo'), 'origen' => 'Maicao', 'destino' => 'Riohacha',
+        'punto_encuentro' => 'Terminal', 'sale_at' => today()->addDays(2)->setTime(6, 0), 'cupos' => 4, 'precio_cupo' => 25000,
+    ]);
+}
+
+function simularFirebase(): void
+{
+    config(['firebase.projects.app.credentials' => 'prueba.json']);
+    Notification::fake();
+}
+
+it('el conductor publica un viaje y quien busca ve los cupos que le quedan', function () {
+    Sanctum::actingAs(chofer());
+    $id = $this->postJson('/api/salidas', datosSalida())->assertCreated()->json('salida.id');
+
+    Sanctum::actingAs(viajero());
+    $this->putJson("/api/salidas/{$id}/reserva", ['cupos' => 3])->assertOk()
+        ->assertJsonPath('salida.restantes', 1)->assertJsonPath('salida.mi_reserva.cupos', 3);
+
+    Sanctum::actingAs(viajero('Pedro'));
+    $dia = today()->addDays(2)->toDateString();
+    $this->getJson("/api/salidas?tipo=personas&destino=Riohacha&fecha={$dia}")->assertOk()
+        ->assertJsonCount(1, 'salidas')->assertJsonPath('salidas.0.cupos', 4)->assertJsonPath('salidas.0.restantes', 1)
+        ->assertJsonPath("dias.{$dia}", 1);
+});
+
+it('la fecha, el destino y el tipo filtran; los días cuentan sin la fecha', function () {
+    $carro = chofer();
+    salidaDe($carro);
+    salidaDe($carro, ['sale_at' => today()->addDays(3)->setTime(6, 0)]);
+    salidaDe(chofer('carga'), ['destino' => 'Uribia']);
+
+    $dos = today()->addDays(2)->toDateString();
+    $tres = today()->addDays(3)->toDateString();
+    $this->getJson("/api/salidas?tipo=personas&fecha={$dos}")->assertJsonCount(1, 'salidas')
+        ->assertJsonPath("dias.{$dos}", 1)->assertJsonPath("dias.{$tres}", 1);
+    $this->getJson('/api/salidas?tipo=carga')->assertJsonCount(1, 'salidas')->assertJsonPath('salidas.0.destino', 'Uribia');
+    $this->getJson('/api/salidas?destino=Fonseca')->assertJsonCount(0, 'salidas');
+});
+
+it('nunca se apartan más cupos de los que hay, y los propios se pueden cambiar', function () {
+    $s = salidaDe(chofer());
+    $laura = viajero();
+    Sanctum::actingAs($laura);
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 2])->assertOk();
+    Sanctum::actingAs(viajero('Pedro'));
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 3])->assertJsonValidationErrors(['cupos' => 'Solo quedan 2 cupos.']);
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 2])->assertOk()->assertJsonPath('salida.restantes', 0);
+    Sanctum::actingAs(viajero('Ana'));
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 1])->assertJsonValidationErrors(['cupos' => 'Este viaje ya se llenó.']);
+    // Lleno, quien ya tenía dos puede quedarse con uno, pero no con tres.
+    Sanctum::actingAs($laura);
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 3])->assertUnprocessable();
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 1])->assertOk()->assertJsonPath('salida.restantes', 1);
+});
+
+it('soltar los cupos los devuelve, y después se puede volver a apartar', function () {
+    simularFirebase();
+    $chofer = chofer();
+    $s = salidaDe($chofer);
+    Sanctum::actingAs(viajero());
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 4])->assertOk();
+    $this->deleteJson("/api/salidas/{$s->id}/reserva")->assertOk()->assertJsonPath('salida.restantes', 4);
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 1])->assertOk();
+    expect($s->reservas()->count())->toBe(1);
+    Notification::assertSentToTimes($chofer, AvisoSalida::class, 3);
+});
+
+it('el carro solo sale a otra ciudad; el camión también dentro de la misma, y pide decir qué se lleva', function () {
+    Sanctum::actingAs(chofer());
+    $this->postJson('/api/salidas', datosSalida(['destino' => 'Maicao']))->assertJsonValidationErrors('destino');
+    Sanctum::actingAs(chofer('carga'));
+    $id = $this->postJson('/api/salidas', datosSalida(['destino' => 'Maicao', 'cupos' => 10]))->assertCreated()->json('salida.id');
+    Sanctum::actingAs(viajero());
+    $this->putJson("/api/salidas/{$id}/reserva", ['cupos' => 2])->assertJsonValidationErrors('notas');
+    $this->putJson("/api/salidas/{$id}/reserva", ['cupos' => 2, 'notas' => 'Una nevera'])->assertOk();
+});
+
+it('no publica quien no puede: moto, sin aprobar, con el SOAT vencido para ese día o a la misma hora', function () {
+    Sanctum::actingAs(chofer('moto'));
+    $this->postJson('/api/salidas', datosSalida())->assertUnprocessable();
+    Sanctum::actingAs(chofer('carro', ['aprobado_at' => null]));
+    $this->postJson('/api/salidas', datosSalida())->assertConflict();
+    Sanctum::actingAs(chofer('carro', ['soat_vence' => today()->addDay()]));
+    $this->postJson('/api/salidas', datosSalida())->assertJsonValidationErrors('fecha');
+    Sanctum::actingAs(viajero());
+    $this->postJson('/api/salidas', datosSalida())->assertForbidden();
+
+    Sanctum::actingAs(chofer());
+    $this->postJson('/api/salidas', datosSalida(['cupos' => 8]))->assertJsonValidationErrors('cupos');
+    $this->postJson('/api/salidas', datosSalida(['fecha' => today()->toDateString(), 'hora' => '10:10']))->assertJsonValidationErrors('hora');
+    $this->postJson('/api/salidas', datosSalida(['fecha' => today()->addDays(61)->toDateString()]))->assertJsonValidationErrors('fecha');
+    $this->postJson('/api/salidas', datosSalida())->assertCreated();
+    $this->postJson('/api/salidas', datosSalida(['hora' => '06:30']))->assertConflict();
+});
+
+it('con los otros municipios apagados no se publican ni se ven', function () {
+    $s = salidaDe($c = chofer());
+    AjustesTransporte::guardarMunicipios(false);
+    $this->getJson('/api/salidas')->assertJsonCount(0, 'salidas');
+    Sanctum::actingAs($c);
+    $this->postJson('/api/salidas', datosSalida(['hora' => '12:00']))->assertJsonValidationErrors('destino');
+});
+
+it('los celulares solo los ven el conductor y quien apartó; sin cuenta no van placa ni fotos', function () {
+    $chofer = chofer();
+    $s = salidaDe($chofer);
+    $this->getJson("/api/salidas/{$s->id}")->assertOk()->assertJsonPath('salida.conductor.nombre', 'Carlos')
+        ->assertJsonPath('salida.conductor.placa', null)->assertJsonPath('salida.conductor.foto_persona', null)->assertJsonPath('salida.conductor.telefono', null);
+
+    $laura = viajero();
+    Sanctum::actingAs($laura);
+    $this->getJson("/api/salidas/{$s->id}")->assertJsonPath('salida.conductor.placa', 'ABC123')->assertJsonPath('salida.conductor.telefono', null);
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 1])->assertJsonPath('salida.conductor.telefono', $chofer->telefono);
+
+    Sanctum::actingAs(viajero('Pedro'));
+    $this->getJson("/api/salidas/{$s->id}")->assertJsonPath('salida.pasajeros', [])->assertJsonPath('salida.mi_reserva', null);
+    Sanctum::actingAs($chofer);
+    $this->getJson("/api/salidas/{$s->id}")->assertJsonPath('salida.pasajeros.0.telefono', $laura->telefono);
+});
+
+it('sin iniciar sesión no se ven el precio ni el punto de encuentro', function () {
+    $s = salidaDe(chofer());
+    foreach (["/api/salidas/{$s->id}" => 'salida', '/api/salidas' => 'salidas.0'] as $ruta => $donde) {
+        $this->getJson($ruta)->assertOk()->assertJsonPath("{$donde}.destino", 'Riohacha')->assertJsonPath("{$donde}.restantes", 4)
+            ->assertJsonPath("{$donde}.precio_cupo", null)->assertJsonPath("{$donde}.punto_encuentro", null)->assertJsonPath("{$donde}.limitado", true);
+    }
+    Sanctum::actingAs(viajero());
+    $this->getJson("/api/salidas/{$s->id}")->assertJsonPath('salida.precio_cupo', 25000)->assertJsonPath('salida.punto_encuentro', 'Terminal')
+        ->assertJsonMissingPath('salida.limitado');
+});
+
+it('el viaje avanza: sale, ya no se sueltan cupos, y termina', function () {
+    $chofer = chofer();
+    $laura = viajero();
+    $s = salidaDe($chofer);
+    Sanctum::actingAs($laura);
+    $this->putJson("/api/salidas/{$s->id}/reserva", ['cupos' => 1])->assertOk();
+    $this->putJson("/api/salidas/{$s->id}/salir")->assertNotFound();
+
+    Sanctum::actingAs($chofer);
+    $this->putJson("/api/salidas/{$s->id}/salir")->assertConflict();
+    $this->travelTo($s->sale_at->copy()->subMinutes(10));
+    $this->putJson("/api/salidas/{$s->id}/salir")->assertOk()->assertJsonPath('salida.estado', 'en_camino');
+    $this->putJson("/api/salidas/{$s->id}/cancelar")->assertConflict();
+    $this->getJson('/api/salidas')->assertJsonCount(0, 'salidas');
+    Sanctum::actingAs($laura);
+    $this->deleteJson("/api/salidas/{$s->id}/reserva")->assertConflict();
+    Sanctum::actingAs($chofer);
+    $this->putJson("/api/salidas/{$s->id}/terminar")->assertOk()->assertJsonPath('salida.estado', 'terminada');
+});
+
+it('si el conductor cancela o pierde la aprobación, se les avisa a quienes apartaron', function () {
+    simularFirebase();
+    $chofer = chofer();
+    [$una, $otra] = [salidaDe($chofer), salidaDe($chofer, ['sale_at' => today()->addDays(4)->setTime(6, 0)])];
+    $laura = viajero();
+    Sanctum::actingAs($laura);
+    $this->putJson("/api/salidas/{$una->id}/reserva", ['cupos' => 1])->assertOk();
+    $this->putJson("/api/salidas/{$otra->id}/reserva", ['cupos' => 1])->assertOk();
+
+    Sanctum::actingAs($chofer);
+    $this->putJson("/api/salidas/{$una->id}/cancelar", ['motivo' => 'Se dañó el carro.'])->assertOk();
+    AprobacionConductores::rechazar($chofer->conductor()->first(), 'Placa borrosa');
+    expect($otra->fresh()->estado)->toBe('cancelada');
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 2);
+    Sanctum::actingAs($laura);
+    $this->getJson('/api/salidas/mias')->assertJsonCount(2, 'apartadas')->assertJsonPath('apartadas.0.motivo_cancelacion', 'Se dañó el carro.');
+});
+
+it('no cambia de placa con viajes programados', function () {
+    $chofer = chofer();
+    salidaDe($chofer);
+    Sanctum::actingAs($chofer);
+    $this->putJson('/api/conductor', [
+        'vehiculo' => 'carro', 'marca' => 'Chevrolet Spark', 'color' => 'Rojo', 'placa' => 'XYZ987',
+        'licencia_vence' => today()->addYears(5)->toDateString(), 'soat_vence' => today()->addMonths(10)->toDateString(),
+        'tecnomecanica_vence' => today()->addMonths(10)->toDateString(),
+    ])->assertConflict();
+});
+
+it('recuerda una sola vez y cierra los que el conductor olvidó', function () {
+    simularFirebase();
+    $chofer = chofer();
+    $s = salidaDe($chofer);
+    $laura = viajero();
+    $s->reservas()->create(['pasajero_id' => $laura->id, 'cupos' => 1]);
+    expect(Salidas::recordar())->toBe(0);
+    $this->travelTo($s->sale_at->copy()->subHour());
+    expect(Salidas::recordar())->toBe(1)->and(Salidas::recordar())->toBe(0);
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
+    $this->travelTo($s->sale_at->copy()->addHours(19));
+    $this->artisan('salidas:al-dia')->assertSuccessful();
+    expect($s->fresh()->estado)->toBe('terminada');
+});

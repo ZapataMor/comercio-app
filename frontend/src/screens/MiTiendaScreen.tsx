@@ -593,6 +593,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
             }}
             disabled={guardando}
             barrio={barrio}
+            direccion={direccion}
           />
           <FieldError mensaje={errores.lat ?? errores.lng} />
 

@@ -454,7 +454,8 @@ it('busca un destino por nombre entre sitios, barrios y negocios públicos', fun
     $nombres = fn (string $q) => collect($this->getJson('/api/viajes/destinos?buscar='.urlencode($q))->assertOk()->json('resultados'))->pluck('nombre');
     expect($nombres('el hospital')->all())->toContain('Hospital')
         ->and($nombres('barrio el carmen')->all())->toContain('El Carmen')->not->toContain('Sin Punto Carmen')
-        ->and($nombres('panaderia')->all())->toBe(['Panadería La Espiga'])
+        ->and($nombres('panaderia')->all()[0])->toBe('Panadería La Espiga')
+        ->and($nombres('panaderia')->all())->not->toContain('Panadería Escondida')
         ->and($nombres('%')->all())->toBe([]);
 });
 
@@ -712,4 +713,16 @@ it('la familia sigue el viaje en vivo con el enlace, sin teléfonos, y el enlace
 it('mientras busca conductor no hay enlace de seguimiento', function () {
     $viaje = pedirViaje(pasajero());
     expect($viaje['seguimiento'])->toBeNull();
+});
+
+test('la sesión dice si es conductor y si ya lo aprobaron, para que la app arranque en sus viajes', function () {
+    $sesion = fn (User $u) => $this->actingAs($u, 'sanctum')->putJson('/api/perfil', ['name' => $u->name, 'apellidos' => 'Pérez', 'email' => $u->email, 'telefono' => $u->telefono])->assertOk();
+
+    $sesion(pasajero())->assertJsonFragment(['conductor' => false, 'conductor_aprobado' => false]);
+
+    $u = conductor();
+    $sesion($u->fresh())->assertJsonFragment(['conductor' => true, 'conductor_aprobado' => true]);
+
+    $u->conductor()->update(['aprobado_at' => null]);
+    $sesion($u->fresh())->assertJsonFragment(['conductor' => true, 'conductor_aprobado' => false]);
 });

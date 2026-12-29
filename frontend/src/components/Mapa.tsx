@@ -6,6 +6,7 @@
  *    Maicao por defecto. Se mueve con su ref: irA(), acercarA() y encuadrar().
  *  - <PinNegocio> / <PinDomiciliario>: marcadores con el look de la app.
  *  - <PinPropiedad>: el precio de una casa o un patio en una píldora.
+ *  - <PinSolicitud>: lo que ofrece un pasajero, para el conductor.
  *  - <PinCercano> / <NubeCercano> / <CirculoCercania>: «¿Qué hay cerca?» de una propiedad.
  *  - abrirEnGoogleMaps(): la ruta en Google Maps (solo un enlace). La de
  *    dentro de la app la abre comoLlegar() (src/comoLlegar.ts).
@@ -275,15 +276,19 @@ export function PinEntrega({
   punto,
   nombre = 'Punto de entrega',
   icono = 'casa',
+  color,
   onPress,
 }: {
   punto: Coordenadas;
   nombre?: string;
   icono?: IconName;
+  /** Otro color de fondo (el del tramo que lleva a ese punto). */
+  color?: string;
   onPress?: () => void;
 }) {
   const { c } = useTheme();
   const styles = useStyles();
+  const fondo = color ?? c.accent;
 
   return (
     <Marker
@@ -293,10 +298,10 @@ export function PinEntrega({
       onPress={onPress && alTocarPin(onPress)}
       accessibilityLabel={nombre}>
       <View style={styles.pin}>
-        <View style={[styles.gota, styles.gotaEntrega]}>
-          <Icon name={icono} size={18} color={c.onAccent} />
+        <View style={[styles.gota, styles.gotaEntrega, { backgroundColor: fondo }]}>
+          <Icon name={icono} size={18} color={color ? c.surface : c.onAccent} />
         </View>
-        <View style={[styles.punta, { borderTopColor: c.accent }]} />
+        <View style={[styles.punta, { borderTopColor: fondo }]} />
       </View>
     </Marker>
   );
@@ -380,6 +385,50 @@ export function PinPropiedad({
           <Text style={[styles.precioTxt, { color: texto }, seleccionado && styles.precioTxtGrande]}>{precioCorto(precio)}</Text>
         </View>
         <View style={[styles.punta, { borderTopColor: color }]} />
+      </View>
+    </Marker>
+  );
+}
+
+/**
+ * Una solicitud de viaje para el conductor: lo que ofrece el pasajero, donde
+ * hay que recogerlo. Elegida solo cambia de color (ver PinCercano); con otra
+ * elegida queda tenue, para que se vea el recorrido de esa.
+ */
+export function PinSolicitud({
+  punto,
+  precio,
+  nombre,
+  seleccionado,
+  tenue,
+  oculto,
+  onPress,
+}: {
+  punto: Coordenadas;
+  precio: number;
+  nombre: string;
+  seleccionado?: boolean;
+  tenue?: boolean;
+  /** No se ve ni se toca (sin desmontarlo: MapLibre recolocaría los demás). */
+  oculto?: boolean;
+  onPress?: () => void;
+}) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const texto = `$${precio.toLocaleString('es-CO')}`;
+
+  return (
+    <Marker
+      lngLat={lngLat(punto)}
+      anchor="bottom"
+      style={styles.medio}
+      onPress={onPress && alTocarPin(onPress)}
+      accessibilityLabel={`${nombre} ofrece ${texto}`}>
+      <View style={[styles.pin, { opacity: oculto ? 0 : tenue ? 0.45 : 1 }]}>
+        <View style={[styles.precio, styles.precioGrande, { backgroundColor: seleccionado ? c.brand : c.surface, borderColor: seleccionado ? c.brand : c.accent }]}>
+          <Text style={[styles.precioTxt, styles.precioTxtGrande, { color: seleccionado ? c.onBrand : c.textStrong }]}>{texto}</Text>
+        </View>
+        <View style={[styles.punta, { borderTopColor: seleccionado ? c.brand : c.accent }]} />
       </View>
     </Marker>
   );

@@ -39,7 +39,7 @@ class ViajeController extends Controller
     {
         $buscar = trim((string) ($request->validate(['buscar' => ['nullable', 'string', 'max:80']])['buscar'] ?? ''));
         if ($buscar !== '') {
-            return response()->json(['resultados' => DestinosViaje::buscar($buscar)]);
+            return response()->json(['resultados' => DestinosViaje::buscar($buscar, soloMaicao: ! AjustesTransporte::municipios())]);
         }
         $yo = $request->user('sanctum');
 

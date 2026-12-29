@@ -22,11 +22,11 @@ class InformacionLimitada
     /** Lo que solo se ve con la sesión iniciada, en cualquier parte de la respuesta. */
     private const OCULTOS = [
         // Precios y salarios.
-        'precio', 'precio_formateado', 'precio_token', 'precio_vence_at', 'negociable', 'salario', 'periodo_pago',
+        'precio', 'precio_formateado', 'precio_token', 'precio_vence_at', 'negociable', 'salario', 'periodo_pago', 'precio_cupo',
         // Si atiende ahora y a qué horas.
         'abierto', 'activo', 'estado_texto', 'abre_texto', 'horario', 'horario_hoy', 'minutos_para_cerrar',
         // Dónde queda.
-        'direccion', 'barrio', 'lugar', 'lat', 'lng',
+        'direccion', 'barrio', 'lugar', 'lat', 'lng', 'punto_encuentro',
         // Cómo contactarlo o pagarle.
         'telefono', 'contacto_nombre', 'contacto_telefono', 'acepta_transferencia',
     ];

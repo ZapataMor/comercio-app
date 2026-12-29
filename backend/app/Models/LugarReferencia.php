@@ -6,8 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Sitio de la ciudad sin cuenta en Vitrina (un D1, una gasolinera, un banco)
- * que el administrador marca en el mapa. Solo se muestra alrededor de una
- * propiedad, para que quien busca casa vea lo que tiene cerca.
+ * que el administrador marca en el mapa. Se encuentra en el buscador de los
+ * mapas y sale alrededor de una propiedad, para ver lo que tiene cerca.
  */
 class LugarReferencia extends Model
 {

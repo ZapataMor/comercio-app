@@ -14,13 +14,18 @@ export function esComerciante(user: Usuario): boolean {
 
 /**
  * Pantalla con la que arranca cada quien al abrir la app o iniciar sesión: el
- * domiciliario en "Mis entregas" (aunque también sea comerciante), quien es
+ * conductor de Transporte ya aprobado en sus viajes (aunque tenga otros roles;
+ * los demás los abre desde su menú), el domiciliario en "Mis entregas" (aunque también sea comerciante), quien es
  * dueño o trabajador de un negocio en el Inicio de ese negocio (con sus
  * permisos y sus tareas; ver NegocioContext), el cliente en Explorar y los
  * demás en el Inicio.
  */
-export function rutaInicio(user: Usuario): 'Entregas' | 'Explorar' | 'Home' {
+export function rutaInicio(user: Usuario): 'Conductor' | 'Entregas' | 'Explorar' | 'Home' {
   const roles = user.roles ?? [];
+  // Sin el dato (sesión guardada por una versión anterior) vale que registró su vehículo.
+  if (user.conductor_aprobado ?? user.conductor) {
+    return 'Conductor';
+  }
   if (roles.includes('domiciliario')) {
     return 'Entregas';
   }
@@ -35,11 +40,17 @@ export function abrirEntregas() {
   navigationRef.navigate('Entregas', undefined, { pop: true });
 }
 
+/** Abre la pantalla del conductor sin apilar otra; con `aviso`, en sus solicitudes. */
+export function abrirConductor(aviso?: number) {
+  navigationRef.navigate('Conductor', aviso ? { aviso } : undefined, { pop: true });
+}
+
 type PushData = {
   tipo?: string;
   pedido_id?: string;
   negocio_id?: string;
   viaje_id?: string;
+  salida_id?: string;
   empleo_id?: string;
   cotizacion_id?: string;
   solicitud_id?: string;
@@ -76,8 +87,14 @@ function navigateFromData(data: PushData, user: Usuario) {
     if (Number.isInteger(viajeId) && viajeId > 0) navigationRef.navigate('Viaje', { id: viajeId });
     return;
   }
+  // Un viaje programado: apartaron cupos, sale pronto, salió o se canceló.
+  if (data.tipo === 'salida') {
+    const salidaId = Number(data.salida_id);
+    if (Number.isInteger(salidaId) && salidaId > 0) navigationRef.navigate('Salida', { id: salidaId });
+    return;
+  }
   if (data.tipo === 'viaje_solicitud' || data.tipo === 'conductor_aprobacion') {
-    navigationRef.navigate('Conductor');
+    abrirConductor(Date.now());
     return;
   }
   // Revisaron mis datos para ser domiciliario.

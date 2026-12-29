@@ -63,8 +63,15 @@ class DatabaseSeeder extends Seeder
         // OJO: borra a los clientes, y con ellos sus reseñas y pedidos.
         $this->comando('vitrina:cuentas-de-prueba', ['--force' => true]);
 
+        // Sitios sin cuenta (restaurantes…) que se encuentran en los mapas.
+        $this->call(LugaresMapaSeeder::class);
+
         // Transporte: los domiciliarios también son conductores (moto, carro y carga).
         $this->call(ViajesDemoSeeder::class);
+        // Viajes programados con cupos, con conductores que no son domiciliarios.
+        $this->call(SalidasDemoSeeder::class);
+        // Gente pidiendo viaje ahora, para el mapa del conductor (duran 2 horas).
+        $this->call(SolicitudesViajeDemoSeeder::class);
 
         // Grumar, la latonería del señor Ismael (celular 3000000032), con sedes,
         // trabajadores (3300000001 a 21), catálogo, inventario y producción.

@@ -111,6 +111,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   `onPress` de un `Marker` necesita `e.stopPropagation()`; la capa `park` pinta la Guajira
   de verde (se usa `landcover`); mapas pequeños redondeados con `androidView="texture"`; el
   zoom es uno menos que el de Google. Para producción, servir teselas propias (PMTiles).
+- **Buscador de los mapas** (`BuscadorMapa.tsx`, `/api/mapa/buscar`): entiende direcciones («Calle 15 # 10-20»,
+  «cra 10 con 15») y busca sitios, barrios y negocios, sin Google ni servicios de afuera. `App\Support\Direcciones`
+  cruza las calles guardadas en `backend/resources/mapa/`: `calles.json` (OpenStreetMap, `vitrina:calles-del-mapa`) y
+  `lugares.json` (Overture Maps, `scripts/lugares-del-mapa.py`). Lo que falte (un restaurante sin
+  cuenta) se agrega en `/admin/lugares` o en `LugaresMapaSeeder`: no sale con pin propio, solo al buscarlo.
 - **Tiempo real:** Reverb + `pusher-js`. Se importa `{ Pusher }` de `pusher-js/react-native`
   y el transporte es `'ws'` con `forceTLS` (no `'wss'`): con lo otro nunca conectó y Jest no
   lo veía. Las pantallas tienen refresco de respaldo.
@@ -169,6 +174,13 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   barra de Explorar y en «Mi espacio». La API (`modulo:x`, middleware `ModuloActivo`) frena
   ver y empezar algo nuevo (403 `modulo_apagado`); lo en curso y lo propio siguen andando. «Mi perfil» va siempre arriba a
   la derecha (ya no en la barra inferior).
+- **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
+  cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
+  carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
+- **Pantalla de inicio por rol** (`rutaInicio`): el conductor aprobado arranca en sus viajes (`Conductor`), antes que
+  domiciliario (`Entregas`) y negocio (`Home`); el que está en revisión sigue en la que le toque. Conductor y
+  domiciliario son roles distintos. Su pantalla abre en «Solicitudes» (mapa y lista) y tiene aparte «Programados»
+  (moto y motocarro no). Gente de ejemplo pidiendo viaje: `php artisan db:seed --class=SolicitudesViajeDemoSeeder` (dura 2 h).
 - **Tutoriales:** `<Objetivo id>` / `useObjetivo` + `guias.ts`. La barra superior tiene una
   copia invisible de `headerRight`: objetivos ahí con `<Objetivo enBarra>`. Medir con
   `measureInWindow`. Modales con `<PantallaTutorial>`.

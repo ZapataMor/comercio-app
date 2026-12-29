@@ -1,24 +1,27 @@
 /**
- * Transporte del cliente (Explorar → Más → «Transporte»): pedir un viaje en
- * moto, motocarro, taxi, carro o camión en tres toques: a dónde, en qué, pedir.
+ * Transporte (Explorar → «Transporte»). Dos pestañas:
  *
- * Arriba «¿A dónde vas?» con botones grandes de los sitios de siempre (y para
- * escribir otro). Si hay un viaje andando, una franja lo muestra primero.
- * Luego los vehículos, cómo funciona, por qué es seguro, la invitación a ser
- * conductor y los últimos viajes. Sin cuenta también se ve; para pedir hay
- * que entrar.
+ *  - Ahora: pedir un viaje en moto, motocarro, taxi, carro o camión en tres
+ *    toques: a dónde, en qué, pedir. A quien nunca ha viajado se le explica.
+ *  - Programados: carros a otra ciudad y camiones con fecha y cupos
+ *    (SalidasProgramadas).
+ *
+ * Lo mío va antes de las pestañas: el viaje andando, el próximo que aparté y,
+ * si soy conductor, el modo conductor (a los demás se les invita al final).
+ * Sin cuenta también se ve; para pedir o apartar hay que entrar.
  */
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { getHistorialViajes, getViajeActual, Viaje } from '../api';
+import { getHistorialViajes, getMisSalidas, getViajeActual, Salida, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
 import { useDestinosViaje } from '../destinosViaje';
 import { RootStackParamList } from '../navTypes';
+import { cuandoTexto, cuposTexto, esCarga, rutaTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useExigirCuenta } from '../useExigirCuenta';
-import { useLectura } from '../useLectura';
+import { useLecturaEnFoco } from '../useLectura';
 import { usePolling } from '../usePolling';
 import { estadoTexto, pesos, VEHICULOS } from '../viajes';
 import { FadeInView, PressableScale } from './anim';
@@ -26,6 +29,8 @@ import { useDesplazarCatalogo } from './BarraCatalogo';
 import BotonesDestino from './BotonesDestino';
 import Icon, { IconName } from './Icon';
 import { BordeDestello } from './BordeDestello';
+import SalidasProgramadas from './SalidasProgramadas';
+import SelectorSegmentos from './SelectorSegmentos';
 
 type Props = { navigation: NativeStackNavigationProp<RootStackParamList> };
 
@@ -50,7 +55,10 @@ export default function ExplorarTransporte({ navigation }: Props) {
   const token = auth?.token ?? '';
   const exigirCuenta = useExigirCuenta();
   const [actual, setActual] = useState<Viaje | null>(null);
-  const [recientes, setRecientes] = useState<Viaje[]>([]);
+  // null: todavía no se sabe (para no mostrar la explicación y quitarla enseguida).
+  const [recientes, setRecientes] = useState<Viaje[] | null>(token ? null : []);
+  const [apartadas, setApartadas] = useState<Salida[]>([]);
+  const [modo, setModo] = useState<'ahora' | 'programados'>('ahora');
   const esConductor = !!auth?.user.conductor;
 
   const cargar = useCallback(() => {
@@ -61,10 +69,13 @@ export default function ExplorarTransporte({ navigation }: Props) {
     getHistorialViajes(token)
       .then(vs => setRecientes(vs.filter(v => v.estado === 'terminado').slice(0, 3)))
       .catch(() => {});
+    getMisSalidas(token)
+      .then(r => setApartadas(r.apartadas.filter(s => s.estado !== 'terminada')))
+      .catch(() => {});
   }, [token]);
 
-  useLectura(cargar, [cargar]);
-  usePolling(cargar, 30000, ['viajes']);
+  useLecturaEnFoco(cargar);
+  usePolling(cargar, 30000, ['viajes', 'salidas']);
 
   const destinos = useDestinosViaje();
 
@@ -79,11 +90,29 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
   function conducir() {
     if (!exigirCuenta('Para ser conductor entra con tu celular o crea tu cuenta.')) return;
-    navigation.navigate('Conductor');
+    navigation.navigate('Conductor', undefined, { pop: true });
   }
 
   const andando = actual && actual.estado !== 'cancelado' ? actual : null;
+  const proxima = apartadas.find(s => s.estado === 'en_camino' || s.estado === 'programada');
   const estado = andando ? estadoTexto(andando) : null;
+
+  const conductor = (
+    <Objetivo id="transporte.conductor">
+      <PressableScale style={styles.conductor} scaleTo={0.98} onPress={conducir}>
+        <View style={styles.conductorIcono}>
+          <Icon name="moto" size={22} color={c.accent} strokeWidth={2} />
+        </View>
+        <View style={styles.lleno}>
+          <Text style={styles.conductorTitulo}>{esConductor ? 'Modo conductor' : '¿Tienes moto, motocarro, taxi o camión?'}</Text>
+          <Text style={styles.conductorTexto}>
+            {esConductor ? 'Conéctate y mira las solicitudes cerca de ti.' : 'Gana llevando pasajeros. Tú pones el precio y no cobramos comisión.'}
+          </Text>
+        </View>
+        <Icon name="chevron" size={18} color={c.chevron} />
+      </PressableScale>
+    </Objetivo>
+  );
 
   return (
     <ScrollView
@@ -93,20 +122,8 @@ export default function ExplorarTransporte({ navigation }: Props) {
       onScroll={alDesplazar}
       scrollEventThrottle={16}>
       <View style={styles.cabecera}>
-        <Text style={styles.saludo}>Transporte en Maicao</Text>
-        <Text style={styles.titular}>¿A dónde vas?</Text>
-
-        <Objetivo id="transporte.pedir">
-          <PressableScale style={styles.buscador} scaleTo={0.98} onPress={() => pedir({ abrir: 'buscar' })} accessibilityRole="button" accessibilityLabel="Pedir un viaje: ¿A dónde vas?">
-            <BordeDestello radio={29} style={styles.buscadorBorde} contenidoStyle={styles.buscadorContenido}>
-              <View style={styles.buscadorIcono}>
-                <Icon name="lupa" size={18} color={c.onAccent} strokeWidth={2.2} />
-              </View>
-              <Text style={styles.buscadorTxt}>Escribe el sitio</Text>
-              <Icon name="chevron" size={18} color={c.chevron} />
-            </BordeDestello>
-          </PressableScale>
-        </Objetivo>
+        <Text style={styles.saludo}>En Maicao y a otros municipios</Text>
+        <Text style={styles.titular}>Transporte</Text>
       </View>
 
       {!!andando && !!estado && (
@@ -126,86 +143,129 @@ export default function ExplorarTransporte({ navigation }: Props) {
         </FadeInView>
       )}
 
-      <View style={styles.destinos}>
-        <BotonesDestino
-          datos={destinos}
-          onElegir={destino => pedir({ destino })}
-          onCasa={() => pedir({ abrir: 'casa' })}
-          onMapa={() => pedir({ abrir: 'mapa' })}
-          onMunicipios={() => pedir({ abrir: 'municipios' })}
-        />
-      </View>
-
-      {/* Los vehículos: un toque y abre el pedido con ese ya elegido. */}
-      <Text style={styles.seccion}>¿Qué vehículo necesitas?</Text>
-      <View style={styles.vehiculos}>
-        {VEHICULOS.map(v => (
-          <PressableScale key={v.valor} style={styles.vehiculo} onPress={() => pedir({ vehiculo: v.valor })} accessibilityLabel={`Pedir ${v.texto}: ${v.detalle}`}>
-            <View style={styles.vehiculoIcono}>
-              <Icon name={v.icono} size={28} color={c.goldText} />
-            </View>
-            <Text style={styles.vehiculoTxt}>{v.texto}</Text>
-            <Text style={styles.vehiculoDetalle} numberOfLines={2}>
-              {v.detalle}
-            </Text>
-          </PressableScale>
-        ))}
-      </View>
-
-      <Text style={styles.seccion}>Así de fácil</Text>
-      <View style={styles.tarjeta}>
-        {PASOS.map((p, i) => (
-          <View key={p.titulo} style={[styles.paso, i > 0 && styles.pasoSeparado]}>
-            <View style={styles.pasoNumero}>
-              <Text style={styles.pasoNumeroTxt}>{i + 1}</Text>
-            </View>
-            <View style={styles.lleno}>
-              <Text style={styles.pasoTitulo}>{p.titulo}</Text>
-              <Text style={styles.pasoTexto}>{p.texto}</Text>
-            </View>
-            <Icon name={p.icono} size={20} color={c.goldText} />
-          </View>
-        ))}
-      </View>
-
-      <View style={styles.sellos}>
-        <Sello icono="efectivo" texto="Le pagas directo al conductor: efectivo o transferencia" />
-        <Sello icono="escudo" texto="Ves su foto, su vehículo y la placa, y puedes compartir tu viaje" />
-      </View>
-
-      <Objetivo id="transporte.conductor">
-        <PressableScale style={styles.conductor} scaleTo={0.98} onPress={conducir}>
-          <View style={styles.conductorIcono}>
-            <Icon name="moto" size={22} color={c.accent} strokeWidth={2} />
-          </View>
+      {!!proxima && modo === 'ahora' && (
+        <PressableScale
+          style={styles.proxima}
+          scaleTo={0.98}
+          onPress={() => navigation.navigate('Salida', { id: proxima.id })}
+          accessibilityRole="button"
+          accessibilityLabel={`Tu próximo viaje: ${rutaTexto(proxima)}, ${cuandoTexto(proxima.sale_at)}`}>
+          <Icon name="calendario" size={22} color={c.success} />
           <View style={styles.lleno}>
-            <Text style={styles.conductorTitulo}>{esConductor ? 'Modo conductor' : '¿Tienes moto, motocarro, taxi o camión?'}</Text>
-            <Text style={styles.conductorTexto}>
-              {esConductor ? 'Conéctate y mira las solicitudes cerca de ti.' : 'Gana llevando pasajeros. Tú pones el precio y no cobramos comisión.'}
+            <Text style={styles.proximaTitulo}>{proxima.estado === 'en_camino' ? 'Tu viaje va en camino' : cuandoTexto(proxima.sale_at)}</Text>
+            <Text style={styles.proximaTexto} numberOfLines={1}>
+              {rutaTexto(proxima)} · {cuposTexto(proxima.mi_reserva?.cupos ?? 1, esCarga(proxima))}
             </Text>
           </View>
           <Icon name="chevron" size={18} color={c.chevron} />
         </PressableScale>
+      )}
+
+      {esConductor && conductor}
+
+      <Objetivo id="transporte.modos" style={styles.modos}>
+        <SelectorSegmentos
+          valor={modo}
+          opciones={[
+            { valor: 'ahora', texto: 'Ahora', icono: 'reloj', ayuda: 'pedir un viaje ya' },
+            { valor: 'programados', texto: 'Programados', icono: 'calendario', ayuda: 'viajes con fecha y cupos' },
+          ]}
+          onCambiar={setModo}
+        />
       </Objetivo>
 
-      {recientes.length > 0 && (
+      {modo === 'programados' ? (
+        <SalidasProgramadas navigation={navigation} mias={apartadas} />
+      ) : (
         <>
-          <Text style={styles.seccion}>Tus últimos viajes</Text>
-          {recientes.map(v => (
-            <PressableScale key={v.id} style={styles.reciente} onPress={() => navigation.navigate('Viaje', { id: v.id })}>
-              <Icon name={VEHICULOS.find(x => x.valor === v.vehiculo)?.icono ?? 'carro'} size={20} color={c.muted} />
-              <View style={styles.lleno}>
-                <Text style={styles.recienteTxt} numberOfLines={1}>
-                  {v.soy === 'conductor' ? 'Llevaste a alguien a ' : ''}
-                  {v.destino.texto}
+          <View style={styles.pedir}>
+            <Text style={styles.pregunta}>¿A dónde vas?</Text>
+
+            <Objetivo id="transporte.pedir">
+              <PressableScale style={styles.buscador} scaleTo={0.98} onPress={() => pedir({ abrir: 'buscar' })} accessibilityRole="button" accessibilityLabel="Pedir un viaje: ¿A dónde vas?">
+                <BordeDestello radio={29} style={styles.buscadorBorde} contenidoStyle={styles.buscadorContenido}>
+                  <View style={styles.buscadorIcono}>
+                    <Icon name="lupa" size={18} color={c.onAccent} strokeWidth={2.2} />
+                  </View>
+                  <Text style={styles.buscadorTxt}>Dirección o sitio</Text>
+                  <Icon name="chevron" size={18} color={c.chevron} />
+                </BordeDestello>
+              </PressableScale>
+            </Objetivo>
+          </View>
+
+          <View style={styles.destinos}>
+            <BotonesDestino
+              datos={destinos}
+              onElegir={destino => pedir({ destino })}
+              onCasa={() => pedir({ abrir: 'casa' })}
+              onMapa={() => pedir({ abrir: 'mapa' })}
+              onMunicipios={() => pedir({ abrir: 'municipios' })}
+            />
+          </View>
+
+          {/* Los vehículos: un toque y abre el pedido con ese ya elegido. */}
+          <Text style={styles.seccion}>¿Qué vehículo necesitas?</Text>
+          <View style={styles.vehiculos}>
+            {VEHICULOS.map(v => (
+              <PressableScale key={v.valor} style={styles.vehiculo} onPress={() => pedir({ vehiculo: v.valor })} accessibilityLabel={`Pedir ${v.texto}: ${v.detalle}`}>
+                <View style={styles.vehiculoIcono}>
+                  <Icon name={v.icono} size={28} color={c.goldText} />
+                </View>
+                <Text style={styles.vehiculoTxt}>{v.texto}</Text>
+                <Text style={styles.vehiculoDetalle} numberOfLines={2}>
+                  {v.detalle}
                 </Text>
-                <Text style={styles.recienteFecha}>{fechaCorta(v.terminado_at ?? v.creado_at)}</Text>
+              </PressableScale>
+            ))}
+          </View>
+
+          {!!recientes?.length && (
+            <>
+              <Text style={styles.seccion}>Tus últimos viajes</Text>
+              {recientes.map(v => (
+                <PressableScale key={v.id} style={styles.reciente} onPress={() => navigation.navigate('Viaje', { id: v.id })}>
+                  <Icon name={VEHICULOS.find(x => x.valor === v.vehiculo)?.icono ?? 'carro'} size={20} color={c.muted} />
+                  <View style={styles.lleno}>
+                    <Text style={styles.recienteTxt} numberOfLines={1}>
+                      {v.soy === 'conductor' ? 'Llevaste a alguien a ' : ''}
+                      {v.destino.texto}
+                    </Text>
+                    <Text style={styles.recienteFecha}>{fechaCorta(v.terminado_at ?? v.creado_at)}</Text>
+                  </View>
+                  <Text style={styles.recientePrecio}>{pesos(v.precio_final ?? v.precio_ofrecido)}</Text>
+                </PressableScale>
+              ))}
+            </>
+          )}
+
+          {recientes?.length === 0 && (
+            <>
+              <Text style={styles.seccion}>Así de fácil</Text>
+              <View style={styles.tarjeta}>
+                {PASOS.map((p, i) => (
+                  <View key={p.titulo} style={[styles.paso, i > 0 && styles.pasoSeparado]}>
+                    <View style={styles.pasoNumero}>
+                      <Text style={styles.pasoNumeroTxt}>{i + 1}</Text>
+                    </View>
+                    <View style={styles.lleno}>
+                      <Text style={styles.pasoTitulo}>{p.titulo}</Text>
+                      <Text style={styles.pasoTexto}>{p.texto}</Text>
+                    </View>
+                    <Icon name={p.icono} size={20} color={c.goldText} />
+                  </View>
+                ))}
               </View>
-              <Text style={styles.recientePrecio}>{pesos(v.precio_final ?? v.precio_ofrecido)}</Text>
-            </PressableScale>
-          ))}
+              <View style={styles.sellos}>
+                <Sello icono="efectivo" texto="Le pagas directo al conductor: efectivo o transferencia" />
+                <Sello icono="escudo" texto="Ves su foto, su vehículo y la placa, y puedes compartir tu viaje" />
+              </View>
+            </>
+          )}
         </>
       )}
+
+      {!esConductor && conductor}
     </ScrollView>
   );
 }
@@ -228,7 +288,7 @@ const useStyles = makeStyles((c, shadow) => ({
   saludo: { color: c.muted, fontFamily: font.medium, fontSize: 14, marginBottom: 2 },
   titular: { color: c.textStrong, fontFamily: font.display, fontSize: 26, lineHeight: 33 },
   // El borde y el fondo los pone BordeDestello; la sombra queda en la píldora.
-  buscador: { height: 58, marginTop: 16, borderRadius: 29, backgroundColor: c.surface, ...shadow.soft },
+  buscador: { height: 58, marginTop: 12, borderRadius: 29, backgroundColor: c.surface, ...shadow.soft },
   buscadorBorde: { flex: 1 },
   buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingLeft: 8.5, paddingRight: 14.5 },
   buscadorIcono: { width: 40, height: 40, borderRadius: 20, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' },
@@ -278,12 +338,27 @@ const useStyles = makeStyles((c, shadow) => ({
     alignItems: 'center',
     gap: 12,
     marginHorizontal: 20,
-    marginTop: 18,
+    marginTop: 16,
     padding: 14,
     borderRadius: radius.lg,
     backgroundColor: c.surface,
     ...shadow.soft,
   },
+  modos: { marginHorizontal: 20, marginTop: 16 },
+  pedir: { paddingHorizontal: 20, marginTop: 20 },
+  pregunta: { color: c.textStrong, fontFamily: font.display, fontSize: 21, lineHeight: 28 },
+  proxima: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 20,
+    marginTop: 16,
+    padding: 14,
+    borderRadius: radius.lg,
+    backgroundColor: c.successSoft,
+  },
+  proximaTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
+  proximaTexto: { color: c.text, fontFamily: font.medium, fontSize: 13, marginTop: 1 },
   conductorIcono: { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },
   conductorTitulo: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
   conductorTexto: { color: c.muted, fontFamily: font.regular, fontSize: 12.5, marginTop: 1, lineHeight: 17 },

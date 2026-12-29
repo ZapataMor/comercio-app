@@ -7,15 +7,18 @@ export default function CalendarioCitas({
   fecha,
   onCambiar,
   disabled,
+  diasAdelante = 90,
 }: {
   fecha: string;
   onCambiar: (fecha: string) => void;
   disabled?: boolean;
+  /** Hasta cuántos días adelante se puede elegir. */
+  diasAdelante?: number;
 }) {
   const styles = useStyles();
   const [mes, setMes] = useState(fecha.slice(0, 7));
   const hoy = hoyColombia();
-  const maximo = sumarDias(hoy, 90);
+  const maximo = sumarDias(hoy, diasAdelante);
   const primero = new Date(`${mes}-01T12:00:00Z`);
   const dias = new Date(
     Date.UTC(primero.getUTCFullYear(), primero.getUTCMonth() + 1, 0),

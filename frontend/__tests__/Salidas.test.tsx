@@ -1,0 +1,164 @@
+/**
+ * Viajes programados con cupos: los textos, buscar por día, apartar y soltar,
+ * lo que ve el conductor y publicar uno.
+ * @format
+ */
+import React from 'react';
+import { Text, TextInput } from 'react-native';
+import ReactTestRenderer, { act } from 'react-test-renderer';
+import { apartarCupos, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
+import { hoyColombia, sumarDias } from '../src/citas';
+import { cuandoTexto, cuposTexto, diasParaElegir, horasParaPublicar, restantesTexto, rutaTexto } from '../src/salidas';
+import SalidasProgramadas from '../src/components/SalidasProgramadas';
+import PublicarSalidaScreen from '../src/screens/PublicarSalidaScreen';
+import SalidaScreen from '../src/screens/SalidaScreen';
+
+const mockSesion: { auth: any } = { auth: null };
+const mockConfirmar = jest.fn();
+const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
+jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useFocusEffect: (efecto: () => void) => require('react').useEffect(efecto, [efecto]),
+}));
+jest.mock('@maplibre/maplibre-react-native', () => ({ GeoJSONSource: () => null, Layer: () => null }));
+jest.mock('../src/components/Mapa', () => ({ PinEntrega: () => null, PinDomiciliario: () => null }));
+jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
+jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
+jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
+jest.mock('../src/usePolling', () => ({ ...jest.requireActual('../src/usePolling'), usePolling: jest.fn() }));
+jest.mock('../src/api', () => ({
+  ...jest.requireActual('../src/api'),
+  getSalidas: jest.fn(), getMisSalidas: jest.fn(), getSalida: jest.fn(), getConductor: jest.fn(),
+  apartarCupos: jest.fn(), soltarCupos: jest.fn(), publicarSalida: jest.fn(),
+}));
+
+const hoy = hoyColombia();
+const conductor = { id: 9, nombre: 'Carlos Pérez', telefono: null, vehiculo: 'carro' as const, marca: 'Spark', color: 'Rojo', placa: 'ABC123', estrellas: 4.8, viajes: 12 };
+function salida(cambios: Partial<Salida> = {}): Salida {
+  return {
+    id: 1, soy_conductor: false, estado: 'programada', abierta: true, vehiculo: 'carro', origen: 'Maicao', destino: 'Riohacha',
+    punto_encuentro: 'Terminal', sale_at: `${sumarDias(hoy, 3)}T06:00:00-05:00`, cupos: 4, apartados: 2, restantes: 2, precio_cupo: 25000,
+    notas: null, motivo_cancelacion: null, conductor, mi_reserva: null, pasajeros: [], ...cambios,
+  };
+}
+
+const espera = () => act(async () => { await new Promise<void>(r => setTimeout(() => r(), 20)); });
+const textos = (r: ReactTestRenderer.ReactTestRenderer) => r.root.findAllByType(Text).map(t => [t.props.children].flat(3).join('')).join('|');
+const boton = (r: ReactTestRenderer.ReactTestRenderer, texto: string) =>
+  r.root.findAll(n => n.props.onPress && n.findAllByType(Text).some(t => [t.props.children].flat(3).join('') === texto)).pop()!;
+const etiqueta = (r: ReactTestRenderer.ReactTestRenderer, l: string) => r.root.findAll(n => n.props.onPress && n.props.accessibilityLabel === l)[0];
+const navigation = { navigate: jest.fn(), replace: jest.fn() } as any;
+
+let raiz: ReactTestRenderer.ReactTestRenderer;
+async function abrir(pantalla: React.ReactElement) {
+  await act(async () => { raiz = ReactTestRenderer.create(pantalla); });
+  await espera();
+  return raiz;
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  mockSesion.auth = { token: 't', user: { id: 7, name: 'Ana', roles: ['usuario'] } };
+  (getMisSalidas as jest.Mock).mockResolvedValue({ publicadas: [], apartadas: [], municipios: ['Maicao', 'Riohacha'], cupos_maximos: { taxi: 4, carro: 7, carga: 10 } });
+});
+afterEach(() => act(() => raiz?.unmount()));
+
+test('fechas, horas y cupos en palabras', () => {
+  expect(cuandoTexto('2027-01-05T18:30:00-05:00', '2027-01-01')).toBe('mar 5 ene, 6:30 p. m.');
+  expect(cuandoTexto('2027-01-02T00:15:00-05:00', '2027-01-01')).toBe('Mañana, 12:15 a. m.');
+  expect(cuposTexto(1, false)).toBe('1 cupo');
+  expect(cuposTexto(2, true)).toBe('2 espacios');
+  expect(restantesTexto(salida())).toBe('Quedan 2 de 4 cupos');
+  expect(restantesTexto(salida({ restantes: 1 }))).toBe('Queda 1 de 4 cupos');
+  expect(restantesTexto(salida({ restantes: 0 }))).toBe('Lleno');
+  expect(rutaTexto({ origen: 'Maicao', destino: 'Maicao' })).toBe('Dentro de Maicao');
+  // Dos semanas seguidas y, más lejos, solo los días con viajes.
+  expect(diasParaElegir({ '2027-02-20': 1, '2027-01-03': 2 }, '2027-01-01')).toHaveLength(15);
+  // Hoy, solo desde dentro de media hora.
+  expect(horasParaPublicar('2027-01-01', new Date('2027-01-01T22:50:00-05:00'))).toEqual(['23:30', '23:45']);
+  expect(horasParaPublicar('2027-01-02', new Date('2027-01-01T22:50:00-05:00'))).toHaveLength(96);
+});
+
+test('la lista dice cuántos cupos quedan y filtra por día y por camiones', async () => {
+  const dia = sumarDias(hoy, 3);
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [salida()], dias: { [dia]: 1 }, municipios: ['Maicao', 'Riohacha'] });
+  const r = await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />);
+  expect(textos(r)).toContain('Quedan 2 de 4 cupos');
+  await act(async () => { r.root.findAll(n => n.props.onPress && String(n.props.accessibilityLabel).endsWith(', 1 viaje'))[0].props.onPress(); });
+  await espera();
+  expect(getSalidas).toHaveBeenLastCalledWith('t', expect.objectContaining({ tipo: 'personas', fecha: dia }));
+  expect(boton(r, 'Publicar un viaje')).toBeUndefined();
+});
+
+test('lo que ya aparté sale arriba y no se repite abajo', async () => {
+  const mia = salida({ mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' } });
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [mia], dias: {}, municipios: [] });
+  const t = textos(await abrir(<SalidasProgramadas navigation={navigation} mias={[mia]} />));
+  expect(t.split('Apartaste 2 cupos')).toHaveLength(2);
+  expect(t).toContain('No hay más viajes');
+});
+
+test('sin cuenta no sale un precio en cero: invita a iniciar sesión', async () => {
+  mockSesion.auth = null;
+  const sinCuenta = salida({ limitado: true, precio_cupo: null as any, punto_encuentro: null as any });
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [sinCuenta], dias: {}, municipios: [] });
+  (getSalida as jest.Mock).mockResolvedValue(sinCuenta);
+  const lista = textos(await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />));
+  expect(lista).toContain('Quedan 2 de 4 cupos');
+  expect(lista).not.toContain('$');
+  act(() => raiz.unmount());
+  const viaje = textos(await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />));
+  expect(viaje).toContain('el precio y el punto de encuentro');
+  expect(viaje).not.toContain('$');
+});
+
+test('apartar no deja pasar de los que quedan', async () => {
+  (getSalida as jest.Mock).mockResolvedValue(salida());
+  (apartarCupos as jest.Mock).mockResolvedValue({ salida: salida({ restantes: 0, apartados: 4, mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' } }) });
+  const r = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  act(() => etiqueta(r, 'Agregar uno').props.onPress());
+  expect(etiqueta(r, 'Agregar uno').props.disabled).toBe(true);
+  await act(async () => { boton(r, 'Apartar 2 cupos').props.onPress(); });
+  expect(apartarCupos).toHaveBeenCalledWith('t', 1, 2, null);
+  expect(textos(r)).toContain('Apartaste 2 cupos');
+  expect(textos(r)).toContain('Ya no voy: soltar mis cupos');
+});
+
+test('en un camión primero hay que decir qué se lleva; sin cuenta, hay que entrar', async () => {
+  mockSesion.auth = null;
+  (getSalida as jest.Mock).mockResolvedValue(salida({ vehiculo: 'carga' }));
+  const r = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  expect(boton(r, 'Apartar 1 espacio').props.disabled).toBe(true);
+  act(() => r.root.findByType(TextInput).props.onChangeText('Una nevera'));
+  await act(async () => { boton(r, 'Apartar 1 espacio').props.onPress(); });
+  expect(mockConfirmar).toHaveBeenCalled();
+  expect(apartarCupos).not.toHaveBeenCalled();
+});
+
+test('el conductor ve quién va, cuánto le paga y los pasos', async () => {
+  (getSalida as jest.Mock).mockResolvedValue(salida({ soy_conductor: true, pasajeros: [{ id: 3, nombre: 'Laura Gómez', telefono: '3001112233', cupos: 2, notas: 'Una maleta' }] }));
+  const r = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  const t = textos(r);
+  expect(t).toContain('Laura Gómez');
+  expect(t).toContain('Paga $50.000');
+  expect(t).not.toContain('¿Cuántos cupos apartas?');
+  // Faltan tres días: todavía no puede marcar la salida.
+  expect(t).not.toContain('Ya salimos');
+  act(() => r.unmount());
+
+  (getSalida as jest.Mock).mockResolvedValue(salida({ soy_conductor: true, sale_at: new Date(Date.now() + 30 * 60_000).toISOString() }));
+  expect(textos(await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />))).toContain('Ya salimos');
+});
+
+test('publicar avisa lo que falta, y la moto no publica', async () => {
+  (getConductor as jest.Mock).mockResolvedValue({ conductor: { vehiculo: 'carro', puede_trabajar: true } });
+  const r = await abrir(<PublicarSalidaScreen navigation={navigation} route={{} as any} />);
+  await act(async () => { boton(r, 'Publicar viaje').props.onPress(); });
+  expect(textos(r)).toContain('Elige a dónde vas.');
+  expect(publicarSalida).not.toHaveBeenCalled();
+  act(() => r.unmount());
+
+  (getConductor as jest.Mock).mockResolvedValue({ conductor: { vehiculo: 'moto', puede_trabajar: true } });
+  expect(textos(await abrir(<PublicarSalidaScreen navigation={navigation} route={{} as any} />))).toContain('Esto es para carro, taxi o camión');
+});

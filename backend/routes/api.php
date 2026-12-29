@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\AdminReputacionController;
 use App\Http\Controllers\Api\AdminResenaController;
 use App\Http\Controllers\Api\AjusteController;
 use App\Http\Controllers\Api\BarrioController;
+use App\Http\Controllers\Api\BuscarEnMapaController;
 use App\Http\Controllers\Api\BloqueoDomiciliarioController;
 use App\Http\Controllers\Api\CarritoController;
 use App\Http\Controllers\Api\CatalogoController;
@@ -45,6 +46,7 @@ use App\Http\Controllers\Api\SolicitudNegocioController;
 use App\Http\Controllers\Api\TareaController;
 use App\Http\Controllers\Api\TelefonoController;
 use App\Http\Controllers\Api\TrabajadorController;
+use App\Http\Controllers\Api\SalidaController;
 use App\Http\Controllers\Api\ViajeController;
 use App\Http\Controllers\Api\VisitaNegocioController;
 use App\Http\Controllers\AuthController;
@@ -113,6 +115,8 @@ Route::get('/empleos/postulaciones/{postulacion}/hoja-vida', [EmpleoController::
 Route::middleware('throttle:catalogo')->group(function () {
     // Tarifa de domicilio vigente: se ve desde la tienda y en el checkout.
     Route::get('/ajustes', [AjusteController::class, 'publicos']);
+    // El buscador de los mapas: direcciones («Calle 15 # 10-20»), sitios, barrios y negocios.
+    Route::get('/mapa/buscar', BuscarEnMapaController::class);
     // Transporte: destinos que se eligen con un toque o buscando por nombre.
     Route::get('/viajes/destinos', [ViajeController::class, 'destinos'])->middleware('modulo:transporte');
 });
@@ -132,6 +136,9 @@ Route::middleware(['throttle:catalogo', 'limitada'])->group(function () {
     // opciones del formulario de producto. Las crea el administrador.
     Route::get('/categorias-catalogo', [CatalogoController::class, 'categoriasCatalogo']);
     Route::get('/negocios', [CatalogoController::class, 'index']);
+    // Transporte: viajes programados con cupos (quién sale, cuándo y cuántos quedan).
+    Route::get('/salidas', [SalidaController::class, 'index'])->middleware('modulo:transporte');
+    Route::get('/salidas/{id}', [SalidaController::class, 'show'])->whereNumber('id');
     // Búsqueda de productos (por relevancia) con el negocio que los vende.
     Route::get('/productos', [CatalogoController::class, 'buscarProductos'])->middleware('modulo:productos');
     // Vista previa de un producto de la búsqueda, con otros de su misma tienda.
@@ -266,6 +273,14 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::put('/conductor/viajes/{id}/llegue', [ConductorController::class, 'llegue'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/iniciar', [ConductorController::class, 'iniciar'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/terminar', [ConductorController::class, 'terminar'])->whereNumber('id');
+    // Viajes programados con cupos: el conductor los publica y la gente aparta.
+    Route::get('/salidas/mias', [SalidaController::class, 'mias']);
+    Route::post('/salidas', [SalidaController::class, 'store'])->middleware('modulo:transporte');
+    Route::put('/salidas/{id}/reserva', [SalidaController::class, 'reservar'])->whereNumber('id')->middleware('modulo:transporte');
+    Route::delete('/salidas/{id}/reserva', [SalidaController::class, 'soltar'])->whereNumber('id');
+    Route::put('/salidas/{id}/cancelar', [SalidaController::class, 'cancelar'])->whereNumber('id');
+    Route::put('/salidas/{id}/salir', [SalidaController::class, 'salir'])->whereNumber('id');
+    Route::put('/salidas/{id}/terminar', [SalidaController::class, 'terminar'])->whereNumber('id');
     // Posición del GPS de quien conduce o reparte (la misma para las dos cosas).
     Route::put('/ubicacion', [ConductorController::class, 'ubicacion'])->middleware('throttle:ubicacion');
 
