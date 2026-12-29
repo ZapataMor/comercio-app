@@ -553,7 +553,7 @@ class CatalogoController extends Controller
                 'descripcion' => $negocio->descripcion,
                 'categoria' => $negocio->tiposNegocio->first()?->nombre ?? $negocio->categoria,
                 'categorias' => $negocio->tiposNegocio->pluck('nombre')->values()->all(),
-                // null y `desde_casa` = trabaja en su casa: solo se ve al ir a recoger un pedido.
+                // null y `desde_casa` = trabaja en su casa: solo se ve al recoger un pedido o con cita confirmada.
                 'direccion' => $negocio->direccionPublica(),
                 'desde_casa' => (bool) $negocio->desde_casa,
                 'barrio' => $negocio->barrio,

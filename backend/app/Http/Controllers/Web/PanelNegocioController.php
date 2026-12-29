@@ -188,7 +188,7 @@ class PanelNegocioController extends Controller
         unset($data['imagen']);
         // El punto se marca en la app: sin él, nadie sabría a dónde ir a recoger.
         if (! empty($data['desde_casa']) && ! $negocio->tieneUbicacion()) {
-            throw ValidationException::withMessages(['desde_casa' => 'Primero marca tu casa en el mapa desde la app, en Mi negocio: solo la verá quien vaya a recoger un pedido.']);
+            throw ValidationException::withMessages(['desde_casa' => 'Primero marca tu casa en el mapa desde la app, en Mi negocio: solo la verá quien vaya a recoger un pedido o tenga una cita confirmada.']);
         }
 
         $negocio->update($data);

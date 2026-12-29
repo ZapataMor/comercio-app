@@ -28,6 +28,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { estadosCita, fechaCita } from '../citas';
 import { useConfirmar } from '../components/Confirmacion';
+import { DondeAtienden } from '../components/DondeRecoger';
 import { hora12 } from '../components/EditorHorario';
 import { messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
@@ -300,6 +301,10 @@ export default function CitasScreen({ route, navigation }: Props) {
             {!!cita.notas && <Text style={styles.texto}>{cita.notas}</Text>}
             {!!cita.motivo && <Text style={styles.detalle}>{cita.motivo}</Text>}
             {!!cita.llegada_at && <Text style={styles.detalle}>Llegada registrada</Text>}
+            {!gestion && cita.desde_casa && cita.estado === 'pendiente' && (
+              <Text style={styles.detalle}>Atiende en su casa: aquí verás la dirección cuando confirme la cita.</Text>
+            )}
+            {!gestion && <DondeAtienden cita={cita} />}
             <View style={styles.acciones}>
               {gestion && propietario && ['pendiente', 'confirmada'].includes(cita.estado) && (
                 <TouchableOpacity disabled={ocupado} style={styles.secundario} onPress={() => elegirProfesional(cita)}>

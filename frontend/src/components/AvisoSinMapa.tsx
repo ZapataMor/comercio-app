@@ -4,7 +4,7 @@
  * el mapa y el punto queda guardado, sin pasar por el formulario de Mi Tienda.
  *
  * Quien trabaja desde su casa lo dice aquí y marca su punto, que queda privado
- * (solo lo ve quien va a recoger). Y quien no quiere poner ninguno lo dice una
+ * (solo lo ve quien va a recoger o tiene cita). Y quien no quiere poner ninguno lo dice una
  * vez: el aviso no vuelve para ese negocio en este teléfono.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -56,7 +56,7 @@ export default function AvisoSinMapa({ negocio }: { negocio: Negocio }) {
     try {
       await guardar({ lat: p.lat, lng: p.lng, ...(desdeCasa ? { desde_casa: true } : {}) });
       if (desdeCasa) {
-        toast.exito('Listo', 'No sales en el mapa: tu casa solo la verá quien vaya a recoger un pedido.');
+        toast.exito('Listo', 'No sales en el mapa: tu casa solo la verá quien vaya a recoger un pedido o tenga una cita confirmada.');
         return;
       }
       const enRevision = !!negocio.aprobacion && negocio.aprobacion.estado !== 'aprobado';

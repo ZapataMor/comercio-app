@@ -1,11 +1,12 @@
 /**
- * Pedido para recoger que ya está listo: el punto en el mapa, la dirección y
- * «Cómo llegar». Si el vendedor trabaja desde su casa, es el único momento en
- * que el cliente la ve: el servidor deja de mandarla al entregarlo.
+ * A dónde va el cliente: la dirección, el punto en el mapa y «Cómo llegar».
+ * `DondeRecoger`: su pedido para recoger ya está listo. `DondeAtienden`: su cita
+ * con alguien que trabaja en su casa quedó confirmada. Si es una casa, solo se ve
+ * en esos momentos: después el servidor deja de mandarla.
  */
 import React from 'react';
 import { Text, View } from 'react-native';
-import { SeguimientoPedido } from '../api';
+import { Cita, Coordenadas, SeguimientoPedido } from '../api';
 import { comoLlegar } from '../comoLlegar';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
@@ -13,24 +14,55 @@ import Icon from './Icon';
 import { MapaVitrina, PinEntrega, PinNegocio, vistaDe, ZOOM } from './Mapa';
 
 export default function DondeRecoger({ pedido }: { pedido: SeguimientoPedido }) {
+  return (
+    <Donde
+      titulo="Dónde recogerlo"
+      nota="Es la casa del vendedor. Usa la dirección solo para recoger tu pedido."
+      nombre={pedido.negocio ?? 'Negocio'}
+      direccion={pedido.negocio_direccion}
+      punto={pedido.negocio_ubicacion}
+      desdeCasa={pedido.desde_casa}
+      conMapa
+    />
+  );
+}
+
+/** Sin mapa: puede haber varias citas en la lista y «Cómo llegar» ya abre el punto. */
+export function DondeAtienden({ cita }: { cita: Cita }) {
+  return (
+    <Donde
+      titulo="Dónde te atienden"
+      nota="Es su casa. Usa la dirección solo para ir a tu cita."
+      nombre={cita.negocio_nombre}
+      direccion={cita.negocio_direccion}
+      punto={cita.negocio_ubicacion}
+      desdeCasa={cita.desde_casa}
+    />
+  );
+}
+
+function Donde({ titulo, nota, nombre, direccion, punto, desdeCasa, conMapa }: {
+  titulo: string;
+  nota: string;
+  nombre: string;
+  direccion?: string | null;
+  punto?: Coordenadas | null;
+  desdeCasa?: boolean;
+  conMapa?: boolean;
+}) {
   const { c } = useTheme();
   const styles = useStyles();
-  const punto = pedido.negocio_ubicacion;
-  const direccion = pedido.negocio_direccion;
-  const nombre = pedido.negocio ?? 'Negocio';
   if (!punto && !direccion) return null;
 
   return (
     <View style={styles.caja}>
-      <Text style={styles.titulo}>Dónde recogerlo</Text>
+      <Text style={styles.titulo}>{titulo}</Text>
       {!!direccion && <Text style={styles.direccion}>{direccion}</Text>}
-      {pedido.desde_casa && (
-        <Text style={styles.nota}>Es la casa del vendedor. Usa la dirección solo para recoger tu pedido.</Text>
-      )}
-      {!!punto && (
+      {desdeCasa && <Text style={styles.nota}>{nota}</Text>}
+      {!!punto && conMapa && (
         <View style={styles.mapa} pointerEvents="none">
           <MapaVitrina style={styles.lleno} vistaInicial={vistaDe(punto, ZOOM.cuadra)} vista={vistaDe(punto, ZOOM.cuadra)} quieto recortado>
-            {pedido.desde_casa ? <PinEntrega punto={punto} nombre={nombre} icono="casa" /> : <PinNegocio punto={punto} nombre={nombre} />}
+            {desdeCasa ? <PinEntrega punto={punto} nombre={nombre} icono="casa" /> : <PinNegocio punto={punto} nombre={nombre} />}
           </MapaVitrina>
         </View>
       )}

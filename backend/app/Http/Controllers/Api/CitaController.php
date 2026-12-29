@@ -88,7 +88,7 @@ class CitaController extends Controller
             AgendaCitas::avisar($cita, true);
         }
 
-        return response()->json(['cita' => AgendaCitas::datos($cita)], 201);
+        return response()->json(['cita' => $presencial ? AgendaCitas::datos($cita) : AgendaCitas::datosCliente($cita)], 201);
     }
 
     public function index(Request $request): JsonResponse
@@ -96,7 +96,7 @@ class CitaController extends Controller
         AgendaCitas::vencer(clienteId: $request->user()->id);
         AgendaCitas::cancelarInasistencias(clienteId: $request->user()->id);
 
-        return $this->lista(Cita::where('cliente_id', $request->user()->id));
+        return $this->lista(Cita::where('cliente_id', $request->user()->id), paraCliente: true);
     }
 
     public function negocio(Request $request, Negocio $negocio): JsonResponse
@@ -118,13 +118,13 @@ class CitaController extends Controller
         return $cita->profesional_id === $request->user()->id || $negocio->administra($request->user());
     }
 
-    private function lista($query): JsonResponse
+    private function lista($query, bool $paraCliente = false): JsonResponse
     {
         $pagina = $query->with(['negocio', 'profesional'])
             ->orderByRaw("CASE WHEN estado = 'pendiente' THEN 0 WHEN estado = 'confirmada' AND fin > ? THEN 1 ELSE 2 END", [now()])
             ->orderBy('inicio')->orderBy('id')->paginate(30);
 
-        return response()->json(['citas' => $pagina->getCollection()->map(fn ($c) => AgendaCitas::datos($c)), 'pagina' => $pagina->currentPage(), 'ultima_pagina' => $pagina->lastPage()]);
+        return response()->json(['citas' => $pagina->getCollection()->map(fn ($c) => $paraCliente ? AgendaCitas::datosCliente($c) : AgendaCitas::datos($c)), 'pagina' => $pagina->currentPage(), 'ultima_pagina' => $pagina->lastPage()]);
     }
 
     public function actualizar(Request $request, Negocio $negocio, int $id): JsonResponse
@@ -179,7 +179,7 @@ class CitaController extends Controller
         });
         AgendaCitas::avisar($cita, true);
 
-        return response()->json(['cita' => AgendaCitas::datos($cita)]);
+        return response()->json(['cita' => AgendaCitas::datosCliente($cita)]);
     }
 
     public function reprogramar(Request $request, int $id): JsonResponse
@@ -193,7 +193,7 @@ class CitaController extends Controller
         $cita = AgendaCitas::reprogramar($cita, $request->user(), $d);
         Push::enviar($cita->negocio->miembrosActivos()->get(), new CitaActualizada($cita, true, reprogramada: true));
 
-        return response()->json(['cita' => AgendaCitas::datos($cita)]);
+        return response()->json(['cita' => AgendaCitas::datosCliente($cita)]);
     }
 
     public function llegada(Request $request, Negocio $negocio, int $id): JsonResponse

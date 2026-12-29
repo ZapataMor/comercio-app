@@ -114,7 +114,7 @@ test('desde la casa exige marcarla, sin preguntar por el mapa, y lo manda al cre
   await tocar('Siguiente');
   expect(contiene('Paso 2 de 3')).toBe(true);
   expect(mockConfirmar).not.toHaveBeenCalled();
-  expect(contiene('Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido.')).toBe(true);
+  expect(contiene('Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido o tenga una cita confirmada.')).toBe(true);
 
   await act(async () => { pantalla.root.findByType(SelectorUbicacion).props.onCambiar(PUNTO); });
   await tocar('Siguiente');

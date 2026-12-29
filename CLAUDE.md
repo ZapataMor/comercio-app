@@ -176,7 +176,8 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   solo si va a recoger y el pedido está `listo` (`clienteVeDondeRecoger`); el domiciliario, desde que lo toma y mientras
   tenga que ir (`domiciliarioVeDondeRecoger`). A domicilio el cliente no la ve, ni al domiciliario en el mapa mientras
   esté a menos de 200 m de la casa (`UbicacionDomiciliario::paraCliente`). Todo listado nuevo de negocios usa
-  `direccionPublica()`, `puntoPublico()` o `enMapa()`, nunca `direccion`/`lat` directo. Las citas aún no la muestran.
+  `direccionPublica()`, `puntoPublico()` o `enMapa()`, nunca `direccion`/`lat` directo. Con cita,
+  el cliente la ve en «Mis citas» desde que se la confirman hasta que termina (`Cita::clienteVeLaCasa`).
 - **Módulos de la app:** el admin enciende o apaga los catálogos (Productos, Servicios,
   Propiedades, Empleos, Transporte, Actividades) en `/admin/modulos` (`ModulosApp`, ajuste
   `modulos_apagados`). La app los lee de `/api/ajustes` (`modulos.ts`) y solo los oculta en la

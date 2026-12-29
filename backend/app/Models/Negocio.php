@@ -48,7 +48,7 @@ class Negocio extends Model
         // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger en la tienda.
         'hace_domicilios',
         // Sin local: trabaja bajo pedido desde su casa. No sale en ningún mapa y
-        // su dirección solo la ve quien va a recoger (ver direccionPublica).
+        // su dirección solo la ve quien va a recoger o tiene cita (ver direccionPublica).
         'desde_casa',
     ];
 
@@ -93,7 +93,8 @@ class Negocio extends Model
     /**
      * La dirección para el catálogo. Quien trabaja desde su casa no la muestra:
      * solo el barrio, hasta que alguien vaya a recoger un pedido
-     * (Pedido::clienteVeDondeRecoger y Pedido::domiciliarioVeDondeRecoger).
+     * (Pedido::clienteVeDondeRecoger y Pedido::domiciliarioVeDondeRecoger) o
+     * tenga una cita confirmada (Cita::clienteVeLaCasa).
      */
     public function direccionPublica(): ?string
     {

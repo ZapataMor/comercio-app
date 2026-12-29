@@ -1004,7 +1004,7 @@ export type NegocioInput = {
   tiempo_preparacion?: number;
   /** ¿Lleva pedidos a domicilio? */
   hace_domicilios?: boolean;
-  /** Trabaja desde su casa: exige el punto, que solo ve quien va a recoger. */
+  /** Trabaja desde su casa: exige el punto, que solo ve quien va a recoger o tiene cita. */
   desde_casa?: boolean;
   /** null = sin horario (solo el switch Abierto/Cerrado). */
   horario?: HorarioSemana | null;
@@ -3139,6 +3139,8 @@ export type Cita = {
   llegada_at: string | null;
   /** Persona que recibe el servicio cuando el cliente la pidió para otra. */
   a_nombre_de: string | null; servicio_id: number | null;
+  /** Solo en las del cliente: atiende en su casa. La dirección llega con la cita confirmada. */
+  desde_casa?: boolean; negocio_direccion?: string | null; negocio_ubicacion?: Coordenadas | null;
 };
 export type DisponibilidadCitas = {
   /** null: «Cualquiera», el negocio asigna a quien esté libre. */

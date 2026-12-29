@@ -1,7 +1,8 @@
 /**
  * «¿Dónde atiendes?» de un negocio: en un local, con su dirección y su punto
  * a la vista, o desde la casa, bajo pedido. Desde la casa no sale en el mapa:
- * la dirección solo la ve quien va a recoger un pedido (lo cuida el servidor).
+ * la dirección solo la ve quien va a recoger un pedido o tiene una cita
+ * confirmada (lo cuida el servidor).
  */
 import React from 'react';
 import { Text, TouchableOpacity, View } from 'react-native';
@@ -10,7 +11,7 @@ import Icon, { IconName } from './Icon';
 
 const OPCIONES: { desdeCasa: boolean; icono: IconName; titulo: string; detalle: string }[] = [
   { desdeCasa: false, icono: 'tienda', titulo: 'En un local', detalle: 'La gente puede ir. Ven tu dirección y sales en el mapa.' },
-  { desdeCasa: true, icono: 'casa', titulo: 'Desde mi casa, bajo pedido', detalle: 'No sales en el mapa. Tu dirección solo la ve quien va a recoger un pedido.' },
+  { desdeCasa: true, icono: 'casa', titulo: 'Desde mi casa, bajo pedido', detalle: 'No sales en el mapa. Tu dirección solo la ve quien va a recoger un pedido o tiene una cita confirmada.' },
 ];
 
 export default function DondeAtiende({ desdeCasa, onCambiar, disabled }: {

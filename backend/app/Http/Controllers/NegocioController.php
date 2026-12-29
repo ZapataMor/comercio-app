@@ -429,7 +429,7 @@ class NegocioController extends Controller
         }
         $queda = (clone $negocio)->fill($data);
         if ($queda->desde_casa && ! $queda->tieneUbicacion()) {
-            throw ValidationException::withMessages(['lat' => 'Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido.']);
+            throw ValidationException::withMessages(['lat' => 'Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido o tenga una cita confirmada.']);
         }
     }
 

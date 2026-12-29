@@ -30,7 +30,7 @@
     <dl class="tienda-datos">
         <div class="ancho"><dt>Descripción</dt><dd class="tienda-descripcion">{{ $n->descripcion ?: 'Sin descripción.' }}</dd></div>
         <div><dt>Dirección</dt><dd>{{ $n->direccion ?: '—' }}@if($n->barrio)<span class="apagado"> · {{ $n->barrio }}</span>@endif</dd></div>
-        <div><dt>Dónde atiendes</dt><dd>{{ $n->desde_casa ? 'Desde tu casa: tu dirección solo la ve quien va a recoger un pedido' : 'En un local: tu dirección es pública' }}</dd></div>
+        <div><dt>Dónde atiendes</dt><dd>{{ $n->desde_casa ? 'Desde tu casa: tu dirección solo la ve quien va a recoger un pedido o tiene una cita confirmada' : 'En un local: tu dirección es pública' }}</dd></div>
         <div><dt>Teléfono</dt><dd>{{ $n->telefono ?: '—' }}</dd></div>
         <div><dt>Tiempo de preparación</dt><dd>{{ $n->tiempo_preparacion }} minutos</dd></div>
         <div><dt>Tipo de negocio</dt><dd>{{ $tiposNegocio->implode(', ') ?: ($n->categoria ?: '—') }}</dd></div>
@@ -110,7 +110,7 @@
                         <option value="0" @selected(! $v('desde_casa', $n->desde_casa))>En un local: los clientes ven la dirección y el punto en el mapa</option>
                         <option value="1" @selected((bool) $v('desde_casa', $n->desde_casa))>Desde mi casa, bajo pedido: no salgo en el mapa</option>
                     </select>
-                    <span class="ayuda">Desde tu casa, los clientes solo ven el barrio. La dirección le sale al cliente cuando su pedido está listo para recoger y al domiciliario cuando lo toma.</span>
+                    <span class="ayuda">Desde tu casa, los clientes solo ven el barrio. La dirección le sale al cliente cuando su pedido está listo para recoger o su cita está confirmada, y al domiciliario cuando toma el pedido.</span>
                 </label>
 
                 <div class="ancho botonera producto-form-acciones">

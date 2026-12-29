@@ -1203,5 +1203,5 @@ test('en Mi tienda el dueño dice que trabaja desde su casa si ya la marcó en l
     $this->negocio->update(['lat' => 11.38, 'lng' => -72.24]);
     $this->from('/negocio/tienda')->put('/negocio/tienda', $datos)->assertSessionHas('ok');
     expect($this->negocio->fresh()->desde_casa)->toBeTrue();
-    $this->get('/negocio/tienda')->assertOk()->assertSee('Desde tu casa: tu dirección solo la ve quien va a recoger un pedido');
+    $this->get('/negocio/tienda')->assertOk()->assertSee('Desde tu casa: tu dirección solo la ve quien va a recoger un pedido o tiene una cita confirmada');
 });

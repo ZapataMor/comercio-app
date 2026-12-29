@@ -52,7 +52,7 @@ const TEXTOS: Record<Tipo, Textos> = {
   casa: {
     label: 'Punto de tu casa *',
     fijar: 'Marcar mi casa',
-    paraQue: 'No sale en el mapa: solo la ve quien va a recoger un pedido.',
+    paraQue: 'No sale en el mapa: solo la ve quien va a recoger un pedido o tiene una cita confirmada.',
     ayuda: 'Escribe la dirección o mueve el mapa hasta que el pin quede en la puerta de tu casa.',
     estoyAqui: 'Estoy en mi casa: usar mi ubicación',
     primero: 'Primero mueve el mapa hasta tu casa, o toca «Estoy en mi casa».',
@@ -412,7 +412,7 @@ export function ModalMapa({
               <Text style={styles.preguntaTexto}>
                 {tipo === 'entrega'
                   ? 'El domiciliario va a llegar justo al punto donde está el pin.'
-                  : tipo === 'casa' ? 'Solo lo verá quien vaya a recoger un pedido.'
+                  : tipo === 'casa' ? 'Solo lo verá quien vaya a recoger un pedido o tenga una cita confirmada.'
                   : 'Se guardará justo el punto donde está el pin.'}
               </Text>
               <PressableScale style={styles.preguntaSi} onPress={() => onGuardar(fijo ?? centro)}>

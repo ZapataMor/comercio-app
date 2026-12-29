@@ -90,7 +90,7 @@ const CATEGORIAS_NEGOCIO = [
 
 const OPCIONES_CATEGORIA = CATEGORIAS_NEGOCIO.map(cat => ({ label: cat, value: cat }));
 
-const ERROR_CASA = 'Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido.';
+const ERROR_CASA = 'Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido o tenga una cita confirmada.';
 
 /** Días de la semana en el orden de `Date.getDay()` (domingo = 0). */
 const SEMANA: DiaSemana[] = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
@@ -440,7 +440,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
             icono="mapa"
             etiqueta="Ubicación en el mapa"
             valor={negocio.lat == null ? null
-              : negocio.desde_casa ? 'Privada: solo la ve quien va a recoger un pedido'
+              : negocio.desde_casa ? 'Privada: solo la ve quien va a recoger un pedido o tiene una cita confirmada'
                 : 'Fijada: los clientes te ven en el mapa'}
             vacio="Sin fijar: no apareces en el mapa"
           />

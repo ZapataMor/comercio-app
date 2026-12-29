@@ -2,19 +2,23 @@
 
 use App\Models\Ajuste;
 use App\Models\Barrio;
+use App\Models\Cita;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\User;
+use App\Notifications\CitaActualizada;
 use App\Notifications\EstadoPedidoActualizado;
 use App\Support\DestinosViaje;
 use App\Support\LugaresCercanos;
 use App\Support\UbicacionDomiciliario;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
 
 // Negocios sin local: la persona trabaja bajo pedido desde su casa. No salen en
-// ningún mapa y la dirección solo la ve quien va a recoger un pedido.
+// ningún mapa y la dirección solo la ve quien va a recoger un pedido
+// o tiene una cita confirmada.
 
 beforeEach(function () {
     foreach (['administrador', 'usuario', 'domiciliario'] as $rol) {
@@ -203,3 +207,69 @@ test('trabajar desde casa exige marcarla en el mapa y su equipo sí ve la direcc
     $this->postJson('/api/negocios', $nuevo)->assertJsonValidationErrors('lat');
     $this->postJson('/api/negocios', $nuevo + ['lat' => 11.38, 'lng' => -72.24])->assertCreated()->assertJsonPath('negocio.desde_casa', true);
 });
+
+test('con cita, el cliente ve la casa desde que se confirma y hasta que termina', function () {
+    Carbon::setTestNow('2026-11-09 08:00:00');
+    [$dueno, $negocio] = casaNegocio(['horario' => ['lun' => ['abre' => '09:00', 'cierra' => '18:00']]]);
+    $servicio = $negocio->servicios()->create(['nombre' => 'Manicure', 'descripcion' => 'Manos', 'duracion_minutos' => 60]);
+    $cliente = casaUsuario();
+    $ruta = "/api/negocios/{$negocio->id}";
+    $hora = ['profesional_id' => $dueno->id, 'fecha' => '2026-11-09'];
+    $misCitas = function (?string $direccion) use ($cliente) {
+        Sanctum::actingAs($cliente);
+        $this->getJson('/api/citas')->assertOk()->assertJsonPath('citas.0.desde_casa', true)
+            ->assertJsonPath('citas.0.negocio_direccion', $direccion)
+            ->assertJsonPath('citas.0.negocio_ubicacion', $direccion ? ['lat' => 11.38, 'lng' => -72.24] : null);
+    };
+    $responder = function (int $id, string $estado) use ($dueno, $ruta) {
+        Sanctum::actingAs($dueno);
+
+        return $this->putJson("{$ruta}/citas/{$id}", ['estado' => $estado, 'motivo' => 'No puedo'])->assertOk();
+    };
+
+    Sanctum::actingAs($cliente);
+    $r = $this->postJson("{$ruta}/solicitudes-cita", [...$hora, 'servicio_id' => $servicio->id, 'hora' => '14:00'])->assertCreated();
+    expect($r->getContent())->not->toContain('Calle 77');
+    $id = $r->json('cita.id');
+    $misCitas(null);
+
+    // Solo se le manda al cliente: la agenda del negocio no la repite.
+    expect($responder($id, 'confirmada')->getContent())->not->toContain('Calle 77');
+    $misCitas('Calle 77 #8-91');
+    Notification::assertSentTo($cliente, CitaActualizada::class, fn ($n) => $n->cita->estado === 'confirmada'
+        && str_contains($n->toFcm($cliente)->notification->body, 'mira la dirección en Mis citas'));
+    Notification::assertNotSentTo($cliente, CitaActualizada::class, fn ($n) => str_contains($n->toFcm($cliente)->notification->body, 'Calle 77'));
+
+    // Otra hora: vuelve a esperar la confirmación.
+    expect($this->putJson("/api/citas/{$id}/reprogramar", [...$hora, 'hora' => '15:00'])->assertOk()->getContent())->not->toContain('Calle 77');
+    $misCitas(null);
+    $responder($id, 'confirmada');
+    $misCitas('Calle 77 #8-91');
+
+    // Llegó y nadie la marcó como atendida: al terminar su hora deja de verla.
+    Carbon::setTestNow('2026-11-09 15:05:00');
+    Sanctum::actingAs($dueno);
+    $this->postJson("{$ruta}/citas/{$id}/llegada")->assertOk();
+    $misCitas('Calle 77 #8-91');
+    Carbon::setTestNow('2026-11-09 16:01:00');
+    $misCitas(null);
+    Carbon::setTestNow();
+});
+
+test('la cita cancelada o en un local no trae la dirección', function (array $datos, string $estado) {
+    [$dueno, $negocio] = casaNegocio($datos);
+    $cliente = casaUsuario();
+    $servicio = $negocio->servicios()->create(['nombre' => 'Manicure', 'descripcion' => 'Manos', 'duracion_minutos' => 60]);
+    $negocio->hasMany(Cita::class)->create([
+        'servicio_id' => $servicio->id, 'servicio_nombre' => 'Manicure', 'profesional_id' => $dueno->id,
+        'cliente_id' => $cliente->id, 'cliente_nombre' => 'Clienta', 'estado' => $estado, 'origen' => 'app',
+        'inicio' => now()->addDay(), 'fin' => now()->addDay()->addHour(),
+    ]);
+    Sanctum::actingAs($cliente);
+    $this->getJson('/api/citas')->assertOk()->assertJsonCount(1, 'citas')
+        ->assertJsonPath('citas.0.negocio_direccion', null)->assertJsonPath('citas.0.negocio_ubicacion', null);
+})->with([
+    'cancelada' => [[], 'cancelada'],
+    'atendida' => [[], 'completada'],
+    'en un local' => [['desde_casa' => false], 'confirmada'],
+]);
