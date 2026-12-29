@@ -316,6 +316,10 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
   negocio 11 y el panel de Gestión está encendido en Arepas El Fogón (negocio 3). El
   administrador de la web no es `admin@demo.co` (ese solo existe en local y Docker).
+- **Avisos push (FCM) encendidos en el VPS desde el 2026-12-29**: hasta ese día `FIREBASE_CREDENTIALS` estaba
+  vacío y no salía ninguno. La credencial está en `storage/app/firebase/` del servidor (los despliegues excluyen
+  `/storage/` y `/.env`). Sin ella `Push::enviar` no hace nada y no deja error: si «no llegan avisos con la app
+  cerrada», mirar primero `Push::configurado()`. Con la app abierta la alarma suena igual, por la conexión en vivo.
 - APK de pruebas: `gradlew assembleStaging -PreactNativeArchitectures=arm64-v8a,x86_64
   -PstagingApiUrl=https://vitrina.desarrollougmaicao.com` → `artifacts/vitrina-vps.apk`
   (renombrar antes el anterior con su fecha). **No va en git** desde el 2026-12-18: pesa más de
