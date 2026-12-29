@@ -242,6 +242,10 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   ya montada con `borderRadius` la deja con esquinas rectas. Fondo en vista aparte siempre
   montada y cambiar su `opacity`; `borderWidth` siempre puesto. Radio = mitad del alto, no
   `radius.pill`. Probar con captura **después** de cambiar de estado.
+- **Rejillas de columnas:** nunca `flexWrap` con un ancho calculado a partir de `onLayout`: Android lo entrega
+  redondeado al píxel y, con densidad fraccionaria (1,75), la última casilla salta de fila (pasó en el panel del «+»
+  de Explorar). Filas fijas con casillas `flex: 1` y huecos, como en `BarraCatalogo`. Probar con
+  `adb shell wm size 720x1600` y `wm density 280`; volver con `wm size reset` y `wm density reset`.
 - **Fotos de red:** toda `<Image>` con foto remota lleva `resizeMethod="resize"`; sin eso
   las texturas pasan la caché de HWUI y la app cae a ~15 fps.
 - **Capa bajo la barra superior:** un hijo `absoluteFill` arranca detrás de `HeaderVitrina`:
@@ -310,7 +314,7 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
 - **Último despliegue: 2026-12-29**, `develop` completo (`1a0ccef`, tabla de probadores) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
-  prueba en seco). APK del VPS desde `514a222` (17 dic, vidrio nativo en la barra y el acceso). Los negocios de prueba 3 a 7 tienen fotos
+  prueba en seco). APK del VPS desde `b9907ed` (29 dic, versión 5, la misma del paquete para Play). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
 - En el VPS: WhatsApp en modo `log` con el código en pantalla
   (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
