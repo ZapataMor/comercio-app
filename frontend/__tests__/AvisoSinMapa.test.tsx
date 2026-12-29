@@ -61,6 +61,16 @@ test('si no se pudo guardar, el aviso sigue y el mapa vuelve a abrir en el punto
   expect(raiz.root.findByType(ModalMapa).props.inicial).toEqual(PUNTO);
 });
 
+test('quien trabaja desde su casa la marca y queda privada', async () => {
+  await montar();
+  await tocar('Trabajo desde mi casa');
+  const mapa = raiz.root.findByType(ModalMapa);
+  expect(mapa.props.tipo).toBe('casa');
+  await act(async () => { await mapa.props.onGuardar(PUNTO); });
+  expect(mockGuardar).toHaveBeenCalledWith({ ...PUNTO, desde_casa: true });
+  expect(mockToast.exito).toHaveBeenCalledWith('Listo', expect.stringContaining('No sales en el mapa'));
+});
+
 test('no avisa con el punto fijado ni a quien no administra', async () => {
   await montar(PUNTO);
   expect(raiz.toJSON()).toBeNull();

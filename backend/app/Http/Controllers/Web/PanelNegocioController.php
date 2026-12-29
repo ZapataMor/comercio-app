@@ -173,6 +173,7 @@ class PanelNegocioController extends Controller
             'descripcion' => ['nullable', 'string', 'max:2000'],
             'direccion' => ['required', 'string', 'max:255', new Direccion],
             'barrio' => ['required', 'string', 'max:100', 'regex:'.Direccion::BARRIO],
+            'desde_casa' => ['sometimes', 'boolean'],
             'telefono' => ['nullable', 'string', new Telefono],
             'tiempo_preparacion' => ['required', 'integer', 'min:5', 'max:180'],
             'imagen' => ['nullable', 'image', 'max:4096'],
@@ -185,6 +186,10 @@ class PanelNegocioController extends Controller
             'telefono' => 'teléfono', 'tiempo_preparacion' => 'tiempo de preparación', 'imagen' => 'foto del negocio',
         ]);
         unset($data['imagen']);
+        // El punto se marca en la app: sin él, nadie sabría a dónde ir a recoger.
+        if (! empty($data['desde_casa']) && ! $negocio->tieneUbicacion()) {
+            throw ValidationException::withMessages(['desde_casa' => 'Primero marca tu casa en el mapa desde la app, en Mi negocio: solo la verá quien vaya a recoger un pedido.']);
+        }
 
         $negocio->update($data);
         Barrio::registrarSiEsNuevo($data['barrio'], $request->user()->id);

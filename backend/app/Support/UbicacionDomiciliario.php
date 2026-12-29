@@ -76,6 +76,29 @@ class UbicacionDomiciliario
         ])->save();
     }
 
+    /** Más cerca que esto de la casa del vendedor, el cliente todavía no ve al domiciliario. */
+    private const METROS_CASA_VENDEDOR = 200;
+
+    /**
+     * Lo que ve el cliente mientras le llevan el pedido. Si el vendedor trabaja
+     * desde su casa, solo cuando el domiciliario ya se alejó de ella: verlo
+     * salir en el mapa diría dónde vive.
+     *
+     * @return array{lat: float, lng: float, hace_segundos: int}|null
+     */
+    public static function paraCliente(Pedido $pedido): ?array
+    {
+        $donde = in_array($pedido->estado, ['recogido', 'en_camino'], true) ? self::de($pedido->domiciliario) : null;
+        $n = $pedido->negocio;
+        if (! $donde || ! $n?->desde_casa) {
+            return $donde;
+        }
+
+        return $pedido->estado === 'en_camino' && $n->tieneUbicacion()
+            && LugaresCercanos::metros($n->lat, $n->lng, $donde['lat'], $donde['lng']) > self::METROS_CASA_VENDEDOR
+            ? $donde : null;
+    }
+
     /**
      * Posición vigente para la app, o null si no hay o ya es vieja. Con
      * `$aunqueSeaVieja` devuelve la última que haya.

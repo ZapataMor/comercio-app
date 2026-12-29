@@ -51,7 +51,7 @@ class CatalogoController extends Controller
         $tarjetas = $request->query('vista') === 'tarjetas';
         if ($tarjetas) {
             $query->with('tiposNegocio')->select(['id', 'nombre', 'imagen', 'activo', 'horario', 'cierre_original', 'cierre_ajustado',
-                'descripcion', 'categoria', 'direccion', 'barrio', 'tiempo_preparacion', 'hace_domicilios', 'resenas_promedio', 'resenas_total']);
+                'descripcion', 'categoria', 'direccion', 'barrio', 'tiempo_preparacion', 'hace_domicilios', 'desde_casa', 'resenas_promedio', 'resenas_total']);
         } else {
             $query->with('tiposNegocio')
                 ->withCount(['productos' => fn ($q) => $q->sinMedicamentos()->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
@@ -126,7 +126,8 @@ class CatalogoController extends Controller
             'descripcion' => $n->descripcion,
             'categoria' => $n->tiposNegocio->first()?->nombre ?? $n->categoria,
             'categorias' => $n->tiposNegocio->pluck('nombre')->values()->all(),
-            'direccion' => $n->direccion,
+            'direccion' => $n->direccionPublica(),
+            'desde_casa' => (bool) $n->desde_casa,
             'barrio' => $n->barrio,
             'horario_hoy' => HorarioNegocio::textoHoyDe($n, now()),
             'tiempo_preparacion' => $n->tiempo_preparacion,
@@ -154,14 +155,13 @@ class CatalogoController extends Controller
 
     /**
      * Negocios para el MAPA: todos los que ya fijaron su pin (abiertos y
-     * cerrados), sin paginar y solo con lo que necesita el marcador.
+     * cerrados), sin paginar y solo con lo que necesita el marcador. Quien
+     * trabaja desde su casa no sale.
      */
     public function mapa(): JsonResponse
     {
         $negocios = Negocio::query()
-            ->publicos()
-            ->whereNotNull('lat')
-            ->whereNotNull('lng')
+            ->enMapa()
             ->with('tiposNegocio')
             ->orderBy('nombre')
             ->get()
@@ -553,7 +553,9 @@ class CatalogoController extends Controller
                 'descripcion' => $negocio->descripcion,
                 'categoria' => $negocio->tiposNegocio->first()?->nombre ?? $negocio->categoria,
                 'categorias' => $negocio->tiposNegocio->pluck('nombre')->values()->all(),
-                'direccion' => $negocio->direccion,
+                // null y `desde_casa` = trabaja en su casa: solo se ve al ir a recoger un pedido.
+                'direccion' => $negocio->direccionPublica(),
+                'desde_casa' => (bool) $negocio->desde_casa,
                 'barrio' => $negocio->barrio,
                 'telefono' => $negocio->telefono,
                 'activo' => (bool) $negocio->activo,
@@ -573,8 +575,7 @@ class CatalogoController extends Controller
                     : null,
                 'reputacion' => Reputacion::resumen(Reputacion::NEGOCIO, $negocio),
                 'resenas' => Resenas::resumen($negocio),
-                'lat' => $negocio->lat,
-                'lng' => $negocio->lng,
+                ...$negocio->puntoPublico(),
                 // Cliente preferencial de este negocio (solo si tiene el módulo): su porcentaje.
                 'mi_descuento' => \App\Gestion\ClientesPreferenciales::paraApp($negocio, $request->user('sanctum')),
             ],

@@ -344,7 +344,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
         {paraRecoger && pedido.estado === 'listo' && (
           <PedirCodigo
             titulo="Entregar al cliente"
-            ayuda={`El cliente pasa por él a la tienda. Pídele su código y escríbelo aquí.${pedido.metodo_pago === 'efectivo' ? ` Cóbrale ${cop(pedido.total)} en efectivo.` : ''}`}
+            ayuda={`El cliente pasa por él. Pídele su código y escríbelo aquí.${pedido.metodo_pago === 'efectivo' ? ` Cóbrale ${cop(pedido.total)} en efectivo.` : ''}`}
             textoBoton="Confirmar entrega"
             onConfirmar={onEntregadoEnTienda}
           />
@@ -369,7 +369,7 @@ export default function ComercioPedidoDetalleScreen({ route, navigation }: Props
           </View>
           <View style={styles.filaInfo}>
             <Icon name={paraRecoger ? 'tienda' : 'ubicacion'} size={15} color={c.text} />
-            <Text style={styles.linea}>{paraRecoger ? 'Recoge en la tienda (sin domicilio)' : pedido.direccion_entrega}</Text>
+            <Text style={styles.linea}>{paraRecoger ? `Recoge en ${(negocios?.find(n => n.id === negocioId) ?? negocio)?.desde_casa ? 'tu casa' : 'la tienda'} (sin domicilio)` : pedido.direccion_entrega}</Text>
           </View>
           {!!pedido.entrega_indicaciones && (
             <View style={styles.filaInfo}>

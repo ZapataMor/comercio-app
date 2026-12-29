@@ -107,7 +107,8 @@ export default function CheckoutScreen({ navigation }: Props) {
   // A domicilio o para recoger en la tienda. Sin domicilio (la tienda no lo
   // hace o algún producto no se lleva) solo queda recoger.
   const [tipoEntrega, setTipoEntrega] = useEstadoPantalla<TipoEntrega>('tipoEntrega', 'domicilio');
-  const [tienda, setTienda] = useState<{ haceDomicilios: boolean; direccion: string | null; descuento: DescuentoCliente | null } | null>(null);
+  const [tienda, setTienda] = useState<{ haceDomicilios: boolean; direccion: string | null; desdeCasa: boolean; barrio: string | null; descuento: DescuentoCliente | null } | null>(null);
+  const dondeRecoger = tienda?.desdeCasa ? 'Recoger donde el vendedor' : 'Recoger en la tienda';
   const sinDomicilio = cart.items.filter(i => i.domicilio === false);
   const motivoSinDomicilio = tienda && !tienda.haceDomicilios
     ? `${cart.negocioNombre ?? 'Esta tienda'} no hace domicilios.`
@@ -198,7 +199,7 @@ export default function CheckoutScreen({ navigation }: Props) {
     if (!auth?.token || !negocioEntrega) return;
     // Solo se necesita el negocio: sin productos (ids vacío) la respuesta es liviana.
     getCatalogo(auth.token, negocioEntrega, { ids: [] })
-      .then(r => setTienda({ haceDomicilios: r.negocio.hace_domicilios !== false, direccion: r.negocio.direccion ?? null, descuento: r.negocio.mi_descuento ?? null }))
+      .then(r => setTienda({ haceDomicilios: r.negocio.hace_domicilios !== false, direccion: r.negocio.direccion ?? null, desdeCasa: !!r.negocio.desde_casa, barrio: r.negocio.barrio ?? null, descuento: r.negocio.mi_descuento ?? null }))
       .catch(() => {});
   }, [auth?.token, negocioEntrega]);
 
@@ -479,7 +480,7 @@ export default function CheckoutScreen({ navigation }: Props) {
           </View>
         )}
         <View style={styles.linea}>
-          <Text style={styles.lineaTxt}>{aDomicilio ? 'Domicilio' : 'Recoger en la tienda'}</Text>
+          <Text style={styles.lineaTxt}>{aDomicilio ? 'Domicilio' : dondeRecoger}</Text>
           <Text style={styles.lineaTxt}>{!aDomicilio ? 'Sin costo' : domicilio == null ? (tarifaFallo ? 'Sin consultar' : '…') : cop(domicilio)}</Text>
         </View>
         {aDomicilio && tarifaFallo && (
@@ -521,9 +522,11 @@ export default function CheckoutScreen({ navigation }: Props) {
             <Icon name={!aDomicilio ? 'check' : 'tienda'} size={18} color={!aDomicilio ? c.onAccent : c.muted} />
           </View>
           <View style={styles.ubicacionTexto}>
-            <Text style={[styles.ubicacionTitulo, !aDomicilio && styles.ubicacionTituloOn]}>Recoger en la tienda</Text>
+            <Text style={[styles.ubicacionTitulo, !aDomicilio && styles.ubicacionTituloOn]}>{dondeRecoger}</Text>
             <Text style={[styles.ubicacionDetalle, !aDomicilio && styles.ubicacionDetalleOn]}>
-              {tienda?.direccion ? `Pasas por él a ${tienda.direccion}. ` : 'Pasas por él a la tienda. '}Sin costo de domicilio.
+              {tienda?.desdeCasa
+                ? `Trabaja desde su casa${tienda.barrio ? `, en el barrio ${tienda.barrio}` : ''}. Te mostramos la dirección cuando tu pedido esté listo. `
+                : tienda?.direccion ? `Pasas por él a ${tienda.direccion}. ` : 'Pasas por él a la tienda. '}Sin costo de domicilio.
             </Text>
           </View>
         </TouchableOpacity>

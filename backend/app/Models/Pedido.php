@@ -169,6 +169,34 @@ class Pedido extends Model
     }
 
     /**
+     * ¿El cliente ve la dirección y el punto del negocio? Si el vendedor
+     * trabaja desde su casa, solo cuando puede ir por el pedido: es para
+     * recoger y ya está listo. Al recibirlo o cancelarlo deja de verlos.
+     */
+    public function clienteVeDondeRecoger(): bool
+    {
+        return ! $this->negocio?->desde_casa || ($this->paraRecoger() && $this->estado === 'listo');
+    }
+
+    /**
+     * ¿Este domiciliario los ve? En la casa de un vendedor, solo desde que toma
+     * el pedido y mientras tenga que ir: a recogerlo, a devolverlo, a llevar el
+     * efectivo o a cobrar el domicilio.
+     */
+    public function domiciliarioVeDondeRecoger(User $domiciliario): bool
+    {
+        return ! $this->negocio?->desde_casa || ($this->domiciliario_id === $domiciliario->id
+            && (in_array($this->estado, self::EN_RUTA, true) || $this->efectivoPendienteAlNegocio()
+                || ($this->estado !== 'cancelado' && $this->negocioDebeDomicilio())));
+    }
+
+    /** Lo que queda en `direccion_entrega` de un pedido para recoger: nunca la casa del vendedor. */
+    public static function textoRecoger(Negocio $negocio): string
+    {
+        return $negocio->desde_casa ? 'Recoger en la casa del vendedor' : 'Recoger en la tienda: '.$negocio->direccion;
+    }
+
+    /**
      * El código que el cliente dicta al recibir el pedido: al domiciliario
      * desde que lo recoge o, si es para recoger, en la tienda desde que está listo.
      */
@@ -347,7 +375,7 @@ class Pedido extends Model
             return $this->pago_estado === 'informado' ? 'Pago por confirmar' : 'Esperando el pago';
         }
         if ($this->paraRecoger() && $this->estado === 'listo') {
-            return 'Listo en la tienda';
+            return 'Listo para recoger';
         }
 
         return self::ESTADO_LABEL[$this->estado] ?? $this->estado;

@@ -43,6 +43,8 @@ class NegocioResource extends JsonResource
             'tiempo_preparacion' => $this->tiempo_preparacion,
             // false = solo se le pide para recoger en la tienda.
             'hace_domicilios' => $this->hace_domicilios ?? true,
+            // true = trabaja desde su casa: su dirección y su punto no son públicos.
+            'desde_casa' => (bool) $this->desde_casa,
             // Horario semanal (lun..dom → {abre, cierra} | null) y el texto de hoy.
             'horario' => HorarioNegocio::normalizar($this->horario),
             'horario_hoy' => HorarioNegocio::textoHoy($this->horario, now()),

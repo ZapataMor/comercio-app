@@ -30,7 +30,7 @@
             <div>
                 <h1>{{ $negocio->nombre }}</h1>
                 <p class="apagado">
-                    @if($negocio->direccion){{ $negocio->direccion }}<br>@endif
+                    @if($negocio->direccionPublica()){{ $negocio->direccionPublica() }}<br>@endif
                     @if($negocio->telefono)Cel. {{ $negocio->telefono }}@endif
                 </p>
             </div>

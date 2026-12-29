@@ -19,6 +19,7 @@ import MascotaFeliz from '../components/mascota/MascotaFeliz';
 import PasosPedido from '../components/PasosPedido';
 import { haceCuanto, MapaSeguimiento, NotaEnVivo } from '../components/Mapa';
 import MotivoCancelacion from '../components/MotivoCancelacion';
+import DondeRecoger from '../components/DondeRecoger';
 import { horaListo } from '../components/MinutosPreparacion';
 import ResenarPedido from '../components/ResenarPedido';
 import AjustarPedido, { ListaOfrecidos } from '../components/AjustarPedido';
@@ -60,17 +61,17 @@ export function fraseDelEstado(p: SeguimientoPedido): { titulo: string; detalle:
             // (los minutos exactos ya le llegaron en el aviso; la hora los incluye).
             detalle: (p.listo_prometido_at
               ? `Estará listo hacia las ${horaListo(p.listo_prometido_at)}${p.minutos_extra ? ': la tienda confirmó que sigue preparándolo' : ''}. `
-              : '') + (p.tipo_entrega === 'recoger' ? 'Te avisamos cuando esté listo para que pases por él.' : 'Cuando esté listo, un domiciliario lo recoge y te lo lleva.'),
+              : '') + (p.tipo_entrega === 'recoger' ? `Te avisamos cuando esté listo para que pases por él.${p.desde_casa ? ' Ahí te mostramos la dirección.' : ''}` : 'Cuando esté listo, un domiciliario lo recoge y te lo lleva.'),
             icono: 'tienda',
           };
     case 'listo':
       return p.tipo_entrega === 'recoger'
-        ? { titulo: 'Tu pedido está listo', detalle: 'Ya puedes pasar por él a la tienda. Lleva tu código.', icono: 'tienda' }
+        ? { titulo: 'Tu pedido está listo', detalle: p.desde_casa ? 'Ya puedes pasar por él a la casa del vendedor. Lleva tu código.' : 'Ya puedes pasar por él a la tienda. Lleva tu código.', icono: p.desde_casa ? 'casa' : 'tienda' }
         : { titulo: 'Tu pedido está listo', detalle: 'Estamos buscando un domiciliario que te lo lleve.', icono: 'caja' };
     case 'tomado':
       return {
         titulo: 'Un domiciliario va por tu pedido',
-        detalle: p.minutos_recogida != null ? `Lo recoge en unos ${p.minutos_recogida} min y sale hacia tu casa.` : 'Lo recoge en la tienda y sale hacia tu casa.',
+        detalle: p.minutos_recogida != null ? `Lo recoge en unos ${p.minutos_recogida} min y sale hacia tu casa.` : 'Lo recoge y sale hacia tu casa.',
         icono: 'moto',
       };
     case 'recogido':
@@ -227,9 +228,10 @@ function TarjetaEstado({
           grande
           titulo="Tu código para recogerlo"
           codigo={pedido.codigo_entrega}
-          ayuda={`Tu pedido ya está listo${pedido.negocio_direccion ? `: pasa por él a ${pedido.negocio_direccion}` : ''}. Dile este código a la tienda cuando te lo entreguen.`}
+          ayuda={`Tu pedido ya está listo${pedido.negocio_direccion ? `: pasa por él a ${pedido.negocio_direccion}` : ''}. Dile este código ${pedido.desde_casa ? 'al vendedor' : 'a la tienda'} cuando te lo entreguen.`}
         />
       )}
+      {pedido.tipo_entrega === 'recoger' && pedido.estado === 'listo' && <DondeRecoger pedido={pedido} />}
 
       {efectivo && (
         <View style={styles.tenListo}>
@@ -238,7 +240,7 @@ function TarjetaEstado({
             <Text style={styles.tenListoTitulo}>Ten listos {cop(pedido.total)} en efectivo</Text>
             <Text style={styles.tenListoTxt}>
               {devuelta != null
-                ? `Dijiste que pagas con ${cop(pedido.paga_con!)}: ${pedido.tipo_entrega === 'recoger' ? `en la tienda te dan ${cop(devuelta)}` : `el domiciliario te lleva ${cop(devuelta)}`} de cambio.`
+                ? `Dijiste que pagas con ${cop(pedido.paga_con!)}: ${pedido.tipo_entrega === 'recoger' ? `${pedido.desde_casa ? 'el vendedor te da' : 'en la tienda te dan'} ${cop(devuelta)}` : `el domiciliario te lleva ${cop(devuelta)}`} de cambio.`
                 : 'Dijiste que pagas con el valor exacto.'}
             </Text>
           </View>
@@ -525,7 +527,7 @@ export default function PedidoDetalleScreen({ route }: Props) {
           </View>
         )}
         <View style={styles.linea}>
-          <Text style={styles.lineaTxt}>{pedido.tipo_entrega === 'recoger' ? 'Recoger en la tienda' : 'Domicilio'}</Text>
+          <Text style={styles.lineaTxt}>{pedido.tipo_entrega !== 'recoger' ? 'Domicilio' : pedido.desde_casa ? 'Recoger donde el vendedor' : 'Recoger en la tienda'}</Text>
           <Text style={styles.lineaTxt}>{pedido.tipo_entrega === 'recoger' ? 'Sin costo' : cop(pedido.costo_domicilio ?? 0)}</Text>
         </View>
         <View style={styles.totalRow}>
@@ -541,7 +543,7 @@ export default function PedidoDetalleScreen({ route }: Props) {
           </Text>
           <Icon name={pedido.tipo_entrega === 'recoger' ? 'tienda' : 'ubicacion'} size={13} color={c.muted} />
           <Text style={[styles.info, { flex: 1 }]}>
-            {pedido.tipo_entrega === 'recoger' ? `Recoger en la tienda${pedido.negocio_direccion ? `: ${pedido.negocio_direccion}` : ''}` : pedido.direccion_entrega}
+            {pedido.tipo_entrega === 'recoger' ? `${pedido.desde_casa ? 'Recoger donde el vendedor' : 'Recoger en la tienda'}${pedido.negocio_direccion ? `: ${pedido.negocio_direccion}` : ''}` : pedido.direccion_entrega}
           </Text>
         </View>
         {!!pedido.entrega_indicaciones && (

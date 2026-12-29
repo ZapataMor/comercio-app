@@ -242,7 +242,7 @@ class SolicitudController extends Controller
 
             $aDomicilio = $datos['tipo_entrega'] === 'domicilio';
             if ($aDomicilio && $o->costo_domicilio === null) {
-                throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Elige «Recoger en la tienda».']);
+                throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Pídelo para recoger.']);
             }
             if ($datos['metodo_pago'] === 'transferencia' && ! $negocio->aceptaTransferencia()) {
                 throw ValidationException::withMessages(['metodo_pago' => 'Esta '.Solicitudes::nombre($s->tipo).' no recibe transferencias. Elige efectivo.']);

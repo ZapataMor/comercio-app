@@ -126,3 +126,9 @@ test('el cliente preferencial de la tienda ve su descuento y paga menos (el domi
   await tocar('Confirmar pedido');
   expect(mockCrear.mock.calls[0][1]).toEqual(expect.objectContaining({ total_esperado: 13000 }));
 });
+
+test('si el vendedor trabaja desde su casa, al pagar solo se ve el barrio', async () => {
+  await montar(true, { direccion: null, desde_casa: true, barrio: 'Los Olivos' });
+  await tocar('Recoger donde el vendedor');
+  expect(textos().join('\n')).toContain('Trabaja desde su casa, en el barrio Los Olivos. Te mostramos la dirección cuando tu pedido esté listo.');
+});

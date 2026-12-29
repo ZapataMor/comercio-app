@@ -145,7 +145,7 @@ class DestinosViaje
             })->filter();
 
         $negocios = Busqueda::contieneTodos(
-            Negocio::query()->publicos()->whereNotNull('lat')->whereNotNull('lng'),
+            Negocio::query()->enMapa(),
             'negocios.busqueda',
             Busqueda::terminos($texto),
         )->orderBy('nombre')->limit($cuantos)->get()

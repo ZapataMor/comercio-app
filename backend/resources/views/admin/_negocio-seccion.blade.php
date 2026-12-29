@@ -13,6 +13,7 @@
     <div class="negocio-info-grid">
         <section class="card"><h2>Información del negocio</h2><p>{{ $negocio->descripcion ?: 'Sin descripción registrada.' }}</p>
             <dl class="ficha-datos"><div><dt>Dirección</dt><dd>{{ $negocio->direccion ?: 'Sin dirección' }} · {{ $negocio->barrio }}</dd></div>
+                <div><dt>Dónde atiende</dt><dd>{{ $negocio->desde_casa ? 'Desde su casa: la dirección no es pública y no sale en el mapa de la app' : 'En un local' }}</dd></div>
                 <div><dt>Teléfono</dt><dd>{{ $negocio->telefono ?: 'Sin teléfono' }}</dd></div>
                 <div><dt>Propietario</dt><dd>@if($negocio->user)<a href="{{ route('admin.usuario',$negocio->user) }}">{{ $negocio->user->nombre_completo }}</a>@else Sin propietario @endif</dd></div>
                 <div><dt>Preparación estimada</dt><dd>{{ $negocio->tiempo_preparacion }} minutos</dd></div>

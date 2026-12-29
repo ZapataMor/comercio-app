@@ -3,8 +3,9 @@
  * punto: sin él no sale en el mapa de los clientes. Desde aquí mismo se abre
  * el mapa y el punto queda guardado, sin pasar por el formulario de Mi Tienda.
  *
- * Quien atiende desde su casa puede no querer salir: lo dice una vez y el
- * aviso no vuelve para ese negocio en este teléfono.
+ * Quien trabaja desde su casa lo dice aquí y marca su punto, que queda privado
+ * (solo lo ve quien va a recoger). Y quien no quiere poner ninguno lo dice una
+ * vez: el aviso no vuelve para ese negocio en este teléfono.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useState } from 'react';
@@ -27,14 +28,15 @@ export default function AvisoSinMapa({ negocio }: { negocio: Negocio }) {
   const toast = useToast();
   // De qué negocio se sabe ya que hay que avisar: mientras se lee, no se muestra nada.
   const [avisar, setAvisar] = useState<number | null>(null);
-  const [mapa, setMapa] = useState(false);
+  // Qué se va a marcar: el local (público) o la casa (privada).
+  const [mapa, setMapa] = useState<'negocio' | 'casa' | null>(null);
   const [guardando, setGuardando] = useState(false);
   // El punto elegido que no se pudo guardar: al reintentar, el mapa abre en él.
   const [punto, setPunto] = useState<Coordenadas | null>(null);
 
   useEffect(() => {
     let vigente = true;
-    setMapa(false);
+    setMapa(null);
     setPunto(null);
     AsyncStorage.getItem(clave(negocio.id))
       .catch(() => null)
@@ -47,11 +49,16 @@ export default function AvisoSinMapa({ negocio }: { negocio: Negocio }) {
   }
 
   async function fijar(p: Coordenadas) {
-    setMapa(false);
+    const desdeCasa = mapa === 'casa';
+    setMapa(null);
     setPunto(p);
     setGuardando(true);
     try {
-      await guardar({ lat: p.lat, lng: p.lng });
+      await guardar({ lat: p.lat, lng: p.lng, ...(desdeCasa ? { desde_casa: true } : {}) });
+      if (desdeCasa) {
+        toast.exito('Listo', 'No sales en el mapa: tu casa solo la verá quien vaya a recoger un pedido.');
+        return;
+      }
       const enRevision = !!negocio.aprobacion && negocio.aprobacion.estado !== 'aprobado';
       toast.exito('Ubicación guardada', enRevision ? 'Saldrás en el mapa cuando aprobemos tu negocio.' : 'Los clientes ya te ven en el mapa.');
     } catch (e) {
@@ -74,19 +81,22 @@ export default function AvisoSinMapa({ negocio }: { negocio: Negocio }) {
         <Text style={styles.titulo}>Tu negocio no sale en el mapa</Text>
       </View>
       <Text style={styles.texto}>Fija el punto donde queda para que los clientes y los domiciliarios lo encuentren.</Text>
-      <PressableScale style={styles.boton} onPress={() => setMapa(true)} disabled={guardando} accessibilityRole="button">
+      <PressableScale style={styles.boton} onPress={() => setMapa('negocio')} disabled={guardando} accessibilityRole="button">
         {guardando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.botonTxt}>Fijar en el mapa</Text>}
       </PressableScale>
+      <TouchableOpacity style={styles.no} onPress={() => setMapa('casa')} disabled={guardando} accessibilityRole="button">
+        <Text style={styles.noTxt}>Trabajo desde mi casa</Text>
+      </TouchableOpacity>
       <TouchableOpacity style={styles.no} onPress={noSalir} disabled={guardando} accessibilityRole="button">
         <Text style={styles.noTxt}>Prefiero no salir en el mapa</Text>
       </TouchableOpacity>
       {mapa && (
         <ModalMapa
-          tipo="negocio"
+          tipo={mapa}
           inicial={punto}
           barrio={negocio.barrio ?? undefined}
           direccion={negocio.direccion ?? undefined}
-          onCerrar={() => setMapa(false)}
+          onCerrar={() => setMapa(null)}
           onGuardar={fijar}
         />
       )}

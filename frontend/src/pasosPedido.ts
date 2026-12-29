@@ -15,9 +15,9 @@ export const PASO_CLIENTE: Record<string, string> = {
   devolviendo: 'Regresando a la tienda',
 };
 
-/** El paso dicho al cliente; para recoger, «listo» es pasar por él a la tienda. */
+/** El paso dicho al cliente; para recoger, «listo» es que ya puede pasar por él. */
 export function pasoCliente(estado: string, tipoEntrega?: string): string | undefined {
-  if (tipoEntrega === 'recoger' && estado === 'listo') return 'Listo: pasa por él a la tienda';
+  if (tipoEntrega === 'recoger' && estado === 'listo') return 'Listo: ya puedes pasar por él';
   return PASO_CLIENTE[estado];
 }
 

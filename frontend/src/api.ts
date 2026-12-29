@@ -159,6 +159,8 @@ export type Negocio = {
   tiempo_preparacion?: number;
   /** ¿Lleva pedidos a domicilio? false = solo para recoger en la tienda. */
   hace_domicilios?: boolean;
+  /** Trabaja bajo pedido desde su casa: su dirección y su punto no son públicos (llegan en null). */
+  desde_casa?: boolean;
   reputacion?: Reputacion;
   resenas?: ResumenResenas;
   /** Horario semanal: abre y cierra solo a esas horas. */
@@ -194,9 +196,9 @@ export type FranjaHorario = { abre: string; cierra: string; almuerzo?: { inicio:
 /** `siempre`: abierto 24/7 (los días van en null y no se cierra solo). */
 export type HorarioSemana = Record<ClaveHorario, FranjaHorario | null> & { siempre?: boolean };
 
-/** "Calle 12 #8-30 · Centro": la dirección con el barrio, si lo tiene. */
-export function direccionConBarrio(n: { direccion?: string | null; barrio?: string | null }): string {
-  return [n.direccion, n.barrio].filter(Boolean).join(' · ');
+/** "Calle 12 #8-30 · Centro": la dirección con el barrio, si lo tiene. Quien trabaja en su casa solo dice el barrio. */
+export function direccionConBarrio(n: { direccion?: string | null; barrio?: string | null; desde_casa?: boolean }): string {
+  return [n.desde_casa ? 'Bajo pedido, desde su casa' : n.direccion, n.barrio].filter(Boolean).join(' · ');
 }
 
 export type Categoria = { id: number; nombre: string; productos?: number };
@@ -312,6 +314,8 @@ export type NegocioLista = {
   abre_texto?: string | null;
   tiempo_preparacion?: number;
   hace_domicilios?: boolean;
+  /** Trabaja bajo pedido desde su casa: su dirección y su punto no son públicos (llegan en null). */
+  desde_casa?: boolean;
   reputacion?: Reputacion;
   resenas?: ResumenResenas;
   /** En una búsqueda: coincide por nombre o tipo (tolerando errores), no solo por lo que vende. */
@@ -1000,6 +1004,8 @@ export type NegocioInput = {
   tiempo_preparacion?: number;
   /** ¿Lleva pedidos a domicilio? */
   hace_domicilios?: boolean;
+  /** Trabaja desde su casa: exige el punto, que solo ve quien va a recoger. */
+  desde_casa?: boolean;
   /** null = sin horario (solo el switch Abierto/Cerrado). */
   horario?: HorarioSemana | null;
   /** Pin en el mapa; null en ambos lo quita. */
@@ -1634,7 +1640,7 @@ export async function cerrarSesionWeb(token: string, id: number): Promise<void> 
 /** Página del listado de negocios (50 por página). */
 export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'limitado' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>
   // Con lo que la tienda pinta su cabecera al abrir (un servidor anterior no lo manda).
-  & Partial<Pick<NegocioLista, 'descripcion' | 'categoria' | 'categorias' | 'direccion' | 'barrio' | 'horario_hoy' | 'tiempo_preparacion' | 'hace_domicilios'>>;
+  & Partial<Pick<NegocioLista, 'descripcion' | 'categoria' | 'categorias' | 'direccion' | 'barrio' | 'horario_hoy' | 'tiempo_preparacion' | 'hace_domicilios' | 'desde_casa'>>;
 export type NegociosPagina<T = NegocioLista> = {
   negocios: T[];
   pagina: number;
@@ -2340,6 +2346,8 @@ export type Pedido = {
   negocio: {
     nombre: string;
     direccion: string | null;
+    /** Es la casa del vendedor: antes de tomarlo, `direccion` solo dice el barrio y no llega el punto. */
+    desde_casa?: boolean;
     telefono?: string | null;
     /** Foto del negocio, para su pin en el mapa. */
     imagen?: string | null;
@@ -2628,8 +2636,10 @@ export type SeguimientoPedido = {
   reembolso?: ReembolsoPedido | null;
   /** 'recoger': paso por él a la tienda y doy mi código allá. */
   tipo_entrega?: TipoEntrega;
-  /** Para recoger: dirección de la tienda. */
+  /** Para recoger: dirección de la tienda. Si es la casa del vendedor, solo llega con el pedido listo. */
   negocio_direccion?: string | null;
+  /** El vendedor trabaja desde su casa. */
+  desde_casa?: boolean;
   direccion_entrega: string;
   entrega_indicaciones?: string | null;
   minutos_recogida: number | null;

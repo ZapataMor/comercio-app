@@ -156,7 +156,7 @@ export default function OfertaPedido() {
       await tomarPedido(token, porTomar.id, minutos);
       setDescartados(lista => [...lista, porTomar.id]);
       if (navigationRef.isReady()) abrirEntregas();
-      toast.exito('Pedido tomado', `Ve por él a la tienda: dijiste que llegas en ${minutos} min.`);
+      toast.exito('Pedido tomado', `Ve por él: dijiste que llegas en ${minutos} min.`);
     } catch (e) {
       // Puede que otro lo haya tomado.
       toast.error('No pudiste tomar el pedido', messageFromError(e, 'Puede que otro domiciliario lo haya tomado primero.'));

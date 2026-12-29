@@ -171,6 +171,12 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Negocio sin punto en el mapa** (2026-12-29): el punto es opcional (hay quien atiende desde su casa) y sin él no
   sale en el mapa con ningún filtro. La guía de crear negocio lo pregunta antes de seguir, y el Inicio del
   comerciante lo avisa (`AvisoSinMapa`) y deja fijarlo ahí mismo; «Prefiero no salir en el mapa» lo calla en ese teléfono.
+- **Negocios desde casa** (2026-12-29, `negocios.desde_casa`): quien trabaja bajo pedido desde su casa marca el punto
+  (obligatorio), pero en público solo sale el barrio: ni dirección, ni mapa, ni buscador del mapa. El cliente la ve
+  solo si va a recoger y el pedido está `listo` (`clienteVeDondeRecoger`); el domiciliario, desde que lo toma y mientras
+  tenga que ir (`domiciliarioVeDondeRecoger`). A domicilio el cliente no la ve, ni al domiciliario en el mapa mientras
+  esté a menos de 200 m de la casa (`UbicacionDomiciliario::paraCliente`). Todo listado nuevo de negocios usa
+  `direccionPublica()`, `puntoPublico()` o `enMapa()`, nunca `direccion`/`lat` directo. Las citas aún no la muestran.
 - **Módulos de la app:** el admin enciende o apaga los catálogos (Productos, Servicios,
   Propiedades, Empleos, Transporte, Actividades) en `/admin/modulos` (`ModulosApp`, ajuste
   `modulos_apagados`). La app los lee de `/api/ajustes` (`modulos.ts`) y solo los oculta en la

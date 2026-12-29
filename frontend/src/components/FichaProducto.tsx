@@ -406,7 +406,7 @@ export default function FichaProducto({
     });
   }
   if (producto.domicilio === false || !haceDomicilios) {
-    datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'En la tienda' });
+    datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'Sin domicilio' });
   } else if (tarifaDomicilio != null && !producto.limitado) {
     datos.push({ icono: 'moto', valor: tarifaDomicilio === 0 ? 'Gratis' : cop(tarifaDomicilio), rotulo: 'Domicilio' });
   }

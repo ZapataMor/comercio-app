@@ -61,7 +61,8 @@ class Barrio extends Model
     /**
      * Más o menos dónde queda un barrio: el promedio de los negocios y las
      * propiedades publicadas en él que tienen su punto en el mapa. Solo se usan
-     * puntos públicos: nunca la casa de un cliente. null si no hay ninguno.
+     * puntos públicos: nunca la casa de un cliente ni la de quien vende desde
+     * ella. null si no hay ninguno.
      *
      * @return array{lat: float, lng: float}|null
      */
@@ -69,8 +70,7 @@ class Barrio extends Model
     {
         $nombre = mb_strtolower(trim($nombre));
         $puntos = Negocio::query()
-            ->publicos()
-            ->whereNotNull('lat')->whereNotNull('lng')
+            ->enMapa()
             ->whereRaw('LOWER(barrio) = ?', [$nombre])
             ->get(['lat', 'lng'])
             ->concat(Propiedad::publicadas()->whereRaw('LOWER(barrio) = ?', [$nombre])->get(['lat', 'lng']))

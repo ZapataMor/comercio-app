@@ -110,6 +110,8 @@ class NegocioController extends Controller
             'tiempo_preparacion' => ['sometimes', 'integer', 'min:5', 'max:180'],
             // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger.
             'hace_domicilios' => ['sometimes', 'boolean'],
+            // Sin local: trabaja bajo pedido desde su casa (su ubicación no es pública).
+            'desde_casa' => ['sometimes', 'boolean'],
             'imagen' => ['sometimes', 'image', 'max:4096'], // máx 4 MB
         ] + NombresAlternos::reglas() + self::reglasUbicacion() + HorarioNegocio::reglas());
 
@@ -119,6 +121,8 @@ class NegocioController extends Controller
         if (array_key_exists('nombres_alternos', $data)) {
             $data['nombres_alternos'] = NombresAlternos::limpiar($data['nombres_alternos'], $data['nombre']);
         }
+
+        self::exigirPuntoDesdeCasa(new Negocio, $data);
 
         $categorias = $this->normalizarCategorias($data);
         unset($data['categorias']);
@@ -294,6 +298,8 @@ class NegocioController extends Controller
             'tiempo_preparacion' => ['sometimes', 'integer', 'min:5', 'max:180'],
             // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger.
             'hace_domicilios' => ['sometimes', 'boolean'],
+            // Sin local: trabaja bajo pedido desde su casa (su ubicación no es pública).
+            'desde_casa' => ['sometimes', 'boolean'],
             'imagen' => ['sometimes', 'image', 'max:4096'],
         ] + NombresAlternos::reglas() + self::reglasUbicacion() + HorarioNegocio::reglas());
 
@@ -323,6 +329,7 @@ class NegocioController extends Controller
                     $negocio->activo_cambiado_at = now();
                 }
             }
+            self::exigirPuntoDesdeCasa($negocio, $data);
             $negocio->update($data);
 
             return $negocio;
@@ -409,6 +416,21 @@ class NegocioController extends Controller
             'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
             'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
         ];
+    }
+
+    /**
+     * Quien trabaja desde su casa tiene que marcarla: no sale en el mapa, pero
+     * sin el punto nadie sabría llegar a recoger. Solo se mira si cambia algo de eso.
+     */
+    private static function exigirPuntoDesdeCasa(Negocio $negocio, array $data): void
+    {
+        if (! array_intersect(['desde_casa', 'lat', 'lng'], array_keys($data))) {
+            return;
+        }
+        $queda = (clone $negocio)->fill($data);
+        if ($queda->desde_casa && ! $queda->tieneUbicacion()) {
+            throw ValidationException::withMessages(['lat' => 'Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido.']);
+        }
     }
 
     /** Resource del negocio + el rol del usuario en él (para la app). */

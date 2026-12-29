@@ -188,7 +188,7 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
     setTomando(false);
     setPorTomar(null);
     onTomado?.();
-    toast.exito('Pedido tomado', `Ve por él a la tienda: dijiste que llegas en ${minutos} min.`);
+    toast.exito('Pedido tomado', `Ve por él: dijiste que llegas en ${minutos} min.`);
   }
 
   async function onOcupado(id: number) {
@@ -378,7 +378,7 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
                   <View style={styles.ruta}>
                     <Parada
                       icono="tienda"
-                      etiqueta={p.estado === 'devolviendo' ? 'Devolver en' : 'Recoger en'}
+                      etiqueta={`${p.estado === 'devolviendo' ? 'Devolver en' : 'Recoger en'}${p.negocio?.desde_casa ? ' · casa del vendedor' : ''}`}
                       titulo={p.negocio?.nombre ?? 'Negocio'}
                       detalle={p.negocio?.direccion ?? 'Sin dirección'}
                       activa={haciaNegocio}

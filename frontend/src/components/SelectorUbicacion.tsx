@@ -22,7 +22,7 @@ type Props = {
   direccion?: string;
 };
 
-type Tipo = 'negocio' | 'entrega' | 'propiedad' | 'actividad';
+type Tipo = 'negocio' | 'casa' | 'entrega' | 'propiedad' | 'actividad';
 
 type Textos = {
   label: string;
@@ -47,6 +47,17 @@ const TEXTOS: Record<Tipo, Textos> = {
     primero: 'Primero mueve el mapa hasta tu negocio, o toca «Estoy en el negocio».',
     pregunta: '¿Esta es la puerta de tu negocio?',
     icono: 'tienda',
+  },
+  // La casa de quien vende bajo pedido: no es pública (ver DondeAtiende).
+  casa: {
+    label: 'Punto de tu casa *',
+    fijar: 'Marcar mi casa',
+    paraQue: 'No sale en el mapa: solo la ve quien va a recoger un pedido.',
+    ayuda: 'Escribe la dirección o mueve el mapa hasta que el pin quede en la puerta de tu casa.',
+    estoyAqui: 'Estoy en mi casa: usar mi ubicación',
+    primero: 'Primero mueve el mapa hasta tu casa, o toca «Estoy en mi casa».',
+    pregunta: '¿Esta es la puerta de tu casa?',
+    icono: 'casa',
   },
   entrega: {
     label: 'Ubicación de tu casa (obligatoria)',
@@ -107,7 +118,7 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
               vista={vistaDe(valor, ZOOM.cuadra)}
               quieto
               recortado>
-              {tipo === 'negocio' ? <PinNegocio punto={valor} nombre="Mi negocio" /> : <PinEntrega punto={valor} nombre={tipo === 'propiedad' ? 'Mi propiedad' : tipo === 'actividad' ? 'Punto de encuentro' : undefined} icono={tipo === 'actividad' ? 'correr' : 'casa'} />}
+              {tipo === 'negocio' ? <PinNegocio punto={valor} nombre="Mi negocio" /> : <PinEntrega punto={valor} nombre={tipo === 'casa' ? 'Mi casa' : tipo === 'propiedad' ? 'Mi propiedad' : tipo === 'actividad' ? 'Punto de encuentro' : undefined} icono={tipo === 'actividad' ? 'correr' : 'casa'} />}
             </MapaVitrina>
           </View>
           <View style={styles.acciones}>
@@ -115,10 +126,11 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
               <Icon name="ubicacion" size={15} color={c.goldText} />
               <Text style={styles.accionTxt}>Cambiar</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => onCambiar(null)} disabled={disabled} style={styles.accion}>
+            {/* La casa no está en el mapa y sin su punto nadie sabría llegar a recoger. */}
+            {tipo !== 'casa' && <TouchableOpacity onPress={() => onCambiar(null)} disabled={disabled} style={styles.accion}>
               <Icon name="cerrar" size={15} color={c.muted} />
               <Text style={[styles.accionTxt, { color: c.muted }]}>Quitar del mapa</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </View>
         </>
       ) : (
@@ -400,6 +412,7 @@ export function ModalMapa({
               <Text style={styles.preguntaTexto}>
                 {tipo === 'entrega'
                   ? 'El domiciliario va a llegar justo al punto donde está el pin.'
+                  : tipo === 'casa' ? 'Solo lo verá quien vaya a recoger un pedido.'
                   : 'Se guardará justo el punto donde está el pin.'}
               </Text>
               <PressableScale style={styles.preguntaSi} onPress={() => onGuardar(fijo ?? centro)}>

@@ -603,7 +603,7 @@ export default function MisProductosScreen({ navigation }: Props) {
                 <Text style={styles.nombre}>{item.nombre}</Text>
                 {item.tipo_producto && <Text style={styles.tipo}>{item.tipo_producto.nombre}</Text>}
                 <Text style={styles.precio}>{item.precio_formateado ?? precioCOP(item.precio)}</Text>
-                {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger en la tienda</Text>}
+                {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger</Text>}
               </View>
               <View style={styles.acciones}>
                 {/* Un toque lo marca agotado (o de nuevo disponible). */}
@@ -891,8 +891,8 @@ export default function MisProductosScreen({ navigation }: Props) {
                     {negocio.hace_domicilios === false
                       ? 'Tu tienda no hace domicilios: por ahora todo se pide para recoger. Esto cuenta si los activas.'
                       : domicilio
-                        ? 'Sí: se puede pedir a domicilio o para recoger en la tienda.'
-                        : 'No: solo se pide para recoger en la tienda (por ejemplo, si es frágil o muy grande).'}
+                        ? 'Sí: se puede pedir a domicilio o para recoger.'
+                        : 'No: solo se pide para recoger (por ejemplo, si es frágil o muy grande).'}
                   </Text>
                 </View>
                 <Switch

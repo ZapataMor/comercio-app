@@ -176,7 +176,9 @@ class Solicitudes
             'costo_domicilio' => $o->costo_domicilio,
             'total' => $o->subtotal + (int) $o->costo_domicilio,
             'minutos' => $o->minutos,
-            'distancia_m' => $o->distancia_m,
+            // Quien vende desde su casa: de a 500 m, para que no se saque dónde vive
+            // preguntando desde varias direcciones.
+            'distancia_m' => $n->desde_casa ? (int) max(500, ceil($o->distancia_m / 500) * 500) : $o->distancia_m,
             'mensaje' => $o->mensaje,
             'reportada' => $o->reportada_at !== null,
             'creada_at' => $o->created_at?->toIso8601String(),
@@ -286,7 +288,7 @@ class Solicitudes
             'descuento' => 0,
             'costo_domicilio' => $domicilio,
             'total' => $subtotal + $domicilio,
-            'direccion_entrega' => $direccion ? $direccion->direccion.' - Barrio '.$direccion->barrio : 'Recoger en la tienda: '.$negocio->direccion,
+            'direccion_entrega' => $direccion ? $direccion->direccion.' - Barrio '.$direccion->barrio : Pedido::textoRecoger($negocio),
             'entrega_indicaciones' => $direccion?->indicaciones,
             'entrega_fotos' => $direccion?->fotos,
             'entrega_lat' => $direccion?->lat,

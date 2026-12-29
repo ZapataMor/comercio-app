@@ -360,7 +360,7 @@ function TarjetaOferta({
 
       <View style={styles.resumen}>
         <Text style={styles.resumenTxt}>
-          {o.costo_domicilio == null ? `Solo para recoger en la tienda` : `Domicilio ${cop(o.costo_domicilio)} · llega en ~${o.minutos} min`}
+          {o.costo_domicilio == null ? 'Solo para recoger' : `Domicilio ${cop(o.costo_domicilio)} · llega en ~${o.minutos} min`}
         </Text>
         <Text style={styles.total}>{cop(o.total)}</Text>
       </View>

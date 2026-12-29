@@ -23,6 +23,7 @@ class Negocio extends Model
         'activo' => true,
         'tiempo_preparacion' => 20,
         'hace_domicilios' => true,
+        'desde_casa' => false,
     ];
 
     protected $fillable = [
@@ -46,6 +47,9 @@ class Negocio extends Model
         'lng',
         // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger en la tienda.
         'hace_domicilios',
+        // Sin local: trabaja bajo pedido desde su casa. No sale en ningún mapa y
+        // su dirección solo la ve quien va a recoger (ver direccionPublica).
+        'desde_casa',
     ];
 
     protected function casts(): array
@@ -53,6 +57,7 @@ class Negocio extends Model
         return [
             'activo' => 'boolean',
             'hace_domicilios' => 'boolean',
+            'desde_casa' => 'boolean',
             'tiempo_preparacion' => 'integer',
             // Minutos después de la entrada para avisar quién no ha llegado (null = apagado).
             'aviso_llegadas_min' => 'integer',
@@ -83,6 +88,32 @@ class Negocio extends Model
     public function tieneUbicacion(): bool
     {
         return $this->lat !== null && $this->lng !== null;
+    }
+
+    /**
+     * La dirección para el catálogo. Quien trabaja desde su casa no la muestra:
+     * solo el barrio, hasta que alguien vaya a recoger un pedido
+     * (Pedido::clienteVeDondeRecoger y Pedido::domiciliarioVeDondeRecoger).
+     */
+    public function direccionPublica(): ?string
+    {
+        return $this->desde_casa ? null : $this->direccion;
+    }
+
+    /**
+     * El punto para el catálogo, con la misma regla.
+     *
+     * @return array{lat: float|null, lng: float|null}
+     */
+    public function puntoPublico(): array
+    {
+        return $this->desde_casa ? ['lat' => null, 'lng' => null] : ['lat' => $this->lat, 'lng' => $this->lng];
+    }
+
+    /** Públicos y con un punto que cualquiera puede ver: los que salen en los mapas y al buscar en ellos. */
+    public function scopeEnMapa(Builder $query): Builder
+    {
+        return $query->publicos()->whereNotNull('lat')->whereNotNull('lng')->where('desde_casa', false);
     }
 
     /** Roles posibles de un miembro dentro del negocio. */

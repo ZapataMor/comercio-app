@@ -104,6 +104,24 @@ test('sin punto en el mapa pregunta antes de seguir, y deja fijarlo ahí mismo o
   expect(contiene('Paso 3 de 3')).toBe(true);
 });
 
+test('desde la casa exige marcarla, sin preguntar por el mapa, y lo manda al crear', async () => {
+  await identidad();
+  await tocar('Siguiente');
+  await ubicacion();
+  await tocar('Desde mi casa, bajo pedido');
+  await act(async () => { pantalla.root.findByType(SelectorUbicacion).props.onCambiar(null); });
+  expect(pantalla.root.findByType(SelectorUbicacion).props.tipo).toBe('casa');
+  await tocar('Siguiente');
+  expect(contiene('Paso 2 de 3')).toBe(true);
+  expect(mockConfirmar).not.toHaveBeenCalled();
+  expect(contiene('Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido.')).toBe(true);
+
+  await act(async () => { pantalla.root.findByType(SelectorUbicacion).props.onCambiar(PUNTO); });
+  await tocar('Siguiente');
+  await tocar('Crear negocio');
+  expect(mockCrear).toHaveBeenCalledWith(expect.objectContaining({ desde_casa: true, ...PUNTO }), undefined);
+});
+
 test('un error del servidor devuelve al paso donde puede corregirse', async () => {
   await identidad();
   await tocar('Siguiente');

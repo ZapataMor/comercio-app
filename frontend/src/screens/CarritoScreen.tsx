@@ -116,7 +116,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema: problemaServid
             <Text style={styles.quitarTxt}>Quitar</Text>
           </TouchableOpacity>
         </View>
-        {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger en la tienda</Text>}
+        {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger</Text>}
 
         {!!problema && !saliendo && (
           <View style={styles.problema} accessibilityRole="alert">
@@ -262,7 +262,7 @@ export default function CarritoScreen({ navigation }: Props) {
           <MontoAnimado style={styles.subValor} valor={total} formato={cop} />
         </View>
         <View style={styles.subRow}>
-          <Text style={styles.subLabel}>{soloRecoger ? 'Recoger en la tienda' : 'Domicilio'}</Text>
+          <Text style={styles.subLabel}>{soloRecoger ? 'Lo recoges tú' : 'Domicilio'}</Text>
           <Text style={styles.subValor}>{soloRecoger ? 'Sin costo' : domicilio == null ? 'Se calcula al pedir' : domicilio === 0 ? 'Gratis' : cop(domicilio)}</Text>
         </View>
         <View style={styles.totalRow}>

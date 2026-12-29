@@ -160,7 +160,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
     });
   }
   if (producto.domicilio === false || negocio?.hace_domicilios === false) {
-    datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'En la tienda' });
+    datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'Sin domicilio' });
   } else if (negocio?.hace_domicilios && tarifa !== null && !producto.limitado) {
     datos.push({ icono: 'moto', valor: tarifa === 0 ? 'Gratis' : cop(tarifa), rotulo: 'Domicilio' });
   }

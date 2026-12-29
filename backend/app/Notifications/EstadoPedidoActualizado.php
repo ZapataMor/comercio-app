@@ -52,7 +52,9 @@ class EstadoPedidoActualizado extends Notification implements ShouldQueue
         $codigo = $this->pedido->codigoEntregaVisible();
         if ($notifiable->getKey() === $this->pedido->user_id && $codigo) {
             $cuerpo = $this->pedido->paraRecoger()
-                ? "Ya puedes pasar por él. Tu código es {$codigo}: dáselo en la tienda al recibirlo."
+                ? ($this->pedido->negocio?->desde_casa
+                    ? "Ya puedes pasar por él: en el pedido ves dónde. Tu código es {$codigo}: dáselo al vendedor al recibirlo."
+                    : "Ya puedes pasar por él. Tu código es {$codigo}: dáselo en la tienda al recibirlo.")
                 : "Tu código de entrega es {$codigo}. Dáselo al domiciliario al recibirlo.";
         }
 
