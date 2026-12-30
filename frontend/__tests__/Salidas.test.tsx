@@ -188,6 +188,9 @@ test('publicar avisa lo que falta, y la moto no publica', async () => {
   const r = await abrir(<PublicarSalidaScreen navigation={navigation} route={{} as any} />);
   await act(async () => { boton(r, 'Publicar viaje').props.onPress(); });
   expect(textos(r)).toContain('Elige a dónde vas.');
+  // Sale de Maicao ya puesto; el destino se busca escribiendo.
+  expect(etiqueta(r, 'Sales de: Maicao')).toBeDefined();
+  expect(etiqueta(r, 'Vas para: Elige')).toBeDefined();
   expect(publicarSalida).not.toHaveBeenCalled();
   act(() => r.unmount());
 

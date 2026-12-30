@@ -65,7 +65,8 @@ export function parecidas<T extends string>(opciones: OpcionDropdown<T>[], texto
 }
 
 type Props<T extends string> = {
-  valor: T;
+  /** null: todavía no se elige. */
+  valor: T | null;
   /** La de valor '' («Cualquiera») solo sale sin escribir nada. */
   opciones: OpcionDropdown<T>[];
   onChange: (valor: T) => void;
@@ -73,9 +74,11 @@ type Props<T extends string> = {
   titulo: string;
   /** Lo que invita a escribir cuando está arriba. */
   pregunta: string;
+  /** Lo que dice el campo mientras no hay nada elegido. */
+  placeholder?: string;
 };
 
-export default function CampoQueCrece<T extends string>({ valor, opciones, onChange, titulo, pregunta }: Props<T>) {
+export default function CampoQueCrece<T extends string>({ valor, opciones, onChange, titulo, pregunta, placeholder = 'Elige' }: Props<T>) {
   const { c } = useTheme();
   const styles = useStyles();
   const reducido = useReducirMovimiento();
@@ -92,7 +95,9 @@ export default function CampoQueCrece<T extends string>({ valor, opciones, onCha
   const p = useSharedValue(0);
   const altoFinal = useSharedValue(0);
 
-  const seleccion = opciones.find(o => o.value === valor)?.label ?? '';
+  const elegida = opciones.find(o => o.value === valor);
+  const seleccion = elegida?.label ?? placeholder;
+  const estiloValor = [styles.valor, !elegida && styles.placeholder];
   const filas = useMemo(() => parecidas(opciones, texto), [opciones, texto]);
 
   const arriba = (insets?.top ?? 0) + 12;
@@ -181,7 +186,7 @@ export default function CampoQueCrece<T extends string>({ valor, opciones, onCha
     <>
       <View ref={campo} collapsable={false} style={[styles.sitio, tapado && styles.tapado]}>
         <TouchableOpacity style={styles.campo} activeOpacity={0.7} onPress={abrir} accessibilityRole="button" accessibilityLabel={`${titulo}: ${seleccion}`}>
-          <Text style={styles.valor} numberOfLines={1}>
+          <Text style={estiloValor} numberOfLines={1}>
             {seleccion}
           </Text>
           <Text style={styles.caret}>▾</Text>
@@ -200,7 +205,7 @@ export default function CampoQueCrece<T extends string>({ valor, opciones, onCha
             </Animated.View>
             <View style={styles.lleno}>
               <Animated.View style={[styles.encima, estiloSale]} pointerEvents="none">
-                <Text style={styles.valor} numberOfLines={1}>
+                <Text style={estiloValor} numberOfLines={1}>
                   {seleccion}
                 </Text>
               </Animated.View>
@@ -273,6 +278,7 @@ const useStyles = makeStyles(c => ({
     backgroundColor: c.surface,
   },
   valor: { flex: 1, fontSize: 16, color: c.textStrong, fontFamily: font.regular },
+  placeholder: { color: c.mutedSoft },
   caret: { fontSize: 14, color: c.muted, marginLeft: 8 },
   fondo: { ...StyleSheet.absoluteFill, backgroundColor: c.scrim },
   caja: { position: 'absolute', borderWidth: 1, borderRadius: radius.md, backgroundColor: c.surface, overflow: 'hidden' },

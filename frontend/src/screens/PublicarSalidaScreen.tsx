@@ -11,7 +11,7 @@ import { useAuth } from '../AuthContext';
 import { hoyColombia, sumarDias } from '../citas';
 import { PressableScale } from '../components/anim';
 import CalendarioCitas from '../components/CalendarioCitas';
-import { Dropdown } from '../components/Dropdown';
+import CampoQueCrece from '../components/CampoQueCrece';
 import ErrorCarga from '../components/ErrorCarga';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 import Icon from '../components/Icon';
@@ -127,11 +127,11 @@ export default function PublicarSalidaScreen({ navigation }: Props) {
       <View style={styles.fila}>
         <View style={styles.lleno}>
           <Text style={styles.etiqueta}>Sales de</Text>
-          <Dropdown valor={origen} opciones={opciones} onChange={setOrigen} placeholder="Elige" />
+          <CampoQueCrece titulo="Sales de" pregunta="¿De dónde sales?" valor={origen} opciones={opciones} onChange={setOrigen} />
         </View>
         <View style={styles.lleno}>
           <Text style={styles.etiqueta}>Vas para</Text>
-          <Dropdown valor={destino} opciones={opciones} onChange={setDestino} placeholder="Elige" />
+          <CampoQueCrece titulo="Vas para" pregunta="¿Para dónde vas?" valor={destino} opciones={opciones} onChange={setDestino} />
         </View>
       </View>
       <Falta texto={errores.origen} />
