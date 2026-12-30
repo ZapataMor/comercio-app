@@ -12,7 +12,7 @@
  */
 import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, buscarDestinosViaje, CotizacionViaje, Coordenadas, cotizarViaje, DestinoViaje, getViajeActual, pedirViaje, PersonaViaje, Vehiculo } from '../api';
@@ -20,6 +20,7 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BuscadorMapa from '../components/BuscadorMapa';
 import PinesBuscados from '../components/PinesBuscados';
+import CampoQueCrece from '../components/CampoQueCrece';
 import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
 import Icon, { iconoSeguro, IconName } from '../components/Icon';
 import { MAICAO, MapaRef, MapaVitrina, vistaDe, ZOOM } from '../components/Mapa';
@@ -341,6 +342,14 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   }
 
   const quien = persona ? primerNombre(persona.nombre) : null;
+  const enQue = quien ? '¿En qué se va?' : '¿En qué te vas?';
+  const vehiculos = useMemo(
+    () =>
+      VEHICULOS.filter(v => !cotizacion?.no_disponibles?.includes(v.valor)).map(v => ({
+        value: v.valor, label: v.texto, detalle: v.detalle, icono: v.icono, derecha: cotizacion ? pesos(cotizacion.precios[v.valor]) : null,
+      })),
+    [cotizacion],
+  );
   const enMapa = fase === 'mapa' || fase === 'origen';
   const textoMapa = fase === 'origen' ? origenTexto : marcandoCasa ? textoCasa : nombreSitio;
   const escribiendo = buscandoEnMapa && textoMapa.trim().length > 0;
@@ -438,15 +447,9 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
             <View style={styles.resumen}>
               <Punto icono="ubicacion" texto={origenEnMapa ? (quien ? `Recogida: ${origenTexto.trim() || 'en el mapa'}` : origenTexto.trim() || 'Te recogemos en el mapa') : 'Te recogemos donde estás'} onCambiar={marcarOrigen} etiqueta="Cambiar dónde te recogen" />
               <Punto icono={iconoSeguro(destino.icono === 'reloj' ? 'bandera' : destino.icono)} texto={`${quien ? 'Va a' : 'Vas a'}: ${destino.nombre}`} onCambiar={() => setFase('destinos')} etiqueta="Cambiar a dónde vas" />
+              <Punto icono="usuarios" texto={quien ? `Viaja ${quien}` : 'Viajas tú'} onCambiar={() => setFase('persona')} etiqueta="Cambiar quién viaja" />
             </View>
 
-            <View style={styles.encabezado}>
-              <Text style={styles.preguntaVehiculo}>{quien ? '¿En qué se va?' : '¿En qué te vas?'}</Text>
-              <PressableScale style={styles.quien} onPress={() => setFase('persona')} accessibilityRole="button" accessibilityLabel={`${quien ? `Viaja ${quien}` : 'Viajas tú'}. Cambiar quién viaja`}>
-                <Icon name="usuarios" size={17} color={c.goldText} />
-                <Text style={styles.cambiar} numberOfLines={1}>{quien ? `Viaja ${quien}` : 'Viajas tú'}</Text>
-              </PressableScale>
-            </View>
             {problema ? (
               <View style={styles.problema}>
                 <Text style={styles.problemaTxt}>{problema}</Text>
@@ -466,37 +469,24 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
             ) : (
               <>
                 {!!cotizacion?.recargo_noche_pct && <Text style={styles.noche}>De noche cuesta {cotizacion.recargo_noche_pct} % más. Ya está incluido.</Text>}
-                {/* En fila y no en lista: la tarjeta queda baja y se ve el recorrido en el mapa. */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.vehiculos} contentContainerStyle={styles.vehiculosContenido} accessibilityRole="radiogroup">
-                  {VEHICULOS.filter(v => !cotizacion?.no_disponibles?.includes(v.valor)).map(v => {
-                    const activo = v.valor === elegido;
-                    return (
-                      <PressableScale
-                        key={v.valor}
-                        scaleTo={0.97}
-                        style={[styles.vehiculo, { borderColor: activo ? c.accent : c.border, backgroundColor: activo ? c.accentSoft : c.surface }]}
-                        onPress={() => {
-                          setElegido(v.valor);
-                          setMiPrecio(null);
-                        }}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: activo }}
-                        accessibilityLabel={`${v.texto}. ${v.detalle}${cotizacion ? `. ${pesos(cotizacion.precios[v.valor])}` : ''}`}>
-                        <Icon name={v.icono} size={30} color={activo ? c.goldText : c.text} strokeWidth={activo ? 2.2 : 1.8} />
-                        <Text style={styles.vehiculoTxt} numberOfLines={1}>{v.texto}</Text>
-                        {cotizacion ? <Text style={styles.vehiculoPrecio} numberOfLines={1}>{pesos(cotizacion.precios[v.valor])}</Text> : <ActivityIndicator size="small" color={c.accent} />}
-                      </PressableScale>
-                    );
-                  })}
-                </ScrollView>
-                {!!elegido && (
+                {/* Un campo y no las cinco tarjetas: en fila se cortaban, y así se sigue viendo el recorrido. */}
+                <CampoQueCrece
+                  sinBuscador
+                  titulo={enQue}
+                  pregunta={enQue}
+                  placeholder={enQue}
+                  valor={elegido}
+                  opciones={vehiculos}
+                  onChange={v => {
+                    setElegido(v);
+                    setMiPrecio(null);
+                  }}
+                />
+                {!!elegido && !masOpciones && (
                   <View style={styles.elegido}>
-                    <Text style={styles.vehiculoDetalle} numberOfLines={2}>{vehiculo(elegido).detalle}</Text>
-                    {!masOpciones && (
-                      <PressableScale style={styles.enlaceFila} onPress={() => setMasOpciones(true)} accessibilityRole="button" accessibilityLabel="Ofrecer otro precio o dejar una nota">
-                        <Text style={styles.enlaceTxt}>Otro precio o nota</Text>
-                      </PressableScale>
-                    )}
+                    <PressableScale style={styles.enlaceFila} onPress={() => setMasOpciones(true)} accessibilityRole="button" accessibilityLabel="Ofrecer otro precio o dejar una nota">
+                      <Text style={styles.enlaceTxt}>Otro precio o nota</Text>
+                    </PressableScale>
                   </View>
                 )}
 
@@ -827,29 +817,10 @@ const useStyles = makeStyles((c, shadow) => ({
   problema: { alignItems: 'center', gap: 10, paddingVertical: 24 },
   problemaTxt: { color: c.text, fontFamily: font.medium, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   noche: { color: c.text, fontFamily: font.medium, fontSize: 16, lineHeight: 22, marginTop: 4, marginBottom: 2 },
-  encabezado: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  preguntaVehiculo: { flex: 1, color: c.textStrong, fontFamily: font.display, fontSize: 20 },
-  quien: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, maxWidth: '50%' },
-  // De borde a borde de la hoja: se nota que la fila sigue.
   contenidoHoja: { marginHorizontal: -16 },
   contenidoHojaAire: { paddingHorizontal: 16 },
-  vehiculos: { marginHorizontal: -16, marginTop: 2, marginBottom: 10 },
-  vehiculosContenido: { gap: 8, paddingHorizontal: 16 },
-  elegido: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, marginTop: -6, marginBottom: 2 },
+  elegido: { alignItems: 'flex-end', marginTop: -12 },
   enlaceFila: { minHeight: 44, justifyContent: 'center' },
-  vehiculo: {
-    minWidth: 100,
-    height: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
-    borderWidth: 2,
-  },
-  vehiculoTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
-  vehiculoDetalle: { flex: 1, color: c.muted, fontFamily: font.regular, fontSize: 14 },
-  vehiculoPrecio: { color: c.textStrong, fontFamily: font.display, fontSize: 17 },
   opciones: { marginTop: 18, marginBottom: 14 },
   sugerido: { color: c.text, fontFamily: font.medium, fontSize: 15, textAlign: 'center', marginTop: 8, lineHeight: 21 },
 }));
