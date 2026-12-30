@@ -37,9 +37,18 @@ class ViajeController extends Controller
      */
     public function destinos(Request $request): JsonResponse
     {
-        $buscar = trim((string) ($request->validate(['buscar' => ['nullable', 'string', 'max:80']])['buscar'] ?? ''));
+        $datos = $request->validate([
+            'buscar' => ['nullable', 'string', 'max:80'],
+            'lat' => ['nullable', 'required_with:lng', 'numeric', 'between:-90,90'],
+            'lng' => ['nullable', 'required_with:lat', 'numeric', 'between:-180,180'],
+        ]);
+        $buscar = trim((string) ($datos['buscar'] ?? ''));
         if ($buscar !== '') {
-            return response()->json(['resultados' => DestinosViaje::buscar($buscar, soloMaicao: ! AjustesTransporte::municipios())]);
+            return response()->json(['resultados' => DestinosViaje::buscar(
+                $buscar,
+                cerca: isset($datos['lat']) ? ['lat' => (float) $datos['lat'], 'lng' => (float) $datos['lng']] : null,
+                soloMaicao: ! AjustesTransporte::municipios(),
+            )]);
         }
         $yo = $request->user('sanctum');
 

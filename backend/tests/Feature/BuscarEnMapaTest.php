@@ -78,6 +78,33 @@ it('el buscador de los mapas encuentra direcciones, sitios y negocios sin cuenta
     $this->getJson('/api/mapa/buscar')->assertUnprocessable();
 });
 
+it('pone primero lo de la ciudad donde se está y dice cuando queda en otra', function () {
+    $maicao = '&lat=11.378&lng=-72.24';
+    $riohacha = '&lat=11.545&lng=-72.915';
+    $buscar = fn (string $q, string $desde = '') => collect($this->getJson('/api/mapa/buscar?buscar='.urlencode($q).$desde)->assertOk()->json('resultados'));
+
+    // En Maicao no hay El Corral: el de Riohacha sale con la ciudad de primera.
+    $corral = $buscar('el corral', $maicao);
+    expect($corral[0])->toMatchArray(['nombre' => 'El Corral Viva Wajira', 'ciudad' => 'Riohacha', 'fuera' => true])
+        ->and($corral[0]['detalle'])->toStartWith('Riohacha · ');
+    // Allá mismo ya no queda por fuera.
+    expect($buscar('el corral', $riohacha)[0])->toMatchArray(['ciudad' => 'Riohacha', 'fuera' => false]);
+
+    // Los de aquí van todos antes que los de afuera, y cada quien ve primero los suyos.
+    foreach ([[$maicao, 'Maicao'], [$riohacha, 'Riohacha'], ['', 'Maicao']] as [$desde, $ciudad]) {
+        $fuera = $buscar('olimpica', $desde)->pluck('fuera')->all();
+        expect($buscar('olimpica', $desde)[0]['ciudad'])->toBe($ciudad)
+            ->and($fuera)->toContain(true)->toBe(collect($fuera)->sort()->values()->all());
+    }
+
+    // Si se escribe la ciudad, primero esa.
+    expect($buscar('olimpica riohacha', $maicao)[0])->toMatchArray(['ciudad' => 'Riohacha', 'fuera' => true])
+        ->and($buscar('carrera 7 # 15-20 riohacha', $maicao)[0])->toMatchArray(['ciudad' => 'Riohacha', 'fuera' => true]);
+
+    // Transporte busca igual.
+    $this->getJson('/api/viajes/destinos?buscar=olimpica'.$riohacha)->assertOk()->assertJsonPath('resultados.0.ciudad', 'Riohacha');
+});
+
 it('encuentra los lugares que agrega el administrador, por su nombre o por lo que son', function () {
     $this->seed(LugaresMapaSeeder::class);
     $this->seed(LugaresMapaSeeder::class);

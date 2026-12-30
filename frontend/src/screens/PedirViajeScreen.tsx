@@ -28,6 +28,7 @@ import { casaEn, guardarCasa, SIN_NOMBRE, textoDestino, useDestinosViaje } from 
 import { telefonoValido } from '../direccion';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
+import { nombreConCiudad, tituloFuera } from '../otraCiudad';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { distanciaMetros, miUbicacion, permisoUbicacion } from '../ubicacion';
@@ -184,14 +185,14 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   function elegirBuscado(d: DestinoViaje) {
     if (d.municipio) return elegirDestino(d);
     abrirMapa(false);
-    setNombreSitio(d.nombre);
+    setNombreSitio(nombreConCiudad(d));
     fijarEn(d);
   }
 
   /** Lo que se buscó en el mapa: el pin va hasta allá y queda escrito el nombre. */
   function irABuscado(d: DestinoViaje) {
     fijarEn(d);
-    escribirNombre(d.nombre);
+    escribirNombre(nombreConCiudad(d));
   }
 
   function fijarEn(d: DestinoViaje) {
@@ -361,6 +362,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
         <View style={[styles.hoja, { bottom: insets.bottom + AIRE_ABAJO }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height + AIRE_ABAJO + insets.bottom)}>
           <SuperficieVidrio fuente={FONDO_VIDRIO_VIAJE} radio={radius.xl} />
           {!escribiendo && <Text style={styles.titulo}>{fase === 'origen' ? (quien ? `¿Dónde recogemos a ${quien}?` : '¿Dónde te recogemos?') : marcandoCasa ? '¿Dónde queda tu casa?' : '¿A dónde vas?'}</Text>}
+          {!escribiendo && !!fijo?.fuera && <Text style={styles.otraCiudad}>Queda en {fijo.ciudad}, no en tu ciudad.</Text>}
           {!escribiendo && (
             <Text style={styles.ayuda}>
               {!fijo
@@ -373,7 +375,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
           <BuscadorMapa
             key={`buscar-${fase}`}
             enTarjeta
-            cerca={centro}
+            // Donde está la persona, no el mapa: tras mirar Riohacha seguían saliendo los de allá.
+            cerca={origen ?? aqui.current ?? undefined}
             texto={textoMapa}
             onTexto={escribirNombre}
             abierto={buscandoEnMapa}
@@ -383,7 +386,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
             onNombre={marcandoCasa && fase === 'mapa' ? undefined : soltarPin}
           />
           {!escribiendo && <PressableScale style={styles.primario} onPress={fase === 'origen' ? () => confirmarOrigen() : confirmarMapa} accessibilityRole="button">
-            <Text style={styles.primarioTxt}>{fase === 'origen' ? (quien ? 'Recoger aquí' : 'Recógeme aquí') : marcandoCasa ? 'Aquí es mi casa' : 'Voy aquí'}</Text>
+            <Text style={styles.primarioTxt}>{fase === 'origen' ? (quien ? 'Recoger aquí' : 'Recógeme aquí') : marcandoCasa ? 'Aquí es mi casa' : fijo?.fuera ? `Voy a ${fijo.ciudad}` : 'Voy aquí'}</Text>
           </PressableScale>}
           {!escribiendo && fase === 'origen' && !!quien && !!destinos?.casa && (
             <PressableScale style={styles.secundario} onPress={() => confirmarOrigen({ lat: destinos.casa!.lat, lng: destinos.casa!.lng }, 'Casa')} accessibilityRole="button">
@@ -528,7 +531,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       {fase === 'destinos' && (
         <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
           <Text style={styles.tituloGrande}>¿A dónde vas?</Text>
-          <Buscador token={token} enfocar={abrir === 'buscar' && !destino} onElegir={elegirBuscado} onMapa={() => abrirMapa(false)}>
+          <Buscador token={token} cerca={origen ?? aqui.current ?? undefined} enfocar={abrir === 'buscar' && !destino} onElegir={elegirBuscado} onMapa={() => abrirMapa(false)}>
             <BotonesDestino datos={destinos} onElegir={elegirDestino} onCasa={() => setFase('casa')} onMapa={() => abrirMapa(false)} onMunicipios={() => setFase('municipios')} />
           </Buscador>
         </ScrollView>
@@ -632,12 +635,15 @@ function Punto({ icono, texto, etiqueta, onCambiar }: { icono: IconName; texto: 
 /** Escribir el nombre del sitio. Sin escribir nada, muestra los botones (`children`). */
 function Buscador({
   token,
+  cerca,
   enfocar,
   onElegir,
   onMapa,
   children,
 }: {
   token: string;
+  /** Dónde está la persona: primero los sitios de su ciudad. */
+  cerca?: Coordenadas;
   enfocar: boolean;
   onElegir: (d: DestinoViaje) => void;
   onMapa: () => void;
@@ -650,6 +656,8 @@ function Buscador({
   const [fallo, setFallo] = useState(false);
   const consulta = texto.trim();
   const buscando = consulta.length >= 2;
+  const desde = useRef(cerca);
+  desde.current = cerca;
 
   useEffect(() => {
     setResultados(null);
@@ -657,7 +665,7 @@ function Buscador({
     if (consulta.length < 2) return;
     let vigente = true;
     const t = setTimeout(() => {
-      buscarDestinosViaje(token, consulta)
+      buscarDestinosViaje(token, consulta, desde.current)
         .then(r => vigente && setResultados(r))
         .catch(() => vigente && setFallo(true));
     }, 350);
@@ -687,8 +695,11 @@ function Buscador({
           {!resultados && !fallo && <CargaMascota accion="buscar" texto="Buscando destinos" compacto />}
           {fallo && <Text style={styles.nada}>No pudimos buscar. Revisa tu internet o márcalo en el mapa.</Text>}
           {resultados?.length === 0 && <Text style={styles.nada}>No encontramos «{consulta}». Márcalo en el mapa.</Text>}
-          {resultados?.map(r => (
-            <FilaDestino key={`${r.nombre}-${r.lat},${r.lng}`} icono={iconoSeguro(r.icono)} texto={r.nombre} detalle={r.detalle} onPress={() => onElegir(r)} />
+          {resultados?.map((r, i) => (
+            <React.Fragment key={`${r.nombre}-${r.lat},${r.lng}`}>
+            {!!tituloFuera(resultados, i, consulta) && <Text style={styles.otraCiudadLista}>{tituloFuera(resultados, i, consulta)}</Text>}
+            <FilaDestino icono={iconoSeguro(r.icono)} texto={r.nombre} detalle={r.detalle} onPress={() => onElegir(r)} />
+            </React.Fragment>
           ))}
           {(!!resultados || fallo) && <FilaDestino icono="mapa" texto="Otro lugar" detalle="Márcalo en el mapa" onPress={onMapa} />}
         </>
@@ -749,6 +760,8 @@ const useStyles = makeStyles((c, shadow) => ({
   tituloGrande: { color: c.textStrong, fontFamily: font.display, fontSize: 28, lineHeight: 35 },
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 23 },
   subtitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 18, marginBottom: 10 },
+  otraCiudad: { color: c.textStrong, fontFamily: font.bold, fontSize: 17, lineHeight: 23, marginTop: 6 },
+  otraCiudadLista: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 20 },
   ayuda: { color: c.text, fontFamily: font.regular, fontSize: 16, lineHeight: 22, marginTop: 4 },
   campo: {
     marginTop: 12,

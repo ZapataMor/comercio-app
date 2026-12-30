@@ -78,7 +78,7 @@ class Direcciones
         if (! $leida) {
             return null;
         }
-        $municipio = self::nombrado($texto) ?? self::masCerca($cerca) ?? self::BASE;
+        $municipio = self::nombrado($texto) ?? self::ciudadDe($cerca) ?? self::BASE;
         if ($soloBase && $municipio !== self::BASE) {
             return null;
         }
@@ -126,7 +126,7 @@ class Direcciones
      */
     public static function sitios(?array $cerca = null, bool $soloBase = false): Collection
     {
-        $aqui = $soloBase ? self::BASE : (self::masCerca($cerca) ?? self::BASE);
+        $aqui = $soloBase ? self::BASE : (self::ciudadDe($cerca) ?? self::BASE);
         $sitios = self::todosLosSitios();
 
         return collect($sitios[$aqui] ?? [])->concat($soloBase ? [] : collect($sitios)->except($aqui)->flatten(1));
@@ -313,14 +313,15 @@ class Direcciones
     }
 
     /** El municipio que dice el texto («calle 15 # 10-20, Riohacha»). */
-    private static function nombrado(string $texto): ?string
+    public static function nombrado(string $texto): ?string
     {
         $t = ' '.self::limpiar($texto).' ';
 
         return collect(array_keys(self::mapa()))->first(fn (string $m) => str_contains($t, ' '.self::limpiar($m).' '));
     }
 
-    private static function masCerca(?array $punto): ?string
+    /** El municipio donde está un punto, o null si queda lejos de todos. */
+    public static function ciudadDe(?array $punto): ?string
     {
         if (! $punto) {
             return null;

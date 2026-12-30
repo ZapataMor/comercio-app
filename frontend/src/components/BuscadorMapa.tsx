@@ -7,6 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, StyleProp, Text, TextInput, TouchableOpacity, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { buscarEnMapa, Coordenadas, LugarMapa } from '../api';
+import { nombreConCiudad, tituloFuera } from '../otraCiudad';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon, { iconoSeguro } from './Icon';
 
@@ -14,7 +15,7 @@ type Props = {
   onElegir: (lugar: LugarMapa) => void;
   /** Se borró lo escrito: quitar el pin que se había puesto. */
   onLimpiar?: () => void;
-  /** Lo que se está mirando: en Riohacha, «Calle 15» es la de allá. */
+  /** Dónde está la persona, o lo que está mirando: en Riohacha, «Calle 15» es la de allá. */
   cerca?: Coordenadas;
   placeholder?: string;
   /** Un campo más de la tarjeta, sin fondo flotante ni sombra. */
@@ -72,7 +73,7 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
 
   function elegir(lugar: LugarMapa) {
     Keyboard.dismiss();
-    setTexto(lugar.nombre);
+    setTexto(nombreConCiudad(lugar));
     setAbierto(false);
     onElegir(lugar);
   }
@@ -118,8 +119,9 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
           {!!resultados?.length && (
             <ScrollView style={{ maxHeight: altoLista }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
               {resultados.map((r, i) => (
+                <React.Fragment key={`${r.nombre}-${r.lat},${r.lng}`}>
+                {!!tituloFuera(resultados, i, consulta) && <Text style={[styles.otraCiudad, i > 0 && styles.raya]}>{tituloFuera(resultados, i, consulta)}</Text>}
                 <TouchableOpacity
-                  key={`${r.nombre}-${r.lat},${r.lng}`}
                   style={[styles.fila, i > 0 && styles.raya]}
                   onPress={() => elegir(r)}
                   accessibilityRole="button"
@@ -130,6 +132,7 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
                     {!!r.detalle && <Text style={styles.detalle} numberOfLines={1}>{r.detalle}</Text>}
                   </View>
                 </TouchableOpacity>
+                </React.Fragment>
               ))}
             </ScrollView>
           )}
@@ -185,6 +188,7 @@ const useStyles = makeStyles((c, shadow) => ({
   cargando: { paddingVertical: 18 },
   nada: { padding: 16, color: c.text, fontFamily: font.medium, fontSize: 15, lineHeight: 21 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8 },
+  otraCiudad: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, color: c.textStrong, fontFamily: font.bold, fontSize: 14 },
   raya: { borderTopWidth: 1, borderTopColor: c.border },
   nombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 16 },
   detalle: { color: c.muted, fontFamily: font.regular, fontSize: 14, marginTop: 1 },

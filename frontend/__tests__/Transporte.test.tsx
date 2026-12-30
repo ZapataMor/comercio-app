@@ -342,9 +342,26 @@ test('escribiendo el nombre aparecen los sitios que se llaman así', async () =>
   const { raiz } = await abrirPedir();
   await act(async () => raiz.root.findByType(TextInput).props.onChangeText('tornillo'));
   await act(async () => { await new Promise<void>(r => setTimeout(() => r(), 400)); });
-  expect(buscarDestinosViaje).toHaveBeenCalledWith('t', 'tornillo');
+  expect(buscarDestinosViaje).toHaveBeenCalledWith('t', 'tornillo', undefined);
   expect(textos(raiz)).toContain('Ferretería El Tornillo');
   expect(textos(raiz)).toContain('Otro lugar');
+  act(() => raiz.unmount());
+});
+
+test('si lo buscado queda en otra ciudad se dice en la lista, en el mapa y al conductor', async () => {
+  const sitio = { icono: 'tienda', lat: 11.3769, lng: -72.2353 };
+  (buscarDestinosViaje as jest.Mock).mockResolvedValue([
+    { ...sitio, nombre: 'El Corralito', detalle: 'Maicao', ciudad: 'Maicao', fuera: false },
+    { ...sitio, nombre: 'El Corral', detalle: 'Riohacha · Cl. 15', lat: 11.53625, lng: -72.92209, ciudad: 'Riohacha', fuera: true },
+  ]);
+  const { raiz } = await abrirPedir();
+  await act(async () => raiz.root.findByType(TextInput).props.onChangeText('corral'));
+  await act(async () => { await new Promise<void>(r => setTimeout(() => r(), 400)); });
+  expect(textos(raiz)).toContain('En otra ciudad');
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Ir a El Corral' && n.props.onPress)[0].props.onPress());
+  expect(textos(raiz)).toContain('Voy a Riohacha');
+  expect(textos(raiz)).not.toContain('Voy aquí');
+  expect(raiz.root.findAll(n => n.type === TextInput && n.props.value === 'El Corral, Riohacha')).toHaveLength(1);
   act(() => raiz.unmount());
 });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextInput } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { buscarEnMapa } from '../src/api';
 import BuscadorMapa from '../src/components/BuscadorMapa';
@@ -60,6 +60,19 @@ beforeEach(() => {
 afterEach(() => {
   act(() => arbol.unmount());
   jest.useRealTimers();
+});
+
+test('avisa cuando lo buscado solo está en otra ciudad', async () => {
+  const corral = { nombre: 'El Corral', detalle: 'Riohacha · Cl. 15', icono: 'tienda', lat: 11.53, lng: -72.92, ciudad: 'Riohacha', fuera: true };
+  (buscarEnMapa as jest.Mock).mockResolvedValue([corral, { ...corral, nombre: 'Otro Corral', lat: 11.54 }]);
+  await montar(<BuscadorMapa onElegir={jest.fn()} />);
+  await escribir('el corral');
+  expect(arbol.root.findAll(n => n.type === Text && n.props.children === 'En tu ciudad no aparece. En otras:')).toHaveLength(1);
+  // Si escribió la ciudad ya lo sabe.
+  await escribir('el corral riohacha');
+  expect(arbol.root.findAll(n => n.type === Text && n.props.children === 'En otra ciudad')).toHaveLength(1);
+  await tocar('El Corral, Riohacha · Cl. 15');
+  expect(arbol.root.findByType(TextInput).props.value).toBe('El Corral, Riohacha');
 });
 
 test('busca lo escrito cerca de lo que se mira, y al elegir cierra la lista', async () => {
