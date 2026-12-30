@@ -21,15 +21,24 @@ test('campos de direccion se conservan al escribir y exigen via y casa', () => {
 
 test('la solicitud termina aunque fetch no responda al aborto', async () => {
   globalThis.fetch = jest.fn(() => new Promise(() => {}));
-  const respuesta = expect(solicitar('/api/test')).rejects.toThrow('tardó demasiado');
+  const respuesta = expect(solicitar('/api/test')).rejects.toThrow('tardando más de lo normal');
   await jest.advanceTimersByTimeAsync(TIEMPO_PETICION_MS);
   await respuesta;
   expect(jest.getTimerCount()).toBe(0);
 });
 
+test('solo al enviar algo se pide mirar si quedó hecho antes de repetirlo', async () => {
+  globalThis.fetch = jest.fn(() => new Promise(() => {}));
+  const consulta = solicitar('/api/escaparate').catch(e => e.message);
+  const envio = solicitar('/api/pedidos', { method: 'POST' }).catch(e => e.message);
+  await jest.advanceTimersByTimeAsync(TIEMPO_PETICION_MS);
+  expect(await consulta).toBe('Esto está tardando más de lo normal. Inténtalo de nuevo en un momento.');
+  expect(await envio).toBe('Esto está tardando más de lo normal. Antes de repetirlo, mira si ya quedó hecho.');
+});
+
 test('el plazo cubre tambien la descarga del cuerpo', async () => {
   globalThis.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: () => new Promise(() => {}) });
-  const respuesta = expect(solicitar('/api/test')).rejects.toThrow('tardó demasiado');
+  const respuesta = expect(solicitar('/api/test')).rejects.toThrow('tardando más de lo normal');
   await jest.advanceTimersByTimeAsync(TIEMPO_PETICION_MS);
   await respuesta;
 });
@@ -94,5 +103,5 @@ test('una subida de fotos tiene más plazo que una petición normal', async () =
   await jest.advanceTimersByTimeAsync(TIEMPO_PETICION_MS + 1000);
   expect(terminada).toBe(false);
   await jest.advanceTimersByTimeAsync(TIEMPO_SUBIDA_MS);
-  expect((await subida).message).toContain('tardó demasiado');
+  expect((await subida).message).toContain('tardando más de lo normal');
 });

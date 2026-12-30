@@ -67,6 +67,10 @@ export async function solicitar(url: string, options: RequestInit = {}, plazoMs 
   if (estado.sinInternet) {
     throw new ErrorRed('Sin internet. Revisa tu conexión antes de intentarlo de nuevo.');
   }
+  // Al enviar algo (un pedido, una cita) pudo quedar hecho aunque no llegara la
+  // respuesta: se pide mirar antes de repetirlo. Al consultar no hace falta.
+  const enviaba = !['GET', 'HEAD'].includes((options.method ?? 'GET').toUpperCase());
+  const queHacer = enviaba ? 'Antes de repetirlo, mira si ya quedó hecho.' : 'Inténtalo de nuevo en un momento.';
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dejarDeObservar: (() => void) | undefined;
@@ -87,7 +91,7 @@ export async function solicitar(url: string, options: RequestInit = {}, plazoMs 
           data.message = 'Has realizado demasiadas solicitudes. Espera un minuto e inténtalo de nuevo.';
         }
         if ([502, 503, 504].includes(response.status)) {
-          data.message = 'El servidor no pudo completar la solicitud. Revisa si la operación se realizó antes de intentarlo de nuevo.';
+          data.message = `Tuvimos un problema de nuestro lado. ${queHacer}`;
           publicar({ ...estado, aviso: data.message });
         }
         // Mantiene la interfaz usada por los consumidores sin volver a leer el cuerpo.
@@ -96,12 +100,14 @@ export async function solicitar(url: string, options: RequestInit = {}, plazoMs 
       })(),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => {
-          reject(fallo('La solicitud tardó demasiado. No pudimos confirmar el resultado. Revisa si el cambio se realizó antes de intentarlo de nuevo.'));
+          reject(fallo(`Esto está tardando más de lo normal. ${queHacer}`));
           controller.abort();
         }, plazoMs);
         dejarDeObservar = observarRed(value => {
           if (value.sinInternet) {
-            reject(new ErrorRed('Te quedaste sin internet. No pudimos confirmar la solicitud. Revisa tu conexión y el estado de la operación.'));
+            reject(new ErrorRed(enviaba
+              ? 'Te quedaste sin internet. Cuando vuelva, mira si ya quedó hecho antes de repetirlo.'
+              : 'Te quedaste sin internet. Revisa tus datos móviles o el Wi-Fi.'));
             controller.abort();
           }
         });
@@ -109,7 +115,9 @@ export async function solicitar(url: string, options: RequestInit = {}, plazoMs 
     ]);
   } catch (error) {
     if (error instanceof ErrorRed) throw error;
-    throw fallo('No fue posible conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');
+    throw fallo(enviaba
+      ? 'No pudimos conectarnos. Revisa tu internet y, antes de repetirlo, mira si ya quedó hecho.'
+      : 'No pudimos conectarnos. Revisa tu internet e inténtalo de nuevo.');
   } finally {
     if (timer) clearTimeout(timer);
     dejarDeObservar?.();
