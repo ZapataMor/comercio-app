@@ -75,7 +75,10 @@ jest.mock('react-native-reanimated', () => ({
   },
   withDelay: (_espera, animacion) => animacion,
   cancelAnimation: () => {},
-  Easing: { linear: x => x, quad: x => x * x, bezier: () => x => x, inOut: curva => curva },
+  // Tramos de dos puntos, sin salirse de ellos.
+  interpolate: (x, [a, b], [desde, hasta]) => desde + Math.min(1, Math.max(0, (x - a) / (b - a))) * (hasta - desde),
+  interpolateColor: (x, [, b], [desde, hasta]) => (x >= b ? hasta : desde),
+  Easing: { linear: x => x, quad: x => x * x, cubic: x => x ** 3, bezier: () => x => x, inOut: curva => curva, out: curva => curva },
 }));
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn, ...args) => fn(...args),

@@ -114,6 +114,8 @@ export default function ExplorarTransporte({ navigation }: Props) {
   return (
     <ScrollView
       style={styles.container}
+      // También manda en el buscador de «Sale de» / «Va para»: sin esto el primer toque solo baja el teclado.
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
       onScroll={alDesplazar}

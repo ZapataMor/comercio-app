@@ -74,14 +74,15 @@ let pantallasConTecladoPropio = 0;
  * sus fotos, y la búsqueda se trababa al abrir y cerrar.
  */
 export function useTecladoPropio() {
-  useFocusEffect(
-    useCallback(() => {
-      pantallasConTecladoPropio++;
-      return () => {
-        pantallasConTecladoPropio--;
-      };
-    }, []),
-  );
+  useFocusEffect(useCallback(() => tomarTeclado(), []));
+}
+
+/** Lo mismo para algo que se abre encima con su propio campo (CampoQueCrece). Devuelve cómo soltarlo. */
+export function tomarTeclado(): () => void {
+  pantallasConTecladoPropio++;
+  return () => {
+    pantallasConTecladoPropio--;
+  };
 }
 
 /** Aire entre el campo enfocado y el teclado: sin él queda pegado al borde. */

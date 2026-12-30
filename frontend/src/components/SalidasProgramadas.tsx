@@ -14,7 +14,7 @@ import { getSalidas, Salida } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from './anim';
 import { FilaCruce, useCruceLista } from './CruceLista';
-import { Dropdown } from './Dropdown';
+import CampoQueCrece from './CampoQueCrece';
 import ErrorCarga from './ErrorCarga';
 import Icon from './Icon';
 import CargaMascota from './mascota/CargaMascota';
@@ -138,11 +138,11 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
       <View style={styles.ruta}>
         <View style={styles.lleno}>
           <Text style={styles.etiqueta}>Sale de</Text>
-          <Dropdown valor={origen} opciones={opciones} onChange={setOrigen} />
+          <CampoQueCrece titulo="Sale de" pregunta="¿De dónde sale?" valor={origen} opciones={opciones} onChange={setOrigen} />
         </View>
         <View style={styles.lleno}>
           <Text style={styles.etiqueta}>Va para</Text>
-          <Dropdown valor={destino} opciones={opciones} onChange={setDestino} />
+          <CampoQueCrece titulo="Va para" pregunta="¿Para dónde va?" valor={destino} opciones={opciones} onChange={setDestino} />
         </View>
       </View>
 
