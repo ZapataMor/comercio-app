@@ -142,7 +142,7 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
   }, [cargar]);
   usePolling(() => cargar(), 15000, ['disponibles', 'pedidos', 'reputacion', 'perfil']);
   // Solo en turno se ven los pedidos disponibles: al cambiarlo con la moto se recarga.
-  const { enTurno, cambiando: cambiandoTurno } = useTurno();
+  const { enTurno, cambiando: cambiandoTurno, cambiar: cambiarTurno } = useTurno();
   const turnoVisto = useRef(enTurno);
   useEffect(() => {
     if (cambiandoTurno || turnoVisto.current === enTurno) return;
@@ -510,7 +510,19 @@ export default function PanelDomiciliario({ ref, onTomado }: Props) {
       ) : bloqueadoEfectivo ? (
         <Text style={styles.vetadoTxt}>Entrega el efectivo pendiente en los negocios y espera su confirmación para tomar otro domicilio. Tu confiabilidad es menor de 70 puntos.</Text>
       ) : !enTurno ? (
-        <Text style={styles.vacio}>Entra en turno con la moto de arriba para ver y tomar los pedidos disponibles.</Text>
+        <View style={styles.card}>
+          <Text style={styles.pedidoId}>Estás fuera de turno</Text>
+          <Text style={styles.lineaSub}>Entra en turno para ver los pedidos y que te lleguen los avisos.</Text>
+          <PressableScale
+            style={[styles.tomarBtn, styles.btnFila]}
+            accessibilityRole="button"
+            disabled={cambiandoTurno}
+            onPress={() => cambiarTurno(true)}>
+            {cambiandoTurno ? <ActivityIndicator size="small" color={c.onAccent} /> : <Icon name="moto" size={16} color={c.onAccent} />}
+            <Text style={styles.tomarTxt}>Entrar en turno</Text>
+          </PressableScale>
+          <Text style={styles.turnoPista}>Para salir, mantén presionada la moto de arriba.</Text>
+        </View>
       ) : disponibles.length === 0 ? (
         <Text style={styles.vacio}>No hay pedidos disponibles ahora.</Text>
       ) : (
@@ -805,6 +817,7 @@ const useStyles = makeStyles((c, shadow) => ({
   minLabel: { fontSize: 11, color: c.muted, marginBottom: 4, fontFamily: font.regular },
   tomarBtn: { backgroundColor: c.accent, borderRadius: radius.sm, paddingVertical: 13, marginTop: 12, ...shadow.gold },
   tomarTxt: { color: c.onAccent, fontFamily: font.bold },
+  turnoPista: { color: c.muted, fontSize: 12, fontFamily: font.regular, textAlign: 'center', marginTop: 10 },
   soltarTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 14 },
   btn: { borderRadius: radius.sm, paddingVertical: 13, alignItems: 'center', marginTop: 12 },
   btnFila: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },

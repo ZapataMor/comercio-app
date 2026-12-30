@@ -618,7 +618,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'turno.boton',
         titulo: 'Entra en turno',
-        texto: 'Mantén presionada la moto para empezar a recibir pedidos. Hazlo de nuevo para salir del turno.',
+        texto: 'Toca «Entrar en turno» para empezar a recibir pedidos. Para salir, mantén presionada esta moto.',
       },
       {
         objetivo: 'entregas.panel',
