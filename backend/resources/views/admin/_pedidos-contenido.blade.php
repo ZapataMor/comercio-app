@@ -16,6 +16,7 @@
 @if($enNegocio)<input type="hidden" name="seccion" value="pedidos">@endif
 <label>Código<input type="search" name="buscar" value="{{ request('buscar') }}" maxlength="100"></label>
 <label>Estado<select name="estado">@foreach($estados as $v=>$l)<option value="{{ $v }}" @selected(request('estado', $enNegocio ? 'todos' : 'en_curso')===$v)>{{ $l }}</option>@endforeach</select></label>
+<label>Entrega<select name="entrega"><option value="">Todas</option>@foreach(\App\Models\Pedido::TIPO_ENTREGA_LABEL as $v=>$l)<option value="{{ $v }}" @selected(request('entrega')===$v)>{{ $l }}</option>@endforeach</select></label>
 <label>Desde<input type="date" name="desde" value="{{ request('desde') }}"></label><label>Hasta<input type="date" name="hasta" value="{{ request('hasta') }}"></label>
 @if(request('negocio') && ! $enNegocio)<input type="hidden" name="negocio" value="{{ request('negocio') }}">@endif
 <label>Fecha según<select name="fecha"><option value="creacion" @selected(request('fecha')!=='resultado')>Creación</option><option value="resultado" @selected(request('fecha')==='resultado')>Entrega / cancelación</option></select></label><label>Demoras<select name="demorados"><option value="0">Todos</option><option value="1" @selected(request('demorados')==='1')>30 min o más sin cambios</option></select></label><button class="sin-js">Filtrar</button><a href="{{ $limpio }}" data-parcial-nav="resultados" data-quitar-filtros @unless($filtrado) hidden @endunless>Quitar filtros</a></form>

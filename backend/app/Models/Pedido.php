@@ -62,6 +62,8 @@ class Pedido extends Model
      */
     public const TIPOS_ENTREGA = ['domicilio', 'recoger'];
 
+    public const TIPO_ENTREGA_LABEL = ['domicilio' => 'A domicilio', 'recoger' => 'Para recoger'];
+
     /** Pasos de un pedido para recoger: no hay domiciliario. */
     public const ESTADOS_RECOGER = ['pendiente', 'aceptado', 'listo', 'entregado'];
 

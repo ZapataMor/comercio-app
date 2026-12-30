@@ -32,6 +32,7 @@ class OperacionController extends Controller
             'negocio' => ['nullable', 'integer'],
             'demorados' => ['nullable', 'boolean'],
             'fecha' => ['nullable', Rule::in(['creacion', 'resultado'])],
+            'entrega' => ['nullable', Rule::in(Pedido::TIPOS_ENTREGA)],
         ]);
         $estado = $d['estado'] ?? 'en_curso';
         $fecha = ($d['fecha'] ?? 'creacion') === 'resultado'
@@ -45,6 +46,7 @@ class OperacionController extends Controller
             ->when($d['desde'] ?? null, fn ($q, $v) => $q->whereDate($fecha, '>=', $v))
             ->when($d['hasta'] ?? null, fn ($q, $v) => $q->whereDate($fecha, '<=', $v))
             ->when($d['demorados'] ?? false, fn ($q) => $q->whereIn('estado', Pedido::EN_CURSO)->where('updated_at', '<=', now()->subMinutes(30)))
+            ->when($d['entrega'] ?? null, fn ($q, $v) => $q->where('tipo_entrega', $v))
             ->when($d['negocio'] ?? null, fn ($q, $v) => $q->where('negocio_id', $v));
     }
 
@@ -112,7 +114,7 @@ class OperacionController extends Controller
     private function resumenPedidos(Request $request, int $total, string $estadoPorDefecto): array
     {
         $filtrado = filled($request->input('buscar')) || filled($request->input('desde')) || filled($request->input('hasta'))
-            || $request->boolean('demorados') || $request->input('fecha') === 'resultado'
+            || filled($request->input('entrega')) || $request->boolean('demorados') || $request->input('fecha') === 'resultado'
             || ($request->input('estado') ?: $estadoPorDefecto) !== $estadoPorDefecto;
 
         return ['filtrado' => $filtrado, 'cuentaTexto' => $total.' '.($total === 1 ? 'pedido' : 'pedidos')];
@@ -132,9 +134,9 @@ class OperacionController extends Controller
         return response()->streamDownload(function () use ($query) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Código', 'Fecha de creación', 'Estado', 'Negocio', 'Cliente', 'Domiciliario', 'Total COP', 'Pago'], ';', '"', '');
+            fputcsv($out, ['Código', 'Fecha de creación', 'Estado', 'Entrega', 'Negocio', 'Cliente', 'Domiciliario', 'Total COP', 'Pago'], ';', '"', '');
             foreach ($query->lazyById(500) as $p) {
-                $row = [$p->codigo, $p->created_at, $p->estadoLabel(), $p->nombreNegocio(), $p->cliente?->nombre_completo, $p->domiciliario?->nombre_completo, $p->total, $p->metodo_pago];
+                $row = [$p->codigo, $p->created_at, $p->estadoLabel(), Pedido::TIPO_ENTREGA_LABEL[$p->tipo_entrega], $p->nombreNegocio(), $p->cliente?->nombre_completo, $p->domiciliario?->nombre_completo, $p->total, $p->metodo_pago];
                 $row = array_map(fn ($v) => preg_match('/^[\s]*[=+@-]/u', (string) $v) ? "'".$v : $v, $row);
                 fputcsv($out, $row, ';', '"', '');
             }

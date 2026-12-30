@@ -71,6 +71,22 @@ test('cierra un pedido con motivo y conserva responsable', function () {
     expect(DB::table('admin_acciones')->count())->toBe(1);
 });
 
+test('la lista de pedidos dice si es a domicilio o para recoger y se filtra por eso', function () {
+    $recoger = $this->tiendaWeb->pedidos()->create(['user_id' => $this->clienteWeb->id, 'estado' => 'listo', 'tipo_entrega' => 'recoger', 'total' => 5000, 'metodo_pago' => 'efectivo', 'direccion_entrega' => 'Recoge en la tienda', 'telefono_contacto' => '3001234567']);
+    $this->actingAs($this->operador);
+
+    $this->get('/admin/pedidos')->assertOk()
+        ->assertSee('<td>A domicilio</td><td><span class="muted">Sin asignar</span>', false)
+        ->assertSee('<td>Para recoger</td><td><span class="muted">No necesita</span>', false);
+    $this->get('/admin/pedidos?entrega=recoger')->assertSee($recoger->codigo)->assertDontSee($this->pedidoWeb->codigo)
+        ->assertSee('data-quitar-filtros >Quitar filtros', false)->assertSee('entrega=recoger', false);
+    $this->get('/admin/negocios/'.$this->tiendaWeb->id.'?seccion=pedidos&entrega=domicilio')->assertSee($this->pedidoWeb->codigo)->assertDontSee($recoger->codigo);
+    $this->get('/admin/pedidos?entrega=otra')->assertSessionHasErrors('entrega');
+
+    $csv = $this->get('/admin/pedidos/exportar?entrega=recoger')->assertOk()->streamedContent();
+    expect($csv)->toContain('Entrega')->toContain('Para recoger')->toContain($recoger->codigo)->not->toContain($this->pedidoWeb->codigo);
+});
+
 test('filtros de pedidos y CSV coinciden y neutralizan fórmulas', function () {
     $this->tiendaWeb->update(['nombre' => '=SUM(1,2)']);
     $this->actingAs($this->operador);
