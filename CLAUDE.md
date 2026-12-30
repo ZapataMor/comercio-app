@@ -319,9 +319,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
   `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
-- **Último despliegue: 2026-12-29**, `develop` completo (`1a0ccef`, tabla de probadores) con el guion
+- **Último despliegue: 2026-12-30**, `develop` completo (`ef86420`, negocios desde casa y mapas) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
-  prueba en seco). APK del VPS desde `b9907ed` (29 dic, versión 5, la misma del paquete para Play). Los negocios de prueba 3 a 7 tienen fotos
+  prueba en seco). APK del VPS desde `ef86420` (30 dic, versión 6, la misma del paquete para Play). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
 - En el VPS: WhatsApp en modo `log` con el código en pantalla
   (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
