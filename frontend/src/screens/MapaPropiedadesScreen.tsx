@@ -29,8 +29,9 @@ import {
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BuscadorMapa from '../components/BuscadorMapa';
+import PinesBuscados from '../components/PinesBuscados';
 import Icon, { iconoSeguro } from '../components/Icon';
-import { CirculoCercania, MapaRef, MapaVitrina, NubeCercano, PinCercano, PinEntrega, PinPropiedad, ZOOM } from '../components/Mapa';
+import { CirculoCercania, MapaRef, MapaVitrina, NubeCercano, PinCercano, PinPropiedad, ZOOM } from '../components/Mapa';
 import { comoLlegar } from '../comoLlegar';
 import MenuDesplegable, { OpcionMenu } from '../components/MenuDesplegable';
 import {
@@ -55,6 +56,7 @@ import {
   rangosPrecio,
   tipoPropiedad,
 } from '../propiedades';
+import { nombreElegido } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useUbicacionApagada } from '../components/UbicacionApagada';
 import { useToast } from '../Toast';
@@ -94,6 +96,7 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
   const [habitaciones, setHabitaciones] = useState(0);
   const [seleccion, setSeleccion] = useState<PropiedadResumen | null>(null);
   const [buscado, setBuscado] = useState<LugarMapa | null>(null);
+  const [sucursales, setSucursales] = useState<LugarMapa[]>([]);
   const [conPermiso, setConPermiso] = useState(false);
   const [ubicando, setUbicando] = useState(false);
   // «¿Qué hay cerca?»: 0 = apagado; de 1 a 5 cuadras alrededor de la elegida.
@@ -222,13 +225,15 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
   }
 
   /** Lo buscado queda con su pin, para ver qué propiedades hay alrededor. */
-  function irABuscado(lugar: LugarMapa) {
+  function irABuscado(lugar: LugarMapa, varias: LugarMapa[], todas: boolean) {
     setBuscado(lugar);
+    setSucursales(varias);
     setLugarSel(null);
     setSeleccion(null);
     setCuadras(0);
     setCategoria(null);
-    mapa.current?.irA(lugar, ZOOM.barrio);
+    if (todas) mapa.current?.encuadrar(varias, { top: 210, right: 50, bottom: 110, left: 50 });
+    else mapa.current?.irA(lugar, ZOOM.barrio);
   }
 
   function tocarMapa() {
@@ -326,11 +331,11 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
           />
         )}
         {/* Lo buscado va de último: así no recoloca los demás pines. */}
-        {!!buscado && <PinEntrega punto={buscado} nombre={buscado.nombre} icono={buscado.icono === 'ubicacion' ? 'bandera' : iconoSeguro(buscado.icono)} color={c.brand} />}
+        {!!buscado && <PinesBuscados elegido={buscado} sucursales={sucursales} onElegir={setBuscado} icono={buscado.icono === 'ubicacion' ? 'bandera' : iconoSeguro(buscado.icono)} color={c.brand} />}
       </MapaVitrina>
 
       <View style={styles.arriba} pointerEvents="box-none">
-        <BuscadorMapa style={styles.buscador} onElegir={irABuscado} onLimpiar={() => setBuscado(null)} />
+        <BuscadorMapa style={styles.buscador} onElegir={irABuscado} textoElegido={buscado ? nombreElegido(buscado, sucursales) : undefined} onLimpiar={() => setBuscado(null)} />
         <View style={styles.filaArriba} pointerEvents="box-none">
           <MenuDesplegable
             vidrio

@@ -3,14 +3,18 @@
  * le quedan. Se elige carros a otra ciudad o camiones, la ruta y el día (cada
  * día dice cuántos viajes tiene). Los que ya aparté salen arriba y no se
  * repiten abajo. Se ve sin cuenta; para apartar hay que entrar.
+ *
+ * Al tocar otro día, los viajes de antes y los nuevos se cruzan (crossfade).
  */
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { getSalidas, Salida } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from './anim';
-import { Dropdown } from './Dropdown';
+import { FilaCruce, useCruceLista } from './CruceLista';
+import CampoQueCrece from './CampoQueCrece';
 import ErrorCarga from './ErrorCarga';
 import Icon from './Icon';
 import CargaMascota from './mascota/CargaMascota';
@@ -32,6 +36,9 @@ type Props = {
 
 const CUALQUIERA = '';
 
+/** Lo que va bajo el título: los viajes, o el aviso de que no hay. */
+type Fila = Salida | { aviso: string; texto: string };
+
 export default function SalidasProgramadas({ navigation, mias }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
@@ -45,7 +52,27 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
   const [dias, setDias] = useState<Record<string, number>>({});
   const [municipios, setMunicipios] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  /** Si lo que se ve salió con filtros: cambia con la lista, no al tocar. */
+  const [filtrado, setFiltrado] = useState(false);
   const pedido = useRef(0);
+  const abrir = (s: Salida) => navigation.navigate('Salida', { id: s.id });
+
+  const pintar = (f: Fila) =>
+    'aviso' in f ? (
+      <View key="aviso" style={styles.vacio}>
+        <MascotaVacia objeto={tipo === 'personas' ? 'carro' : 'camion'} />
+        <Text style={styles.vacioTitulo}>{f.aviso}</Text>
+        <Text style={styles.vacioTexto}>{f.texto}</Text>
+      </View>
+    ) : (
+      <TarjetaSalida key={f.id} salida={f} onPress={() => abrir(f)} />
+    );
+  const { salir, entrar, ...cruce } = useCruceLista<Fila>({ pintar, maximo: 6, aire: 20 });
+  // De un día con muchos viajes a uno con pocos, lo de abajo sube con el cruce y no de golpe.
+  const { entra } = cruce;
+  const altoAntes = useSharedValue(0);
+  const altoLista = useRef(0);
+  const estiloLista = useAnimatedStyle(() => ({ minHeight: altoAntes.value * (1 - entra.value) }));
 
   const cargar = useCallback(() => {
     // Si cambia el filtro mientras carga, la respuesta vieja no pisa la nueva.
@@ -53,22 +80,41 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
     getSalidas(token, { tipo, origen, destino, fecha })
       .then(r => {
         if (este !== pedido.current) return;
+        entrar();
         setSalidas(r.salidas);
+        setFiltrado(!!(fecha || origen || destino));
         setDias(r.dias);
         setMunicipios(r.municipios);
         setError(null);
       })
-      .catch(e => este === pedido.current && setError(messageFromError(e)));
-  }, [token, tipo, origen, destino, fecha]);
+      .catch(e => {
+        if (este !== pedido.current) return;
+        // Los del día anterior no se quedan como si fueran del que se tocó.
+        if (entrar()) setSalidas(null);
+        setError(messageFromError(e));
+      });
+  }, [token, tipo, origen, destino, fecha, entrar]);
 
   useLecturaEnFoco(cargar);
   usePolling(cargar, 30000, ['salidas']);
 
   const opciones = [{ value: CUALQUIERA, label: 'Cualquiera' }, ...municipios.map(m => ({ value: m, label: m }))];
-  const abrir = (s: Salida) => navigation.navigate('Salida', { id: s.id });
-  const filtrado = !!(fecha || origen || destino);
   const otras = salidas?.filter(s => !mias.some(m => m.id === s.id));
-  const quedanMias = !!salidas?.length && !otras?.length;
+  const filas: Fila[] | undefined = otras?.length
+    ? otras
+    : otras && [
+        {
+          aviso: salidas?.length ? 'No hay más viajes' : filtrado ? 'No hay viajes con esos datos' : 'Todavía no hay viajes programados',
+          texto: filtrado ? 'Prueba con otro día u otra ruta.' : 'Cuando un conductor publique otro, aparece aquí.',
+        },
+      ];
+
+  function elegirDia(d: string | null) {
+    if (d === fecha) return;
+    altoAntes.value = altoLista.current;
+    salir(filas ?? [], () => setSalidas(null));
+    setFecha(d);
+  }
 
   return (
     <View style={styles.contenido}>
@@ -79,6 +125,8 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
           { valor: 'carga', texto: 'Camiones', icono: 'camion' },
         ]}
         onCambiar={t => {
+          if (t === tipo) return;
+          entrar();
           setTipo(t);
           setSalidas(null);
         }}
@@ -90,19 +138,19 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
       <View style={styles.ruta}>
         <View style={styles.lleno}>
           <Text style={styles.etiqueta}>Sale de</Text>
-          <Dropdown valor={origen} opciones={opciones} onChange={setOrigen} />
+          <CampoQueCrece titulo="Sale de" pregunta="¿De dónde sale?" valor={origen} opciones={opciones} onChange={setOrigen} />
         </View>
         <View style={styles.lleno}>
           <Text style={styles.etiqueta}>Va para</Text>
-          <Dropdown valor={destino} opciones={opciones} onChange={setDestino} />
+          <CampoQueCrece titulo="Va para" pregunta="¿Para dónde va?" valor={destino} opciones={opciones} onChange={setDestino} />
         </View>
       </View>
 
       <Text style={styles.etiqueta}>¿Qué día?</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dias} contentContainerStyle={styles.diasContenido}>
-        <Dia texto="Todos" activo={fecha === null} onPress={() => setFecha(null)} />
+        <Dia texto="Todos" activo={fecha === null} onPress={() => elegirDia(null)} />
         {diasParaElegir(dias).map(d => (
-          <Dia key={d} texto={diaTexto(d)} viajes={dias[d] ?? 0} activo={fecha === d} onPress={() => setFecha(d)} />
+          <Dia key={d} texto={diaTexto(d)} viajes={dias[d] ?? 0} activo={fecha === d} onPress={() => elegirDia(d)} />
         ))}
       </ScrollView>
 
@@ -116,19 +164,23 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
       )}
 
       <Text style={styles.seccion}>{tipo === 'personas' ? 'Carros disponibles' : 'Camiones disponibles'}</Text>
-      {error && !salidas ? (
-        <ErrorCarga mensaje={error} reintentar={cargar} />
-      ) : !otras ? (
-        <CargaMascota accion="ruta" texto="Buscando viajes" compacto />
-      ) : otras.length === 0 ? (
-        <View style={styles.vacio}>
-          <MascotaVacia objeto={tipo === 'personas' ? 'carro' : 'camion'} />
-          <Text style={styles.vacioTitulo}>{quedanMias ? 'No hay más viajes' : filtrado ? 'No hay viajes con esos datos' : 'Todavía no hay viajes programados'}</Text>
-          <Text style={styles.vacioTexto}>{filtrado ? 'Prueba con otro día u otra ruta.' : 'Cuando un conductor publique otro, aparece aquí.'}</Text>
+      {cruce.capa}
+      <Animated.View style={estiloLista}>
+        <View
+          onLayout={e => {
+            altoLista.current = e.nativeEvent.layout.height;
+          }}>
+          <FilaCruce cruce={cruce}>
+            {error && !salidas ? (
+              <ErrorCarga mensaje={error} reintentar={cargar} />
+            ) : !filas ? (
+              <CargaMascota accion="ruta" texto="Buscando viajes" compacto />
+            ) : (
+              filas.map(pintar)
+            )}
+          </FilaCruce>
         </View>
-      ) : (
-        otras.map(s => <TarjetaSalida key={s.id} salida={s} onPress={() => abrir(s)} />)
-      )}
+      </Animated.View>
 
       {!!auth?.user.conductor && (
         <PressableScale style={styles.publicar} onPress={() => navigation.navigate('PublicarSalida')} accessibilityRole="button">

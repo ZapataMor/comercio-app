@@ -7,19 +7,24 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, StyleProp, Text, TextInput, TouchableOpacity, useWindowDimensions, View, ViewStyle } from 'react-native';
 import { buscarEnMapa, Coordenadas, LugarMapa } from '../api';
+import { tituloFuera } from '../otraCiudad';
+import { cuantasDesde, nombreElegido, sucursalesDe } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import Icon, { iconoSeguro } from './Icon';
 
 type Props = {
-  onElegir: (lugar: LugarMapa) => void;
+  /** `sucursales`: todas las de esa tienda en la ciudad (vacía si es una); `todas`: pidió verlas juntas. */
+  onElegir: (lugar: LugarMapa, sucursales: LugarMapa[], todas: boolean) => void;
   /** Se borró lo escrito: quitar el pin que se había puesto. */
   onLimpiar?: () => void;
-  /** Lo que se está mirando: en Riohacha, «Calle 15» es la de allá. */
+  /** Dónde está la persona, o lo que está mirando: en Riohacha, «Calle 15» es la de allá. */
   cerca?: Coordenadas;
   placeholder?: string;
   /** Un campo más de la tarjeta, sin fondo flotante ni sombra. */
   enTarjeta?: boolean;
   texto?: string;
+  /** Se eligió otra sucursal tocando su pin: lo que queda escrito. */
+  textoElegido?: string;
   onTexto?: (texto: string) => void;
   abierto?: boolean;
   onAbierto?: (abierto: boolean) => void;
@@ -28,7 +33,7 @@ type Props = {
   style?: StyleProp<ViewStyle>;
 };
 
-export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder = 'Dirección, sitio o barrio', style, enTarjeta, onNombre, ...control }: Props) {
+export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder = 'Dirección, sitio o barrio', style, enTarjeta, onNombre, textoElegido, ...control }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const { height } = useWindowDimensions();
@@ -40,6 +45,9 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
     setTextoPropio(v);
     control.onTexto?.(v);
   }
+  useEffect(() => {
+    if (textoElegido) setTextoPropio(textoElegido);
+  }, [textoElegido]);
   // Al elegir, el nombre queda escrito pero la lista se cierra.
   const [abiertoPropio, setAbiertoPropio] = useState(false);
   const abierto = control.abierto ?? abiertoPropio;
@@ -52,7 +60,8 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
   const centro = useRef(cerca);
   centro.current = cerca;
   const consulta = texto.trim();
-  const buscando = abierto && consulta.length >= 3;
+  // Con dos letras no se busca, salvo «D1».
+  const buscando = abierto && consulta.length >= (/\d/.test(consulta) ? 2 : 3);
 
   useEffect(() => {
     setResultados(null);
@@ -70,11 +79,12 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
     };
   }, [buscando, consulta]);
 
-  function elegir(lugar: LugarMapa) {
+  function elegir(lugar: LugarMapa, todas = false) {
+    const sucursales = sucursalesDe(lugar, resultados ?? []);
     Keyboard.dismiss();
-    setTexto(lugar.nombre);
+    setTexto(nombreElegido(lugar, sucursales));
     setAbierto(false);
-    onElegir(lugar);
+    onElegir(lugar, sucursales, todas);
   }
 
   function limpiar() {
@@ -118,9 +128,16 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
           {!!resultados?.length && (
             <ScrollView style={{ maxHeight: altoLista }} keyboardShouldPersistTaps="handled" nestedScrollEnabled>
               {resultados.map((r, i) => (
+                <React.Fragment key={`${r.nombre}-${r.lat},${r.lng}`}>
+                {!!tituloFuera(resultados, i, consulta) && <Text style={[styles.otraCiudad, i > 0 && styles.raya]}>{tituloFuera(resultados, i, consulta)}</Text>}
+                {cuantasDesde(resultados, i) > 0 && (
+                  <TouchableOpacity style={[styles.fila, i > 0 && styles.raya]} onPress={() => elegir(r, true)} accessibilityRole="button">
+                    <Icon name="mapa" size={20} color={c.goldText} />
+                    <Text style={[styles.nombre, styles.lleno]}>Ver las {cuantasDesde(resultados, i)} en el mapa</Text>
+                  </TouchableOpacity>
+                )}
                 <TouchableOpacity
-                  key={`${r.nombre}-${r.lat},${r.lng}`}
-                  style={[styles.fila, i > 0 && styles.raya]}
+                  style={[styles.fila, (i > 0 || cuantasDesde(resultados, i) > 0) && styles.raya]}
                   onPress={() => elegir(r)}
                   accessibilityRole="button"
                   accessibilityLabel={[r.nombre, r.detalle].filter(Boolean).join(', ')}>
@@ -130,6 +147,7 @@ export default function BuscadorMapa({ onElegir, onLimpiar, cerca, placeholder =
                     {!!r.detalle && <Text style={styles.detalle} numberOfLines={1}>{r.detalle}</Text>}
                   </View>
                 </TouchableOpacity>
+                </React.Fragment>
               ))}
             </ScrollView>
           )}
@@ -185,6 +203,7 @@ const useStyles = makeStyles((c, shadow) => ({
   cargando: { paddingVertical: 18 },
   nada: { padding: 16, color: c.text, fontFamily: font.medium, fontSize: 15, lineHeight: 21 },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingHorizontal: 16, paddingVertical: 8 },
+  otraCiudad: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, color: c.textStrong, fontFamily: font.bold, fontSize: 14 },
   raya: { borderTopWidth: 1, borderTopColor: c.border },
   nombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 16 },
   detalle: { color: c.muted, fontFamily: font.regular, fontSize: 14, marginTop: 1 },

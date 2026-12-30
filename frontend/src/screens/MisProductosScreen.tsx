@@ -643,7 +643,7 @@ export default function MisProductosScreen({ navigation }: Props) {
 
       {/* Formulario crear/editar */}
       <Modal visible={modal} animationType="slide" transparent onRequestClose={cerrarFormulario}>
-        <EspacioTecladoModal style={styles.modalFondo}>
+        <EspacioTecladoModal pegado style={styles.modalFondo}>
           <Animated.View style={[styles.modalCard, { transform: [{ translateY: dragY }] }]}>
             {/* Barra de agarre: arrastrar hacia abajo cierra el formulario. */}
             <View style={styles.dragZona} {...panResponder.panHandlers}>

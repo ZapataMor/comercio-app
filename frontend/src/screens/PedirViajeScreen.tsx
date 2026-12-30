@@ -12,22 +12,26 @@
  */
 import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Keyboard, ScrollView, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiError, buscarDestinosViaje, CotizacionViaje, Coordenadas, cotizarViaje, DestinoViaje, getViajeActual, pedirViaje, PersonaViaje, Vehiculo } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BuscadorMapa from '../components/BuscadorMapa';
+import PinesBuscados from '../components/PinesBuscados';
+import CampoQueCrece from '../components/CampoQueCrece';
 import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
 import Icon, { iconoSeguro, IconName } from '../components/Icon';
-import { MAICAO, MapaRef, MapaVitrina, PinEntrega, vistaDe, ZOOM } from '../components/Mapa';
+import { MAICAO, MapaRef, MapaVitrina, vistaDe, ZOOM } from '../components/Mapa';
 import { AvisoPago, ControlPrecio, LineaViaje, PinViaje } from '../components/PiezasViaje';
 import SuperficieVidrio from '../components/SuperficieVidrio';
 import { casaEn, guardarCasa, SIN_NOMBRE, textoDestino, useDestinosViaje } from '../destinosViaje';
 import { telefonoValido } from '../direccion';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
+import { tituloFuera } from '../otraCiudad';
+import { cuantasDesde, nombreElegido, sucursalesDe } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useUbicacionApagada } from '../components/UbicacionApagada';
 import { useToast } from '../Toast';
@@ -66,13 +70,17 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const mapa = useRef<MapaRef>(null);
   const destinos = useDestinosViaje();
 
-  const [fase, setFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : abrir && abrir !== 'buscar' ? abrir : 'destinos');
+  const [fase, setFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : 'destinos');
   const [marcandoCasa, setMarcandoCasa] = useState(false);
   /** La lista de resultados está abierta: la tarjeta deja solo el campo. */
   const [buscandoEnMapa, setBuscandoEnMapa] = useState(false);
   const [textoCasa, setTextoCasa] = useState('');
   /** El sitio buscado: su pin se queda ahí aunque se mueva el mapa, hasta «Mover el pin». */
   const [fijo, setFijo] = useState<DestinoViaje | null>(null);
+  /** Las demás sucursales de lo buscado, con la elegida. */
+  const [sucursales, setSucursales] = useState<DestinoViaje[]>([]);
+  /** Pidió verlas todas: el mapa las encuadra y deja cambiar de una a otra. */
+  const [viendoTodas, setViendoTodas] = useState(false);
   const [destino, setDestino] = useState<DestinoViaje | null>(route.params?.destino ?? null);
   const [nombreSitio, setNombreSitio] = useState('');
   /** Quién viaja; null: yo. */
@@ -186,6 +194,13 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
     mapa.current?.encuadrar([origen, destino], { top: 70, right: 60, bottom: altoHoja + 20, left: 60 });
   }, [fase, origen, destino, altoHoja]);
 
+  // Las sucursales juntas, encima de la tarjeta (que cambia de alto al cerrar la lista).
+  const hayFijo = !!fijo;
+  useEffect(() => {
+    if (!viendoTodas || !hayFijo || (fase !== 'mapa' && fase !== 'origen')) return;
+    mapa.current?.encuadrar(sucursales, { top: 70, right: 50, bottom: altoHoja + 20, left: 50 });
+  }, [viendoTodas, hayFijo, fase, sucursales, altoHoja]);
+
   function elegirDestino(d: DestinoViaje) {
     setFijo(null);
     setDestino(d);
@@ -193,22 +208,30 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   }
 
   /** Lo que se escribió queda con su pin en el mapa, para ver dónde es antes de decir «Voy aquí». */
-  function elegirBuscado(d: DestinoViaje) {
+  function elegirBuscado(d: DestinoViaje, varias: DestinoViaje[], todas: boolean) {
     if (d.municipio) return elegirDestino(d);
     abrirMapa(false);
-    setNombreSitio(d.nombre);
-    fijarEn(d);
+    setNombreSitio(nombreElegido(d, varias));
+    fijarEn(d, varias, todas);
   }
 
   /** Lo que se buscó en el mapa: el pin va hasta allá y queda escrito el nombre. */
-  function irABuscado(d: DestinoViaje) {
-    fijarEn(d);
-    escribirNombre(d.nombre);
+  function irABuscado(d: DestinoViaje, varias: DestinoViaje[], todas: boolean) {
+    fijarEn(d, varias, todas);
+    escribirNombre(nombreElegido(d, varias));
   }
 
-  function fijarEn(d: DestinoViaje) {
+  /** Tocó el pin de otra sucursal: el mapa no se mueve. */
+  function cambiarSucursal(d: DestinoViaje) {
     setFijo(d);
-    mapa.current?.irA(d, d.aproximado ? ZOOM.cuadra : ZOOM.puerta);
+    escribirNombre(nombreElegido(d, sucursales));
+  }
+
+  function fijarEn(d: DestinoViaje, varias: DestinoViaje[], todas: boolean) {
+    setFijo(d);
+    setSucursales(varias);
+    setViendoTodas(todas);
+    if (!todas) mapa.current?.irA(d, d.aproximado ? ZOOM.cuadra : ZOOM.puerta);
   }
 
   /** El pin vuelve al centro de la pantalla, en el mismo punto, y se mueve con el mapa. */
@@ -332,6 +355,14 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   }
 
   const quien = persona ? primerNombre(persona.nombre) : null;
+  const enQue = quien ? '¿En qué se va?' : '¿En qué te vas?';
+  const vehiculos = useMemo(
+    () =>
+      VEHICULOS.filter(v => !cotizacion?.no_disponibles?.includes(v.valor)).map(v => ({
+        value: v.valor, label: v.texto, detalle: v.detalle, icono: v.icono, derecha: cotizacion ? pesos(cotizacion.precios[v.valor]) : null,
+      })),
+    [cotizacion],
+  );
   const enMapa = fase === 'mapa' || fase === 'origen';
   const textoMapa = fase === 'origen' ? origenTexto : marcandoCasa ? textoCasa : nombreSitio;
   const escribiendo = buscandoEnMapa && textoMapa.trim().length > 0;
@@ -352,7 +383,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
           Keyboard.dismiss();
           setBuscandoEnMapa(false);
         }}>
-        {enMapa && fijo && <PinEntrega punto={fijo} nombre={fijo.nombre} icono={iconoPin} color={fase === 'mapa' ? c.brand : undefined} />}
+        {enMapa && fijo && <PinesBuscados elegido={fijo} sucursales={sucursales} onElegir={cambiarSucursal} icono={iconoPin} color={fase === 'mapa' ? c.brand : undefined} />}
         {fase === 'vehiculo' && origen && <PinViaje punto={origen} tipo="recogida" />}
         {fase === 'vehiculo' && destino && <PinViaje punto={destino} tipo="destino" />}
         {fase === 'vehiculo' && origen && destino && <LineaViaje linea={cotizacion?.linea} desde={origen} hasta={destino} />}
@@ -374,10 +405,13 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
         <View style={[styles.hoja, { bottom: insets.bottom + AIRE_ABAJO }]} onLayout={e => setAltoHoja(e.nativeEvent.layout.height + AIRE_ABAJO + insets.bottom)}>
           <SuperficieVidrio fuente={FONDO_VIDRIO_VIAJE} radio={radius.xl} />
           {!escribiendo && <Text style={styles.titulo}>{fase === 'origen' ? (quien ? `¿Dónde recogemos a ${quien}?` : '¿Dónde te recogemos?') : marcandoCasa ? '¿Dónde queda tu casa?' : '¿A dónde vas?'}</Text>}
+          {!escribiendo && !!fijo?.fuera && <Text style={styles.otraCiudad}>Queda en {fijo.ciudad}, no en tu ciudad.</Text>}
           {!escribiendo && (
             <Text style={styles.ayuda}>
               {!fijo
                 ? 'Búscalo o mueve el mapa hasta que el pin quede en el sitio.'
+                : viendoTodas
+                  ? `Hay ${sucursales.length}. Toca el pin de la que quieras.`
                 : fijo.aproximado
                   ? 'Queda por aquí. Si no es el punto exacto, toca «Mover el pin».'
                   : 'El pin quedó fijo: puedes mirar el mapa sin moverlo.'}
@@ -386,7 +420,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
           <BuscadorMapa
             key={`buscar-${fase}`}
             enTarjeta
-            cerca={centro}
+            // Donde está la persona, no el mapa: tras mirar Riohacha seguían saliendo los de allá.
+            cerca={origen ?? aqui.current ?? undefined}
             texto={textoMapa}
             onTexto={escribirNombre}
             abierto={buscandoEnMapa}
@@ -396,7 +431,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
             onNombre={marcandoCasa && fase === 'mapa' ? undefined : soltarPin}
           />
           {!escribiendo && <PressableScale style={styles.primario} onPress={fase === 'origen' ? () => confirmarOrigen() : confirmarMapa} accessibilityRole="button">
-            <Text style={styles.primarioTxt}>{fase === 'origen' ? (quien ? 'Recoger aquí' : 'Recógeme aquí') : marcandoCasa ? 'Aquí es mi casa' : 'Voy aquí'}</Text>
+            <Text style={styles.primarioTxt}>{fase === 'origen' ? (quien ? 'Recoger aquí' : 'Recógeme aquí') : marcandoCasa ? 'Aquí es mi casa' : fijo?.fuera ? `Voy a ${fijo.ciudad}` : 'Voy aquí'}</Text>
           </PressableScale>}
           {!escribiendo && fase === 'origen' && !!quien && !!destinos?.casa && (
             <PressableScale style={styles.secundario} onPress={() => confirmarOrigen({ lat: destinos.casa!.lat, lng: destinos.casa!.lng }, 'Casa')} accessibilityRole="button">
@@ -425,15 +460,9 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
             <View style={styles.resumen}>
               <Punto icono="ubicacion" texto={origenEnMapa ? (quien ? `Recogida: ${origenTexto.trim() || 'en el mapa'}` : origenTexto.trim() || 'Te recogemos en el mapa') : 'Te recogemos donde estás'} onCambiar={marcarOrigen} etiqueta="Cambiar dónde te recogen" />
               <Punto icono={iconoSeguro(destino.icono === 'reloj' ? 'bandera' : destino.icono)} texto={`${quien ? 'Va a' : 'Vas a'}: ${destino.nombre}`} onCambiar={() => setFase('destinos')} etiqueta="Cambiar a dónde vas" />
+              <Punto icono="usuarios" texto={quien ? `Viaja ${quien}` : 'Viajas tú'} onCambiar={() => setFase('persona')} etiqueta="Cambiar quién viaja" />
             </View>
 
-            <View style={styles.encabezado}>
-              <Text style={styles.preguntaVehiculo}>{quien ? '¿En qué se va?' : '¿En qué te vas?'}</Text>
-              <PressableScale style={styles.quien} onPress={() => setFase('persona')} accessibilityRole="button" accessibilityLabel={`${quien ? `Viaja ${quien}` : 'Viajas tú'}. Cambiar quién viaja`}>
-                <Icon name="usuarios" size={17} color={c.goldText} />
-                <Text style={styles.cambiar} numberOfLines={1}>{quien ? `Viaja ${quien}` : 'Viajas tú'}</Text>
-              </PressableScale>
-            </View>
             {problema ? (
               <View style={styles.problema}>
                 <Text style={styles.problemaTxt}>{problema}</Text>
@@ -453,37 +482,24 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
             ) : (
               <>
                 {!!cotizacion?.recargo_noche_pct && <Text style={styles.noche}>De noche cuesta {cotizacion.recargo_noche_pct} % más. Ya está incluido.</Text>}
-                {/* En fila y no en lista: la tarjeta queda baja y se ve el recorrido en el mapa. */}
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.vehiculos} contentContainerStyle={styles.vehiculosContenido} accessibilityRole="radiogroup">
-                  {VEHICULOS.filter(v => !cotizacion?.no_disponibles?.includes(v.valor)).map(v => {
-                    const activo = v.valor === elegido;
-                    return (
-                      <PressableScale
-                        key={v.valor}
-                        scaleTo={0.97}
-                        style={[styles.vehiculo, { borderColor: activo ? c.accent : c.border, backgroundColor: activo ? c.accentSoft : c.surface }]}
-                        onPress={() => {
-                          setElegido(v.valor);
-                          setMiPrecio(null);
-                        }}
-                        accessibilityRole="radio"
-                        accessibilityState={{ selected: activo }}
-                        accessibilityLabel={`${v.texto}. ${v.detalle}${cotizacion ? `. ${pesos(cotizacion.precios[v.valor])}` : ''}`}>
-                        <Icon name={v.icono} size={30} color={activo ? c.goldText : c.text} strokeWidth={activo ? 2.2 : 1.8} />
-                        <Text style={styles.vehiculoTxt} numberOfLines={1}>{v.texto}</Text>
-                        {cotizacion ? <Text style={styles.vehiculoPrecio} numberOfLines={1}>{pesos(cotizacion.precios[v.valor])}</Text> : <ActivityIndicator size="small" color={c.accent} />}
-                      </PressableScale>
-                    );
-                  })}
-                </ScrollView>
-                {!!elegido && (
+                {/* Un campo y no las cinco tarjetas: en fila se cortaban, y así se sigue viendo el recorrido. */}
+                <CampoQueCrece
+                  sinBuscador
+                  titulo={enQue}
+                  pregunta={enQue}
+                  placeholder={enQue}
+                  valor={elegido}
+                  opciones={vehiculos}
+                  onChange={v => {
+                    setElegido(v);
+                    setMiPrecio(null);
+                  }}
+                />
+                {!!elegido && !masOpciones && (
                   <View style={styles.elegido}>
-                    <Text style={styles.vehiculoDetalle} numberOfLines={2}>{vehiculo(elegido).detalle}</Text>
-                    {!masOpciones && (
-                      <PressableScale style={styles.enlaceFila} onPress={() => setMasOpciones(true)} accessibilityRole="button" accessibilityLabel="Ofrecer otro precio o dejar una nota">
-                        <Text style={styles.enlaceTxt}>Otro precio o nota</Text>
-                      </PressableScale>
-                    )}
+                    <PressableScale style={styles.enlaceFila} onPress={() => setMasOpciones(true)} accessibilityRole="button" accessibilityLabel="Ofrecer otro precio o dejar una nota">
+                      <Text style={styles.enlaceTxt}>Otro precio o nota</Text>
+                    </PressableScale>
                   </View>
                 )}
 
@@ -541,7 +557,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       {fase === 'destinos' && (
         <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
           <Text style={styles.tituloGrande}>¿A dónde vas?</Text>
-          <Buscador token={token} enfocar={abrir === 'buscar' && !destino} onElegir={elegirBuscado} onMapa={() => abrirMapa(false)}>
+          <Buscador token={token} cerca={origen ?? aqui.current ?? undefined} enfocar={abrir === 'buscar' && !destino} onElegir={elegirBuscado} onMapa={() => abrirMapa(false)}>
             <BotonesDestino datos={destinos} onElegir={elegirDestino} onCasa={() => setFase('casa')} onMapa={() => abrirMapa(false)} onMunicipios={() => setFase('municipios')} />
           </Buscador>
         </ScrollView>
@@ -646,14 +662,17 @@ function Punto({ icono, texto, etiqueta, onCambiar }: { icono: IconName; texto: 
 /** Escribir el nombre del sitio. Sin escribir nada, muestra los botones (`children`). */
 function Buscador({
   token,
+  cerca,
   enfocar,
   onElegir,
   onMapa,
   children,
 }: {
   token: string;
+  /** Dónde está la persona: primero los sitios de su ciudad. */
+  cerca?: Coordenadas;
   enfocar: boolean;
-  onElegir: (d: DestinoViaje) => void;
+  onElegir: (d: DestinoViaje, sucursales: DestinoViaje[], todas: boolean) => void;
   onMapa: () => void;
   children: React.ReactNode;
 }) {
@@ -664,6 +683,8 @@ function Buscador({
   const [fallo, setFallo] = useState(false);
   const consulta = texto.trim();
   const buscando = consulta.length >= 2;
+  const desde = useRef(cerca);
+  desde.current = cerca;
 
   useEffect(() => {
     setResultados(null);
@@ -671,7 +692,7 @@ function Buscador({
     if (consulta.length < 2) return;
     let vigente = true;
     const t = setTimeout(() => {
-      buscarDestinosViaje(token, consulta)
+      buscarDestinosViaje(token, consulta, desde.current)
         .then(r => vigente && setResultados(r))
         .catch(() => vigente && setFallo(true));
     }, 350);
@@ -701,8 +722,12 @@ function Buscador({
           {!resultados && !fallo && <CargaMascota accion="buscar" texto="Buscando destinos" compacto />}
           {fallo && <Text style={styles.nada}>No pudimos buscar. Revisa tu internet o márcalo en el mapa.</Text>}
           {resultados?.length === 0 && <Text style={styles.nada}>No encontramos «{consulta}». Márcalo en el mapa.</Text>}
-          {resultados?.map(r => (
-            <FilaDestino key={`${r.nombre}-${r.lat},${r.lng}`} icono={iconoSeguro(r.icono)} texto={r.nombre} detalle={r.detalle} onPress={() => onElegir(r)} />
+          {resultados?.map((r, i) => (
+            <React.Fragment key={`${r.nombre}-${r.lat},${r.lng}`}>
+            {!!tituloFuera(resultados, i, consulta) && <Text style={styles.otraCiudadLista}>{tituloFuera(resultados, i, consulta)}</Text>}
+            {cuantasDesde(resultados, i) > 0 && <FilaDestino icono="mapa" texto={`Ver las ${cuantasDesde(resultados, i)} en el mapa`} onPress={() => onElegir(r, sucursalesDe(r, resultados), true)} />}
+            <FilaDestino icono={iconoSeguro(r.icono)} texto={r.nombre} detalle={r.detalle} onPress={() => onElegir(r, sucursalesDe(r, resultados), false)} />
+            </React.Fragment>
           ))}
           {(!!resultados || fallo) && <FilaDestino icono="mapa" texto="Otro lugar" detalle="Márcalo en el mapa" onPress={onMapa} />}
         </>
@@ -763,6 +788,8 @@ const useStyles = makeStyles((c, shadow) => ({
   tituloGrande: { color: c.textStrong, fontFamily: font.display, fontSize: 28, lineHeight: 35 },
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 23 },
   subtitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 18, marginBottom: 10 },
+  otraCiudad: { color: c.textStrong, fontFamily: font.bold, fontSize: 17, lineHeight: 23, marginTop: 6 },
+  otraCiudadLista: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 20 },
   ayuda: { color: c.text, fontFamily: font.regular, fontSize: 16, lineHeight: 22, marginTop: 4 },
   campo: {
     marginTop: 12,
@@ -804,29 +831,10 @@ const useStyles = makeStyles((c, shadow) => ({
   problema: { alignItems: 'center', gap: 10, paddingVertical: 24 },
   problemaTxt: { color: c.text, fontFamily: font.medium, fontSize: 17, lineHeight: 24, textAlign: 'center' },
   noche: { color: c.text, fontFamily: font.medium, fontSize: 16, lineHeight: 22, marginTop: 4, marginBottom: 2 },
-  encabezado: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  preguntaVehiculo: { flex: 1, color: c.textStrong, fontFamily: font.display, fontSize: 20 },
-  quien: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, maxWidth: '50%' },
-  // De borde a borde de la hoja: se nota que la fila sigue.
   contenidoHoja: { marginHorizontal: -16 },
   contenidoHojaAire: { paddingHorizontal: 16 },
-  vehiculos: { marginHorizontal: -16, marginTop: 2, marginBottom: 10 },
-  vehiculosContenido: { gap: 8, paddingHorizontal: 16 },
-  elegido: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, marginTop: -6, marginBottom: 2 },
+  elegido: { alignItems: 'flex-end', marginTop: -12 },
   enlaceFila: { minHeight: 44, justifyContent: 'center' },
-  vehiculo: {
-    minWidth: 100,
-    height: 100,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 3,
-    paddingHorizontal: 10,
-    borderRadius: radius.md,
-    borderWidth: 2,
-  },
-  vehiculoTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
-  vehiculoDetalle: { flex: 1, color: c.muted, fontFamily: font.regular, fontSize: 14 },
-  vehiculoPrecio: { color: c.textStrong, fontFamily: font.display, fontSize: 17 },
   opciones: { marginTop: 18, marginBottom: 14 },
   sugerido: { color: c.text, fontFamily: font.medium, fontSize: 15, textAlign: 'center', marginTop: 8, lineHeight: 21 },
 }));

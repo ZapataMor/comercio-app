@@ -26,6 +26,9 @@ class Direcciones
     /** Si la calle no llega hasta la otra, sirve el punto que le quede más cerca. */
     private const CASI_M = 600;
 
+    /** Dos sitios con el mismo nombre a más de esto son dos sucursales, no el mismo repetido. */
+    private const SUCURSAL_KM = 0.4;
+
     /** Más lejos que esto del centro de un municipio, no se está en él. */
     private const CERCA_KM = 12;
 
@@ -78,7 +81,7 @@ class Direcciones
         if (! $leida) {
             return null;
         }
-        $municipio = self::nombrado($texto) ?? self::masCerca($cerca) ?? self::BASE;
+        $municipio = self::nombrado($texto) ?? self::ciudadDe($cerca) ?? self::BASE;
         if ($soloBase && $municipio !== self::BASE) {
             return null;
         }
@@ -126,7 +129,7 @@ class Direcciones
      */
     public static function sitios(?array $cerca = null, bool $soloBase = false): Collection
     {
-        $aqui = $soloBase ? self::BASE : (self::masCerca($cerca) ?? self::BASE);
+        $aqui = $soloBase ? self::BASE : (self::ciudadDe($cerca) ?? self::BASE);
         $sitios = self::todosLosSitios();
 
         return collect($sitios[$aqui] ?? [])->concat($soloBase ? [] : collect($sitios)->except($aqui)->flatten(1));
@@ -138,7 +141,7 @@ class Direcciones
         $archivos = [self::archivo(), resource_path('mapa/lugares.json')];
         $version = implode('-', array_map(fn ($a) => is_file($a) ? filemtime($a) : 0, $archivos));
 
-        return self::$sitios ??= Cache::store('file')->remember("mapa.sitios.3.{$version}", now()->addDays(30), function () use ($archivos) {
+        return self::$sitios ??= Cache::store('file')->remember("mapa.sitios.4.{$version}", now()->addDays(30), function () use ($archivos) {
             $lugares = is_file($archivos[1]) ? json_decode(file_get_contents($archivos[1]), true)['municipios'] : [];
             $todos = [];
             foreach (self::mapa() as $municipio => $m) {
@@ -146,12 +149,12 @@ class Direcciones
                 foreach ([[$m['sitios'], false], [$lugares[$municipio] ?? [], true]] as [$lista, $aproximado]) {
                     foreach ($lista as $s) {
                         $busqueda = Busqueda::normalizar($s[0].' '.$municipio);
-                        // «Hotel Maicao» está en las dos fuentes: queda el primero.
+                        // «Hotel Maicao» está en las dos fuentes: queda el primero. Lejos es otra sucursal.
                         $iguales = collect(explode(' ', $busqueda))->unique()->sort()->implode(' ');
-                        if (isset($vistos[$iguales])) {
+                        if (collect($vistos[$iguales] ?? [])->contains(fn (array $v) => TiempoEntrega::km($v[0], $v[1], $s[2], $s[3]) < self::SUCURSAL_KM)) {
                             continue;
                         }
-                        $vistos[$iguales] = true;
+                        $vistos[$iguales][] = [$s[2], $s[3]];
                         $todos[$municipio][] = [
                             'nombre' => $s[0], 'tipo' => $s[1], 'municipio' => $municipio, 'lat' => $s[2], 'lng' => $s[3],
                             'direccion' => $s[4] ?? '', 'aproximado' => $aproximado || $s[1] === 'via',
@@ -313,14 +316,15 @@ class Direcciones
     }
 
     /** El municipio que dice el texto («calle 15 # 10-20, Riohacha»). */
-    private static function nombrado(string $texto): ?string
+    public static function nombrado(string $texto): ?string
     {
         $t = ' '.self::limpiar($texto).' ';
 
         return collect(array_keys(self::mapa()))->first(fn (string $m) => str_contains($t, ' '.self::limpiar($m).' '));
     }
 
-    private static function masCerca(?array $punto): ?string
+    /** El municipio donde está un punto, o null si queda lejos de todos. */
+    public static function ciudadDe(?array $punto): ?string
     {
         if (! $punto) {
             return null;

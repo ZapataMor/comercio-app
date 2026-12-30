@@ -9,6 +9,7 @@ import ReactTestRenderer, { act } from 'react-test-renderer';
 import { apartarCupos, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
 import { hoyColombia, sumarDias } from '../src/citas';
 import { cuandoTexto, cuposTexto, diasParaElegir, horasParaPublicar, restantesTexto, rutaTexto } from '../src/salidas';
+import { parecidas } from '../src/components/CampoQueCrece';
 import SalidasProgramadas from '../src/components/SalidasProgramadas';
 import PublicarSalidaScreen from '../src/screens/PublicarSalidaScreen';
 import SalidaScreen from '../src/screens/SalidaScreen';
@@ -91,6 +92,51 @@ test('la lista dice cuántos cupos quedan y filtra por día y por camiones', asy
   expect(boton(r, 'Publicar un viaje')).toBeUndefined();
 });
 
+test('al tocar otro día, los viajes de antes siguen a la vista hasta que llegan los nuevos', async () => {
+  const dia = sumarDias(hoy, 3);
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [salida()], dias: { [dia]: 1 }, municipios: [] });
+  const r = await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />);
+  let llegar!: (x: unknown) => void;
+  (getSalidas as jest.Mock).mockReturnValue(new Promise(ok => { llegar = ok; }));
+  await act(async () => { r.root.findAll(n => n.props.onPress && String(n.props.accessibilityLabel).endsWith(', 1 viaje'))[0].props.onPress(); });
+  expect(textos(r)).toContain('Quedan 2 de 4 cupos');
+  expect(textos(r)).not.toContain('Buscando viajes');
+  await act(async () => { llegar({ salidas: [], dias: { [dia]: 1 }, municipios: [] }); });
+  // Se cruzan: el aviso entra mientras el viaje de antes se va.
+  expect(textos(r)).toContain('No hay viajes con esos datos');
+  expect(textos(r)).toContain('Quedan 2 de 4 cupos');
+  await act(async () => { await new Promise<void>(ok => setTimeout(() => ok(), 600)); });
+  expect(textos(r)).not.toContain('Quedan 2 de 4 cupos');
+});
+
+test('municipios parecidos a lo escrito: sin tildes, a medias o con una letra mal', () => {
+  const opciones = ['', 'Maicao', 'Riohacha', 'San Juan del Cesar', 'Paraguachón', 'Manaure'].map(m => ({ value: m, label: m || 'Cualquiera' }));
+  const nombres = (t: string) => parecidas(opciones, t).map(o => o.label);
+  expect(nombres('')).toHaveLength(6);
+  expect(nombres('ma')).toEqual(['Maicao', 'Manaure']);
+  expect(nombres('paraguachon')).toEqual(['Paraguachón']);
+  expect(nombres('cesar')).toEqual(['San Juan del Cesar']);
+  expect(nombres('rioacha')).toEqual(['Riohacha']);
+  expect(nombres('bogota')).toEqual([]);
+});
+
+test('«Va para» crece, se escribe el municipio y al tocarlo filtra los viajes', async () => {
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [salida()], dias: {}, municipios: ['Maicao', 'Riohacha', 'Uribia'] });
+  const r = await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />);
+  const campo = etiqueta(r, 'Va para: Cualquiera');
+  const vista = r.root.findAll(n => n.instance?.measureInWindow && n.findAll(x => x === campo).length > 0).pop()!;
+  (vista.instance as any).measureInWindow = (cb: (...n: number[]) => void) => cb(200, 380, 180, 52);
+  await act(async () => { campo.props.onPress(); });
+  await act(async () => { r.root.findAll(n => typeof n.props.onShow === 'function' && n.props.visible)[0].props.onShow(); });
+  act(() => r.root.findAllByType(TextInput).find(n => n.props.placeholder === '¿Para dónde va?')!.props.onChangeText('rio'));
+  expect(etiqueta(r, 'Uribia')).toBeUndefined();
+  await act(async () => { etiqueta(r, 'Riohacha').props.onPress(); });
+  await act(async () => { await new Promise<void>(ok => setTimeout(() => ok(), 450)); });
+  expect(getSalidas).toHaveBeenLastCalledWith('t', expect.objectContaining({ origen: '', destino: 'Riohacha' }));
+  expect(etiqueta(r, 'Va para: Riohacha')).toBeDefined();
+  expect(r.root.findAllByType(TextInput)).toHaveLength(0);
+});
+
 test('lo que ya aparté sale arriba y no se repite abajo', async () => {
   const mia = salida({ mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' } });
   (getSalidas as jest.Mock).mockResolvedValue({ salidas: [mia], dias: {}, municipios: [] });
@@ -156,6 +202,9 @@ test('publicar avisa lo que falta, y la moto no publica', async () => {
   const r = await abrir(<PublicarSalidaScreen navigation={navigation} route={{} as any} />);
   await act(async () => { boton(r, 'Publicar viaje').props.onPress(); });
   expect(textos(r)).toContain('Elige a dónde vas.');
+  // Sale de Maicao ya puesto; el destino se busca escribiendo.
+  expect(etiqueta(r, 'Sales de: Maicao')).toBeDefined();
+  expect(etiqueta(r, 'Vas para: Elige')).toBeDefined();
   expect(publicarSalida).not.toHaveBeenCalled();
   act(() => r.unmount());
 

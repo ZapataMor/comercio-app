@@ -17,7 +17,8 @@ use Illuminate\Support\Collection;
  *
  * Cada destino es {nombre, detalle, icono, lat, lng}; los de otro municipio
  * llevan además `municipio`: la app pregunta a qué parte va. Los que se buscan
- * dicen si son una `direccion` y si el punto es `aproximado` (hay que mover el pin).
+ * dicen si son una `direccion`, si el punto es `aproximado` (hay que mover el pin),
+ * en qué `ciudad` quedan y si es otra (`fuera`): esos van de últimos.
  */
 class DestinosViaje
 {
@@ -102,26 +103,37 @@ class DestinosViaje
      * Lo que se escribe en el buscador de un mapa: una dirección («Calle 15 #
      * 10-20»), un sitio conocido, un barrio o un negocio.
      *
-     * @param  array{lat: float, lng: float}|null  $cerca  El centro del mapa que se está mirando.
+     * @param  array{lat: float, lng: float}|null  $cerca  Dónde está la persona, o el centro del mapa que mira. Sin él, Maicao.
      */
     public static function buscar(string $texto, int $cuantos = 12, ?array $cerca = null, bool $soloMaicao = false): Collection
     {
+        $aqui = Direcciones::ciudadDe($cerca) ?? Direcciones::BASE;
         $d = Direcciones::ubicar($texto, $cerca, $soloMaicao);
         $direccion = $d ? [self::destino(
             $d['nombre'],
             $d['municipio'].($d['cruce'] ? ($d['aproximado'] ? ' · más o menos por aquí' : '') : ' · agrega el número o el cruce'),
             'ubicacion', $d['lat'], $d['lng'],
-        ) + ['direccion' => true, 'aproximado' => $d['aproximado']]] : [];
+        ) + ['direccion' => true, 'aproximado' => $d['aproximado']] + self::ciudad($d['municipio'], $aqui)] : [];
         // Con el cruce ya se sabe cuál es: los demás solo estorban.
         if ($d && $d['cruce']) {
             return collect($direccion);
         }
 
-        return collect($direccion)->concat(self::porNombre($texto, $cuantos, $cerca, $soloMaicao))->take($cuantos)->values();
+        return collect($direccion)->concat(self::porNombre($texto, $cuantos, $cerca, $soloMaicao, $aqui))->take($cuantos)->values();
     }
 
-    /** Sitios conocidos, barrios y negocios que se llaman así. */
-    private static function porNombre(string $texto, int $cuantos, ?array $cerca, bool $soloMaicao): Collection
+    /** @return array{ciudad: ?string, fuera: bool} */
+    private static function ciudad(?string $ciudad, string $aqui): array
+    {
+        return ['ciudad' => $ciudad, 'fuera' => $ciudad !== null && $ciudad !== $aqui];
+    }
+
+    /**
+     * Sitios conocidos, barrios y negocios que se llaman así: primero los de la
+     * ciudad donde se está (o la que se escribió) y luego los más cercanos. De
+     * una tienda con varias sucursales salen todas.
+     */
+    private static function porNombre(string $texto, int $cuantos, ?array $cerca, bool $soloMaicao, string $aqui): Collection
     {
         // Un sitio o un barrio puede no estar en el vocabulario del catálogo:
         // se compara cada palabra escrita, sin corregirla.
@@ -132,7 +144,10 @@ class DestinosViaje
         if ($palabras === []) {
             return collect();
         }
-        $seLlama = fn (string $nombre) => Busqueda::coincide(Busqueda::normalizar($nombre), $palabras);
+        // «aras» y «olímpicas» también son «Ara» y «Olímpica», pero solo la palabra entera («donals» no es «Donaldo»).
+        $tiene = fn (string $p, array $suyas) => in_array($p, $suyas, true) || (strlen($p) > 3 && str_ends_with($p, 's') && in_array(substr($p, 0, -1), $suyas, true));
+        $coincide = fn (string $busqueda) => collect($palabras)->every(fn (array $p) => $tiene($p[0], explode(' ', $busqueda)) || Busqueda::coincide($busqueda, [$p]));
+        $seLlama = fn (string $nombre) => $coincide(Busqueda::normalizar($nombre));
 
         $lugares = self::lugares()->concat(self::municipios())->filter(fn ($l) => $seLlama($l['nombre'].' '.$l['detalle']));
 
@@ -162,17 +177,45 @@ class DestinosViaje
         $conocidos = $lugares->concat($agregados)->concat($negocios)
             ->map(fn (array $l) => $l + ['busqueda' => Busqueda::normalizar($l['nombre'])]);
         $sitios = ($dice ? Direcciones::sitios($cerca, $soloMaicao) : collect())
-            ->filter(fn (array $s) => Busqueda::coincide($s['busqueda'], $palabras))
+            ->filter(fn (array $s) => $coincide($s['busqueda']))
             // Sin repetir los que puso el administrador ni los negocios de Vitrina.
             ->reject(fn (array $s) => $conocidos->contains(fn ($l) => str_contains($s['busqueda'], $l['busqueda'])
                 && TiempoEntrega::km($l['lat'], $l['lng'], $s['lat'], $s['lng']) < self::REPETIDO_KM))
-            ->take($cuantos)
-            ->map(fn (array $s) => self::destino($s['nombre'], implode(', ', array_filter([$s['direccion'], $s['municipio']])), self::icono($s['tipo']), $s['lat'], $s['lng'])
-                + ($s['aproximado'] ? ['aproximado' => true] : []));
+            ->map(fn (array $s) => self::destino($s['nombre'], $s['direccion'] ?: null, self::icono($s['tipo']), $s['lat'], $s['lng'])
+                + ($s['aproximado'] ? ['aproximado' => true] : []) + ['ciudad' => $s['municipio'], 'sitio' => true]);
 
-        // Primero los que se llaman así; después los parecidos y los que son de ese tipo.
-        return $lugares->concat($barrios)->concat($negocios)->concat($agregados)->concat($sitios)
-            ->sortBy(fn (array $l) => $seLlama($l['nombre'].' '.$l['detalle']) ? 0 : 1);
+        $primero = Direcciones::nombrado($texto) ?? $aqui;
+        $orden = function (array $l) use ($seLlama, $palabras, $tiene, $primero, $cerca) {
+            $dice = $l['nombre'].' '.$l['detalle'].' '.$l['ciudad'];
+            $suyas = explode(' ', Busqueda::normalizar($dice));
+            $afuera = $l['ciudad'] !== null && $l['ciudad'] !== $primero;
+
+            return [
+                $afuera ? 1 : 0,
+                // Los que se llaman así, los que suenan parecido y los que son de ese tipo.
+                collect($palabras)->every(fn (array $p) => $tiene($p[0], $suyas)) ? 0 : ($seLlama($dice) ? 1 : 2),
+                // Los del botón de Transporte («Hospital»), antes que el que quede más cerca.
+                $cerca && ! isset($l['fijo']) ? TiempoEntrega::km($cerca['lat'], $cerca['lng'], $l['lat'], $l['lng']) : 0,
+            ];
+        };
+
+        return $lugares->map(fn (array $l) => $l + ['fijo' => true])->concat($barrios)->concat($negocios)->concat($agregados)
+            // Al pueblo entero («Riohacha») no hay que decirle en qué ciudad queda.
+            ->map(fn (array $l) => $l + ['ciudad' => isset($l['municipio']) ? null : Direcciones::ciudadDe($l)])
+            ->concat($sitios)
+            ->sortBy($orden)->take($cuantos)->values()
+            ->map(function (array $l) use ($aqui) {
+                $ciudad = self::ciudad($l['ciudad'], $aqui);
+                // De otra ciudad, la ciudad va primero: al final de una dirección larga no se alcanza a leer.
+                if ($ciudad['fuera']) {
+                    $l['detalle'] = implode(' · ', array_filter([$l['ciudad'], $l['detalle']]));
+                } elseif (isset($l['sitio'])) {
+                    $l['detalle'] = implode(', ', array_filter([$l['detalle'], $l['ciudad']]));
+                }
+                unset($l['sitio'], $l['fijo']);
+
+                return array_merge($l, $ciudad);
+            });
     }
 
     private static function icono(string $tipo): string

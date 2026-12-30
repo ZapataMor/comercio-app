@@ -15,6 +15,8 @@ describe('tramoTapado', () => {
   it('deja libre lo que tapa el teclado, más un poco de aire', () => {
     // Vista de 0 a 800; el teclado empieza en 500.
     expect(tramoTapado(0, 800, 500)).toBe(300 + AIRE_TECLADO);
+    // Un panel que sube desde abajo queda pegado, sin aire.
+    expect(tramoTapado(0, 800, 500, 0, 0)).toBe(300);
   });
 
   it('descuenta lo que el contenido ya deja abajo (la barra de navegación)', () => {

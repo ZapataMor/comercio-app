@@ -209,9 +209,10 @@ test('Transporte en Explorar invita a pedir, muestra el viaje andando y lleva al
   await act(async () => carro.props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { vehiculo: 'carro' });
 
-  // Y el botón de un sitio lo abre con el destino ya puesto.
-  await act(async () => boton(raiz, 'Hospital').props.onPress());
-  expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { destino: hospital });
+  // Los sitios de un toque no se repiten aquí: salen al abrir el buscador.
+  expect(textos(raiz)).not.toContain('Hospital');
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Pedir un viaje: ¿A dónde vas?' && n.props.onPress)[0].props.onPress());
+  expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { abrir: 'buscar' });
   act(() => raiz.unmount());
 });
 
@@ -282,6 +283,15 @@ async function abrirPedir(params?: object) {
 }
 const AQUI = { lat: 11.3776, lng: -72.2408 };
 
+/** Toca «¿En qué te vas?»: el campo crece con los vehículos. */
+async function abrirVehiculos(raiz: ReactTestRenderer.ReactTestRenderer) {
+  const campo = raiz.root.findAll(n => n.props.accessibilityLabel?.startsWith?.('¿En qué te vas?:') && n.props.onPress)[0];
+  const vista = raiz.root.findAll(n => n.instance?.measureInWindow && n.findAll(x => x === campo).length > 0).pop()!;
+  (vista.instance as any).measureInWindow = (cb: (...n: number[]) => void) => cb(28, 560, 336, 52);
+  await act(async () => campo.props.onPress());
+  await act(async () => raiz.root.findAll(n => typeof n.props.onShow === 'function' && n.props.visible)[0].props.onShow());
+}
+
 test('pedir en tres toques: a dónde, en qué y pedir, con el precio ya puesto', async () => {
   (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
   (miUbicacion as jest.Mock).mockResolvedValueOnce(AQUI);
@@ -294,7 +304,11 @@ test('pedir en tres toques: a dónde, en qué y pedir, con el precio ya puesto',
   expect(textos(raiz)).toContain('De noche cuesta |20| % más. Ya está incluido.');
   expect(boton(raiz, 'Elige en qué te vas').props.disabled).toBe(true);
 
-  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel?.startsWith?.('Moto.') && n.props.onPress)[0].props.onPress());
+  await abrirVehiculos(raiz);
+  // Todos con su precio, y sin teclado: son pocos para buscar.
+  expect(textos(raiz)).toContain('$30.000');
+  expect(raiz.root.findAllByType(TextInput)).toHaveLength(0);
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Moto. Económico · 1 persona. $3.000' && n.props.onPress)[0].props.onPress());
   await act(async () => boton(raiz, 'Pedir moto · $3.000').props.onPress());
   expect(pedirViaje).toHaveBeenCalledWith('t', expect.objectContaining({ vehiculo: 'moto', origen: AQUI, destinoTexto: 'Hospital San José', precio: 3000 }));
   expect(navigation.replace).toHaveBeenLastCalledWith('Viaje', { id: 55 });
@@ -341,9 +355,26 @@ test('escribiendo el nombre aparecen los sitios que se llaman así', async () =>
   const { raiz } = await abrirPedir();
   await act(async () => raiz.root.findByType(TextInput).props.onChangeText('tornillo'));
   await act(async () => { await new Promise<void>(r => setTimeout(() => r(), 400)); });
-  expect(buscarDestinosViaje).toHaveBeenCalledWith('t', 'tornillo');
+  expect(buscarDestinosViaje).toHaveBeenCalledWith('t', 'tornillo', undefined);
   expect(textos(raiz)).toContain('Ferretería El Tornillo');
   expect(textos(raiz)).toContain('Otro lugar');
+  act(() => raiz.unmount());
+});
+
+test('si lo buscado queda en otra ciudad se dice en la lista, en el mapa y al conductor', async () => {
+  const sitio = { icono: 'tienda', lat: 11.3769, lng: -72.2353 };
+  (buscarDestinosViaje as jest.Mock).mockResolvedValue([
+    { ...sitio, nombre: 'El Corralito', detalle: 'Maicao', ciudad: 'Maicao', fuera: false },
+    { ...sitio, nombre: 'El Corral', detalle: 'Riohacha · Cl. 15', lat: 11.53625, lng: -72.92209, ciudad: 'Riohacha', fuera: true },
+  ]);
+  const { raiz } = await abrirPedir();
+  await act(async () => raiz.root.findByType(TextInput).props.onChangeText('corral'));
+  await act(async () => { await new Promise<void>(r => setTimeout(() => r(), 400)); });
+  expect(textos(raiz)).toContain('En otra ciudad');
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Ir a El Corral' && n.props.onPress)[0].props.onPress());
+  expect(textos(raiz)).toContain('Voy a Riohacha');
+  expect(textos(raiz)).not.toContain('Voy aquí');
+  expect(raiz.root.findAll(n => n.type === TextInput && n.props.value === 'El Corral, Riohacha')).toHaveLength(1);
   act(() => raiz.unmount());
 });
 
@@ -426,6 +457,7 @@ test('a otro municipio no se ofrecen moto ni motocarro', async () => {
   await act(async () => boton(raiz, 'Otro municipio').props.onPress());
   await act(async () => boton(raiz, 'Riohacha').props.onPress());
   await espera();
+  await abrirVehiculos(raiz);
   const radios = raiz.root.findAll(n => n.props.accessibilityRole === 'radio' && n.props.onPress).map(n => n.props.accessibilityLabel as string);
   expect(radios.some(r => r.startsWith('Moto'))).toBe(false);
   expect(radios.some(r => r.startsWith('Taxi'))).toBe(true);

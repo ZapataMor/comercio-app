@@ -63,12 +63,13 @@ class CallesDelMapa extends Command
                     continue;
                 }
                 $tipo = $e['tags']['amenity'] ?? $e['tags']['shop'] ?? $e['tags']['tourism'] ?? $e['tags']['leisure'] ?? $e['tags']['office'];
-                if (in_array($tipo, self::SIN_INTERES, true) || mb_strlen($nombre) < 4) {
+                if (in_array($tipo, self::SIN_INTERES, true) || mb_strlen($nombre) < 2) {
                     continue;
                 }
                 $lats = array_column($puntos, 0);
                 $lngs = array_column($puntos, 1);
-                $sitios[$nombre] = [$nombre, $tipo, round((min($lats) + max($lats)) / 2, 5), round((min($lngs) + max($lngs)) / 2, 5)];
+                // Uno por elemento: con el mismo nombre puede haber varias sucursales (Direcciones quita las repetidas).
+                $sitios[$nombre.' '.$e['type'].$e['id']] = [$nombre, $tipo, round((min($lats) + max($lats)) / 2, 5), round((min($lngs) + max($lngs)) / 2, 5)];
             }
             // Las vías con nombre propio («Avenida La Marina») se buscan como un sitio.
             foreach ($avenidas as $nombre => $tramos) {

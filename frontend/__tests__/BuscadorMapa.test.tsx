@@ -1,5 +1,5 @@
 import React from 'react';
-import { TextInput } from 'react-native';
+import { Text, TextInput } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import { buscarEnMapa } from '../src/api';
 import BuscadorMapa from '../src/components/BuscadorMapa';
@@ -62,6 +62,36 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+test('una tienda con varias sucursales: salen todas y se pueden ver juntas en el mapa', async () => {
+  const ara = (detalle: string, lat: number) => ({ nombre: 'Tiendas Ara', detalle, icono: 'carrito', lat, lng: -72.24, ciudad: 'Maicao', fuera: false });
+  const aras = [ara('Calle 12 # 13-58', 11.377), ara('Calle 8 # 8-27', 11.374)];
+  (buscarEnMapa as jest.Mock).mockResolvedValue([...aras, { ...ara('Riohacha', 11.54), ciudad: 'Riohacha', fuera: true }]);
+  const elegir = jest.fn();
+  await montar(<BuscadorMapa onElegir={elegir} />);
+  await escribir('ara');
+  await tocar('Tiendas Ara, Calle 8 # 8-27');
+  expect(elegir).toHaveBeenLastCalledWith(aras[1], aras, false);
+  // La dirección dice cuál de las dos es.
+  expect(arbol.root.findByType(TextInput).props.value).toBe('Tiendas Ara, Calle 8 # 8-27');
+  await escribir('aras');
+  const filas = arbol.root.findAll(n => n.props.onPress && n.findAll(h => h.type === Text && [h.props.children].flat().join('') === 'Ver las 2 en el mapa').length > 0);
+  await act(async () => filas[filas.length - 1].props.onPress());
+  expect(elegir).toHaveBeenLastCalledWith(aras[0], aras, true);
+});
+
+test('avisa cuando lo buscado solo está en otra ciudad', async () => {
+  const corral = { nombre: 'El Corral', detalle: 'Riohacha · Cl. 15', icono: 'tienda', lat: 11.53, lng: -72.92, ciudad: 'Riohacha', fuera: true };
+  (buscarEnMapa as jest.Mock).mockResolvedValue([corral, { ...corral, nombre: 'Otro Corral', lat: 11.54 }]);
+  await montar(<BuscadorMapa onElegir={jest.fn()} />);
+  await escribir('el corral');
+  expect(arbol.root.findAll(n => n.type === Text && n.props.children === 'En tu ciudad no aparece. En otras:')).toHaveLength(1);
+  // Si escribió la ciudad ya lo sabe.
+  await escribir('el corral riohacha');
+  expect(arbol.root.findAll(n => n.type === Text && n.props.children === 'En otra ciudad')).toHaveLength(1);
+  await tocar('El Corral, Riohacha · Cl. 15');
+  expect(arbol.root.findByType(TextInput).props.value).toBe('El Corral, Riohacha');
+});
+
 test('busca lo escrito cerca de lo que se mira, y al elegir cierra la lista', async () => {
   (buscarEnMapa as jest.Mock).mockResolvedValue([CASA]);
   const elegir = jest.fn();
@@ -73,7 +103,7 @@ test('busca lo escrito cerca de lo que se mira, y al elegir cierra la lista', as
   expect(buscarEnMapa).toHaveBeenCalledWith('calle 15 # 10-20', cerca);
 
   await tocar('Calle 15 # 10-20, Maicao');
-  expect(elegir).toHaveBeenCalledWith(CASA);
+  expect(elegir).toHaveBeenCalledWith(CASA, [], false);
   await pasa(400);
   expect(buscarEnMapa).toHaveBeenCalledTimes(1);
   expect(arbol.root.findByType(TextInput).props.value).toBe('Calle 15 # 10-20');

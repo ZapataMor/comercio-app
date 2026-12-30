@@ -3,6 +3,7 @@
  *
  *  - Ahora: pedir un viaje en moto, motocarro, taxi, carro o camión en tres
  *    toques: a dónde, en qué, pedir. A quien nunca ha viajado se le explica.
+ *    Los destinos de un toque (mi casa, hospital…) salen al abrir el buscador.
  *  - Programados: carros a otra ciudad y camiones con fecha y cupos
  *    (SalidasProgramadas).
  *
@@ -15,7 +16,6 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { getHistorialViajes, getMisSalidas, getViajeActual, Salida, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
-import { useDestinosViaje } from '../destinosViaje';
 import { RootStackParamList } from '../navTypes';
 import { cuandoTexto, cuposTexto, esCarga, rutaTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -26,7 +26,6 @@ import { usePolling } from '../usePolling';
 import { estadoTexto, pesos, VEHICULOS } from '../viajes';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
-import BotonesDestino from './BotonesDestino';
 import Icon, { IconName } from './Icon';
 import { BordeDestello } from './BordeDestello';
 import SalidasProgramadas from './SalidasProgramadas';
@@ -77,8 +76,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
   useLecturaEnFoco(cargar);
   usePolling(cargar, 30000, ['viajes', 'salidas']);
 
-  const destinos = useDestinosViaje();
-
   function pedir(params?: RootStackParamList['PedirViaje']) {
     if (!exigirCuenta('Para pedir un viaje entra con tu celular o crea tu cuenta: el conductor necesita cómo llamarte.')) return;
     if (actual && actual.estado !== 'terminado' && actual.estado !== 'cancelado') {
@@ -117,6 +114,8 @@ export default function ExplorarTransporte({ navigation }: Props) {
   return (
     <ScrollView
       style={styles.container}
+      // También manda en el buscador de «Sale de» / «Va para»: sin esto el primer toque solo baja el teclado.
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
       contentContainerStyle={{ paddingBottom: espacioAbajo + 24 }}
       onScroll={alDesplazar}
@@ -194,16 +193,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
             </Objetivo>
           </View>
 
-          <View style={styles.destinos}>
-            <BotonesDestino
-              datos={destinos}
-              onElegir={destino => pedir({ destino })}
-              onCasa={() => pedir({ abrir: 'casa' })}
-              onMapa={() => pedir({ abrir: 'mapa' })}
-              onMunicipios={() => pedir({ abrir: 'municipios' })}
-            />
-          </View>
-
           {/* Los vehículos: un toque y abre el pedido con ese ya elegido. */}
           <Text style={styles.seccion}>¿Qué vehículo necesitas?</Text>
           <View style={styles.vehiculos}>
@@ -256,10 +245,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
                   </View>
                 ))}
               </View>
-              <View style={styles.sellos}>
-                <Sello icono="efectivo" texto="Le pagas directo al conductor: efectivo o transferencia" />
-                <Sello icono="escudo" texto="Ves su foto, su vehículo y la placa, y puedes compartir tu viaje" />
-              </View>
             </>
           )}
         </>
@@ -267,17 +252,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
       {!esConductor && conductor}
     </ScrollView>
-  );
-}
-
-function Sello({ icono, texto }: { icono: IconName; texto: string }) {
-  const { c } = useTheme();
-  const styles = useStyles();
-  return (
-    <View style={styles.sello}>
-      <Icon name={icono} size={18} color={c.success} />
-      <Text style={styles.selloTxt}>{texto}</Text>
-    </View>
   );
 }
 
@@ -306,7 +280,6 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   actualTitulo: { color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
   actualTexto: { color: c.onAccent, fontFamily: font.medium, fontSize: 13, marginTop: 1, opacity: 0.85 },
-  destinos: { paddingHorizontal: 20, marginTop: 16 },
   vehiculos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, marginTop: 12 },
   vehiculo: {
     flexGrow: 1,
@@ -330,9 +303,6 @@ const useStyles = makeStyles((c, shadow) => ({
   pasoNumeroTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 14 },
   pasoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 17 },
   pasoTexto: { color: c.muted, fontFamily: font.regular, fontSize: 15, marginTop: 1, lineHeight: 20 },
-  sellos: { marginHorizontal: 20, marginTop: 12, gap: 8 },
-  sello: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: c.successSoft },
-  selloTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 15, lineHeight: 20 },
   conductor: {
     flexDirection: 'row',
     alignItems: 'center',

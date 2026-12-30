@@ -100,12 +100,12 @@ export type RootStackParamList = {
   MisPostulaciones: undefined;
   // Transporte: pedir un viaje (con el vehículo ya elegido), el viaje de
   // principio a fin (pasajero o conductor) y el modo conductor.
-  /** `destino`: ya elegido, va directo al vehículo. `abrir`: en vez de los botones, otra parte. `persona`: viaja alguien más, y dónde se recoge. */
+  /** `destino`: ya elegido, va directo al vehículo. `abrir: 'buscar'`: con el buscador listo para escribir. `persona`: viaja alguien más, y dónde se recoge. */
   PedirViaje:
     | {
         vehiculo?: Vehiculo;
         destino?: DestinoViaje;
-        abrir?: 'buscar' | 'casa' | 'mapa' | 'municipios';
+        abrir?: 'buscar';
         persona?: PersonaViaje & { origen: Coordenadas; origenTexto: string };
       }
     | undefined;

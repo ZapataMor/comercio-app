@@ -22,6 +22,8 @@ CONFIANZA_MINIMA = 0.5
 CONFIANZA_COMIDA = 0.3
 COMIDA = re.compile('restaurant|food|eatery|cafe|bakery|pizz')
 LADO = 0.05
+# Con el mismo nombre y mas lejos que esto (unos 400 m) es otra sucursal, no el mismo sitio repetido.
+SUCURSAL = 0.0036
 RELLENO = {'el', 'la', 'los', 'las', 'de', 'del', 'y', 'e', 'colombia', 'guajira'}
 
 
@@ -50,7 +52,7 @@ def main():
     for nombre, tipo, confianza, lat, lng, direccion in filas:
         nombre = ' '.join((nombre or '').split())
         zona = next((z for z, (a, o) in zonas.items() if abs(lat - a) <= LADO and abs(lng - o) <= LADO), None)
-        if not zona or not tipo or not 3 <= len(nombre) <= 80:
+        if not zona or not tipo or not 2 <= len(nombre) <= 80:
             continue
         if confianza < CONFIANZA_MINIMA and not (COMIDA.search(tipo) and re.search(r'\d', direccion or '') and '@' not in direccion):
             continue
@@ -60,13 +62,20 @@ def main():
             continue
         lejos = abs(lat - zonas[zona][0]) + abs(lng - zonas[zona][1])
         puntaje = (round(confianza, 2), -lejos)
-        antes = lugares.get((zona, clave))
-        if not antes or puntaje > antes[0]:
-            direccion = ' '.join((direccion or '').split())
-            lugares[zona, clave] = (puntaje, [nombre, tipo, round(lat, 5), round(lng, 5), direccion if len(direccion) <= 60 else ''])
+        direccion = ' '.join((direccion or '').split())
+        lugares.setdefault((zona, clave), []).append((puntaje, [nombre, tipo, round(lat, 5), round(lng, 5), direccion if len(direccion) <= 60 else '']))
+
+    # De cada grupo de repetidos cercanos queda el mas confiable.
+    unicos = []
+    for (zona, _), iguales in lugares.items():
+        sedes = []
+        for puntaje, lugar in sorted(iguales, key=lambda x: x[0], reverse=True):
+            if all(((lugar[2] - s[2]) ** 2 + (lugar[3] - s[3]) ** 2) ** 0.5 > SUCURSAL for _, s in sedes):
+                sedes.append((puntaje, lugar))
+        unicos += [(zona, puntaje, lugar) for puntaje, lugar in sedes]
 
     salida = {z: [] for z in zonas}
-    for (zona, _), (puntaje, lugar) in sorted(lugares.items(), key=lambda x: (-x[1][0][0], x[1][1][0])):
+    for zona, _, lugar in sorted(unicos, key=lambda x: (-x[1][0], x[2][0], x[2][2])):
         salida[zona].append(lugar)
     (RAIZ / 'lugares.json').write_text(json.dumps({
         'fuente': f'Overture Maps Foundation, version {version}, licencia CDLA Permissive 2.0 (overturemaps.org)',

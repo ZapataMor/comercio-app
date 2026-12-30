@@ -420,7 +420,7 @@ function ElegirOferta({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onCerrar}>
       <Pressable style={styles.veloAbajo} onPress={onCerrar}>
-        <EspacioTecladoModal>
+        <EspacioTecladoModal pegado>
           <Pressable style={styles.hojaAbajo} onPress={() => {}}>
             <Text style={styles.hojaTitulo}>Pedir a {oferta.negocio.nombre}</Text>
 
