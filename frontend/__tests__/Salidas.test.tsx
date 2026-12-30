@@ -49,7 +49,7 @@ const textos = (r: ReactTestRenderer.ReactTestRenderer) => r.root.findAllByType(
 const boton = (r: ReactTestRenderer.ReactTestRenderer, texto: string) =>
   r.root.findAll(n => n.props.onPress && n.findAllByType(Text).some(t => [t.props.children].flat(3).join('') === texto)).pop()!;
 const etiqueta = (r: ReactTestRenderer.ReactTestRenderer, l: string) => r.root.findAll(n => n.props.onPress && n.props.accessibilityLabel === l)[0];
-const navigation = { navigate: jest.fn(), replace: jest.fn() } as any;
+const navigation = { navigate: jest.fn(), replace: jest.fn(), push: jest.fn() } as any;
 
 let raiz: ReactTestRenderer.ReactTestRenderer;
 async function abrir(pantalla: React.ReactElement) {
@@ -181,6 +181,19 @@ test('al terminar, quien viajó califica al conductor y el conductor a cada quie
   const chofer = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
   await act(async () => { etiqueta(chofer, '4 estrellas').props.onPress(); });
   expect(calificarSalida).toHaveBeenLastCalledWith('t', 1, 4, 33);
+});
+
+test('el regreso: el conductor lo publica con lo de la ida y quien viaja lo encuentra', async () => {
+  (getSalida as jest.Mock).mockResolvedValue(salida({ soy_conductor: true, regreso: null }));
+  const r = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  act(() => boton(r, 'Publicar el regreso').props.onPress());
+  expect(navigation.push).toHaveBeenCalledWith('PublicarSalida', { inicial: expect.objectContaining({ origen: 'Riohacha', destino: 'Maicao', fecha: sumarDias(hoy, 3), cupos: 4, precio: 25000 }) });
+  act(() => r.unmount());
+
+  (getSalida as jest.Mock).mockResolvedValue(salida({ regreso: { id: 8, sale_at: `${sumarDias(hoy, 3)}T16:00:00-05:00`, cupos: 4, restantes: 3 } }));
+  const viajero = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  act(() => boton(viajero, 'También vuelve a Maicao').props.onPress());
+  expect(navigation.push).toHaveBeenLastCalledWith('Salida', { id: 8 });
 });
 
 test('apartar no deja pasar de los que quedan', async () => {

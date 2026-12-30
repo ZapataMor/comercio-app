@@ -3972,6 +3972,8 @@ export type Salida = {
   precio_cupo: number;
   notas: string | null;
   motivo_cancelacion: string | null;
+  /** El viaje contrario del mismo conductor, si ya lo publicó (no viene en las listas). */
+  regreso?: { id: number; sale_at: string; cupos: number; restantes: number } | null;
   /** El celular, solo para quien apartó. Sin cuenta no trae placa ni fotos. */
   conductor: ConductorViaje | null;
   /** `mis_estrellas`: las que le di al conductor. */

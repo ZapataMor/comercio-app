@@ -291,3 +291,14 @@ it('«Avísame si sale uno» avisa una vez cuando se publica, y el conductor ve 
     $this->artisan('salidas:limpiar-avisos')->assertSuccessful();
     expect(App\Models\SalidaAviso::count())->toBe(1);
 });
+
+it('el viaje dice cuándo vuelve el mismo conductor', function () {
+    $chofer = chofer();
+    $ida = salidaDe($chofer);
+    // Ni el de otro conductor ni uno que sale antes son su regreso.
+    salidaDe(chofer(), ['origen' => 'Riohacha', 'destino' => 'Maicao', 'sale_at' => today()->addDays(3)]);
+    salidaDe($chofer, ['origen' => 'Riohacha', 'destino' => 'Maicao', 'sale_at' => today()->addDay()->setTime(6, 0)]);
+    $this->getJson("/api/salidas/{$ida->id}")->assertOk()->assertJsonPath('salida.regreso', null);
+    $vuelta = salidaDe($chofer, ['origen' => 'Riohacha', 'destino' => 'Maicao', 'sale_at' => today()->addDays(2)->setTime(16, 0)]);
+    $this->getJson("/api/salidas/{$ida->id}")->assertJsonPath('salida.regreso.id', $vuelta->id)->assertJsonPath('salida.regreso.restantes', 4);
+});

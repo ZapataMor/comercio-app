@@ -61,9 +61,9 @@ class Salidas
     /**
      * La salida como la ve `$yo` (null: sin cuenta). El celular del conductor
      * solo lo ve quien apartó; los datos de quienes apartaron, solo él. Sin
-     * cuenta no van la placa ni las fotos.
+     * cuenta no van la placa ni las fotos. En las listas no se busca el regreso.
      */
-    public static function payload(Salida $s, ?User $yo, ?array $stats = null): array
+    public static function payload(Salida $s, ?User $yo, ?array $stats = null, bool $enLista = false): array
     {
         $s->loadMissing(['conductor.conductor', 'reservas']);
         $confirmadas = $s->reservas->where('estado', 'confirmada');
@@ -100,6 +100,8 @@ class Salidas
             'precio_cupo' => $s->precio_cupo,
             'notas' => $s->notas,
             'motivo_cancelacion' => $s->motivo_cancelacion,
+            // El mismo conductor vuelve: quien va puede apartar también la vuelta.
+            'regreso' => $enLista || ($vuelve = self::regreso($s)) === null ? null : ['id' => $vuelve->id, 'sale_at' => $vuelve->sale_at->toIso8601String(), 'cupos' => $vuelve->cupos, 'restantes' => max(0, $vuelve->cupos - (int) $vuelve->confirmadas()->sum('cupos'))],
             'conductor' => $conductor,
             'mi_reserva' => $mia ? ['cupos' => $mia->cupos, 'notas' => $mia->notas, 'estado' => $mia->estado, 'mis_estrellas' => $mia->estrellas_conductor] : null,
             'pasajeros' => $soyConductor ? $confirmadas->map(fn (SalidaReserva $r) => [
@@ -111,6 +113,18 @@ class Salidas
                 'mis_estrellas' => $r->estrellas_pasajero,
             ])->values()->all() : [],
         ];
+    }
+
+    /** El viaje contrario que ese conductor tiene publicado para los días siguientes. */
+    public static function regreso(Salida $s): ?Salida
+    {
+        if ($s->origen === $s->destino) {
+            return null;
+        }
+
+        return Salida::abiertas()->where('conductor_id', $s->conductor_id)->where('origen', $s->destino)->where('destino', $s->origen)
+            ->where('sale_at', '>', $s->sale_at)->where('sale_at', '<=', $s->sale_at->copy()->addDays(7))
+            ->orderBy('sale_at')->with('conductor.conductor')->get()->first(fn (Salida $r) => self::visible($r));
     }
 
     public static function avisar(mixed $destinatarios, Salida $s, string $titulo, string $cuerpo): void

@@ -52,7 +52,7 @@ class SalidaController extends Controller
         $stats = Viajes::estadisticas($lista->pluck('conductor_id')->unique()->values()->all(), 'conductor');
 
         return response()->json([
-            'salidas' => $lista->map(fn (Salida $s) => Salidas::payload($s, $yo, $stats))->values(),
+            'salidas' => $lista->map(fn (Salida $s) => Salidas::payload($s, $yo, $stats, true))->values(),
             'dias' => (object) $todas->countBy(fn (Salida $s) => $s->sale_at->toDateString())->all(),
             'municipios' => Salidas::municipios(),
             'avisos' => AvisosSalida::de($yo),
@@ -65,7 +65,7 @@ class SalidaController extends Controller
         $yo = $request->user();
         $vigentes = fn ($q) => $q->where(fn ($w) => $w->whereIn('estado', Salida::ACTIVAS)->orWhere('sale_at', '>=', now()->subDays(7)))
             ->with(['conductor.conductor', 'reservas'])->orderBy('sale_at')->limit(50)->get()
-            ->map(fn (Salida $s) => Salidas::payload($s, $yo))->values();
+            ->map(fn (Salida $s) => Salidas::payload($s, $yo, null, true))->values();
 
         return response()->json([
             'publicadas' => $vigentes(Salida::where('conductor_id', $yo->id)),

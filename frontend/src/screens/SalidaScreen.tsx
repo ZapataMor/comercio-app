@@ -3,7 +3,8 @@
  * vehículo, cuántos cupos quedan, y aparta los suyos (o los cambia o los
  * suelta mientras no haya salido). El conductor ve quiénes van, los llama y
  * marca «Ya salimos» y «Terminar», o cancela y se les avisa. Al llegar, los
- * dos se califican.
+ * dos se califican. Si el conductor también vuelve, desde aquí se va al regreso
+ * (o él lo publica con lo mismo de la ida).
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
@@ -21,7 +22,7 @@ import { AvisoPago, ElegirEstrellas, FotoVehiculo, TarjetaConductor } from '../c
 import { PuntosCupos } from '../components/TarjetaSalida';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
-import { cuandoTexto, cuposTexto, esCarga, estadoSalida, restantesTexto, rutaTexto, totalTexto } from '../salidas';
+import { cuandoTexto, cuposTexto, diaDe, esCarga, estadoSalida, restantesTexto, rutaTexto, totalTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { useExigirCuenta } from '../useExigirCuenta';
@@ -31,7 +32,7 @@ import { pesos, primerNombre } from '../viajes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Salida'>;
 
-export default function SalidaScreen({ route }: Props) {
+export default function SalidaScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { c } = useTheme();
   const styles = useStyles();
@@ -103,6 +104,12 @@ export default function SalidaScreen({ route }: Props) {
       textoCancelar: 'Sí voy',
       peligro: true,
       accion: () => hacer(() => soltarCupos(token, id), 'Listo'),
+    });
+  }
+
+  function publicarRegreso() {
+    navigation.push('PublicarSalida', {
+      inicial: { origen: s!.destino, destino: s!.origen, fecha: diaDe(s!.sale_at), cupos: s!.cupos, precio: s!.precio_cupo, notas: s!.notas ?? undefined, regreso: true },
     });
   }
 
@@ -198,6 +205,28 @@ export default function SalidaScreen({ route }: Props) {
         </PressableScale>
       )}
 
+      {/* El regreso: quien va lo aparta; el conductor lo ve o lo publica. */}
+      {!!s.regreso && (
+        <PressableScale style={styles.regreso} scaleTo={0.98} onPress={() => navigation.push('Salida', { id: s.regreso!.id })} accessibilityRole="button">
+          <Icon name="refrescar" size={20} color={c.goldText} />
+          <View style={styles.lleno}>
+            <Text style={styles.regresoTitulo}>{s.soy_conductor ? 'Tu regreso' : `También vuelve a ${s.origen}`}</Text>
+            <Text style={styles.datoTitulo}>{`${cuandoTexto(s.regreso.sale_at)} · ${restantesTexto({ ...s, ...s.regreso })}`}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={c.chevron} />
+        </PressableScale>
+      )}
+      {s.soy_conductor && !s.regreso && s.origen !== s.destino && (s.estado === 'programada' || s.estado === 'en_camino') && (
+        <PressableScale style={styles.regreso} scaleTo={0.98} onPress={publicarRegreso} accessibilityRole="button">
+          <Icon name="refrescar" size={20} color={c.goldText} />
+          <View style={styles.lleno}>
+            <Text style={styles.regresoTitulo}>Publicar el regreso</Text>
+            <Text style={styles.datoTitulo}>{`${s.destino} → ${s.origen}, con los mismos cupos y precio`}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={c.chevron} />
+        </PressableScale>
+      )}
+
       {/* Lo del conductor: quiénes van y los pasos del viaje. */}
       {s.soy_conductor && (
         <>
@@ -289,6 +318,8 @@ const useStyles = makeStyles(c => ({
   redondo: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   campo: { minHeight: 52, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, color: c.textStrong, fontFamily: font.medium, fontSize: 15, backgroundColor: c.surface },
+  regreso: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 14, borderRadius: radius.md, backgroundColor: c.accentSoft },
+  regresoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
   boton: { alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingVertical: 15, borderRadius: radius.md, backgroundColor: c.brand },
   botonTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
   lleno2: { color: c.muted, fontFamily: font.medium, fontSize: 15, textAlign: 'center', marginTop: 18 },

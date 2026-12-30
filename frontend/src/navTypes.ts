@@ -114,8 +114,8 @@ export type RootStackParamList = {
   Conductor: { aviso?: number } | undefined;
   // Viajes programados con cupos (la lista está en Transporte): uno, y publicar (conductor).
   Salida: { id: number };
-  /** `inicial`: la ruta que alguien espera, para publicarla de una vez. */
-  PublicarSalida: { inicial?: { origen?: string; destino?: string; fecha?: string } } | undefined;
+  /** `inicial`: la ruta que alguien espera, o el regreso de un viaje con lo mismo de la ida. */
+  PublicarSalida: { inicial?: { origen?: string; destino?: string; fecha?: string; cupos?: number; precio?: number; notas?: string; regreso?: boolean } } | undefined;
   // Consultas a droguerías: contar qué siento (con `texto` ya escrito, al
   // preguntar otra vez), mi consulta con sus ofertas, y del lado del negocio
   // la bandeja y responder una.

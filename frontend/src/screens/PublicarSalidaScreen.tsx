@@ -49,9 +49,9 @@ export default function PublicarSalidaScreen({ navigation, route }: Props) {
   const [fecha, setFecha] = useState(() => inicial?.fecha ?? sumarDias(hoyColombia(), 1));
   const [hora, setHora] = useState('');
   const [punto, setPunto] = useState('');
-  const [cupos, setCupos] = useState<number | null>(null);
-  const [precio, setPrecio] = useState(0);
-  const [notas, setNotas] = useState('');
+  const [cupos, setCupos] = useState<number | null>(inicial?.cupos ?? null);
+  const [precio, setPrecio] = useState(inicial?.precio ?? 0);
+  const [notas, setNotas] = useState(inicial?.notas ?? '');
 
   const cargar = () => {
     Promise.all([getConductor(token), getMisSalidas(token)])
@@ -123,7 +123,8 @@ export default function PublicarSalidaScreen({ navigation, route }: Props) {
 
   return (
     <ScrollTeclado style={styles.container} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
-      <Text style={styles.intro}>{carga ? 'La gente aparta espacio en tu camión y te paga a ti.' : 'La gente aparta cupos en tu carro y te paga a ti.'} Vitrina no cobra comisión.</Text>
+      {inicial?.regreso && <Text style={styles.regreso}>Tu regreso a {destino}. Ya pusimos lo de la ida: solo falta la hora y dónde se encuentran.</Text>}
+      {!inicial?.regreso && <Text style={styles.intro}>{carga ? 'La gente aparta espacio en tu camión y te paga a ti.' : 'La gente aparta cupos en tu carro y te paga a ti.'} Vitrina no cobra comisión.</Text>}
 
       <View style={styles.fila}>
         <View style={styles.lleno}>
@@ -211,6 +212,7 @@ const useStyles = makeStyles(c => ({
   lleno: { flex: 1 },
   fila: { flexDirection: 'row', gap: 12 },
   intro: { color: c.muted, fontFamily: font.regular, fontSize: 15, lineHeight: 21 },
+  regreso: { color: c.textStrong, fontFamily: font.semibold, fontSize: 16, lineHeight: 23, padding: 14, borderRadius: radius.md, backgroundColor: c.accentSoft },
   etiqueta: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 20, marginBottom: 8 },
   campo: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, color: c.textStrong, fontFamily: font.medium, fontSize: 16, backgroundColor: c.surface },
   precio: { fontFamily: font.display, fontSize: 22 },
