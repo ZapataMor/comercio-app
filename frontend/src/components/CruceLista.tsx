@@ -35,11 +35,17 @@ type Opciones<T> = {
   pintar: (fila: T, index: number) => React.ReactElement;
   /** Cuántas filas llenan la pantalla. */
   maximo?: number;
+  /**
+   * Para filas con sombra: cuánto sobresale. Cada capa se desvanece entera, de
+   * una pieza; si no, en Android la sombra se ve a través de la tarjeta como un
+   * marco gris. Este aire evita que la capa la recorte.
+   */
+  aire?: number;
   /** El onScroll de la lista, si tiene. */
   alDesplazar?: () => void;
 };
 
-export function useCruceLista<T>({ pintar, maximo = 4, alDesplazar }: Opciones<T>) {
+export function useCruceLista<T>({ pintar, maximo = 4, aire = 0, alDesplazar }: Opciones<T>) {
   const reducido = useReducirMovimiento();
   const entra = useSharedValue(1);
   const estiloCopia = useAnimatedStyle(() => ({ opacity: 1 - entra.value }));
@@ -110,6 +116,7 @@ export function useCruceLista<T>({ pintar, maximo = 4, alDesplazar }: Opciones<T
     entrar,
     entra,
     cruzando,
+    aire,
     piso: alto > 0 ? { minHeight: alto } : null,
     alMedir: (e: LayoutChangeEvent) => {
       altoLista.current = e.nativeEvent.layout.height;
@@ -121,7 +128,7 @@ export function useCruceLista<T>({ pintar, maximo = 4, alDesplazar }: Opciones<T
     /** La copia: va en la cabecera, justo donde empiezan las filas, y no ocupa alto. */
     capa: saliente ? (
       <View style={estilos.ancla} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Animated.View collapsable={false} style={[estilos.copia, estiloCopia]}>
+        <Animated.View collapsable={false} needsOffscreenAlphaCompositing={aire > 0} style={[estilos.copia, aire > 0 && { margin: -aire, padding: aire }, estiloCopia]}>
           <SinEntrada.Provider value>
             {saliente.filas.map((fila, i) => (
               <React.Fragment key={i}>{pintar(fila, i)}</React.Fragment>
@@ -138,14 +145,14 @@ export function FilaCruce({
   cruce,
   children,
 }: {
-  cruce: { entra: SharedValue<number>; cruzando: boolean };
+  cruce: { entra: SharedValue<number>; cruzando: boolean; aire?: number };
   children: React.ReactNode;
 }) {
-  const { entra } = cruce;
+  const { entra, aire = 0 } = cruce;
   const estilo = useAnimatedStyle(() => ({ opacity: entra.value }));
   return (
     <SinEntrada.Provider value={cruce.cruzando}>
-      <Animated.View style={estilo}>{children}</Animated.View>
+      <Animated.View needsOffscreenAlphaCompositing={aire > 0} style={[aire > 0 && { margin: -aire, padding: aire }, estilo]}>{children}</Animated.View>
     </SinEntrada.Provider>
   );
 }

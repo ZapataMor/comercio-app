@@ -91,6 +91,23 @@ test('la lista dice cuántos cupos quedan y filtra por día y por camiones', asy
   expect(boton(r, 'Publicar un viaje')).toBeUndefined();
 });
 
+test('al tocar otro día, los viajes de antes siguen a la vista hasta que llegan los nuevos', async () => {
+  const dia = sumarDias(hoy, 3);
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [salida()], dias: { [dia]: 1 }, municipios: [] });
+  const r = await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />);
+  let llegar!: (x: unknown) => void;
+  (getSalidas as jest.Mock).mockReturnValue(new Promise(ok => { llegar = ok; }));
+  await act(async () => { r.root.findAll(n => n.props.onPress && String(n.props.accessibilityLabel).endsWith(', 1 viaje'))[0].props.onPress(); });
+  expect(textos(r)).toContain('Quedan 2 de 4 cupos');
+  expect(textos(r)).not.toContain('Buscando viajes');
+  await act(async () => { llegar({ salidas: [], dias: { [dia]: 1 }, municipios: [] }); });
+  // Se cruzan: el aviso entra mientras el viaje de antes se va.
+  expect(textos(r)).toContain('No hay viajes con esos datos');
+  expect(textos(r)).toContain('Quedan 2 de 4 cupos');
+  await act(async () => { await new Promise<void>(ok => setTimeout(() => ok(), 600)); });
+  expect(textos(r)).not.toContain('Quedan 2 de 4 cupos');
+});
+
 test('lo que ya aparté sale arriba y no se repite abajo', async () => {
   const mia = salida({ mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' } });
   (getSalidas as jest.Mock).mockResolvedValue({ salidas: [mia], dias: {}, municipios: [] });
