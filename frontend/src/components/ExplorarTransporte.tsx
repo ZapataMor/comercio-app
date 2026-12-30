@@ -7,14 +7,14 @@
  *  - Programados: carros a otra ciudad y camiones con fecha y cupos
  *    (SalidasProgramadas).
  *
- * Lo mío va antes de las pestañas: el viaje andando, el próximo que aparté y,
+ * Lo mío va antes de las pestañas: el viaje andando, los que pedí para más tarde, el próximo que aparté y,
  * si soy conductor, el modo conductor (a los demás se les invita al final).
  * Sin cuenta también se ve; para pedir o apartar hay que entrar.
  */
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { getHistorialViajes, getMisSalidas, getViajeActual, Salida, Viaje } from '../api';
+import { getHistorialViajes, getMisSalidas, getViajeActual, getViajesAgendados, Salida, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
 import { RootStackParamList } from '../navTypes';
 import { cuandoTexto, cuposTexto, esCarga, rutaTexto } from '../salidas';
@@ -59,6 +59,8 @@ export default function ExplorarTransporte({ navigation }: Props) {
   const [apartadas, setApartadas] = useState<Salida[]>([]);
   /** El programado que ya hice y no he calificado. */
   const [porCalificar, setPorCalificar] = useState<Salida | null>(null);
+  /** Los que pedí para más tarde. */
+  const [agendados, setAgendados] = useState<Viaje[]>([]);
   const [modo, setModo] = useState<'ahora' | 'programados'>('ahora');
   const esConductor = !!auth?.user.conductor;
 
@@ -66,6 +68,9 @@ export default function ExplorarTransporte({ navigation }: Props) {
     if (!token) return;
     getViajeActual(token)
       .then(setActual)
+      .catch(() => {});
+    getViajesAgendados(token)
+      .then(setAgendados)
       .catch(() => {});
     getHistorialViajes(token)
       .then(vs => setRecientes(vs.filter(v => v.estado === 'terminado').slice(0, 3)))
@@ -146,6 +151,26 @@ export default function ExplorarTransporte({ navigation }: Props) {
           </PressableScale>
         </FadeInView>
       )}
+
+      {modo === 'ahora' &&
+        agendados.map(v => (
+          <PressableScale
+            key={v.id}
+            style={styles.proxima}
+            scaleTo={0.98}
+            onPress={() => navigation.navigate('Viaje', { id: v.id })}
+            accessibilityRole="button"
+            accessibilityLabel={`Tu viaje de ${cuandoTexto(v.programado_para!)} a ${v.destino.texto}`}>
+            <Icon name="reloj" size={22} color={v.conductor ? c.success : c.goldText} />
+            <View style={styles.lleno}>
+              <Text style={styles.proximaTitulo}>{cuandoTexto(v.programado_para!)}</Text>
+              <Text style={styles.proximaTexto} numberOfLines={1}>
+                {`A ${v.destino.texto} · ${v.conductor ? `va ${primerNombre(v.conductor.nombre)}` : 'buscando conductor'}`}
+              </Text>
+            </View>
+            <Icon name="chevron" size={18} color={c.chevron} />
+          </PressableScale>
+        ))}
 
       {!!proxima && modo === 'ahora' && (
         <PressableScale

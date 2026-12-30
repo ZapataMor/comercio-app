@@ -15,6 +15,7 @@ use App\Support\TarifaViaje;
 use App\Support\TiempoEntrega;
 use App\Support\UbicacionDomiciliario;
 use App\Support\Viajes;
+use App\Support\ViajesAgendados;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -274,6 +275,79 @@ class ConductorController extends Controller
             ->values();
 
         return response()->json(['solicitudes' => $lista, 'sin_ubicacion' => false] + $this->estado($yo));
+    }
+
+    /**
+     * Viajes para más tarde: los que tomé y los que siguen libres para mi
+     * vehículo. Se ven sin estar en línea y sin importar dónde esté.
+     */
+    public function agendados(Request $request): JsonResponse
+    {
+        $yo = $request->user();
+        $conductor = $this->perfil($yo);
+        $libres = ! $conductor->puedeTrabajar() || $yo->suspendido_at ? collect() : Viaje::where('estado', Viaje::AGENDADO)->whereNull('conductor_id')
+            ->where('vehiculo', $conductor->vehiculo)->where('pasajero_id', '!=', $yo->id)
+            ->whereHas('pasajero', fn ($q) => $q->whereNull('suspendido_at')->whereNull('eliminado_at'))
+            ->whereDoesntHave('ofertas', fn ($q) => $q->where('conductor_id', $yo->id)->where('estado', 'rechazada'))
+            ->with('pasajero')->orderBy('programado_para')->limit(30)->get();
+        $mios = Viaje::where('estado', Viaje::AGENDADO)->where('conductor_id', $yo->id)->with('pasajero')->orderBy('programado_para')->get();
+        $ver = fn ($viajes) => $viajes->map(fn (Viaje $v) => Viajes::payload($v, $yo))->values();
+
+        return response()->json(['libres' => $ver($libres), 'mios' => $ver($mios)]);
+    }
+
+    /** Me comprometo con un viaje para más tarde, por el precio del pasajero. */
+    public function tomarAgendado(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $conductor = $this->perfil($yo);
+        $viaje = DB::transaction(function () use ($yo, $conductor, $id) {
+            abort_if($yo->suspendido_at, 403, 'Tu cuenta está suspendida.');
+            abort_unless($conductor->puedeTrabajar(), 409, 'Necesitas estar aprobado y con los documentos al día.');
+            $viaje = Viaje::lockForUpdate()->findOrFail($id);
+            User::whereKey($yo->id)->lockForUpdate()->first();
+            abort_if($viaje->pasajero_id === $yo->id, 422, 'Es tu propio viaje.');
+            abort_unless($viaje->agendado() && $viaje->conductor_id === null, 409, 'Otro conductor ya lo tomó, o el pasajero canceló.');
+            abort_unless($viaje->vehiculo === $conductor->vehiculo, 422, 'Este viaje es para otro tipo de vehículo.');
+            $hora = $viaje->programado_para;
+            if ($doc = Salidas::documentoVencidoPara($conductor, $hora)) {
+                abort(409, "Tu {$doc} vence antes de ese día: renuévalo para tomar este viaje.");
+            }
+            $ocupado = Salidas::choca($yo->id, $hora) || Viaje::where('conductor_id', $yo->id)->where('estado', Viaje::AGENDADO)
+                ->whereBetween('programado_para', [$hora->copy()->subMinutes(44), $hora->copy()->addMinutes(44)])->exists();
+            abort_if($ocupado, 409, 'Ya tienes otro viaje a esa hora.');
+            $viaje->update(['conductor_id' => $yo->id, 'precio_final' => $viaje->precio_ofrecido, 'aceptado_at' => now()]);
+
+            return $viaje->fresh();
+        });
+        Viajes::avisar($viaje->pasajero, $viaje, $yo->name.' '.($viaje->para() ? 'recoge a '.$viaje->para() : 'te recoge').' 🙌',
+            Salidas::cuando($viaje->programado_para).'. '.(Conductor::NOMBRES[$conductor->vehiculo] ?? 'Vehículo').' de placa '.$conductor->placa.'.');
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo)]);
+    }
+
+    /** «Voy en camino» a un viaje agendado, desde una hora antes: sigue como cualquier viaje. */
+    public function salirAgendado(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $conductor = $this->perfil($yo);
+        $viaje = DB::transaction(function () use ($yo, $conductor, $id) {
+            $viaje = Viaje::where('conductor_id', $yo->id)->lockForUpdate()->findOrFail($id);
+            User::whereKey($yo->id)->lockForUpdate()->first();
+            abort_unless($viaje->agendado(), 409, 'Actualiza la pantalla: el viaje cambió.');
+            abort_if($viaje->programado_para->gt(now()->addMinutes((int) config('viajes.agendados.minutos_recordatorio'))), 409, 'Todavía falta: es '.Salidas::cuando($viaje->programado_para).'.');
+            abort_unless($conductor->puedeTrabajar() && ! $yo->suspendido_at, 409, 'Necesitas estar aprobado y con los documentos al día.');
+            abort_if(Viajes::conduciendo($yo) !== null, 409, 'Termina el viaje que llevas antes de salir por este.');
+            $viaje->update(['estado' => 'aceptado', 'aceptado_at' => now()]);
+            // Va ocupado: las ofertas que tenía en otros viajes se retiran.
+            ViajeOferta::where('conductor_id', $yo->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);
+
+            return $viaje->fresh();
+        });
+        Viajes::avisar($viaje->pasajero, $viaje, $yo->name.' va por '.($viaje->para() ?? 'ti').' 🙌',
+            'Ya salió. Míralo acercarse en el mapa. '.(Conductor::NOMBRES[$conductor->vehiculo] ?? 'Vehículo').' de placa '.$conductor->placa.'.');
+
+        return response()->json(['viaje' => Viajes::payload($viaje, $yo)]);
     }
 
     /**

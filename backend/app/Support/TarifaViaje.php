@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Conductor;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -32,11 +33,13 @@ class TarifaViaje
     public const REDONDEO = 500;
 
     /**
+     * `$cuando`: para más tarde, con el recargo de esa hora.
+     *
      * @param  array{lat: float, lng: float}  $desde
      * @param  array{lat: float, lng: float}  $hasta
      * @return array{distancia_m: int, duracion_s: int, linea: list<array{0: float, 1: float}>|null, precios: array<string, int>, recargo_noche_pct: int, no_disponibles: list<string>}
      */
-    public static function cotizar(array $desde, array $hasta): array
+    public static function cotizar(array $desde, array $hasta, ?Carbon $cuando = null): array
     {
         $recta = TiempoEntrega::km($desde['lat'], $desde['lng'], $hasta['lat'], $hasta['lng']);
         $ruta = null;
@@ -58,9 +61,9 @@ class TarifaViaje
             'duracion_s' => $segundos,
             'linea' => $ruta['linea'] ?? null,
             'precios' => collect(Conductor::VEHICULOS)
-                ->mapWithKeys(fn (string $v) => [$v => self::sugerido($v, $metros, $segundos)])->all(),
+                ->mapWithKeys(fn (string $v) => [$v => self::sugerido($v, $metros, $segundos, $cuando)])->all(),
             // Para decirle al pasajero por qué de noche cuesta más.
-            'recargo_noche_pct' => AjustesTransporte::recargo(),
+            'recargo_noche_pct' => AjustesTransporte::recargo($cuando),
             'no_disponibles' => $lejos ? config('viajes.solo_ciudad') : [],
         ];
     }
@@ -72,12 +75,12 @@ class TarifaViaje
     }
 
     /** Precio sugerido para un vehículo: arranque + kilómetros + minutos, nunca menos que la mínima, y el recargo si es de noche. */
-    public static function sugerido(string $vehiculo, int $metros, int $segundos): int
+    public static function sugerido(string $vehiculo, int $metros, int $segundos, ?Carbon $cuando = null): int
     {
         $t = AjustesTransporte::tarifas()[$vehiculo];
         $precio = $t['base'] + $t['km'] * $metros / 1000 + $t['minuto'] * $segundos / 60;
 
-        return self::redondear(max($t['minima'], self::redondear($precio)) * (100 + AjustesTransporte::recargo()) / 100);
+        return self::redondear(max($t['minima'], self::redondear($precio)) * (100 + AjustesTransporte::recargo($cuando)) / 100);
     }
 
     /** Lo menos que puede ofrecer el pasajero por un viaje con este sugerido. */

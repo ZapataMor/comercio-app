@@ -5,6 +5,7 @@
 import { EstadoViaje, Vehiculo, Viaje } from './api';
 import { IconName } from './components/Icon';
 import { pesos } from './propiedades';
+import { cuandoTexto } from './salidas';
 
 export const VEHICULOS: { valor: Vehiculo; texto: string; detalle: string; icono: IconName }[] = [
   { valor: 'moto', texto: 'Moto', detalle: 'Económico · 1 persona', icono: 'moto' },
@@ -73,9 +74,18 @@ export const PASOS_VIAJE: EstadoViaje[] = ['buscando', 'aceptado', 'en_sitio', '
  * El título grande y la explicación de cada momento del viaje, contados a
  * quien lo mira (pasajero o conductor), en palabras de la calle.
  */
-export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 'automatico' | 'para'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
+export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 'automatico' | 'para' | 'programado_para'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
   const conductor = v.conductor ? primerNombre(v.conductor.nombre) : 'El conductor';
   const pasajero = v.pasajero ? primerNombre(v.pasajero.nombre) : 'el pasajero';
+  if (v.estado === 'agendado') {
+    const cuando = cuandoTexto(v.programado_para!);
+    if (v.soy === 'conductor') return { titulo: cuando, texto: `Vas por ${pasajero}. Toca «Voy en camino» cuando salgas: si faltan 20 minutos y no has salido, buscamos a otro.` };
+    const aQuien = v.para ? primerNombre(v.para.nombre) : null;
+    return {
+      titulo: cuando,
+      texto: v.conductor ? `${conductor} ${aQuien ? `recoge a ${aQuien}` : 'te recoge'}. Te avisamos cuando salga.` : 'Les avisamos a los conductores. Te contamos apenas uno lo tome.',
+    };
+  }
   if (v.soy === 'pasajero' && v.para) {
     // Lo pedí para otra persona: a ella es a quien recogen.
     const quien = primerNombre(v.para.nombre);
@@ -128,6 +138,9 @@ export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 
       return { titulo: 'Solicitud abierta', texto: 'El pasajero todavía está eligiendo.' };
   }
 }
+
+/** El conductor puede salir a un viaje agendado desde una hora antes. */
+export const puedeSalir = (v: Pick<Viaje, 'programado_para'>, ahora = Date.now()) => !!v.programado_para && Date.parse(v.programado_para) - ahora <= 3600_000;
 
 /** Minutos y segundos que le quedan a una búsqueda (para el reloj). */
 export function restanteTexto(expiraAt: string | null, ahora = Date.now()): string | null {

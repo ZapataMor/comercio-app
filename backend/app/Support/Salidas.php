@@ -175,6 +175,7 @@ class Salidas
     /** Dejó de ser conductor, le quitaron la aprobación o eliminó la cuenta. */
     public static function cancelarDeConductor(int $userId, string $motivo): void
     {
+        ViajesAgendados::soltarDeConductor($userId);
         SalidaSerie::where('conductor_id', $userId)->update(['activa' => false]);
         Salida::where('conductor_id', $userId)->where('estado', 'programada')->get()
             ->each(fn (Salida $s) => self::cancelar($s, $motivo));

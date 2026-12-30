@@ -677,6 +677,8 @@ class EnVivo
             Api\ConductorController::class.'@enLinea' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\ConductorController::class.'@ofertar' => $viaje,
             Api\ConductorController::class.'@retirarOferta' => $viaje,
+            Api\ConductorController::class.'@tomarAgendado' => $viaje,
+            Api\ConductorController::class.'@salirAgendado' => $viaje,
             Api\ConductorController::class.'@llegue' => $viaje,
             Api\ConductorController::class.'@iniciar' => $viaje,
             Api\ConductorController::class.'@terminar' => $viaje,

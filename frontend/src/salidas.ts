@@ -92,10 +92,10 @@ export function diasParaElegir(conViajes: Record<string, number>, hoy = hoyColom
   return [...cerca, ...lejos];
 }
 
-/** Horas de 15 en 15 que se pueden elegir ese día (hoy, desde dentro de media hora). */
-export function horasParaPublicar(dia: string, ahora = new Date()): string[] {
+/** Horas de 15 en 15 que se pueden elegir ese día (hoy, desde dentro de media hora o de `antes` minutos). */
+export function horasParaPublicar(dia: string, ahora = new Date(), antes = 31): string[] {
   const todas = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
-  return todas.filter(h => Date.parse(`${dia}T${h}:00-05:00`) >= ahora.getTime() + 31 * 60_000);
+  return todas.filter(h => Date.parse(`${dia}T${h}:00-05:00`) >= ahora.getTime() + antes * 60_000);
 }
 
 export const estadoSalida: Record<Salida['estado'], string> = {

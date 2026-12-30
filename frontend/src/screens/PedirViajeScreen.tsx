@@ -8,7 +8,7 @@
  *
  * La recogida es donde está la persona, según el GPS. Solo si no hay ubicación
  * precisa (sin permiso o GPS apagado) se le pide marcarla en el mapa.
- * Proponer otro precio o dejar una nota es opcional y está escondido.
+ * También se puede pedir para más tarde (CuandoViaje). Proponer otro precio o dejar una nota es opcional y está escondido.
  */
 import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -21,6 +21,7 @@ import { FadeInView, PressableScale } from '../components/anim';
 import BuscadorMapa from '../components/BuscadorMapa';
 import PinesBuscados from '../components/PinesBuscados';
 import CampoQueCrece from '../components/CampoQueCrece';
+import CuandoViaje from '../components/CuandoViaje';
 import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
 import Icon, { iconoSeguro, IconName } from '../components/Icon';
 import { MAICAO, MapaRef, MapaVitrina, vistaDe, ZOOM } from '../components/Mapa';
@@ -31,6 +32,7 @@ import { telefonoValido } from '../direccion';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { tituloFuera } from '../otraCiudad';
+import { cuandoTexto } from '../salidas';
 import { cuantasDesde, nombreElegido, sucursalesDe } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
@@ -39,8 +41,8 @@ import { pesos, primerNombre, redondearPrecio, vehiculo, VEHICULOS } from '../vi
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PedirViaje'>;
 
-/** persona: quién viaja. municipios: los pueblos cercanos. casa: guardar dónde queda mi casa. mapa: marcar el destino (o la casa). origen: marcar la recogida. */
-type Fase = 'destinos' | 'municipios' | 'casa' | 'mapa' | 'origen' | 'persona' | 'vehiculo';
+/** persona: quién viaja. cuando: ahora o más tarde. municipios: los pueblos cercanos. casa: guardar dónde queda mi casa. mapa: marcar el destino (o la casa). origen: marcar la recogida. */
+type Fase = 'destinos' | 'municipios' | 'casa' | 'mapa' | 'origen' | 'persona' | 'cuando' | 'vehiculo';
 
 /** Si el GPS puede fallar por más que esto, el punto se confirma en el mapa. */
 const MARGEN_MAX_M = 100;
@@ -83,6 +85,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   /** Quién viaja; null: yo. */
   const repetida = route.params?.persona;
   const [persona, setPersona] = useState<PersonaViaje | null>(repetida ? { nombre: repetida.nombre, telefono: repetida.telefono } : null);
+  /** Para más tarde: «AAAA-MM-DD HH:mm»; null: ahora. */
+  const [para, setPara] = useState<string | null>(null);
   const [origen, setOrigen] = useState<Coordenadas | null>(repetida?.origen ?? null);
   const [origenEnMapa, setOrigenEnMapa] = useState(!!repetida);
   const [origenTexto, setOrigenTexto] = useState(repetida?.origenTexto ?? '');
@@ -163,7 +167,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
     }
     setProblema(null);
     let vigente = true;
-    cotizarViaje(token, origen, destino)
+    cotizarViaje(token, origen, destino, { para })
       .then(cot => {
         if (!vigente) return;
         setCotizacion(cot);
@@ -174,7 +178,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
     return () => {
       vigente = false;
     };
-  }, [fase, origen, destino, token, intento]);
+  }, [fase, origen, destino, para, token, intento]);
 
   // La recogida y el destino juntos, arriba de la hoja (que crece con los precios).
   useEffect(() => {
@@ -331,6 +335,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
         precio: redondearPrecio(precio),
         notas,
         persona,
+        para,
       });
       navigation.replace('Viaje', { id: viaje.id });
     } catch (e) {
@@ -448,6 +453,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
               <Punto icono="ubicacion" texto={origenEnMapa ? (quien ? `Recogida: ${origenTexto.trim() || 'en el mapa'}` : origenTexto.trim() || 'Te recogemos en el mapa') : 'Te recogemos donde estás'} onCambiar={marcarOrigen} etiqueta="Cambiar dónde te recogen" />
               <Punto icono={iconoSeguro(destino.icono === 'reloj' ? 'bandera' : destino.icono)} texto={`${quien ? 'Va a' : 'Vas a'}: ${destino.nombre}`} onCambiar={() => setFase('destinos')} etiqueta="Cambiar a dónde vas" />
               <Punto icono="usuarios" texto={quien ? `Viaja ${quien}` : 'Viajas tú'} onCambiar={() => setFase('persona')} etiqueta="Cambiar quién viaja" />
+              <Punto icono="reloj" texto={para ? cuandoTexto(para.replace(' ', 'T')) : 'Ahora mismo'} onCambiar={() => setFase('cuando')} etiqueta="Pedirlo para más tarde" />
             </View>
 
             {problema ? (
@@ -534,7 +540,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
               <ActivityIndicator color={c.onBrand} />
             ) : (
               <Text style={styles.primarioTxt}>
-                {elegido ? `Pedir ${vehiculo(elegido).texto.toLowerCase()}${cotizacion ? ` · ${pesos(precio)}` : ''}` : 'Elige en qué te vas'}
+                {elegido ? `${para ? 'Agendar' : 'Pedir'} ${vehiculo(elegido).texto.toLowerCase()}${cotizacion ? ` · ${pesos(precio)}` : ''}` : 'Elige en qué te vas'}
               </Text>
             )}
           </PressableScale>
@@ -566,6 +572,18 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       {fase === 'persona' && (
         <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]} keyboardShouldPersistTaps="handled">
           <QuienViaja actual={persona} onYo={viajoYo} onOtra={viajaOtra} />
+        </ScrollView>
+      )}
+
+      {fase === 'cuando' && (
+        <ScrollView style={styles.encima} contentContainerStyle={[styles.encimaContenido, { paddingBottom: 24 + insets.bottom }]}>
+          <CuandoViaje
+            valor={para}
+            onListo={p => {
+              setPara(p);
+              setFase('vehiculo');
+            }}
+          />
         </ScrollView>
       )}
 

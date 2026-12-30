@@ -126,6 +126,12 @@ Artisan::command('conductores:revisar-documentos', function () {
 })->purpose('Avisa a los conductores antes de que se venzan sus documentos y saca de línea a quien tenga uno vencido');
 Schedule::command('conductores:revisar-documentos')->dailyAt('07:00')->withoutOverlapping();
 
+Artisan::command('viajes:agendados', function () {
+    $r = \App\Support\ViajesAgendados::alDia();
+    $this->info("Agendados recordados: {$r['recordados']}. Buscando ya: {$r['buscando']}. Sin conductor: {$r['sin_conductor']}.");
+})->purpose('Recuerda los viajes para más tarde y busca otro conductor si el que lo tomó no ha salido');
+Schedule::command('viajes:agendados')->everyMinute()->withoutOverlapping();
+
 Artisan::command('salidas:al-dia', function () {
     $this->info('Viajes programados recordados: '.\App\Support\Salidas::recordar().'. Cerrados: '.\App\Support\Salidas::cerrarOlvidadas().'.');
 })->purpose('Recuerda los viajes programados que salen pronto y cierra los que el conductor olvidó terminar');

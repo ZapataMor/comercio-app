@@ -67,6 +67,17 @@ return [
         ['nombre' => 'Carraipía', 'lat' => 11.254954, 'lng' => -72.370608],
     ],
 
+    // Pedir un viaje para más tarde (App\Support\ViajesAgendados).
+    'agendados' => [
+        'minutos_antes' => 60,
+        'dias_adelante' => 7,
+        // Los que una persona puede tener pendientes a la vez.
+        'maximos' => 3,
+        'minutos_recordatorio' => 60,
+        // Si el conductor no ha salido tantos minutos antes, se busca otro.
+        'minutos_confirmar' => 20,
+    ],
+
     // Viajes programados con cupos (App\Support\Salidas): los publica el conductor.
     'salidas' => [
         // Se sale de aquí o se llega aquí; los demás son los `municipios` de arriba.

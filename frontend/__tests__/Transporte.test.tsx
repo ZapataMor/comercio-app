@@ -25,15 +25,22 @@ import {
   getMisSalidas,
   getNegocios,
   getSalidas,
+  getAgendadosConductor,
   getSolicitudesViaje,
   getViaje,
   getViajeActual,
+  getViajesAgendados,
+  salirAgendado,
+  tomarAgendado,
   guardarConductor,
   ofertarViaje,
   pedirViaje,
   subirPrecioViaje,
   Viaje,
 } from '../src/api';
+import { hoyColombia, sumarDias } from '../src/citas';
+import CalendarioCitas from '../src/components/CalendarioCitas';
+import RelojHoras from '../src/components/RelojHoras';
 import { avisoDocumentos, isoDesdeTexto, mascaraFecha } from '../src/documentos';
 import AdminConductoresScreen from '../src/screens/AdminConductoresScreen';
 import { recordatorioTexto } from '../src/salidas';
@@ -98,6 +105,10 @@ jest.mock('../src/api', () => ({
   pedirViaje: jest.fn(),
   ofertarViaje: jest.fn(),
   getViajeActual: jest.fn(),
+  getViajesAgendados: jest.fn(),
+  getAgendadosConductor: jest.fn(),
+  tomarAgendado: jest.fn(),
+  salirAgendado: jest.fn(),
   getHistorialViajes: jest.fn(),
   getMisSalidas: jest.fn(),
   getSalidas: jest.fn(),
@@ -147,6 +158,8 @@ const hospital = { nombre: 'Hospital', detalle: 'Hospital San José', icono: 'ho
 beforeEach(() => {
   jest.clearAllMocks();
   (getDestinosViaje as jest.Mock).mockResolvedValue({ casa: null, recientes: [], lugares: [hospital] });
+  (getViajesAgendados as jest.Mock).mockResolvedValue([]);
+  (getAgendadosConductor as jest.Mock).mockResolvedValue({ libres: [], mios: [] });
   (getMisSalidas as jest.Mock).mockResolvedValue({ publicadas: [], apartadas: [], municipios: [], cupos_maximos: {} });
   (getSalidas as jest.Mock).mockResolvedValue({ salidas: [], dias: {}, municipios: [] });
 });
@@ -299,7 +312,7 @@ test('pedir en tres toques: a dónde, en qué y pedir, con el precio ya puesto',
 
   await act(async () => boton(raiz, 'Hospital').props.onPress());
   await espera();
-  expect(cotizarViaje).toHaveBeenCalledWith('t', AQUI, hospital);
+  expect(cotizarViaje).toHaveBeenCalledWith('t', AQUI, hospital, { para: null });
   expect(textos(raiz)).toContain('Te recogemos donde estás');
   expect(textos(raiz)).toContain('De noche cuesta |20| % más. Ya está incluido.');
   expect(boton(raiz, 'Elige en qué te vas').props.disabled).toBe(true);
@@ -649,6 +662,62 @@ test('el conductor abre en las solicitudes, con su viaje de mañana avisado; en 
   expect(t).not.toContain('Conectarme');
   expect((mockSesion as any).actualizarUsuario).toHaveBeenCalledWith(expect.objectContaining({ conductor_aprobado: true }));
   act(() => raiz.unmount());
+});
+
+test('para más tarde: se elige día y hora, y el precio es el de esa hora', async () => {
+  (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
+  (miUbicacion as jest.Mock).mockResolvedValueOnce(AQUI);
+  const { raiz } = await abrirPedir({ destino: hospital, vehiculo: 'moto' });
+  await espera();
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Ahora mismo. Pedirlo para más tarde' && n.props.onPress)[0].props.onPress());
+  const manana = sumarDias(hoyColombia(), 1);
+  await act(async () => raiz.root.findByType(CalendarioCitas).props.onCambiar(manana));
+  expect(boton(raiz, 'Elige la hora').props.disabled).toBe(true);
+  await act(async () => raiz.root.findByType(RelojHoras).props.onCambiar('05:00'));
+  await act(async () => boton(raiz, 'Recógeme mañana, 5:00 a. m.').props.onPress());
+  await espera();
+  expect(cotizarViaje).toHaveBeenLastCalledWith('t', AQUI, hospital, { para: `${manana} 05:00` });
+  await act(async () => boton(raiz, 'Agendar moto · $3.000').props.onPress());
+  expect(pedirViaje).toHaveBeenCalledWith('t', expect.objectContaining({ para: `${manana} 05:00`, vehiculo: 'moto' }));
+  act(() => raiz.unmount());
+});
+
+test('el conductor toma uno para más tarde y sale por la persona cuando falta una hora', async () => {
+  const manana = `${sumarDias(hoyColombia(), 1)}T05:00:00-05:00`;
+  const pasajero = { id: 7, nombre: 'Laura Gómez', telefono: null, estrellas: null, viajes: 0 };
+  const libre = viaje({ id: 31, soy: 'conductor', estado: 'agendado', programado_para: manana, pasajero });
+  (getSolicitudesViaje as jest.Mock).mockResolvedValue({
+    conductor: { ...miConductor, revision: 'aprobado', en_linea: false }, viaje_actual: null, compartir_ubicacion: false, solicitudes: [],
+  });
+  (getAgendadosConductor as jest.Mock).mockResolvedValueOnce({ libres: [libre], mios: [] }).mockResolvedValue({ libres: [], mios: [libre] });
+  (tomarAgendado as jest.Mock).mockResolvedValue(libre);
+  const raiz = await abrirConductor();
+  expect(textos(raiz)).toContain('Mañana, 5:00 a. m.');
+  await act(async () => boton(raiz, 'Tomarlo por $5.000').props.onPress());
+  await espera();
+  expect(tomarAgendado).toHaveBeenCalledWith('t', 31);
+  expect(textos(raiz)).toContain('Te comprometiste a llevar');
+  act(() => raiz.unmount());
+
+  const abrirViaje = async (v: Viaje) => {
+    (getViaje as jest.Mock).mockResolvedValue(v);
+    let r!: ReactTestRenderer.ReactTestRenderer;
+    await act(async () => {
+      r = ReactTestRenderer.create(<ViajeScreen navigation={{ navigate: jest.fn() } as any} route={{ key: 'v', name: 'Viaje', params: { id: 31 } } as any} />);
+    });
+    await espera();
+    return r;
+  };
+  const temprano = await abrirViaje(libre);
+  expect(boton(temprano, 'Podrás salir una hora antes').props.disabled).toBe(true);
+  act(() => temprano.unmount());
+  const yaCasi = { ...libre, programado_para: new Date(Date.now() + 50 * 60_000).toISOString() };
+  (salirAgendado as jest.Mock).mockResolvedValue({ ...yaCasi, estado: 'aceptado' });
+  const r = await abrirViaje(yaCasi);
+  await act(async () => boton(r, 'Voy en camino').props.onPress());
+  expect(salirAgendado).toHaveBeenCalledWith('t', 31);
+  expect(textos(r)).toContain('Ve por Laura');
+  act(() => r.unmount());
 });
 
 test('el recordatorio del próximo viaje dice cuándo en palabras', () => {

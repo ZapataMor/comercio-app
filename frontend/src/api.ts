@@ -3599,7 +3599,8 @@ export type Vehiculo = 'moto' | 'motocarro' | 'taxi' | 'carro' | 'carga';
  * eligió y el conductor va por él. en_sitio: el conductor llegó. en_curso: ya
  * van en camino. terminado: llegaron. cancelado: alguno canceló o nadie tomó.
  */
-export type EstadoViaje = 'buscando' | 'aceptado' | 'en_sitio' | 'en_curso' | 'terminado' | 'cancelado';
+/** agendado: es para más tarde, con conductor o sin él todavía. */
+export type EstadoViaje = 'agendado' | 'buscando' | 'aceptado' | 'en_sitio' | 'en_curso' | 'terminado' | 'cancelado';
 
 export type PuntoViaje = Coordenadas & { texto: string | null };
 
@@ -3655,6 +3656,8 @@ export type Viaje = {
   automatico?: boolean;
   notas: string | null;
   expira_at: string | null;
+  /** «Recógeme mañana a las 5»; null: es para ahora. */
+  programado_para?: string | null;
   creado_at: string | null;
   aceptado_at: string | null;
   en_sitio_at: string | null;
@@ -3776,12 +3779,15 @@ export async function buscarDestinosViaje(token: string, texto: string, cerca?: 
   return ((await authGet(`/api/viajes/destinos?buscar=${encodeURIComponent(texto)}${cercaDe(cerca)}`, token)).resultados ?? []) as DestinoViaje[];
 }
 
+/** Lo opcional del viaje. `para`: más tarde, «AAAA-MM-DD HH:mm». */
+export type ExtraViaje = { para?: string | null };
+
 /** Distancia, tiempo y precio sugerido en cada vehículo. */
-export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas): Promise<CotizacionViaje> {
-  return authSend('POST', '/api/viajes/cotizar', token, puntosViaje(origen, destino));
+export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas, extra: ExtraViaje = {}): Promise<CotizacionViaje> {
+  return authSend('POST', '/api/viajes/cotizar', token, { ...puntosViaje(origen, destino), para: extra.para ?? null });
 }
 
-export type DatosViaje = {
+export type DatosViaje = ExtraViaje & {
   vehiculo: Vehiculo;
   origen: Coordenadas;
   origenTexto: string;
@@ -3802,6 +3808,7 @@ export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
       destino_texto: d.destinoTexto.trim(),
       precio: d.precio,
       notas: d.notas.trim() || null,
+      para: d.para ?? null,
       // El primer conductor que acepte ese precio va por el pasajero.
       automatico: true,
       para_nombre: d.persona?.nombre ?? null,
@@ -3813,6 +3820,28 @@ export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
 /** Mi viaje de ahora como pasajero (o el último sin calificar), o null. */
 export async function getViajeActual(token: string): Promise<Viaje | null> {
   return ((await authGet('/api/viajes/actual', token)).viaje ?? null) as Viaje | null;
+}
+
+/** Los que pedí para más tarde. */
+export async function getViajesAgendados(token: string): Promise<Viaje[]> {
+  return ((await authGet('/api/viajes/agendados', token)).viajes ?? []) as Viaje[];
+}
+
+/** Para el conductor: los de más tarde que nadie ha tomado y los que tomó él. */
+export type AgendadosConductor = { libres: Viaje[]; mios: Viaje[] };
+
+export async function getAgendadosConductor(token: string): Promise<AgendadosConductor> {
+  const d = await authGet('/api/conductor/agendados', token);
+  return { libres: d.libres ?? [], mios: d.mios ?? [] };
+}
+
+export async function tomarAgendado(token: string, id: number): Promise<Viaje> {
+  return (await authSend('PUT', `/api/conductor/agendados/${id}/tomar`, token)).viaje as Viaje;
+}
+
+/** «Voy en camino», desde una hora antes. */
+export async function salirAgendado(token: string, id: number): Promise<Viaje> {
+  return (await authSend('PUT', `/api/conductor/agendados/${id}/salir`, token)).viaje as Viaje;
 }
 
 export async function getViaje(token: string, id: number): Promise<Viaje> {
@@ -3835,8 +3864,9 @@ export async function rechazarOfertaViaje(token: string, id: number, ofertaId: n
   return (await authSend('POST', `/api/viajes/${id}/ofertas/${ofertaId}/rechazar`, token)).viaje as Viaje;
 }
 
-export async function cancelarViaje(token: string, id: number, motivo?: string): Promise<Viaje> {
-  return (await authSend('PUT', `/api/viajes/${id}/cancelar`, token, { motivo: motivo ?? null })).viaje as Viaje;
+/** null: el conductor lo soltó y ya no es suyo. */
+export async function cancelarViaje(token: string, id: number, motivo?: string): Promise<Viaje | null> {
+  return ((await authSend('PUT', `/api/viajes/${id}/cancelar`, token, { motivo: motivo ?? null })).viaje ?? null) as Viaje | null;
 }
 
 export async function calificarViaje(token: string, id: number, estrellas: number): Promise<Viaje> {

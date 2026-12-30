@@ -239,6 +239,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/viajes/cotizar', [ViajeController::class, 'cotizar'])->middleware('throttle:60,1')->middleware('modulo:transporte');
     Route::post('/viajes', [ViajeController::class, 'store'])->middleware('modulo:transporte');
     Route::get('/viajes/actual', [ViajeController::class, 'actual']);
+    Route::get('/viajes/agendados', [ViajeController::class, 'agendados']);
     Route::get('/viajes/historial', [ViajeController::class, 'historial']);
     Route::get('/viajes/{id}', [ViajeController::class, 'show'])->whereNumber('id');
     Route::put('/viajes/{id}/precio', [ViajeController::class, 'precio'])->whereNumber('id');
@@ -255,6 +256,10 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/conductor/solicitudes', [ConductorController::class, 'solicitudes']);
     Route::put('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'ofertar'])->whereNumber('id');
     Route::delete('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'retirarOferta'])->whereNumber('id');
+    // Viajes para más tarde: verlos, tomar uno y «Voy en camino».
+    Route::get('/conductor/agendados', [ConductorController::class, 'agendados']);
+    Route::put('/conductor/agendados/{id}/tomar', [ConductorController::class, 'tomarAgendado'])->whereNumber('id');
+    Route::put('/conductor/agendados/{id}/salir', [ConductorController::class, 'salirAgendado'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/llegue', [ConductorController::class, 'llegue'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/iniciar', [ConductorController::class, 'iniciar'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/terminar', [ConductorController::class, 'terminar'])->whereNumber('id');

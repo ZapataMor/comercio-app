@@ -122,6 +122,8 @@ class Viajes
     {
         $soyPasajero = $v->pasajero_id === $yo->id;
         $conConductor = in_array($v->estado, Viaje::CON_CONDUCTOR, true);
+        // Los que ya se comprometieron para más tarde también se pueden llamar.
+        $contacto = $conConductor || ($v->agendado() && $v->conductor_id !== null && in_array($yo->id, [$v->pasajero_id, $v->conductor_id], true));
         $v->loadMissing(['pasajero', 'conductor.conductor']);
 
         $ofertas = [];
@@ -141,7 +143,7 @@ class Viajes
         $conductor = null;
         if ($v->conductor) {
             $stats = self::estadisticas([$v->conductor_id], 'conductor');
-            $conductor = self::conductor($v->conductor, $stats[$v->conductor_id] ?? null, $conConductor)
+            $conductor = self::conductor($v->conductor, $stats[$v->conductor_id] ?? null, $contacto)
                 // Dónde va: el pasajero lo ve acercarse en el mapa.
                 + ['ubicacion' => $conConductor ? UbicacionDomiciliario::de($v->conductor) : null];
         }
@@ -170,6 +172,8 @@ class Viajes
             'precio_maximo' => TarifaViaje::ofertaMaxima($v->precio_sugerido),
             'notas' => $v->notas,
             'expira_at' => $v->expira_at?->toIso8601String(),
+            // «Recógeme mañana a las 5»: null si es para ahora.
+            'programado_para' => $v->programado_para?->toIso8601String(),
             'creado_at' => $v->created_at?->toIso8601String(),
             'aceptado_at' => $v->aceptado_at?->toIso8601String(),
             'en_sitio_at' => $v->en_sitio_at?->toIso8601String(),
@@ -180,7 +184,7 @@ class Viajes
             'motivo_cancelacion' => $v->motivo_cancelacion,
             'ofertas' => $ofertas,
             'conductor' => $conductor,
-            'pasajero' => $soyPasajero ? null : self::pasajero($v, $statsPasajero[$v->pasajero_id] ?? null, $conConductor || $v->estado === 'terminado'),
+            'pasajero' => $soyPasajero ? null : self::pasajero($v, $statsPasajero[$v->pasajero_id] ?? null, $contacto || $v->estado === 'terminado'),
             // Las estrellas que YO di (al conductor si soy pasajero, y al revés).
             'mis_estrellas' => $soyPasajero ? $v->estrellas_conductor : $v->estrellas_pasajero,
             // Solo para el conductor que mira una solicitud.

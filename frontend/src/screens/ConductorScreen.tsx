@@ -9,7 +9,8 @@
  *
  * Aprobado, es la pantalla con la que arranca (ver rutaInicio), en dos pestañas:
  *  - Solicitudes: el interruptor «En línea», el mapa (MapaSolicitudes) y la
- *    lista de quienes piden viaje cerca; si ya lleva a alguien, ese viaje.
+ *    lista de quienes piden viaje cerca; si ya lleva a alguien, ese viaje. Debajo,
+ *    los que piden para más tarde (AgendadosConductor).
  *  - Programados: los suyos con fecha y cupos (ViajesConductor). Moto y
  *    motocarro no publican: para ellos no hay pestañas.
  *
@@ -43,6 +44,7 @@ import {
 } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
+import AgendadosConductor from '../components/AgendadosConductor';
 import AvisoUbicacion from '../components/AvisoUbicacion';
 import { useConfirmar } from '../components/Confirmacion';
 import Icon, { IconName } from '../components/Icon';
@@ -322,6 +324,8 @@ export default function ConductorScreen({ navigation, route }: Props) {
           )}
         </View>
       )}
+
+      {aprobado && <AgendadosConductor />}
 
       {conMapa && !yo.en_linea && <Text style={styles.sinComision}>Tú decides cuándo y cuánto cobras. Lo que ganas es todo tuyo: Vitrina no cobra comisión.</Text>}
 

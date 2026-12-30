@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 /**
  * Un viaje de Transporte, desde que el pasajero lo pide hasta que llega.
  *
+ *   agendado  → es para más tarde, con o sin conductor todavía (ViajesAgendados).
  *   buscando  → los conductores cercanos lo ven y ofrecen (ViajeOferta).
  *   aceptado  → el pasajero eligió una oferta: el conductor va por él.
  *   en_sitio  → el conductor llegó al punto de recogida.
@@ -22,6 +23,9 @@ class Viaje extends Model
 {
     public const BUSCANDO = 'buscando';
 
+    /** Para más tarde: no ocupa al pasajero ni al conductor hasta que salga por él. */
+    public const AGENDADO = 'agendado';
+
     /** Con conductor asignado y sin terminar. */
     public const CON_CONDUCTOR = ['aceptado', 'en_sitio', 'en_curso'];
 
@@ -31,7 +35,7 @@ class Viaje extends Model
     protected $fillable = [
         'pasajero_id', 'conductor_id', 'vehiculo', 'estado', 'origen_texto', 'origen_lat', 'origen_lng',
         'destino_texto', 'destino_lat', 'destino_lng', 'distancia_m', 'duracion_s', 'precio_sugerido',
-        'precio_ofrecido', 'precio_final', 'automatico', 'para_nombre', 'para_telefono', 'notas', 'expira_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
+        'precio_ofrecido', 'precio_final', 'automatico', 'para_nombre', 'para_telefono', 'notas', 'expira_at', 'programado_para', 'recordado_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
         'terminado_at', 'cancelado_at', 'cancelado_por', 'motivo_cancelacion', 'estrellas_conductor',
         'estrellas_pasajero',
     ];
@@ -56,6 +60,8 @@ class Viaje extends Model
             'estrellas_conductor' => 'integer',
             'estrellas_pasajero' => 'integer',
             'expira_at' => 'datetime',
+            'programado_para' => 'datetime',
+            'recordado_at' => 'datetime',
             'aceptado_at' => 'datetime',
             'en_sitio_at' => 'datetime',
             'inicio_at' => 'datetime',
@@ -123,6 +129,11 @@ class Viaje extends Model
     public function scopeBuscando(Builder $q): Builder
     {
         return $q->where('viajes.estado', self::BUSCANDO)->where('viajes.expira_at', '>', now());
+    }
+
+    public function agendado(): bool
+    {
+        return $this->estado === self::AGENDADO;
     }
 
     public function buscando(): bool
