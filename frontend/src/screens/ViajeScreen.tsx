@@ -32,7 +32,6 @@ import {
   aceptarOfertaViaje,
   Coordenadas,
   avanzarViaje,
-  calcularRuta,
   calificarViaje,
   cancelarViaje,
   getViaje,
@@ -54,6 +53,7 @@ import { comoLlegar } from '../comoLlegar';
 import { SIN_NOMBRE } from '../destinosViaje';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
+import { puntosDe, rutaDeViaje } from '../rutaViaje';
 import { cuandoTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
@@ -69,6 +69,7 @@ import {
   estadoTexto,
   mensajeCompartir,
   mensajeParaPersona,
+  paradaTexto,
   pesos,
   primerNombre,
   puedeSalir,
@@ -120,7 +121,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
   // El recorrido por calles, una sola vez.
   useEffect(() => {
     if (!viaje || linea) return;
-    calcularRuta(token, viaje.origen, viaje.destino, 'moto')
+    rutaDeViaje(token, viaje)
       .then(r => setLinea(r.linea))
       .catch(() => {});
     // Solo depende del viaje que se abrió (origen y destino no cambian).
@@ -158,7 +159,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
   const paraEncuadrar = useRef({ puntos: [] as Coordenadas[], abajo: 0 });
   if (viaje) {
     paraEncuadrar.current = {
-      puntos: viaje.estado === 'aceptado' && conductorAqui ? [viaje.origen, conductorAqui] : [viaje.origen, viaje.destino],
+      puntos: viaje.estado === 'aceptado' && conductorAqui ? [viaje.origen, conductorAqui] : puntosDe(viaje),
       abajo: altoHoja + 40,
     };
   }
@@ -249,8 +250,9 @@ export default function ViajeScreen({ navigation, route }: Props) {
         vistaInicial={vistaDe(v.origen, ZOOM.barrio)}
         miUbicacion={conPermiso}
         creditos={{ bottom: altoHoja + 8, left: 8 }}>
-        <LineaViaje linea={linea} desde={v.origen} hasta={v.destino} />
+        <LineaViaje linea={linea} desde={v.origen} por={v.parada} hasta={v.destino} />
         <PinViaje punto={v.origen} tipo="recogida" />
+        {!!v.parada && <PinViaje punto={v.parada} tipo="parada" />}
         <PinViaje punto={v.destino} tipo="destino" />
         {!!conductorAqui && <PinConductor punto={conductorAqui} tipo={v.vehiculo} nombre={v.conductor?.nombre} />}
       </MapaVitrina>
@@ -308,6 +310,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
                   navigation.replace('PedirViaje', {
                     vehiculo: v.vehiculo,
                     destino: { nombre: v.destino.texto ?? SIN_NOMBRE, detalle: null, icono: 'reloj', lat: v.destino.lat, lng: v.destino.lng },
+                    parada: v.parada ?? undefined,
                     persona: v.para ? { ...v.para, origen: { lat: v.origen.lat, lng: v.origen.lng }, origenTexto: v.origen.texto ?? '' } : undefined,
                   })
                 }
@@ -388,12 +391,23 @@ function Recorrido({ viaje }: { viaje: Viaje }) {
       <View style={styles.recorridoLinea}>
         <View style={[styles.punto, { backgroundColor: c.accent }]} />
         <View style={styles.rayita} />
+        {!!viaje.parada && (
+          <>
+            <View style={[styles.punto, { backgroundColor: c.goldText }]} />
+            <View style={styles.rayita} />
+          </>
+        )}
         <View style={[styles.punto, { backgroundColor: c.brand }]} />
       </View>
       <View style={styles.lleno}>
         <Text style={styles.recorridoTxt} numberOfLines={1}>
           {viaje.origen.texto || 'Punto de recogida en el mapa'}
         </Text>
+        {!!viaje.parada && (
+          <Text style={[styles.recorridoTxt, styles.recorridoParada]} numberOfLines={1}>
+            {paradaTexto(viaje.parada)}
+          </Text>
+        )}
         <Text style={[styles.recorridoTxt, styles.recorridoDestino]} numberOfLines={1}>
           {viaje.destino.texto}
         </Text>
@@ -641,6 +655,12 @@ function ParaConductor({
           </View>
         )}
         <BotonesContacto telefono={p?.telefono} mensaje={`Hola ${primerNombre(p?.nombre ?? '')}, soy tu conductor de Vitrina.`} />
+        {haciaDestino && !!v.parada && (
+          <PressableScale style={styles.secundario} onPress={() => comoLlegar({ punto: v.parada!, nombre: v.parada!.texto || 'Parada', tipo: 'entrega' }, { modo: 'moto' })}>
+            <Icon name="ubicacion" size={16} color={c.text} />
+            <Text style={styles.secundarioTxt}>Cómo llegar a la parada</Text>
+          </PressableScale>
+        )}
         <PressableScale
           style={styles.secundario}
           onPress={() =>
@@ -753,6 +773,7 @@ const useStyles = makeStyles((c, shadow) => ({
   punto: { width: 10, height: 10, borderRadius: 5 },
   rayita: { width: 2, height: 16, backgroundColor: c.borderStrong, marginVertical: 2 },
   recorridoTxt: { color: c.text, fontFamily: font.medium, fontSize: 16 },
+  recorridoParada: { marginTop: 7 },
   recorridoDestino: { color: c.textStrong, fontFamily: font.semibold, marginTop: 10 },
   recorridoDatos: { alignItems: 'flex-end' },
   recorridoPrecio: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },

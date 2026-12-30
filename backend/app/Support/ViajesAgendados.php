@@ -56,7 +56,7 @@ class ViajesAgendados
     public static function anunciar(Viaje $viaje, string $titulo): void
     {
         Viajes::avisar(self::conductores($viaje), $viaje, $titulo,
-            'Hacia '.$viaje->destino_texto.', '.Salidas::cuando($viaje->programado_para).' · '.Viajes::pesos($viaje->precio_ofrecido).'. Tómalo antes que otro.', 'solicitudes');
+            $viaje->hacia().', '.Salidas::cuando($viaje->programado_para).' · '.Viajes::pesos($viaje->precio_ofrecido).'. Tómalo antes que otro.', 'solicitudes');
     }
 
     /** El conductor lo suelta o no salió a tiempo: queda libre y a él no se le vuelve a ofrecer. */
@@ -134,7 +134,7 @@ class ViajesAgendados
             }
             Viajes::avisar($v->pasajero, $v, $tenia ? 'Tu conductor no confirmó' : 'Buscando tu conductor…', 'Les avisamos ya a los que están en línea cerca. El primero que acepte va por '.($v->para() ?? 'ti').'.');
             Viajes::avisar(Viajes::conductoresCerca($v), $v, 'Nueva solicitud de '.Viajes::vehiculoTexto($v->vehiculo).' cerca 📍',
-                'Hacia '.$v->destino_texto.' · ofrece '.Viajes::pesos($v->precio_ofrecido).'. Acéptalo y es tuyo, o propón tu precio.', 'solicitudes');
+                $v->hacia().' · ofrece '.Viajes::pesos($v->precio_ofrecido).'. Acéptalo y es tuyo, o propón tu precio.', 'solicitudes');
             EnVivo::viaje($v);
             $n++;
         }

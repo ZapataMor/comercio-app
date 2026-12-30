@@ -49,7 +49,7 @@ class SeguimientoViajeController extends Controller
     }
 
     /**
-     * @return array{estado: string, titulo: string, detalle: string, en_camino: bool, conductor: ?array, origen: array, destino: array}
+     * @return array{estado: string, titulo: string, detalle: string, en_camino: bool, conductor: ?array, origen: array, parada: ?array, destino: array}
      */
     public static function estadoDe(Viaje $v): array
     {
@@ -72,6 +72,7 @@ class SeguimientoViajeController extends Controller
             'en_camino' => $enCamino,
             'conductor' => $posicion,
             'origen' => ['texto' => $v->origen_texto, 'lat' => $v->origen_lat, 'lng' => $v->origen_lng],
+            'parada' => $v->parada(),
             'destino' => ['texto' => $v->destino_texto, 'lat' => $v->destino_lat, 'lng' => $v->destino_lng],
         ];
     }

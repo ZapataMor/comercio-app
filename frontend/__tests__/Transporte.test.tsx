@@ -312,7 +312,7 @@ test('pedir en tres toques: a dónde, en qué y pedir, con el precio ya puesto',
 
   await act(async () => boton(raiz, 'Hospital').props.onPress());
   await espera();
-  expect(cotizarViaje).toHaveBeenCalledWith('t', AQUI, hospital, { para: null });
+  expect(cotizarViaje).toHaveBeenCalledWith('t', AQUI, hospital, { para: null, parada: null });
   expect(textos(raiz)).toContain('Te recogemos donde estás');
   expect(textos(raiz)).toContain('De noche cuesta |20| % más. Ya está incluido.');
   expect(boton(raiz, 'Elige en qué te vas').props.disabled).toBe(true);
@@ -664,19 +664,44 @@ test('el conductor abre en las solicitudes, con su viaje de mañana avisado; en 
   act(() => raiz.unmount());
 });
 
+test('con una parada: se marca en el mapa, cambia el precio y se puede quitar', async () => {
+  (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
+  (miUbicacion as jest.Mock).mockResolvedValueOnce(AQUI);
+  // El destino es donde ya está: sin parada no hay viaje.
+  const { raiz } = await abrirPedir({ destino: { ...hospital, ...AQUI, nombre: 'Mi casa' }, vehiculo: 'moto' });
+  await espera();
+  expect(cotizarViaje).not.toHaveBeenCalled();
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Parada. Agregar una parada en el camino' && n.props.onPress)[0].props.onPress());
+  expect(textos(raiz)).toContain('¿Dónde paramos?');
+  await act(async () => raiz.root.findAllByType(TextInput)[0].props.onChangeText('La tienda'));
+  await act(async () => raiz.root.findAll(n => typeof n.props.onMover === 'function')[0].props.onMover({ lat: 11.39, lng: -72.23 }));
+  await act(async () => raiz.root.findAll(n => typeof n.props.onArrastrar === 'function')[0].props.onArrastrar());
+  await act(async () => boton(raiz, 'Parar aquí').props.onPress());
+  await espera();
+  const parada = { lat: 11.39, lng: -72.23, texto: 'La tienda' };
+  expect(cotizarViaje).toHaveBeenLastCalledWith('t', AQUI, expect.anything(), { para: null, parada });
+  expect(textos(raiz)).toContain('Para en: La tienda');
+  await act(async () => boton(raiz, 'Pedir moto · $3.000').props.onPress());
+  expect(pedirViaje).toHaveBeenCalledWith('t', expect.objectContaining({ parada }));
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Para en: La tienda. Cambiar la parada' && n.props.onPress)[0].props.onPress());
+  await act(async () => boton(raiz, 'Quitar la parada').props.onPress());
+  expect(textos(raiz)).toContain('son el mismo sitio');
+  act(() => raiz.unmount());
+});
+
 test('para más tarde: se elige día y hora, y el precio es el de esa hora', async () => {
   (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
   (miUbicacion as jest.Mock).mockResolvedValueOnce(AQUI);
   const { raiz } = await abrirPedir({ destino: hospital, vehiculo: 'moto' });
   await espera();
-  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Ahora mismo. Pedirlo para más tarde' && n.props.onPress)[0].props.onPress());
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Ahora. Pedirlo para más tarde' && n.props.onPress)[0].props.onPress());
   const manana = sumarDias(hoyColombia(), 1);
   await act(async () => raiz.root.findByType(CalendarioCitas).props.onCambiar(manana));
   expect(boton(raiz, 'Elige la hora').props.disabled).toBe(true);
   await act(async () => raiz.root.findByType(RelojHoras).props.onCambiar('05:00'));
   await act(async () => boton(raiz, 'Recógeme mañana, 5:00 a. m.').props.onPress());
   await espera();
-  expect(cotizarViaje).toHaveBeenLastCalledWith('t', AQUI, hospital, { para: `${manana} 05:00` });
+  expect(cotizarViaje).toHaveBeenLastCalledWith('t', AQUI, hospital, { para: `${manana} 05:00`, parada: null });
   await act(async () => boton(raiz, 'Agendar moto · $3.000').props.onPress());
   expect(pedirViaje).toHaveBeenCalledWith('t', expect.objectContaining({ para: `${manana} 05:00`, vehiculo: 'moto' }));
   act(() => raiz.unmount());

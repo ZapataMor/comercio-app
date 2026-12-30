@@ -816,3 +816,34 @@ it('de noche cuesta más también si se agenda de día', function () {
     $this->postJson('/api/viajes/cotizar', puntos())->assertJsonPath('recargo_noche_pct', 0);
     $this->postJson('/api/viajes/cotizar', puntos() + ['para' => today()->format('Y-m-d').' 23:00'])->assertJsonPath('recargo_noche_pct', 20);
 });
+
+it('una parada en el camino suma al recorrido y al precio, y todos la ven', function () {
+    $this->travelTo(now()->setTime(15, 0));
+    config(['firebase.projects.app.credentials' => 'prueba.json']);
+    Notification::fake();
+    $c = conductor();
+    UbicacionDomiciliario::guardar($c, 11.3820, -72.2430);
+    $p = pasajero();
+    Sanctum::actingAs($p);
+    $parada = ['parada_lat' => 11.3900, 'parada_lng' => -72.2300];
+    $directo = $this->postJson('/api/viajes/cotizar', puntos())->json();
+    $con = $this->postJson('/api/viajes/cotizar', puntos($parada))->assertOk()->json();
+    expect($con['distancia_m'])->toBeGreaterThan($directo['distancia_m'])->and($con['precios']['taxi'])->toBeGreaterThan($directo['precios']['taxi']);
+    // Pegada a la recogida, no; con solo una coordenada, tampoco.
+    $this->postJson('/api/viajes/cotizar', puntos(['parada_lat' => 11.3826, 'parada_lng' => -72.2432]))->assertJsonValidationErrors('parada_lat');
+    $this->postJson('/api/viajes/cotizar', puntos(['parada_lat' => 11.39]))->assertJsonValidationErrors('parada_lng');
+    // Una parada en Riohacha también es ir a otro municipio.
+    expect($this->postJson('/api/viajes/cotizar', puntos(['parada_lat' => 11.5444, 'parada_lng' => -72.9072]))->json('no_disponibles'))->toContain('moto');
+
+    // Ir por algo y volver al mismo sitio.
+    $volver = ['destino_lat' => 11.3826, 'destino_lng' => -72.2432] + puntos($parada);
+    $precio = $this->postJson('/api/viajes/cotizar', $volver)->json('precios.moto');
+    $id = $this->postJson('/api/viajes', $volver + ['vehiculo' => 'moto', 'destino_texto' => 'Mi casa', 'parada_texto' => 'Droguería La 15', 'precio' => $precio])
+        ->assertCreated()->assertJsonPath('viaje.parada.texto', 'Droguería La 15')->json('viaje.id');
+    Notification::assertSentTo($c, AvisoViaje::class, fn ($n) => str_contains($n->cuerpo, 'con una parada'));
+    Sanctum::actingAs($c);
+    $this->getJson('/api/conductor/solicitudes')->assertJsonPath('solicitudes.0.parada.lat', 11.39);
+    $viaje = Viaje::find($id);
+    $viaje->update(['estado' => 'aceptado', 'conductor_id' => $c->id]);
+    $this->get($viaje->fresh()->enlaceSeguimiento())->assertOk()->assertSee('Con una parada en Droguería La 15');
+});

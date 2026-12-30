@@ -3645,6 +3645,8 @@ export type Viaje = {
   estado: EstadoViaje;
   vehiculo: Vehiculo;
   origen: PuntoViaje;
+  /** Pasa primero por aquí. */
+  parada?: PuntoViaje | null;
   destino: PuntoViaje;
   distancia_m: number;
   duracion_s: number;
@@ -3779,12 +3781,14 @@ export async function buscarDestinosViaje(token: string, texto: string, cerca?: 
   return ((await authGet(`/api/viajes/destinos?buscar=${encodeURIComponent(texto)}${cercaDe(cerca)}`, token)).resultados ?? []) as DestinoViaje[];
 }
 
-/** Lo opcional del viaje. `para`: más tarde, «AAAA-MM-DD HH:mm». */
-export type ExtraViaje = { para?: string | null };
+/** Lo opcional del viaje. `para`: más tarde, «AAAA-MM-DD HH:mm». `parada`: pasa primero por ahí. */
+export type ExtraViaje = { para?: string | null; parada?: PuntoViaje | null };
+
+const datosExtra = (e: ExtraViaje) => ({ para: e.para ?? null, parada_lat: e.parada?.lat ?? null, parada_lng: e.parada?.lng ?? null });
 
 /** Distancia, tiempo y precio sugerido en cada vehículo. */
 export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas, extra: ExtraViaje = {}): Promise<CotizacionViaje> {
-  return authSend('POST', '/api/viajes/cotizar', token, { ...puntosViaje(origen, destino), para: extra.para ?? null });
+  return authSend('POST', '/api/viajes/cotizar', token, { ...puntosViaje(origen, destino), ...datosExtra(extra) });
 }
 
 export type DatosViaje = ExtraViaje & {
@@ -3808,7 +3812,8 @@ export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
       destino_texto: d.destinoTexto.trim(),
       precio: d.precio,
       notas: d.notas.trim() || null,
-      para: d.para ?? null,
+      ...datosExtra(d),
+      parada_texto: d.parada?.texto?.trim() || null,
       // El primer conductor que acepte ese precio va por el pasajero.
       automatico: true,
       para_nombre: d.persona?.nombre ?? null,

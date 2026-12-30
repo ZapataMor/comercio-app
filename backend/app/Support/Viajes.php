@@ -155,6 +155,8 @@ class Viajes
             'estado' => $v->estado,
             'vehiculo' => $v->vehiculo,
             'origen' => ['texto' => $v->origen_texto, 'lat' => $v->origen_lat, 'lng' => $v->origen_lng],
+            // Pasa primero por aquí (null: va directo).
+            'parada' => $v->parada(),
             'destino' => ['texto' => $v->destino_texto, 'lat' => $v->destino_lat, 'lng' => $v->destino_lng],
             'distancia_m' => $v->distancia_m,
             'duracion_s' => $v->duracion_s,

@@ -33,7 +33,7 @@ class Viaje extends Model
     public const ACTIVOS = ['buscando', 'aceptado', 'en_sitio', 'en_curso'];
 
     protected $fillable = [
-        'pasajero_id', 'conductor_id', 'vehiculo', 'estado', 'origen_texto', 'origen_lat', 'origen_lng',
+        'pasajero_id', 'conductor_id', 'vehiculo', 'estado', 'origen_texto', 'origen_lat', 'origen_lng', 'parada_texto', 'parada_lat', 'parada_lng',
         'destino_texto', 'destino_lat', 'destino_lng', 'distancia_m', 'duracion_s', 'precio_sugerido',
         'precio_ofrecido', 'precio_final', 'automatico', 'para_nombre', 'para_telefono', 'notas', 'expira_at', 'programado_para', 'recordado_at', 'aceptado_at', 'en_sitio_at', 'inicio_at',
         'terminado_at', 'cancelado_at', 'cancelado_por', 'motivo_cancelacion', 'estrellas_conductor',
@@ -48,6 +48,8 @@ class Viaje extends Model
     {
         return [
             'origen_lat' => 'float',
+            'parada_lat' => 'float',
+            'parada_lng' => 'float',
             'origen_lng' => 'float',
             'destino_lat' => 'float',
             'destino_lng' => 'float',
@@ -129,6 +131,18 @@ class Viaje extends Model
     public function scopeBuscando(Builder $q): Builder
     {
         return $q->where('viajes.estado', self::BUSCANDO)->where('viajes.expira_at', '>', now());
+    }
+
+    /** @return array{texto: ?string, lat: float, lng: float}|null */
+    public function parada(): ?array
+    {
+        return $this->parada_lat === null ? null : ['texto' => $this->parada_texto, 'lat' => $this->parada_lat, 'lng' => $this->parada_lng];
+    }
+
+    /** Para los avisos: «Hacia el Hospital, con una parada». */
+    public function hacia(): string
+    {
+        return 'Hacia '.$this->destino_texto.($this->parada_lat === null ? '' : ', con una parada');
     }
 
     public function agendado(): bool

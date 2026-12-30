@@ -2,7 +2,7 @@
  * Transporte (viajes al estilo «propón tu precio»): vehículos, estados y
  * textos en palabras sencillas. Sin React, para poder probarlo solo.
  */
-import { EstadoViaje, Vehiculo, Viaje } from './api';
+import { EstadoViaje, PuntoViaje, Vehiculo, Viaje } from './api';
 import { IconName } from './components/Icon';
 import { pesos } from './propiedades';
 import { cuandoTexto } from './salidas';
@@ -58,6 +58,9 @@ export function duracionTexto(s: number): string {
 export function estrellasTexto(e: number | null | undefined): string {
   return e == null ? 'Nuevo' : e.toFixed(1).replace('.', ',');
 }
+
+/** «Para en la Droguería La 15». */
+export const paradaTexto = (p: PuntoViaje) => (p.texto ? `Para en: ${p.texto}` : 'Hace una parada en el camino');
 
 /** «Carlos Pérez» → «Carlos». */
 export const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] ?? nombre;

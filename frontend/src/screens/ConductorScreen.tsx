@@ -64,7 +64,7 @@ import { useCompartirUbicacion } from '../ubicacion';
 import { useLectura } from '../useLectura';
 import { publicaSalidas } from './PublicarSalidaScreen';
 import { usePolling } from '../usePolling';
-import { contraofertas, distanciaTexto, duracionTexto, pesos, primerNombre, vehiculo, VEHICULOS } from '../viajes';
+import { contraofertas, distanciaTexto, duracionTexto, paradaTexto, pesos, primerNombre, vehiculo, VEHICULOS } from '../viajes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Conductor'>;
 
@@ -496,12 +496,13 @@ function Solicitud({ viaje: s, indice, abierta, onAbrir, onCambio, onAsignado }:
 
       {!abierta && (
         <Text style={styles.resumen}>
-          {pendiente ? `Ofreciste ${pesos(s.mi_oferta!.precio)} · esperando respuesta` : `${s.km_hasta_recogida != null ? `A ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti · ` : ''}va a ${s.destino.texto ?? 'su destino'}`}
+          {pendiente ? `Ofreciste ${pesos(s.mi_oferta!.precio)} · esperando respuesta` : `${s.km_hasta_recogida != null ? `A ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti · ` : ''}va a ${s.destino.texto ?? 'su destino'}${s.parada ? ', con una parada' : ''}`}
         </Text>
       )}
 
       {abierta && <View style={styles.trayecto}>
         <Dato icono="usuario" texto={s.origen.texto || 'Punto de recogida en el mapa'} detalle={s.km_hasta_recogida != null ? `a ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti` : undefined} />
+        {!!s.parada && <Dato icono="ubicacion" texto={paradaTexto(s.parada)} />}
         <Dato icono="bandera" texto={s.destino.texto ?? 'Destino'} detalle={`${distanciaTexto(s.distancia_m)} · ${duracionTexto(s.duracion_s)} de viaje`} />
         {!!s.notas && <Dato icono="sobre" texto={s.notas} />}
       </View>}

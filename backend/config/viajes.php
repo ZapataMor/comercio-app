@@ -67,6 +67,9 @@ return [
         ['nombre' => 'Carraipía', 'lat' => 11.254954, 'lng' => -72.370608],
     ],
 
+    // Lo que se espera en una parada en el camino: suma al tiempo y al precio.
+    'parada_minutos' => 3,
+
     // Pedir un viaje para más tarde (App\Support\ViajesAgendados).
     'agendados' => [
         'minutos_antes' => 60,

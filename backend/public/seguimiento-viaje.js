@@ -14,12 +14,14 @@
     const mapa = L.map(lienzo, {zoomControl: true, attributionControl: true});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap', maxZoom: 19}).addTo(mapa);
     L.marker([datos.origen.lat, datos.origen.lng], {icon: L.divIcon({className: '', html: '<div class="seguimiento-pin origen"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), keyboard: false, title: 'Recogida'}).addTo(mapa);
+    if (datos.parada) L.marker([datos.parada.lat, datos.parada.lng], {icon: L.divIcon({className: '', html: '<div class="seguimiento-pin origen"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), keyboard: false, title: 'Parada'}).addTo(mapa);
     L.marker([datos.destino.lat, datos.destino.lng], {icon: pin('destino', '⚑'), keyboard: false, title: 'Destino'}).addTo(mapa);
     let conductor = null;
     let encuadrado = false;
 
     function encuadrar() {
         const puntos = [[datos.origen.lat, datos.origen.lng], [datos.destino.lat, datos.destino.lng]];
+        if (datos.parada) puntos.push([datos.parada.lat, datos.parada.lng]);
         if (datos.conductor) puntos.push([datos.conductor.lat, datos.conductor.lng]);
         mapa.fitBounds(puntos, {padding: [40, 40], maxZoom: 16});
     }

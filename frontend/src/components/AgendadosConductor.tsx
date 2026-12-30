@@ -15,7 +15,7 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { useLecturaEnFoco } from '../useLectura';
 import { usePolling } from '../usePolling';
-import { distanciaTexto, duracionTexto, pesos, primerNombre } from '../viajes';
+import { distanciaTexto, duracionTexto, paradaTexto, pesos, primerNombre } from '../viajes';
 import { PressableScale } from './anim';
 import Icon from './Icon';
 
@@ -89,6 +89,12 @@ export default function AgendadosConductor() {
                 <Icon name="usuario" size={16} color={c.goldText} />
                 <Text style={[styles.datoTxt, styles.lleno]} numberOfLines={2}>{v.origen.texto || 'Punto de recogida en el mapa'}</Text>
               </View>
+              {!!v.parada && (
+                <View style={[styles.fila, styles.dato]}>
+                  <Icon name="ubicacion" size={16} color={c.goldText} />
+                  <Text style={[styles.datoTxt, styles.lleno]} numberOfLines={2}>{paradaTexto(v.parada)}</Text>
+                </View>
+              )}
               <View style={[styles.fila, styles.dato]}>
                 <Icon name="bandera" size={16} color={c.goldText} />
                 <Text style={[styles.datoTxt, styles.lleno]} numberOfLines={2}>{v.destino.texto}</Text>

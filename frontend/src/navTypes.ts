@@ -1,5 +1,5 @@
 // Rutas de navegación de la app (React Navigation - native stack).
-import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Propiedad, Servicio, Vehiculo } from './api';
+import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, PuntoViaje, ProduccionMaterial, ProduccionPorHacer, Propiedad, Servicio, Vehiculo } from './api';
 
 /** A dónde lleva «Cómo llegar» (pantalla Ruta). */
 export type DestinoRuta = {
@@ -105,6 +105,7 @@ export type RootStackParamList = {
     | {
         vehiculo?: Vehiculo;
         destino?: DestinoViaje;
+        parada?: PuntoViaje;
         abrir?: 'buscar';
         persona?: PersonaViaje & { origen: Coordenadas; origenTexto: string };
       }

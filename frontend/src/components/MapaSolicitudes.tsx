@@ -8,13 +8,14 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleProp, Text, View, ViewStyle } from 'react-native';
 import { calcularRuta, Coordenadas, Ruta, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
+import { puntosDe, rutaDeViaje } from '../rutaViaje';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { distanciaMetros, useMiPosicion } from '../ubicacion';
 import { distanciaTexto, duracionTexto, primerNombre } from '../viajes';
 import { PressableScale } from './anim';
 import { IconName } from './Icon';
 import { MAICAO, MapaRef, MapaVitrina, PinDomiciliario, PinEntrega, PinSolicitud, vistaDe, ZOOM } from './Mapa';
-import { LineaViaje } from './PiezasViaje';
+import { LineaViaje, PinViaje } from './PiezasViaje';
 
 /** Aire alrededor de los pines al encuadrar (arriba, lo que mide la píldora). */
 const MARGEN = { top: 56, right: 48, bottom: 32, left: 48 };
@@ -42,15 +43,15 @@ function useTramos(elegida: Viaje | null, yo: Coordenadas | null) {
   // (el servidor deja 20 por minuto).
   const calculadas = useRef(new Map<string, Promise<Ruta>>());
   const pedir = useCallback(
-    (clave: string, a: Coordenadas, b: Coordenadas) => {
+    (clave: string, calcular: () => Promise<Ruta>) => {
       const ya = calculadas.current.get(clave);
       if (ya) return ya;
-      const nueva = calcularRuta(token, a, b, 'moto');
+      const nueva = calcular();
       calculadas.current.set(clave, nueva);
       nueva.catch(() => calculadas.current.delete(clave));
       return nueva;
     },
-    [token],
+    [],
   );
 
   const ref = useRef(elegida);
@@ -60,24 +61,24 @@ function useTramos(elegida: Viaje | null, yo: Coordenadas | null) {
     const s = ref.current;
     if (!s) return;
     let vigente = true;
-    pedir(`viaje-${s.id}`, s.origen, s.destino)
+    pedir(`viaje-${s.id}`, () => rutaDeViaje(token, s))
       .then(ruta => vigente && setViaje({ id: s.id, ruta }))
       .catch(() => {});
     return () => {
       vigente = false;
     };
-  }, [id, pedir]);
+  }, [id, pedir, token]);
   useEffect(() => {
     const s = ref.current;
     if (!s || !desde) return;
     let vigente = true;
-    pedir(`hasta-${s.id}-${desde.lat}-${desde.lng}`, desde, s.origen)
+    pedir(`hasta-${s.id}-${desde.lat}-${desde.lng}`, () => calcularRuta(token, desde, s.origen, 'moto'))
       .then(ruta => vigente && setHasta({ id: s.id, ruta }))
       .catch(() => {});
     return () => {
       vigente = false;
     };
-  }, [id, desde, pedir]);
+  }, [id, desde, pedir, token]);
 
   // Lo de la anterior no se pinta en la que acaba de tocar.
   return { hasta: hasta?.id === id ? hasta.ruta : null, viaje: viaje?.id === id ? viaje.ruta : null };
@@ -106,7 +107,7 @@ export default function MapaSolicitudes({ solicitudes, elegida, onElegir, icono,
   // A otra ciudad el mapa se aleja y los demás precios caen encima del elegido.
   const viajeLargo = (elegida?.distancia_m ?? 0) > LARGO_M;
 
-  const puntos: Coordenadas[] = elegida ? [elegida.origen, elegida.destino] : solicitudes.map(s => s.origen);
+  const puntos: Coordenadas[] = elegida ? puntosDe(elegida) : solicitudes.map(s => s.origen);
   if (yo) puntos.push(yo);
   // Una calle puede dar la vuelta por fuera de los tres puntos.
   if (elegida) [tramos.hasta, tramos.viaje].forEach(r => r?.linea.forEach(([lng, lat]) => puntos.push({ lat, lng })));
@@ -132,7 +133,7 @@ export default function MapaSolicitudes({ solicitudes, elegida, onElegir, icono,
         encuadreInicial={puntos.length > 1 ? { puntos, margen: MARGEN } : undefined}
         vistaInicial={puntos.length ? vistaDe(puntos[0], ZOOM.zona) : MAICAO}>
         {/* Las líneas primero: los pines van encima. */}
-        {!!elegida && <LineaViaje id="viaje" color={c.success} carril={CARRIL} linea={tramos.viaje?.linea} desde={elegida.origen} hasta={elegida.destino} />}
+        {!!elegida && <LineaViaje id="viaje" color={c.success} carril={CARRIL} linea={tramos.viaje?.linea} desde={elegida.origen} por={elegida.parada} hasta={elegida.destino} />}
         {!!elegida && !!yo && <LineaViaje id="hasta" color={c.info} carril={CARRIL} linea={tramos.hasta?.linea} desde={yo} hasta={elegida.origen} />}
         {solicitudes.map(s => (
           <PinSolicitud
@@ -146,6 +147,7 @@ export default function MapaSolicitudes({ solicitudes, elegida, onElegir, icono,
             onPress={viajeLargo && elegida?.id !== s.id ? undefined : () => onElegir(s.id)}
           />
         ))}
+        {!!elegida?.parada && <PinViaje punto={elegida.parada} tipo="parada" />}
         {!!elegida && <PinEntrega punto={elegida.destino} nombre={`Va a ${elegida.destino.texto}`} icono="bandera" color={c.success} />}
         {!!yo && <PinDomiciliario punto={yo} nombre="Tú" icono={icono} apagado={!enLinea} />}
       </MapaVitrina>
