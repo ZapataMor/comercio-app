@@ -235,8 +235,31 @@ class SalidaController extends Controller
     public function terminar(Request $request, int $id): JsonResponse
     {
         $salida = $this->avanzar($request, $id, 'en_camino', ['estado' => 'terminada', 'terminada_at' => now()]);
+        Salidas::avisar(Salidas::viajeros($salida), $salida, 'Llegaste a '.$salida->destino.' ✅', 'Págale al conductor lo que acordaron y cuéntanos cómo te fue.');
 
         return response()->json(['salida' => Salidas::payload($salida, $request->user())]);
+    }
+
+    /**
+     * Estrellas (1 a 5) al terminar: quien viajó al conductor, y el conductor a
+     * cada persona (`reserva_id`). También si se cerró sola: pudo no aparecer.
+     */
+    public function calificar(Request $request, int $id): JsonResponse
+    {
+        $yo = $request->user();
+        $datos = $request->validate([
+            'estrellas' => ['required', 'integer', 'between:1,5'],
+            'reserva_id' => ['nullable', 'integer'],
+        ], ['estrellas.*' => 'Elige de 1 a 5 estrellas.']);
+        $salida = Salida::findOrFail($id);
+        $conduje = $salida->conductor_id === $yo->id;
+        $reserva = $conduje
+            ? $salida->confirmadas()->findOrFail($datos['reserva_id'] ?? 0)
+            : $salida->confirmadas()->where('pasajero_id', $yo->id)->firstOrFail();
+        abort_unless($salida->estado === 'terminada', 409, 'Podrás calificar cuando termine el viaje.');
+        $reserva->update([$conduje ? 'estrellas_pasajero' : 'estrellas_conductor' => $datos['estrellas']]);
+
+        return response()->json(['salida' => Salidas::payload($salida->fresh(), $yo), 'message' => '¡Gracias por calificar!']);
     }
 
     private function avanzar(Request $request, int $id, string $desde, array $cambios, ?callable $revisar = null): Salida

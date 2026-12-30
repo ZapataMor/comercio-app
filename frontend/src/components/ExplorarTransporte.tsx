@@ -23,7 +23,7 @@ import { Objetivo } from '../tutorial/Objetivo';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useLecturaEnFoco } from '../useLectura';
 import { usePolling } from '../usePolling';
-import { estadoTexto, pesos, VEHICULOS } from '../viajes';
+import { estadoTexto, pesos, primerNombre, VEHICULOS } from '../viajes';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
 import Icon, { IconName } from './Icon';
@@ -57,6 +57,8 @@ export default function ExplorarTransporte({ navigation }: Props) {
   // null: todavía no se sabe (para no mostrar la explicación y quitarla enseguida).
   const [recientes, setRecientes] = useState<Viaje[] | null>(token ? null : []);
   const [apartadas, setApartadas] = useState<Salida[]>([]);
+  /** El programado que ya hice y no he calificado. */
+  const [porCalificar, setPorCalificar] = useState<Salida | null>(null);
   const [modo, setModo] = useState<'ahora' | 'programados'>('ahora');
   const esConductor = !!auth?.user.conductor;
 
@@ -69,7 +71,10 @@ export default function ExplorarTransporte({ navigation }: Props) {
       .then(vs => setRecientes(vs.filter(v => v.estado === 'terminado').slice(0, 3)))
       .catch(() => {});
     getMisSalidas(token)
-      .then(r => setApartadas(r.apartadas.filter(s => s.estado !== 'terminada')))
+      .then(r => {
+        setApartadas(r.apartadas.filter(s => s.estado !== 'terminada'));
+        setPorCalificar(r.apartadas.filter(s => s.estado === 'terminada' && !s.mi_reserva?.mis_estrellas).pop() ?? null);
+      })
       .catch(() => {});
   }, [token]);
 
@@ -154,6 +159,19 @@ export default function ExplorarTransporte({ navigation }: Props) {
             <Text style={styles.proximaTitulo}>{proxima.estado === 'en_camino' ? 'Tu viaje va en camino' : cuandoTexto(proxima.sale_at)}</Text>
             <Text style={styles.proximaTexto} numberOfLines={1}>
               {rutaTexto(proxima)} · {cuposTexto(proxima.mi_reserva?.cupos ?? 1, esCarga(proxima))}
+            </Text>
+          </View>
+          <Icon name="chevron" size={18} color={c.chevron} />
+        </PressableScale>
+      )}
+
+      {!!porCalificar && !proxima && (
+        <PressableScale style={styles.proxima} scaleTo={0.98} onPress={() => navigation.navigate('Salida', { id: porCalificar.id })} accessibilityRole="button">
+          <Icon name="estrella" size={22} color={c.goldText} />
+          <View style={styles.lleno}>
+            <Text style={styles.proximaTitulo}>¿Cómo te fue con {primerNombre(porCalificar.conductor?.nombre ?? 'el conductor')}?</Text>
+            <Text style={styles.proximaTexto} numberOfLines={1}>
+              {rutaTexto(porCalificar)} · toca para calificar
             </Text>
           </View>
           <Icon name="chevron" size={18} color={c.chevron} />

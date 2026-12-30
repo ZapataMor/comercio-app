@@ -667,6 +667,7 @@ class EnVivo
             Api\SalidaController::class.'@cancelar' => $salida,
             Api\SalidaController::class.'@salir' => $salida,
             Api\SalidaController::class.'@terminar' => $salida,
+            Api\SalidaController::class.'@calificar' => $salida,
             Api\ConductorController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\ConductorController::class.'@destroy' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\ConductorController::class.'@enLinea' => ['despues' => fn (Request $r) => self::perfil($yo($r))],

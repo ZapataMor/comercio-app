@@ -42,7 +42,7 @@ class Viajes
 
     /**
      * Promedio de estrellas y viajes terminados de cada persona, como
-     * conductor o como pasajero.
+     * conductor o como pasajero, contando también los programados con cupos.
      *
      * @param  list<int>  $ids
      * @return array<int, array{estrellas: float|null, viajes: int}>
@@ -55,14 +55,22 @@ class Viajes
         $columnaId = $como === 'conductor' ? 'conductor_id' : 'pasajero_id';
         $columnaEstrellas = $como === 'conductor' ? 'estrellas_conductor' : 'estrellas_pasajero';
 
-        return Viaje::query()->whereIn($columnaId, $ids)->where('estado', 'terminado')
+        $viajes = Viaje::query()->whereIn($columnaId, $ids)->where('estado', 'terminado')
             ->groupBy($columnaId)
-            ->selectRaw("{$columnaId} as uid, count(*) as viajes, avg({$columnaEstrellas}) as estrellas")
-            ->get()
-            ->mapWithKeys(fn ($f) => [(int) $f->uid => [
-                'estrellas' => $f->estrellas !== null ? round((float) $f->estrellas, 1) : null,
-                'viajes' => (int) $f->viajes,
-            ]])->all();
+            ->selectRaw("{$columnaId} as uid, count(*) as viajes, sum({$columnaEstrellas}) as suma, count({$columnaEstrellas}) as votos")
+            ->toBase()->get();
+        // Un programado cuenta como un viaje del conductor, vayan los que vayan, si de verdad salió.
+        $cuenta = $como === 'conductor' ? 'count(distinct case when s.inicio_at is not null then s.id end)' : 'count(case when s.inicio_at is not null then 1 end)';
+        $programados = DB::table('salida_reservas as r')->join('salidas as s', 's.id', '=', 'r.salida_id')
+            ->where('s.estado', 'terminada')->where('r.estado', 'confirmada')->whereIn($columnaId, $ids)
+            ->groupBy($columnaId)
+            ->selectRaw("{$columnaId} as uid, {$cuenta} as viajes, sum({$columnaEstrellas}) as suma, count({$columnaEstrellas}) as votos")
+            ->get();
+
+        return $viajes->concat($programados)->groupBy('uid')->map(fn ($filas) => [
+            'estrellas' => ($votos = (int) $filas->sum('votos')) ? round($filas->sum('suma') / $votos, 1) : null,
+            'viajes' => (int) $filas->sum('viajes'),
+        ])->all();
     }
 
     /** Lo que el pasajero ve de un conductor (en una oferta o en su viaje). */

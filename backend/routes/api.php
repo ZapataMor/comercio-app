@@ -266,6 +266,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::put('/salidas/{id}/cancelar', [SalidaController::class, 'cancelar'])->whereNumber('id');
     Route::put('/salidas/{id}/salir', [SalidaController::class, 'salir'])->whereNumber('id');
     Route::put('/salidas/{id}/terminar', [SalidaController::class, 'terminar'])->whereNumber('id');
+    Route::put('/salidas/{id}/calificar', [SalidaController::class, 'calificar'])->whereNumber('id');
     // Posición del GPS de quien conduce o reparte (la misma para las dos cosas).
     Route::put('/ubicacion', [ConductorController::class, 'ubicacion'])->middleware('throttle:ubicacion');
 

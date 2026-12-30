@@ -6,7 +6,7 @@
 import React from 'react';
 import { Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { apartarCupos, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
+import { apartarCupos, calificarSalida, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
 import { hoyColombia, sumarDias } from '../src/citas';
 import { cuandoTexto, cuposTexto, diasParaElegir, horasParaPublicar, restantesTexto, rutaTexto } from '../src/salidas';
 import { parecidas } from '../src/components/CampoQueCrece';
@@ -31,7 +31,7 @@ jest.mock('../src/usePolling', () => ({ ...jest.requireActual('../src/usePolling
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getSalidas: jest.fn(), getMisSalidas: jest.fn(), getSalida: jest.fn(), getConductor: jest.fn(),
-  apartarCupos: jest.fn(), soltarCupos: jest.fn(), publicarSalida: jest.fn(),
+  calificarSalida: jest.fn(), apartarCupos: jest.fn(), soltarCupos: jest.fn(), publicarSalida: jest.fn(),
 }));
 
 const hoy = hoyColombia();
@@ -143,6 +143,24 @@ test('lo que ya aparté sale arriba y no se repite abajo', async () => {
   const t = textos(await abrir(<SalidasProgramadas navigation={navigation} mias={[mia]} />));
   expect(t.split('Apartaste 2 cupos')).toHaveLength(2);
   expect(t).toContain('No hay más viajes');
+});
+
+test('al terminar, quien viajó califica al conductor y el conductor a cada quien', async () => {
+  const mi_reserva = { cupos: 1, notas: null, estado: 'confirmada' as const, mis_estrellas: null };
+  const terminada = salida({ estado: 'terminada', abierta: false, mi_reserva });
+  (getSalida as jest.Mock).mockResolvedValue(terminada);
+  (calificarSalida as jest.Mock).mockResolvedValue({ salida: { ...terminada, mi_reserva: { ...mi_reserva, mis_estrellas: 5 } } });
+  const r = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  expect(textos(r)).toContain('¿Cómo te fue con Carlos?');
+  await act(async () => { etiqueta(r, '5 estrellas').props.onPress(); });
+  expect(calificarSalida).toHaveBeenCalledWith('t', 1, 5);
+  expect(textos(r)).toContain('¡Gracias por calificar!');
+  act(() => r.unmount());
+
+  (getSalida as jest.Mock).mockResolvedValue(salida({ estado: 'terminada', abierta: false, soy_conductor: true, pasajeros: [{ id: 33, nombre: 'Laura Díaz', telefono: null, cupos: 2, notas: null }] }));
+  const chofer = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  await act(async () => { etiqueta(chofer, '4 estrellas').props.onPress(); });
+  expect(calificarSalida).toHaveBeenLastCalledWith('t', 1, 4, 33);
 });
 
 test('apartar no deja pasar de los que quedan', async () => {

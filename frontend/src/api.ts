@@ -3974,9 +3974,10 @@ export type Salida = {
   motivo_cancelacion: string | null;
   /** El celular, solo para quien apartó. Sin cuenta no trae placa ni fotos. */
   conductor: ConductorViaje | null;
-  mi_reserva: { cupos: number; notas: string | null; estado: 'confirmada' | 'cancelada' } | null;
-  /** Quienes apartaron: solo para el conductor. */
-  pasajeros: { id: number; nombre: string; telefono: string | null; cupos: number; notas: string | null }[];
+  /** `mis_estrellas`: las que le di al conductor. */
+  mi_reserva: { cupos: number; notas: string | null; estado: 'confirmada' | 'cancelada'; mis_estrellas?: number | null } | null;
+  /** Quienes apartaron: solo para el conductor, con las estrellas que les dio. */
+  pasajeros: { id: number; nombre: string; telefono: string | null; cupos: number; notas: string | null; mis_estrellas?: number | null }[];
 };
 
 export type FiltrosSalidas = { tipo?: 'personas' | 'carga'; origen?: string; destino?: string; fecha?: string | null };
@@ -4021,6 +4022,11 @@ export function cancelarSalida(token: string, id: number): RespuestaSalida {
 /** «Ya salimos» y «Terminar viaje». */
 export function avanzarSalida(token: string, id: number, paso: 'salir' | 'terminar'): RespuestaSalida {
   return authSend('PUT', `/api/salidas/${id}/${paso}`, token);
+}
+
+/** El conductor dice a quién (`reservaId`); quien viajó califica al conductor. */
+export function calificarSalida(token: string, id: number, estrellas: number, reservaId?: number): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/calificar`, token, { estrellas, reserva_id: reservaId ?? null });
 }
 
 // ---------- Devolución de una transferencia ----------

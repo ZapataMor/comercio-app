@@ -101,13 +101,14 @@ class Salidas
             'notas' => $s->notas,
             'motivo_cancelacion' => $s->motivo_cancelacion,
             'conductor' => $conductor,
-            'mi_reserva' => $mia ? ['cupos' => $mia->cupos, 'notas' => $mia->notas, 'estado' => $mia->estado] : null,
+            'mi_reserva' => $mia ? ['cupos' => $mia->cupos, 'notas' => $mia->notas, 'estado' => $mia->estado, 'mis_estrellas' => $mia->estrellas_conductor] : null,
             'pasajeros' => $soyConductor ? $confirmadas->map(fn (SalidaReserva $r) => [
                 'id' => $r->id,
                 'nombre' => $r->pasajero->nombre_completo,
                 'telefono' => $r->pasajero->telefono,
                 'cupos' => $r->cupos,
                 'notas' => $r->notas,
+                'mis_estrellas' => $r->estrellas_pasajero,
             ])->values()->all() : [],
         ];
     }

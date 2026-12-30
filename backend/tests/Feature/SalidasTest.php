@@ -237,3 +237,24 @@ it('recuerda una sola vez y cierra los que el conductor olvidó', function () {
     $this->artisan('salidas:al-dia')->assertSuccessful();
     expect($s->fresh()->estado)->toBe('terminada');
 });
+
+it('al terminar se califican los dos y cuenta en sus estrellas; antes no se puede', function () {
+    $chofer = chofer();
+    $laura = viajero();
+    $s = salidaDe($chofer);
+    $r = $s->reservas()->create(['pasajero_id' => $laura->id, 'cupos' => 2]);
+    Sanctum::actingAs($laura);
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 4])->assertConflict();
+    $s->update(['estado' => 'terminada', 'inicio_at' => now(), 'terminada_at' => now()]);
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 6])->assertJsonValidationErrors('estrellas');
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 4])->assertOk()
+        ->assertJsonPath('salida.mi_reserva.mis_estrellas', 4)->assertJsonPath('salida.conductor.estrellas', fn ($e) => (float) $e === 4.0)->assertJsonPath('salida.conductor.viajes', 1);
+
+    Sanctum::actingAs(viajero('Pedro'));
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 1])->assertNotFound();
+    Sanctum::actingAs($chofer);
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 5])->assertNotFound();
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 5, 'reserva_id' => $r->id])->assertOk()
+        ->assertJsonPath('salida.pasajeros.0.mis_estrellas', 5);
+    expect(App\Support\Viajes::estadisticas([$laura->id], 'pasajero')[$laura->id])->toBe(['estrellas' => 5.0, 'viajes' => 1]);
+});

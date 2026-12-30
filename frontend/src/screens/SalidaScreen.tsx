@@ -2,12 +2,13 @@
  * Un viaje programado. Quien viaja ve cuándo y de dónde sale, el conductor y su
  * vehículo, cuántos cupos quedan, y aparta los suyos (o los cambia o los
  * suelta mientras no haya salido). El conductor ve quiénes van, los llama y
- * marca «Ya salimos» y «Terminar», o cancela y se les avisa.
+ * marca «Ya salimos» y «Terminar», o cancela y se les avisa. Al llegar, los
+ * dos se califican.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
-import { apartarCupos, avanzarSalida, cancelarSalida, getSalida, Salida, soltarCupos } from '../api';
+import { apartarCupos, avanzarSalida, calificarSalida, cancelarSalida, getSalida, Salida, soltarCupos } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import BotonesContacto from '../components/BotonesContacto';
@@ -16,7 +17,7 @@ import ErrorCarga from '../components/ErrorCarga';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 import Icon, { IconName } from '../components/Icon';
 import CargaMascota from '../components/mascota/CargaMascota';
-import { AvisoPago, FotoVehiculo, TarjetaConductor } from '../components/PiezasViaje';
+import { AvisoPago, ElegirEstrellas, FotoVehiculo, TarjetaConductor } from '../components/PiezasViaje';
 import { PuntosCupos } from '../components/TarjetaSalida';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
@@ -26,7 +27,7 @@ import { useToast } from '../Toast';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
-import { pesos } from '../viajes';
+import { pesos, primerNombre } from '../viajes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Salida'>;
 
@@ -64,7 +65,7 @@ export default function SalidaScreen({ route }: Props) {
       setS(r.salida);
       setElegidos(null);
       setNotas(null);
-      toast.exito(titulo, r.message);
+      toast.exito(titulo, r.message === titulo ? undefined : r.message);
     } catch (e) {
       toast.error('No se pudo', messageFromError(e));
       cargar();
@@ -126,6 +127,14 @@ export default function SalidaScreen({ route }: Props) {
         <View style={[styles.estado, { backgroundColor: s.estado === 'cancelada' ? c.dangerSoft : c.successSoft }]}>
           <Text style={styles.estadoTitulo}>{estadoSalida[s.estado]}</Text>
           {!!s.motivo_cancelacion && <Text style={styles.estadoTexto}>{s.motivo_cancelacion}</Text>}
+        </View>
+      )}
+
+      {/* Al llegar, lo primero: cómo les fue. */}
+      {s.estado === 'terminada' && !!mia && !!s.conductor && (
+        <View style={styles.tarjeta}>
+          <Text style={styles.califica}>{mia.mis_estrellas ? '¡Gracias por calificar!' : `¿Cómo te fue con ${primerNombre(s.conductor.nombre)}?`}</Text>
+          <ElegirEstrellas valor={mia.mis_estrellas ?? null} disabled={enviando} onCambiar={n => hacer(() => calificarSalida(token, id, n), '¡Gracias por calificar!')} />
         </View>
       )}
 
@@ -192,7 +201,7 @@ export default function SalidaScreen({ route }: Props) {
       {/* Lo del conductor: quiénes van y los pasos del viaje. */}
       {s.soy_conductor && (
         <>
-          <Text style={styles.seccion}>{s.pasajeros.length ? `Van ${cuposTexto(s.apartados, carga)}` : 'Nadie ha apartado todavía'}</Text>
+          <Text style={styles.seccion}>{s.pasajeros.length ? `${s.estado === 'terminada' ? 'Fueron' : 'Van'} ${cuposTexto(s.apartados, carga)}` : 'Nadie ha apartado todavía'}</Text>
           {!s.pasajeros.length && s.estado === 'programada' && <Text style={styles.estadoTexto}>Te avisamos apenas alguien aparte.</Text>}
           {s.pasajeros.map(p => (
             <View key={p.id} style={styles.tarjeta}>
@@ -201,7 +210,13 @@ export default function SalidaScreen({ route }: Props) {
                 <Text style={styles.pasajeroCupos}>{cuposTexto(p.cupos, carga)}</Text>
               </View>
               {!!p.notas && <Text style={styles.estadoTexto}>{p.notas}</Text>}
-              <Text style={styles.paga}>Paga {totalTexto(s, p.cupos)}</Text>
+              <Text style={styles.paga}>{s.estado === 'terminada' ? 'Pagó' : 'Paga'} {totalTexto(s, p.cupos)}</Text>
+              {s.estado === 'terminada' && (
+                <>
+                  <Text style={styles.califica}>{p.mis_estrellas ? 'Ya lo calificaste' : `¿Cómo te fue con ${primerNombre(p.nombre)}?`}</Text>
+                  <ElegirEstrellas valor={p.mis_estrellas ?? null} disabled={enviando} onCambiar={n => hacer(() => calificarSalida(token, id, n, p.id), '¡Gracias por calificar!')} />
+                </>
+              )}
               <BotonesContacto telefono={p.telefono} mensaje={`Hola, soy el conductor de tu viaje ${rutaTexto(s)} (${cuandoTexto(s.sale_at)}).`} />
             </View>
           ))}
@@ -268,6 +283,7 @@ const useStyles = makeStyles(c => ({
   quedanTxt: { fontFamily: font.bold, fontSize: 16 },
   foto: { marginTop: 12 },
   titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 17 },
+  califica: { color: c.textStrong, fontFamily: font.bold, fontSize: 17, textAlign: 'center', marginTop: 8 },
   contador: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26, marginVertical: 14 },
   numero: { minWidth: 48, textAlign: 'center', color: c.textStrong, fontFamily: font.display, fontSize: 38 },
   redondo: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' },
