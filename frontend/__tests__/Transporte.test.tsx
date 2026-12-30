@@ -209,9 +209,10 @@ test('Transporte en Explorar invita a pedir, muestra el viaje andando y lleva al
   await act(async () => carro.props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { vehiculo: 'carro' });
 
-  // Y el botón de un sitio lo abre con el destino ya puesto.
-  await act(async () => boton(raiz, 'Hospital').props.onPress());
-  expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { destino: hospital });
+  // Los sitios de un toque no se repiten aquí: salen al abrir el buscador.
+  expect(textos(raiz)).not.toContain('Hospital');
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Pedir un viaje: ¿A dónde vas?' && n.props.onPress)[0].props.onPress());
+  expect(navigation.navigate).toHaveBeenLastCalledWith('PedirViaje', { abrir: 'buscar' });
   act(() => raiz.unmount());
 });
 

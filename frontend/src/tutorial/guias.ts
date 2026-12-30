@@ -191,7 +191,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'transporte.pedir',
         titulo: 'Pide un viaje',
-        texto: 'Toca a dónde vas, elige en qué y toca «Pedir». El precio ya viene puesto y el primer conductor que acepte va por ti.',
+        texto: 'Busca a dónde vas o toca un sitio conocido, elige en qué y toca «Pedir». El precio ya viene puesto y el primer conductor que acepte va por ti.',
       },
       {
         objetivo: 'transporte.modos',

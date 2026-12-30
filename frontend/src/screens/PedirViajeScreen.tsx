@@ -63,7 +63,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const mapa = useRef<MapaRef>(null);
   const destinos = useDestinosViaje();
 
-  const [fase, setFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : abrir && abrir !== 'buscar' ? abrir : 'destinos');
+  const [fase, setFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : 'destinos');
   const [marcandoCasa, setMarcandoCasa] = useState(false);
   /** La lista de resultados está abierta: la tarjeta deja solo el campo. */
   const [buscandoEnMapa, setBuscandoEnMapa] = useState(false);

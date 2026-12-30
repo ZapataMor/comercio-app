@@ -3,6 +3,7 @@
  *
  *  - Ahora: pedir un viaje en moto, motocarro, taxi, carro o camión en tres
  *    toques: a dónde, en qué, pedir. A quien nunca ha viajado se le explica.
+ *    Los destinos de un toque (mi casa, hospital…) salen al abrir el buscador.
  *  - Programados: carros a otra ciudad y camiones con fecha y cupos
  *    (SalidasProgramadas).
  *
@@ -15,7 +16,6 @@ import React, { useCallback, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { getHistorialViajes, getMisSalidas, getViajeActual, Salida, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
-import { useDestinosViaje } from '../destinosViaje';
 import { RootStackParamList } from '../navTypes';
 import { cuandoTexto, cuposTexto, esCarga, rutaTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -26,7 +26,6 @@ import { usePolling } from '../usePolling';
 import { estadoTexto, pesos, VEHICULOS } from '../viajes';
 import { FadeInView, PressableScale } from './anim';
 import { useDesplazarCatalogo } from './BarraCatalogo';
-import BotonesDestino from './BotonesDestino';
 import Icon, { IconName } from './Icon';
 import { BordeDestello } from './BordeDestello';
 import SalidasProgramadas from './SalidasProgramadas';
@@ -76,8 +75,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
   useLecturaEnFoco(cargar);
   usePolling(cargar, 30000, ['viajes', 'salidas']);
-
-  const destinos = useDestinosViaje();
 
   function pedir(params?: RootStackParamList['PedirViaje']) {
     if (!exigirCuenta('Para pedir un viaje entra con tu celular o crea tu cuenta: el conductor necesita cómo llamarte.')) return;
@@ -194,16 +191,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
             </Objetivo>
           </View>
 
-          <View style={styles.destinos}>
-            <BotonesDestino
-              datos={destinos}
-              onElegir={destino => pedir({ destino })}
-              onCasa={() => pedir({ abrir: 'casa' })}
-              onMapa={() => pedir({ abrir: 'mapa' })}
-              onMunicipios={() => pedir({ abrir: 'municipios' })}
-            />
-          </View>
-
           {/* Los vehículos: un toque y abre el pedido con ese ya elegido. */}
           <Text style={styles.seccion}>¿Qué vehículo necesitas?</Text>
           <View style={styles.vehiculos}>
@@ -306,7 +293,6 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   actualTitulo: { color: c.onAccent, fontFamily: font.bold, fontSize: 15 },
   actualTexto: { color: c.onAccent, fontFamily: font.medium, fontSize: 13, marginTop: 1, opacity: 0.85 },
-  destinos: { paddingHorizontal: 20, marginTop: 16 },
   vehiculos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, marginTop: 12 },
   vehiculo: {
     flexGrow: 1,
