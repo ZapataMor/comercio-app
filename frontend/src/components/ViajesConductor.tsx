@@ -75,12 +75,16 @@ export function AvisoProximoViaje({ salidas }: { salidas: Salida[] | null }) {
   );
 }
 
+/** Los que se repiten cada semana son muchos: sin esto, publicar quedaba muy abajo. */
+const A_LA_VISTA = 2;
+
 /** La pestaña «Programados»: el próximo, los demás y publicar otro. */
 export function ViajesProgramados({ publicados }: { publicados: Publicados | null }) {
   const { c } = useTheme();
   const styles = useStyles();
   const salidas = publicados?.salidas;
   const [proximo, ...otros] = salidas ?? [];
+  const [todos, setTodos] = useState(false);
   return (
     <>
       {!!proximo && (
@@ -92,9 +96,14 @@ export function ViajesProgramados({ publicados }: { publicados: Publicados | nul
       {otros.length > 0 && (
         <>
           <Text style={styles.seccion}>Después</Text>
-          {otros.map(s => (
+          {(todos ? otros : otros.slice(0, A_LA_VISTA)).map(s => (
             <TarjetaSalida key={s.id} salida={s} onPress={() => abrirSalida(s.id)} />
           ))}
+          {!todos && otros.length > A_LA_VISTA && (
+            <PressableScale style={styles.verTodos} onPress={() => setTodos(true)} accessibilityRole="button">
+              <Text style={styles.verTodosTxt}>{`Ver los otros ${otros.length - A_LA_VISTA}`}</Text>
+            </PressableScale>
+          )}
         </>
       )}
       {salidas?.length === 0 && (
@@ -216,6 +225,8 @@ const useStyles = makeStyles((c, shadow) => ({
   pasajeroNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
   pasajeroNota: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 1 },
   pasajeroCupos: { color: c.goldText, fontFamily: font.bold, fontSize: 14 },
+  verTodos: { alignItems: 'center', paddingVertical: 14 },
+  verTodosTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 16 },
   publicar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14, paddingVertical: 14, borderRadius: radius.md, backgroundColor: c.brand },
   publicarTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
   ultimo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, padding: 14, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },

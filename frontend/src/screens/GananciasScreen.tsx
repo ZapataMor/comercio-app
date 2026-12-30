@@ -125,7 +125,7 @@ export default function GananciasScreen(_: Props) {
               elegida={hora}
               onElegir={i => setHora(i === hora ? null : i)}
               etiqueta={i => `${horaTexto(`${i}:00`)}: ${datos.horas[i]} pedidos`}
-              eje={i => ({ 0: '12 a. m.', 6: '6 a. m.', 12: '12 m.', 18: '6 p. m.' })[i] ?? ''}
+              eje={i => ({ 6: '6 a. m.', 12: '12 m.', 18: '6 p. m.' })[i] ?? ''}
             />
           </View>
         </>

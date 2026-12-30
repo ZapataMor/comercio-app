@@ -41,7 +41,7 @@ export default function AgendadosConductor() {
     setTomando(v.id);
     try {
       await tomarAgendado(token, v.id);
-      toast.exito('¡El viaje es tuyo!', `${cuandoTexto(v.programado_para!)}. Te lo recordamos una hora antes.`);
+      toast.exito('¡El viaje es tuyo!', `${cuandoTexto(v.programado_para!)} Te lo recordamos una hora antes.`);
     } catch (e) {
       toast.error('No se pudo tomar', messageFromError(e));
     } finally {

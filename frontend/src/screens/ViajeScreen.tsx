@@ -471,7 +471,7 @@ function ParaPasajero({
           <TarjetaConductor conductor={v.conductor} />
           <FotoVehiculo conductor={v.conductor} />
         </View>
-        <BotonesContacto telefono={v.conductor.telefono} mensaje={`Hola ${primerNombre(v.conductor.nombre)}, es por el viaje que tomaste en Vitrina para ${cuandoTexto(v.programado_para!).toLowerCase()}.`} />
+        <BotonesContacto telefono={v.conductor.telefono} mensaje={`Hola ${primerNombre(v.conductor.nombre)}, es por el viaje que tomaste en Vitrina para ${cuandoTexto(v.programado_para!).toLowerCase()}`} />
         <AvisoPago precio={v.precio_final} />
       </>
     );
