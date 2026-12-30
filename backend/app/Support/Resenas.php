@@ -69,6 +69,32 @@ class Resenas
     }
 
     /**
+     * Recalcula las tiendas y productos cuyo total guardado no coincide con sus
+     * reseñas. Hace falta al borrar cuentas o pedidos directamente en la base:
+     * las reseñas se van en cascada y el total se queda anunciando las que ya
+     * no están.
+     *
+     * @return int cuántos se corrigieron
+     */
+    public static function cuadrar(): int
+    {
+        $corregidos = 0;
+        $reales = [
+            Negocio::class => 'select count(*) from resenas r where r.negocio_id = negocios.id and r.producto_id is null and r.oculta_at is null',
+            Producto::class => 'select count(*) from resenas r where r.producto_id = productos.id and r.oculta_at is null',
+        ];
+
+        foreach ($reales as $modelo => $conteo) {
+            foreach ($modelo::withoutGlobalScopes()->whereRaw("resenas_total <> ({$conteo})")->get() as $sujeto) {
+                self::recalcular($sujeto);
+                $corregidos++;
+            }
+        }
+
+        return $corregidos;
+    }
+
+    /**
      * Lo que se ve en público de una reseña, más lo que quien mira puede hacer
      * con ella.
      *

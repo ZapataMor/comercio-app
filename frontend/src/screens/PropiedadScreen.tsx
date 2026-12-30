@@ -1,4 +1,5 @@
 import ImagenConCarga from '../components/ImagenConCarga';
+import InfoConCuenta from '../components/InfoConCuenta';
 import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 /**
@@ -35,6 +36,7 @@ import { useTituloEnBarra } from '../components/TituloEnBarra';
 import { usePortadaViajera } from '../components/usePortadaViajera';
 import { aspectoDe, avisarPortada, ClavePortada, EscenaTienda, HOJA_SOBRE_PORTADA, SeVaAlVolver } from '../components/VueloPortada';
 import { comoLlegar } from '../comoLlegar';
+import { irAEntrar } from '../RootNavigation';
 import { FONDO_VIDRIO_PROPIEDAD } from '../fondosVidrio';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
@@ -192,16 +194,18 @@ export default function PropiedadScreen({ navigation, route }: Props) {
             {!!p.publicada_at && <Text style={styles.publicada}>Publicada {haceCuantoPublicada(p.publicada_at)}</Text>}
           </View>
 
-          <Text style={styles.precio}>
+          {!p.limitado && <Text style={styles.precio}>
             {pesos(p.precio)}
             <Text style={styles.periodo}>{periodoPrecio(p.tipo)}</Text>
-          </Text>
+          </Text>}
           {p.negociable && <Text style={styles.negociable}>Precio negociable</Text>}
           <Animated.Text style={[styles.titulo, estiloTitulo]} onLayout={onLayoutTitulo}>{p.titulo}</Animated.Text>
-          <View style={styles.direccion}>
+          {p.limitado ? (
+            <InfoConCuenta que="el precio, la ubicación en el mapa y el contacto" style={styles.conCuenta} />
+          ) : <View style={styles.direccion}>
             <Icon name="ubicacion" size={15} color={c.muted} />
             <Text style={styles.direccionTxt}>{[p.direccion, p.barrio].join(' · ')}</Text>
-          </View>
+          </View>}
 
           <View style={styles.datos}>
             {datos.map(d => (
@@ -237,6 +241,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
             </>
           )}
 
+          {!p.limitado && <>
           <Text style={styles.seccion}>Ubicación</Text>
           <View style={styles.mapa} pointerEvents="none">
             {conMapa && <MapaVitrina style={styles.lleno} vistaInicial={vistaDe(punto, ZOOM.barrio)} vista={vistaDe(punto, ZOOM.barrio)} quieto recortado>
@@ -260,6 +265,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
               <Text style={styles.secundarioTxt}>Ver otras cerca</Text>
             </PressableScale>
           </View>
+          </>}
 
           {!!p.contacto_telefono && <>
           <Text style={styles.seccion}>Publicado por</Text>
@@ -282,6 +288,11 @@ export default function PropiedadScreen({ navigation, route }: Props) {
       {/* Contacto siempre a la vista, en vidrio: el detalle pasa por detrás. */}
       <SeVaAlVolver style={[styles.barra, { bottom: insets.bottom + 12 }]}>
         <SuperficieVidrio fuente={FONDO_VIDRIO_PROPIEDAD} radio={radius.xl} />
+        {p.limitado ? (
+          <PressableScale style={styles.whatsapp} accessibilityRole="button" onPress={irAEntrar}>
+            <Text style={styles.whatsappTxt}>Inicia sesión para contactar</Text>
+          </PressableScale>
+        ) : <>
         <PressableScale
           style={styles.llamar}
           disabled={!p.contacto_telefono}
@@ -298,6 +309,7 @@ export default function PropiedadScreen({ navigation, route }: Props) {
           <Icon name="whatsapp" size={18} color={c.onBrand} />
           <Text style={styles.whatsappTxt}>Escribir por WhatsApp</Text>
         </PressableScale>
+        </>}
       </SeVaAlVolver>
     </View>
   );
@@ -416,6 +428,7 @@ const useStyles = makeStyles((c, shadow) => ({
   periodo: { color: c.muted, fontFamily: font.medium, fontSize: 15 },
   negociable: { color: c.goldText, fontFamily: font.semibold, fontSize: 13, marginTop: 2 },
   titulo: { color: c.textStrong, fontFamily: font.displaySemi, fontSize: 19, lineHeight: 25, marginTop: 8 },
+  conCuenta: { marginTop: 16 },
   direccion: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   direccionTxt: { flex: 1, color: c.muted, fontFamily: font.regular, fontSize: 14 },
   datos: { flexDirection: 'row', gap: 10, marginTop: 18 },

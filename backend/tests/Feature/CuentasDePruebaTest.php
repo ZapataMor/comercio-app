@@ -2,8 +2,10 @@
 
 use App\Models\Negocio;
 use App\Models\User;
+use App\Support\Resenas;
 use App\Support\Telefono\EnviadorCodigos;
 use App\Support\Telefono\EnviadorLog;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Spatie\Permission\Models\Role;
 
@@ -69,4 +71,45 @@ test('sin --force pregunta antes de borrar', function () {
         ->expectsConfirmation('¿Seguir? Esto no se puede deshacer.', 'no')
         ->assertFailed();
     expect(User::find($cliente->id))->not->toBeNull();
+});
+
+test('las tiendas y productos dejan de anunciar las reseñas de los clientes borrados', function () {
+    $dueno = User::factory()->create();
+    $negocio = $dueno->negocio()->create(['nombre' => 'Tienda', 'activo' => true]);
+    $producto = $negocio->productos()->create(['nombre' => 'Jugo', 'precio' => 5000]);
+    // El dueño de otra tienda también compró: su cuenta y su reseña se conservan.
+    $vecino = User::factory()->create();
+    $vecino->negocio()->create(['nombre' => 'Otra', 'activo' => true]);
+
+    foreach ([[User::factory()->create(), 1], [$vecino, 5]] as [$comprador, $estrellas]) {
+        $pedido = $negocio->pedidos()->create([
+            'user_id' => $comprador->id, 'estado' => 'entregado', 'metodo_pago' => 'efectivo',
+            'total' => 5000, 'direccion_entrega' => 'Calle 1 #2-3', 'telefono_contacto' => '3001112233',
+        ]);
+        Resenas::guardar(
+            $pedido,
+            ['estrellas' => $estrellas],
+            $comprador->is($vecino) ? [] : [['producto_id' => $producto->id, 'estrellas' => $estrellas]],
+        );
+    }
+    expect($negocio->refresh()->resenas_total)->toBe(2)->and($producto->refresh()->resenas_total)->toBe(1);
+
+    $this->artisan('vitrina:cuentas-de-prueba', ['--force' => true])->assertSuccessful();
+
+    expect(Resenas::resumen($negocio->refresh()))->toBe(['promedio' => 5.0, 'total' => 1])
+        ->and(Resenas::resumen($producto->refresh()))->toBe(['promedio' => null, 'total' => 0]);
+});
+
+test('vitrina:cuadrar-resenas corrige un total que no coincide, también en productos borrados', function () {
+    $negocio = User::factory()->create()->negocio()->create(['nombre' => 'Tienda', 'activo' => true]);
+    $producto = $negocio->productos()->create(['nombre' => 'Jugo', 'precio' => 5000]);
+    $producto->delete();
+    DB::table('negocios')->update(['resenas_promedio' => 4.2, 'resenas_total' => 5]);
+    DB::table('productos')->update(['resenas_promedio' => 4.2, 'resenas_total' => 5]);
+
+    $this->artisan('vitrina:cuadrar-resenas')->expectsOutput('Corregidos: 2.')->assertSuccessful();
+
+    foreach (['negocios', 'productos'] as $tabla) {
+        $this->assertDatabaseHas($tabla, ['resenas_promedio' => null, 'resenas_total' => 0]);
+    }
 });

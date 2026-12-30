@@ -57,7 +57,7 @@ export default function PedidoEnviado({ negocio, total, entrega, pago }: Props) 
 
   const filas = [
     total != null && { etiqueta: 'Total', valor: cop(total) },
-    entrega && { etiqueta: 'Entrega', valor: entrega === 'domicilio' ? 'A domicilio' : 'Recoges en la tienda' },
+    entrega && { etiqueta: 'Entrega', valor: entrega === 'domicilio' ? 'A domicilio' : 'Lo recoges tú' },
     pago && { etiqueta: 'Pago', valor: pago === 'transferencia' ? 'Transferencia' : 'Efectivo' },
   ].filter(Boolean) as { etiqueta: string; valor: string }[];
 

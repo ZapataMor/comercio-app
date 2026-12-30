@@ -3,7 +3,7 @@
 @section('titulo', 'Términos y condiciones')
 @section('descripcion', 'Las reglas para usar Vitrina como cliente, negocio, domiciliario, pasajero, conductor o anunciante.')
 @section('encabezado', 'Términos y condiciones de uso')
-@section('vigencia', 'Vigentes desde el 23 de noviembre de 2026 · Última actualización: 16 de diciembre de 2026 (versión 3).')
+@section('vigencia', 'Vigentes desde el 23 de noviembre de 2026 · Última actualización: 28 de diciembre de 2026 (versión 5).')
 
 @php
     $responsable = config('vitrina.responsable');
@@ -15,7 +15,7 @@
         'cuenta' => '2. Tu cuenta',
         'pedidos' => '3. Pedidos y pagos',
         'clientes' => '4. Si eres cliente',
-        'consultas' => '5. Consultas a droguerías y listas de mercado',
+        'consultas' => '5. Listas de mercado',
         'negocios' => '6. Si tienes un negocio',
         'domiciliarios' => '7. Si eres domiciliario',
         'transporte' => '8. Transporte: viajes entre pasajeros y conductores',
@@ -101,22 +101,19 @@
     <li>Paga el total acordado. Si pagas por transferencia, avisa en la app con <em>Ya pagué</em> solo cuando de verdad lo hayas hecho.</li>
     <li>No hagas pedidos que no piensas recibir ni pedidos a nombre de otra persona sin su permiso.</li>
     <li>Al recibir, revisa que el pedido sea lo que pediste. Si hay un problema, repórtalo desde el pedido con fotos reales.</li>
-    <li>Lee las indicaciones de uso y conservación de lo que compras, sobre todo de alimentos y medicamentos.</li>
+    <li>Lee las indicaciones de uso y conservación de lo que compras, sobre todo de alimentos.</li>
     <li>Trata con respeto al negocio y al domiciliario.</li>
 </ul>
 
-<h2 id="consultas">5. Consultas a droguerías y listas de mercado</h2>
+<h2 id="consultas">5. Listas de mercado</h2>
 <p>
-    En una consulta abierta cuentas qué necesitas y los negocios abiertos cercanos de ese tipo te hacen ofertas, en
-    el orden en que llegan. Cuando eliges una, se crea un pedido con ese negocio y aplica todo lo del punto 3.
+    En una lista de mercado escribes qué necesitas y las tiendas abiertas cercanas te hacen ofertas, en el orden en que
+    llegan. Cuando eliges una, se crea un pedido con esa tienda y aplica todo lo del punto 3.
 </p>
 <ul>
-    <li><strong>Vitrina no es un servicio de salud.</strong> No diagnostica, no receta, no da consejo médico ni farmacéutico y no reemplaza la consulta con un médico. Lo que te ofrezca una droguería es responsabilidad de esa droguería y de su personal.</li>
-    <li><strong>Urgencias:</strong> si tienes una emergencia o síntomas graves, llama al <strong>123</strong> o ve a urgencias. La app te muestra ese aviso cuando detecta frases de alarma, pero puede no detectarlas todas: no esperes la respuesta de una droguería.</li>
-    <li><strong>Fórmula médica:</strong> la droguería debe validar la fórmula y dispensar los medicamentos que la requieren según las normas sanitarias. Si no puede validarla, no debe venderlos y puede rechazar o cancelar el pedido. Los medicamentos de control especial no se venden por Vitrina.</li>
-    <li><strong>Tus datos de salud:</strong> lo que cuentas y tu fórmula los ven las droguerías que pueden atenderte, sin tu nombre ni tu celular hasta que eliges una, como explica la <a href="{{ route('privacidad') }}#sensibles">política de privacidad</a>. Si tu fórmula trae tu nombre o tu documento, puedes taparlos antes de tomar la foto.</li>
-    <li><strong>Listas de mercado:</strong> la tienda te dice qué tiene y a qué precio; lo de «otra marca» solo aparece si aceptaste reemplazos. Revisa la oferta antes de elegirla.</li>
-    <li><strong>Para los negocios:</strong> oferta solo lo que tienes y al precio real, cumple lo que ofreces si te eligen y usa la consulta solo para responderla.</li>
+    <li><strong>Vitrina no es un servicio de salud.</strong> No da consejo médico ni farmacéutico, y por ahora no se publican droguerías ni medicamentos. En una emergencia llama al <strong>123</strong>.</li>
+    <li><strong>Las ofertas:</strong> la tienda te dice qué tiene y a qué precio; lo de «otra marca» solo aparece si aceptaste reemplazos. Revisa la oferta antes de elegirla.</li>
+    <li><strong>Para los negocios:</strong> oferta solo lo que tienes y al precio real, cumple lo que ofreces si te eligen y usa la lista solo para cotizarla.</li>
 </ul>
 
 <h2 id="negocios">6. Si tienes un negocio</h2>
@@ -124,7 +121,7 @@
     <li>Eres el vendedor y el proveedor ante el cliente: respondes por tus productos, precios, información, publicidad, garantía, retracto, facturación y devoluciones, según el Estatuto del Consumidor (Ley 1480 de 2011) y las normas de tu actividad.</li>
     <li>Entrega a Vitrina tus datos de identificación ciertos (nombre o razón social, cédula o NIT, dirección de notificaciones y teléfono) y mantenlos al día: Vitrina los entrega a los clientes que los necesiten para reclamar y a las autoridades.</li>
     <li>Publica información cierta y suficiente: fotos, descripciones, precios finales (con impuestos), horarios y disponibilidad.</li>
-    <li>Ten al día los permisos que exige tu actividad (registro mercantil, RUT, sanitarios, de manipulación de alimentos, de droguería y los demás que apliquen).</li>
+    <li>Ten al día los permisos que exige tu actividad (registro mercantil, RUT, sanitarios, de manipulación de alimentos y los demás que apliquen).</li>
     <li>Atiende los pedidos que aceptas, avisa a tiempo los faltantes y confirma solo los pagos que de verdad recibiste.</li>
     <li>Las cuentas de transferencia que publicas deben ser tuyas o de tu negocio. Devuelve el dinero en los casos que señalan las reglas de cancelaciones.</li>
     <li>Respondes por las personas de tu equipo a las que das acceso al negocio.</li>
@@ -134,6 +131,7 @@
 
 <h2 id="domiciliarios">7. Si eres domiciliario</h2>
 <ul>
+    <li>Antes de dejarte repartir revisamos la placa y las fotos de tu vehículo, la de tu cara y tu cédula. Deben ser tuyas y recientes: enviar datos falsos o de otra persona lleva a cerrar tu cuenta de domiciliario.</li>
     <li>Eres independiente: decides cuándo activas tu turno y qué entregas tomas. Usar Vitrina no crea una relación laboral con Vitrina ni con los negocios.</li>
     <li>Cumple las normas de tránsito y ten al día tu licencia, el SOAT y la revisión de tu vehículo si los necesitas. Responde por tu seguridad social como independiente.</li>
     <li>Cuida los pedidos y entrégalos completos, cerrados y en buen estado en la dirección indicada.</li>
@@ -215,7 +213,7 @@
 
 <h2 id="prohibido">10. Lo que no está permitido</h2>
 <ul>
-    <li>Vender productos ilegales, de contrabando, falsificados, robados o sin los registros que exige la ley; armas, municiones, explosivos o sustancias prohibidas; medicamentos de control especial, o medicamentos de venta con fórmula médica sin validar la fórmula; animales silvestres.</li>
+    <li>Vender productos ilegales, de contrabando, falsificados, robados o sin los registros que exige la ley; armas, municiones, explosivos o sustancias prohibidas; medicamentos de cualquier tipo, con o sin fórmula médica; animales silvestres.</li>
     <li>Vender bebidas alcohólicas, cigarrillos o productos de tabaco y vapeo a menores de 18 años (Ley 124 de 1994 y Ley 1335 de 2009). El domiciliario puede pedir la cédula y no entregar si la persona es menor.</li>
     <li>Suplantar a otra persona o negocio, crear cuentas falsas o usar datos de terceros sin permiso.</li>
     <li>Hacer pedidos, consultas, viajes o anuncios falsos, marcar pagos que no hiciste o confirmar pagos que no recibiste.</li>

@@ -318,7 +318,6 @@ export default function BarraCatalogo({
                   secciones={todas}
                   seccion={seccion}
                   abierto={abierto}
-                  anchoCasilla={(ancho - RELLENO_PANEL * 2 - ESPACIO_CASILLAS * (COLUMNAS - 1)) / COLUMNAS}
                   claras={tintaPanel.claras}
                   onElegir={elegir}
                 />
@@ -415,20 +414,22 @@ function VidrioBarra({
 /**
  * Todos los catálogos en una rejilla de tres columnas. Aparece cuando el
  * panel ya casi llegó a su tamaño: sube un poco, crece y se aclara.
+ *
+ * Las filas son fijas y sus casillas se reparten el ancho (flex). No calcular
+ * el ancho de cada una con flexWrap: Android entrega las medidas redondeadas al
+ * píxel y, en pantallas de densidad fraccionaria (1,75…), las tres sumaban una
+ * fracción de más y la tercera saltaba de fila.
  */
 function PanelCatalogos({
   secciones,
   seccion,
   abierto,
-  anchoCasilla,
   claras,
   onElegir,
 }: {
   secciones: Seccion[];
   seccion: SeccionCatalogo;
   abierto: boolean;
-  /** Ancho de cada casilla (tres por fila en el ancho de la píldora). */
-  anchoCasilla: number;
   /** Por casilla, en orden: si lo de atrás se ve oscuro (tinta clara). */
   claras: boolean[];
   onElegir: (s: SeccionCatalogo) => void;
@@ -437,20 +438,30 @@ function PanelCatalogos({
   const opacidad = aperturaPanel.interpolate({ inputRange: [0.4, 0.95], outputRange: [0, 1], extrapolate: 'clamp' });
   const escala = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] });
   const subir = aperturaPanel.interpolate({ inputRange: [0, 1], outputRange: [22, 0] });
+  const filas = Array.from({ length: Math.ceil(secciones.length / COLUMNAS) }, (_, f) =>
+    secciones.slice(f * COLUMNAS, (f + 1) * COLUMNAS),
+  );
   return (
     <Animated.View
       pointerEvents={abierto ? 'box-none' : 'none'}
       importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}
       style={[styles.rejilla, { opacity: opacidad, transform: [{ translateY: subir }, { scale: escala }] }]}>
-      {secciones.map((s, i) => (
-        <CasillaPanel
-          key={s.valor}
-          seccion={s}
-          activa={s.valor === seccion}
-          ancho={anchoCasilla}
-          clara={claras[i]}
-          onPress={() => onElegir(s.valor)}
-        />
+      {filas.map((fila, f) => (
+        <View key={f} testID="fila-catalogos" pointerEvents="box-none" style={styles.filaPanel}>
+          {fila.map((s, i) => (
+            <CasillaPanel
+              key={s.valor}
+              seccion={s}
+              activa={s.valor === seccion}
+              clara={claras[f * COLUMNAS + i]}
+              onPress={() => onElegir(s.valor)}
+            />
+          ))}
+          {/* La última fila puede venir incompleta: los huecos guardan el ancho de las demás. */}
+          {Array.from({ length: COLUMNAS - fila.length }, (_, i) => (
+            <View key={`hueco-${i}`} pointerEvents="none" style={styles.huecoPanel} />
+          ))}
+        </View>
       ))}
     </Animated.View>
   );
@@ -459,13 +470,11 @@ function PanelCatalogos({
 function CasillaPanel({
   seccion,
   activa,
-  ancho,
   clara,
   onPress,
 }: {
   seccion: Seccion;
   activa: boolean;
-  ancho: number;
   clara: boolean;
   onPress: () => void;
 }) {
@@ -473,7 +482,7 @@ function CasillaPanel({
   const styles = useStyles();
   return (
     <Pressable
-      style={({ pressed }) => [styles.casilla, { width: Math.max(0, ancho) }, pressed && styles.casillaPresionada]}
+      style={({ pressed }) => [styles.casilla, pressed && styles.casillaPresionada]}
       accessibilityRole="button"
       accessibilityLabel={seccion.titulo}
       accessibilityHint={seccion.detalle}
@@ -701,16 +710,13 @@ const useStyles = makeStyles(c => ({
     paddingHorizontal: RELLENO_BARRA,
   },
   pestana: { flex: 1, alignItems: 'center', justifyContent: 'center', height: '100%' },
-  // La rejilla del panel: tres columnas.
-  rejilla: {
-    ...StyleSheet.absoluteFill,
-    padding: RELLENO_PANEL,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignContent: 'flex-start',
-    gap: ESPACIO_CASILLAS,
-  },
+  // La rejilla del panel: filas de tres casillas iguales.
+  rejilla: { ...StyleSheet.absoluteFill, padding: RELLENO_PANEL, gap: ESPACIO_CASILLAS },
+  filaPanel: { flexDirection: 'row', height: ALTO_CASILLA, gap: ESPACIO_CASILLAS },
+  huecoPanel: { flex: 1 },
   casilla: {
+    flex: 1,
+    minWidth: 0,
     height: ALTO_CASILLA,
     alignItems: 'center',
     justifyContent: 'center',

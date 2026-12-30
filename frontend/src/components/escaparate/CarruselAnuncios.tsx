@@ -1,8 +1,8 @@
 /**
  * Destacados de la vitrina pública: tarjetas grandes con foto, una tras otra,
  * con la siguiente asomándose por la derecha para invitar a deslizar. La foto
- * se acerca despacio mientras está al frente y el texto es poco: qué es, quién
- * lo ofrece y cuánto vale. Avanza solo; con el dedo se pasa a la que sigue.
+ * se acerca despacio mientras está al frente y el texto es poco: qué es y quién
+ * lo ofrece. Avanza solo; con el dedo se pasa a la que sigue.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -163,7 +163,7 @@ function Tarjeta({ anuncio, activo, ancho, alto, onAbrir }: TarjetaProps) {
   const escala = acercar.interpolate({ inputRange: [0, 1], outputRange: [1, 1.1] });
   const apretar = (a: number) => Animated.spring(presion, { toValue: a, useNativeDriver: true, speed: 40, bounciness: 4 }).start();
 
-  const etiqueta = [anuncio.rotulo, anuncio.titulo, anuncio.detalle, anuncio.precio].filter(Boolean).join('. ');
+  const etiqueta = [anuncio.rotulo, anuncio.titulo, anuncio.detalle].filter(Boolean).join('. ');
 
   return (
     <Pressable
@@ -211,8 +211,8 @@ function Tarjeta({ anuncio, activo, ancho, alto, onAbrir }: TarjetaProps) {
             </Text>
           )}
           <View style={estilos.pie}>
-            <Text style={estilos.precio} numberOfLines={1} maxFontSizeMultiplier={1.2}>
-              {anuncio.precio ?? (bienvenida ? 'Entrar o crear cuenta' : 'Ver detalle')}
+            <Text style={estilos.accion} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+              {bienvenida ? 'Entrar o crear cuenta' : 'Ver detalle'}
             </Text>
             <View style={estilos.flecha}>
               <Icon name="chevron" size={18} color={marca.indigo} strokeWidth={2.4} />
@@ -249,7 +249,7 @@ const estilos = StyleSheet.create({
   titulo: { color: TEXTO, fontFamily: font.display, fontSize: 25, lineHeight: 31, letterSpacing: -0.4 },
   detalle: { color: TEXTO_SUAVE, fontFamily: font.regular, fontSize: 14, marginTop: 4 },
   pie: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14, gap: 12 },
-  precio: { flex: 1, color: marca.arena, fontFamily: font.bold, fontSize: 17 },
+  accion: { flex: 1, color: marca.arena, fontFamily: font.bold, fontSize: 17 },
   flecha: { width: FLECHA, height: FLECHA, borderRadius: FLECHA / 2, backgroundColor: marca.arena, alignItems: 'center', justifyContent: 'center' },
   puntos: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, marginTop: 14 },
   punto: { width: 6, height: 6, borderRadius: 3 },

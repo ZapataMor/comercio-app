@@ -40,7 +40,7 @@ export default function TarjetaSalida({ salida: s, onPress }: { salida: Salida; 
       scaleTo={0.98}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${v.texto}, ${rutaTexto(s)}, ${cuandoTexto(s.sale_at)}, ${pesos(s.precio_cupo)} cada uno. ${quedan}`}>
+      accessibilityLabel={`${v.texto}, ${rutaTexto(s)}, ${cuandoTexto(s.sale_at)}${s.limitado ? '' : `, ${pesos(s.precio_cupo)} cada uno`}. ${quedan}`}>
       <View style={styles.fila}>
         <View style={styles.icono}>
           <Icon name={v.icono} size={24} color={c.goldText} />
@@ -51,10 +51,12 @@ export default function TarjetaSalida({ salida: s, onPress }: { salida: Salida; 
             {rutaTexto(s)}
           </Text>
         </View>
-        <View style={styles.precio}>
-          <Text style={styles.monto}>{pesos(s.precio_cupo)}</Text>
-          <Text style={styles.cada}>{esCarga(s) ? 'cada espacio' : 'cada cupo'}</Text>
-        </View>
+        {!s.limitado && (
+          <View style={styles.precio}>
+            <Text style={styles.monto}>{pesos(s.precio_cupo)}</Text>
+            <Text style={styles.cada}>{esCarga(s) ? 'cada espacio' : 'cada cupo'}</Text>
+          </View>
+        )}
       </View>
       <View style={styles.pie}>
         {s.soy_conductor || !s.conductor ? (

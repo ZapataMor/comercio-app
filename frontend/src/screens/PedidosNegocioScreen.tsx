@@ -215,7 +215,7 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
             {p.tipo_entrega === 'recoger' && (
               <View style={styles.fila}>
                 <Icon name="tienda" size={14} color={c.text} />
-                <Text style={styles.linea} numberOfLines={1}>Para recoger en la tienda</Text>
+                <Text style={styles.linea} numberOfLines={1}>El cliente lo recoge</Text>
               </View>
             )}
             {!!p.domiciliario && (

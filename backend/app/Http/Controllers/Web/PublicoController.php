@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ClavePin;
 use App\Support\EliminarCuenta;
+use App\Support\Historial;
 use App\Support\Telefono\CodigosTelefono;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -107,6 +108,7 @@ class PublicoController extends Controller
         }
 
         EliminarCuenta::ejecutar($user);
+        Historial::registrar($user->id, 'cuenta', 'Eliminó su cuenta', 'web');
 
         return redirect()->route('eliminar-cuenta')->with('ok', 'Tu cuenta fue eliminada. Gracias por haber usado Vitrina.');
     }

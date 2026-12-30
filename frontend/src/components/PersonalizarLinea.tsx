@@ -2,7 +2,7 @@ import { esPorPeso } from '../cantidades';
 /**
  * Hoja para ajustar una línea del carrito. En la comida se quitan ingredientes
  * (los que se pueden quitar) y se piden extras con su precio; en la ropa se
- * cambia la talla o el color. Si la línea tiene varias unidades se puede aplicar
+ * cambia la talla o el color, y donde hay sabores se reparten las porciones. Si la línea tiene varias unidades se puede aplicar
  * solo a algunas: "de las 3 hamburguesas, 1 sin tomate". También pregunta cómo
  * quiere el cliente una unidad más, partiendo de lo que ya tiene la línea.
  */
@@ -10,12 +10,15 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CartItem } from '../CartContext';
-import { cop, costoExtras, OpcionesLinea } from '../opcionesProducto';
+import {
+  ajustarSabores, cop, costoExtras, cuantosSabores, detalleOpciones, ExtraElegido, OpcionesLinea, porcionesConSabor, porcionesTexto,
+} from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
 import ChipsEleccion from './ChipsEleccion';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
+import PersonalizarSabores from './PersonalizarSabores';
 
 /** `ajustar` cambia las unidades que ya están; `agregar` es para una unidad más. */
 export type ModoHoja = 'ajustar' | 'agregar';
@@ -30,6 +33,7 @@ type Props = {
 
 /** Deja claro que lo que se elige es para la unidad que se está agregando. */
 function preguntaUnidadNueva(item: CartItem): string {
+  if (item.sabores) return '¿Qué sabores quieres en esta nueva unidad?';
   const quitables = (item.ingredientes?.length ?? 0) > (item.ingredientesFijos?.length ?? 0);
   if (quitables) return '¿Qué ingredientes quieres en esta nueva unidad?';
   if (item.extrasDisponibles?.length) return '¿Qué le agregamos a esta nueva unidad?';
@@ -63,13 +67,20 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
   const [extras, setExtras] = useState(item.opciones?.extras ?? []);
   const [talla, setTalla] = useState(item.opciones?.talla);
   const [color, setColor] = useState(item.opciones?.color);
+  // Para una unidad más se empieza sin sabores: suele ser justo lo que cambia.
+  const [saboresElegidos, setSabores] = useState(agregando ? [] : item.opciones?.sabores ?? []);
+  const totalSabores = item.sabores ? porcionesConSabor(item.sabores, extrasDisponibles, extras) : 0;
+  const sabores = item.sabores ? ajustarSabores(item.sabores, saboresElegidos, totalSabores) : undefined;
+  const faltan = totalSabores - cuantosSabores(sabores);
+  // «Los mismos de la otra», si todavía se pueden pedir completos.
+  const mismos = item.sabores ? ajustarSabores(item.sabores, item.opciones?.sabores, item.sabores.porciones) : [];
   const [unidades, setUnidades] = useState(item.cantidad);
 
   // Si la cantidad baja a mano con la hoja abierta no puede quedar por encima.
   useEffect(() => setUnidades(n => Math.min(n, item.cantidad)), [item.cantidad]);
 
   function guardar() {
-    onGuardar(item.linea, { talla, color, sin, extras }, unidades);
+    onGuardar(item.linea, { talla, color, sin, extras, sabores }, unidades);
   }
 
   return (
@@ -90,6 +101,18 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
         )}
 
         <ScrollView style={styles.lista} showsVerticalScrollIndicator={false}>
+          {item.sabores && (
+            <>
+              {/* Fijo aunque ya haya elegido: si se quitara, la lista brincaría bajo el dedo. */}
+              {agregando && cuantosSabores(mismos) === item.sabores.porciones && (
+                <PressableScale style={styles.mismos} accessibilityRole="button" onPress={() => setSabores(mismos)}>
+                  <Text style={styles.mismosTxt}>Los mismos de la otra ({detalleOpciones({ sabores: mismos })?.replace(/^Sabor(es)?: /, '')})</Text>
+                </PressableScale>
+              )}
+              <PersonalizarSabores sabores={item.sabores} total={totalSabores} elegidos={sabores ?? []} onChange={setSabores} />
+            </>
+          )}
+
           {(ingredientes.length > 0 || extrasDisponibles.length > 0) && (
             <PersonalizarComida
               ingredientes={ingredientes}
@@ -97,7 +120,7 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
               extrasDisponibles={extrasDisponibles}
               sin={sin}
               extras={extras}
-              onChange={(nuevoSin, nuevosExtras) => {
+              onChange={(nuevoSin: string[], nuevosExtras: ExtraElegido[]) => {
                 setSin(nuevoSin);
                 setExtras(nuevosExtras);
               }}
@@ -137,10 +160,10 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
           </View>
         )}
 
-        <PressableScale style={styles.boton} onPress={guardar}>
+        <PressableScale style={[styles.boton, { opacity: faltan > 0 ? 0.55 : 1 }]} disabled={faltan > 0} onPress={guardar}>
           <Text style={styles.botonTxt}>
-            {agregando ? 'Agregar' : 'Guardar'}
-            {costoExtras({ extras }) > 0 ? ` · ${cop(item.precio + costoExtras({ extras }))} c/u` : ''}
+            {faltan > 0 && item.sabores ? `Te falta elegir ${porcionesTexto(faltan, item.sabores.unidad)}` : agregando ? 'Agregar' : 'Guardar'}
+            {faltan === 0 && costoExtras({ extras }) > 0 ? ` · ${cop(item.precio + costoExtras({ extras }))} c/u` : ''}
           </Text>
         </PressableScale>
         <TouchableOpacity onPress={onCerrar}>
@@ -177,6 +200,11 @@ const useStyles = makeStyles((c, shadow) => ({
   lista: { flexGrow: 0, marginBottom: 14 },
   pregunta: { color: c.goldText, fontFamily: font.semibold, fontSize: 15, lineHeight: 21, marginBottom: 2 },
   ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginBottom: 8 },
+  mismos: {
+    alignSelf: 'flex-start', marginTop: 10, borderWidth: 1, borderColor: c.accent, borderRadius: 18,
+    paddingHorizontal: 14, paddingVertical: 8, backgroundColor: c.accentSoft,
+  },
+  mismosTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 13 },
   unidades: {
     flexDirection: 'row',
     alignItems: 'center',

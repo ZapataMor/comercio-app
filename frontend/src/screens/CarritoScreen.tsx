@@ -15,7 +15,7 @@ import MascotaVacia from '../components/mascota/MascotaVacia';
 import { CantidadRodante, MontoAnimado } from '../components/NumeroAnimado';
 import PersonalizarLinea, { ModoHoja } from '../components/PersonalizarLinea';
 import { RootStackParamList } from '../navTypes';
-import { detalleOpciones, precioLinea } from '../opcionesProducto';
+import { detalleOpciones, faltanSabores, porcionesTexto, precioLinea } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
@@ -34,6 +34,7 @@ function cop(n: number) {
 /** Texto del enlace para ajustar la línea, según lo que se pueda cambiar. */
 function textoAjuste(i: CartItem): string | null {
   if ((i.ingredientes?.length ?? 0) > (i.ingredientesFijos?.length ?? 0) || i.extrasDisponibles?.length) return 'Personalizar';
+  if (i.sabores) return 'Cambiar sabores';
   const cambiaTalla = (i.tallas?.length ?? 0) > 1;
   const cambiaColor = (i.colores?.length ?? 0) > 1;
   if (cambiaTalla && cambiaColor) return 'Cambiar talla o color';
@@ -74,7 +75,7 @@ type LineaProps = {
   problema?: string;
 };
 
-function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) {
+function LineaCarrito({ item, onAjustar, onAgregarOtra, problema: problemaServidor }: LineaProps) {
   const { c } = useTheme();
   const styles = useStyles();
   const { cambiar, quitar, fijarCantidad } = useCart();
@@ -82,6 +83,10 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) 
   const uri = imagenUrl(item.imagen);
   const detalle = detalleOpciones(item.opciones);
   const ajuste = textoAjuste(item);
+  // Un sabor se acabó o el negocio cambió las porciones mientras estaba en el carrito.
+  const faltan = faltanSabores(item);
+  const problema = problemaServidor
+    ?? (faltan > 0 && item.sabores ? `Te falta elegir ${porcionesTexto(faltan, item.sabores.unidad)}. Toca «${ajuste}».` : undefined);
   // Si hay algo que elegir, la unidad nueva se pregunta. Conservar una línea que
   // sale no suma nada: vuelve tal como estaba.
   const preguntaAlSumar = !!ajuste && !saliendo;
@@ -111,7 +116,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema }: LineaProps) 
             <Text style={styles.quitarTxt}>Quitar</Text>
           </TouchableOpacity>
         </View>
-        {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger en la tienda</Text>}
+        {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger</Text>}
 
         {!!problema && !saliendo && (
           <View style={styles.problema} accessibilityRole="alert">
@@ -257,7 +262,7 @@ export default function CarritoScreen({ navigation }: Props) {
           <MontoAnimado style={styles.subValor} valor={total} formato={cop} />
         </View>
         <View style={styles.subRow}>
-          <Text style={styles.subLabel}>{soloRecoger ? 'Recoger en la tienda' : 'Domicilio'}</Text>
+          <Text style={styles.subLabel}>{soloRecoger ? 'Lo recoges tú' : 'Domicilio'}</Text>
           <Text style={styles.subValor}>{soloRecoger ? 'Sin costo' : domicilio == null ? 'Se calcula al pedir' : domicilio === 0 ? 'Gratis' : cop(domicilio)}</Text>
         </View>
         <View style={styles.totalRow}>

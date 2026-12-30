@@ -25,6 +25,7 @@ class AdminReputacionController extends Controller
 
         if ($tipo === Reputacion::NEGOCIO) {
             $sujetos = Negocio::with('user:id,name,apellidos')
+                ->whereNull('eliminado_at')
                 ->orderByRaw('vetado_at is null')
                 ->orderBy('reputacion')
                 ->orderBy('nombre')

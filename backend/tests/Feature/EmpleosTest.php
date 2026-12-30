@@ -100,6 +100,7 @@ it('ordena por lo más reciente y oculta las pausadas y las vencidas', function 
 });
 
 it('filtra por área y jornada, y busca por cargo, sinónimo o barrio', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum');
     $ana = User::factory()->create();
     crearEmpleo($ana, ['titulo' => 'Auxiliar de cocina', 'area' => 'cocina', 'jornada' => 'medio', 'barrio' => 'Los Olivos']);
     crearEmpleo($ana, ['titulo' => 'Domiciliario con moto', 'area' => 'domicilios', 'jornada' => 'dias', 'barrio' => 'San José']);

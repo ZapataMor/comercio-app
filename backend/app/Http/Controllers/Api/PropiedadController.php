@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\InformacionLimitada;
 use App\Models\Propiedad;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
@@ -49,7 +50,11 @@ class PropiedadController extends Controller
 
         // Búsqueda tolerante a errores (ver App\Support\Busqueda).
         if (filled($filtros['buscar'] ?? null)) {
-            Busqueda::contieneTodos($query, 'propiedades.busqueda', Busqueda::terminos($filtros['buscar']));
+            $terminos = Busqueda::terminos($filtros['buscar']);
+            // Sin cuenta se busca solo por el título: lo demás trae la ubicación.
+            InformacionLimitada::aplica($request)
+                ? Busqueda::nombreContieneTodos($query, 'propiedades.busqueda', $terminos)
+                : Busqueda::contieneTodos($query, 'propiedades.busqueda', $terminos);
         }
 
         $pagina = $query->latest('id')->paginate(self::POR_PAGINA);

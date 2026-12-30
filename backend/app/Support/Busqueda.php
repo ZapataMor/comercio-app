@@ -363,6 +363,19 @@ class Busqueda
         return $q;
     }
 
+    /** Como contieneTodos(), pero mirando solo el nombre. */
+    public static function nombreContieneTodos(Builder|Relation $q, string $columna, array $terminos): Builder|Relation
+    {
+        if ($terminos === []) {
+            return $q->whereRaw('1 = 0');
+        }
+        foreach ($terminos as $alternativas) {
+            self::nombreContiene($q, $columna, $alternativas);
+        }
+
+        return $q;
+    }
+
     /** ¿Un texto ya normalizado contiene todos los términos? */
     public static function coincide(string $texto, array $terminos): bool
     {

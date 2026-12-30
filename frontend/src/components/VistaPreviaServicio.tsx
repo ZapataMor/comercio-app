@@ -28,6 +28,7 @@ export default function VistaPreviaServicio({ servicio: inicial, foto, onFotoFue
   const token = auth?.token ?? '';
   const [deLaTarjeta] = useState<Servicio>(() => ({
     id: inicial.id,
+    limitado: inicial.limitado,
     nombre: inicial.nombre,
     descripcion: inicial.descripcion,
     precio: inicial.precio,
@@ -56,7 +57,8 @@ export default function VistaPreviaServicio({ servicio: inicial, foto, onFotoFue
     <FichaServicio
       servicio={servicio}
       telefono={negocio?.telefono}
-      cargando={!datos}
+      // Sin sesión no hay teléfono que esperar.
+      cargando={!datos && !inicial.limitado}
       icono={ICONO_SERVICIO_HALLADO}
       foto={foto}
       onFotoFuera={onFotoFuera}
@@ -65,6 +67,7 @@ export default function VistaPreviaServicio({ servicio: inicial, foto, onFotoFue
       onSolicitarCita={() => onSolicitarCita(servicio)}
       tienda={{
         nombre: inicial.negocio.nombre,
+        limitado: inicial.limitado,
         resenas: inicial.negocio.resenas,
         imagen: negocio?.imagen,
         meta: [negocio?.categoria, negocio?.barrio ?? inicial.negocio.barrio].filter(Boolean).join(' · '),

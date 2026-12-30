@@ -6,6 +6,9 @@ use App\Models\User;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
 
+// Usa droguerías en sus ejemplos: están apagadas por defecto (ver DrogueriasApagadasTest).
+beforeEach(fn () => config(['vitrina.droguerias' => true]));
+
 // Antes de cada test: crear los 4 roles (la BD se reinicia en cada test).
 beforeEach(function () {
     foreach (['administrador', 'usuario', 'domiciliario'] as $rol) {

@@ -28,6 +28,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { estadosCita, fechaCita } from '../citas';
 import { useConfirmar } from '../components/Confirmacion';
+import { DondeAtienden } from '../components/DondeRecoger';
 import { hora12 } from '../components/EditorHorario';
 import { messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
@@ -305,6 +306,10 @@ export default function CitasScreen({ route, navigation }: Props) {
                 ? `. A las ${hora12(cita.hora_fin)}, cuando termine, podrás marcarla atendida.`
                 : ''}
             </Text>}
+            {!gestion && cita.desde_casa && cita.estado === 'pendiente' && (
+              <Text style={styles.detalle}>Atiende en su casa: aquí verás la dirección cuando confirme la cita.</Text>
+            )}
+            {!gestion && <DondeAtienden cita={cita} />}
             <View style={styles.acciones}>
               {gestion && cita.estado === 'pendiente' && (
                 <>

@@ -16,6 +16,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
  * pendiente → aprobado (se publica) o rechazado (con el motivo). El dueño
  * corrige y pide otra revisión: vuelve a pendiente. Mientras no esté aprobado
  * el dueño arma su catálogo, pero nadie más lo ve ni puede pedirle.
+ * Rechazarlo del todo lo manda a «Tiendas eliminadas» (EliminarNegocio).
  * Los avisos en vivo los da EnVivo::acciones() según la ruta.
  */
 class AprobacionNegocios
@@ -34,6 +35,7 @@ class AprobacionNegocios
             if ($negocio->aprobado_at !== null) {
                 throw new HttpException(409, 'Ese negocio ya estaba aprobado.');
             }
+            self::exigirSinEliminar($negocio);
             $negocio->forceFill([
                 'aprobado_at' => now(),
                 'aprobado_por' => $admin->id,
@@ -56,6 +58,7 @@ class AprobacionNegocios
             if ($negocio->aprobado_at !== null) {
                 throw new HttpException(409, 'Ese negocio ya está publicado. Para retirarlo usa el veto o la suspensión.');
             }
+            self::exigirSinEliminar($negocio);
             $negocio->forceFill(['rechazado_at' => now(), 'rechazo_motivo' => $motivo])->save();
 
             return $negocio;
@@ -64,6 +67,22 @@ class AprobacionNegocios
         Push::enviar(self::propietarios($negocio), new NegocioRechazado($negocio));
 
         return $negocio;
+    }
+
+    /** No se publicará: el dueño recibe el motivo y ya no puede pedir otra revisión. */
+    public static function rechazarDelTodo(Negocio $negocio, User $admin, string $motivo): Negocio
+    {
+        // Antes de retirarlo: después ya nadie tiene permisos en él.
+        $duenos = self::propietarios($negocio);
+        $negocio = EliminarNegocio::retirar($negocio, $admin, $motivo, rechazo: true);
+        Push::enviar($duenos, new NegocioRechazado($negocio, $motivo));
+
+        return $negocio;
+    }
+
+    private static function exigirSinEliminar(Negocio $negocio): void
+    {
+        abort_if($negocio->eliminado_at !== null, 409, 'Esa tienda está en «Tiendas eliminadas». Restáurala primero.');
     }
 
     /** El dueño corrigió lo que se le pidió: vuelve a la lista del administrador. */

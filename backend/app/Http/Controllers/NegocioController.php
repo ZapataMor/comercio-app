@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
 use App\Support\AprobacionNegocios;
+use App\Support\Droguerias;
 use App\Support\EliminarNegocio;
 use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
@@ -109,6 +110,8 @@ class NegocioController extends Controller
             'tiempo_preparacion' => ['sometimes', 'integer', 'min:5', 'max:180'],
             // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger.
             'hace_domicilios' => ['sometimes', 'boolean'],
+            // Sin local: trabaja bajo pedido desde su casa (su ubicación no es pública).
+            'desde_casa' => ['sometimes', 'boolean'],
             'imagen' => ['sometimes', 'image', 'max:4096'], // máx 4 MB
         ] + NombresAlternos::reglas() + self::reglasUbicacion() + HorarioNegocio::reglas());
 
@@ -118,6 +121,8 @@ class NegocioController extends Controller
         if (array_key_exists('nombres_alternos', $data)) {
             $data['nombres_alternos'] = NombresAlternos::limpiar($data['nombres_alternos'], $data['nombre']);
         }
+
+        self::exigirPuntoDesdeCasa(new Negocio, $data);
 
         $categorias = $this->normalizarCategorias($data);
         unset($data['categorias']);
@@ -293,6 +298,8 @@ class NegocioController extends Controller
             'tiempo_preparacion' => ['sometimes', 'integer', 'min:5', 'max:180'],
             // ¿Lleva pedidos a domicilio? Si no, solo se le pide para recoger.
             'hace_domicilios' => ['sometimes', 'boolean'],
+            // Sin local: trabaja bajo pedido desde su casa (su ubicación no es pública).
+            'desde_casa' => ['sometimes', 'boolean'],
             'imagen' => ['sometimes', 'image', 'max:4096'],
         ] + NombresAlternos::reglas() + self::reglasUbicacion() + HorarioNegocio::reglas());
 
@@ -304,7 +311,7 @@ class NegocioController extends Controller
         }
 
         if (array_key_exists('categorias', $data) || array_key_exists('categoria', $data)) {
-            $categorias = $this->normalizarCategorias($data);
+            $categorias = $this->normalizarCategorias($data, $negocio);
             unset($data['categorias']);
             $data['categoria'] = $categorias[0] ?? null;
         }
@@ -322,6 +329,7 @@ class NegocioController extends Controller
                     $negocio->activo_cambiado_at = now();
                 }
             }
+            self::exigirPuntoDesdeCasa($negocio, $data);
             $negocio->update($data);
 
             return $negocio;
@@ -410,6 +418,21 @@ class NegocioController extends Controller
         ];
     }
 
+    /**
+     * Quien trabaja desde su casa tiene que marcarla: no sale en el mapa, pero
+     * sin el punto nadie sabría llegar a recoger. Solo se mira si cambia algo de eso.
+     */
+    private static function exigirPuntoDesdeCasa(Negocio $negocio, array $data): void
+    {
+        if (! array_intersect(['desde_casa', 'lat', 'lng'], array_keys($data))) {
+            return;
+        }
+        $queda = (clone $negocio)->fill($data);
+        if ($queda->desde_casa && ! $queda->tieneUbicacion()) {
+            throw ValidationException::withMessages(['lat' => 'Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido o tenga una cita confirmada.']);
+        }
+    }
+
     /** Resource del negocio + el rol del usuario en él (para la app). */
     private function conRol(Negocio $negocio, ?string $rol): array
     {
@@ -436,7 +459,7 @@ class NegocioController extends Controller
      * @param  array<string, mixed>  $data
      * @return array<int, string>
      */
-    private function normalizarCategorias(array $data): array
+    private function normalizarCategorias(array $data, ?Negocio $negocio = null): array
     {
         $categorias = $data['categorias'] ?? [];
 
@@ -448,12 +471,19 @@ class NegocioController extends Controller
             array_unshift($categorias, $data['categoria']);
         }
 
-        return collect($categorias)
+        $nombres = collect($categorias)
             ->map(fn ($valor) => Str::of((string) $valor)->squish()->title()->toString())
             ->filter()
             ->unique(fn (string $valor) => Str::slug($valor))
             ->values()
             ->all();
+        // Un negocio que ya era droguería puede seguir editando lo demás: el público no lo ve.
+        $yaTenia = $negocio?->tiposNegocio->pluck('slug')->all() ?? [];
+        if (collect($nombres)->contains(fn (string $n) => Droguerias::oculto($n) && ! in_array(Str::slug($n), $yaTenia, true))) {
+            throw ValidationException::withMessages(['categorias' => Droguerias::MENSAJE]);
+        }
+
+        return $nombres;
     }
 
     /**

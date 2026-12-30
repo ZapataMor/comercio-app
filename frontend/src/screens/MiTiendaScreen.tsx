@@ -1,6 +1,7 @@
 import ImagenConCarga from '../components/ImagenConCarga';
 import CargaMascota from '../components/mascota/CargaMascota';
 import CamposDireccion from '../components/CamposDireccion';
+import DondeAtiende from '../components/DondeAtiende';
 import { normalizarDireccion } from '../direccion';
 import { direccionValida, errorDireccion, telefonoValido, errorTelefono } from '../direccion';
 /**
@@ -45,10 +46,11 @@ import EditorHorario, { DIAS, errorHorario, hora12 } from '../components/EditorH
 import FieldError from '../components/FieldError';
 import Icon, { IconName } from '../components/Icon';
 import CalendariosActividad from '../components/CalendariosActividad';
+import { useConfirmar } from '../components/Confirmacion';
 import ListaAtributos from '../components/ListaAtributos';
 import { PuntajeResenas } from '../components/Resenas';
 import SelectorImagen from '../components/SelectorImagen';
-import SelectorUbicacion from '../components/SelectorUbicacion';
+import SelectorUbicacion, { ModalMapa } from '../components/SelectorUbicacion';
 import { FieldErrors, fieldErrorsFromError, messageFromError } from '../formErrors';
 import { useNegocio } from '../NegocioContext';
 import { RootStackParamList } from '../navTypes';
@@ -70,13 +72,11 @@ const CATEGORIAS_NEGOCIO = [
   'Repuestos',
   'Heladería',
   'Corresponsal',
-  'Droguería',
   'Papelería',
   'Minimercado',
   'Comidas rápidas',
   'Supermercado',
   'Almacén de ropa',
-  'Farmacia',
   'Tecnología',
   'Café',
   'Licorería',
@@ -89,6 +89,8 @@ const CATEGORIAS_NEGOCIO = [
 ];
 
 const OPCIONES_CATEGORIA = CATEGORIAS_NEGOCIO.map(cat => ({ label: cat, value: cat }));
+
+const ERROR_CASA = 'Marca tu casa en el mapa: solo la verá quien vaya a recoger un pedido o tenga una cita confirmada.';
 
 /** Días de la semana en el orden de `Date.getDay()` (domingo = 0). */
 const SEMANA: DiaSemana[] = ['dom', 'lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
@@ -129,8 +131,13 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
   const [categoriaOtra, setCategoriaOtra] = useState(false);
   const [direccion, setDireccion] = useState('');
   const [barrio, setBarrio] = useState('');
+  // Trabaja bajo pedido desde su casa: la dirección y el punto son privados.
+  const [desdeCasa, setDesdeCasa] = useState(false);
   // Pin en el mapa (null = el negocio no sale en el mapa).
   const [ubicacion, setUbicacion] = useState<Coordenadas | null>(null);
+  // El mapa que se abre desde la pregunta «Tu negocio no saldrá en el mapa».
+  const [fijando, setFijando] = useState(false);
+  const confirmar = useConfirmar();
   const [telefono, setTelefono] = useState('');
   const [activo, setActivo] = useState(true);
   const [haceDomicilios, setHaceDomicilios] = useState(true);
@@ -151,7 +158,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
   const hayCambios = useHayCambios(
     JSON.stringify([
       nombre, descripcion, nombresAlternos, categorias, categoriaPersonalizada, categoriaOtra, direccion, barrio,
-      ubicacion, telefono, activo, tiempo, horario, imagenUri,
+      desdeCasa, ubicacion, telefono, activo, tiempo, horario, imagenUri,
     ]),
     modo === 'editar',
   );
@@ -172,7 +179,23 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
     if (pasoGuia === 1) {
       if (!direccionValida(direccion)) { setErrores({ direccion: errorDireccion }); return; }
       if (!barrio.trim()) { setErrores({ barrio: 'Elige el barrio donde queda el negocio.' }); return; }
+      if (desdeCasa && !ubicacion) { setErrores({ lat: ERROR_CASA }); return; }
       if (telefono && !telefonoValido(telefono)) { setErrores({ telefono: errorTelefono }); return; }
+      // En un local el punto es opcional, pero que no se quede sin saberlo.
+      if (!ubicacion) {
+        setErrores({});
+        confirmar({
+          icono: 'mapa',
+          titulo: 'Tu negocio no saldrá en el mapa',
+          texto: 'Aún no has fijado el punto donde queda. Sin él, los clientes no lo verán en el mapa de Vitrina.',
+          textoBoton: 'Fijar en el mapa',
+          textoCancelar: 'Seguir sin el mapa',
+          // Un instante: iOS no abre un modal mientras otro se está cerrando.
+          accion: () => { setTimeout(() => setFijando(true), 350); },
+          alCancelar: () => irAlPaso(2),
+        });
+        return;
+      }
     }
     setErrores({});
     irAlPaso(pasoGuia + 1);
@@ -207,6 +230,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
     setCategoriaOtra(personalizada !== '');
     setDireccion(n?.direccion ?? '');
     setBarrio(n?.barrio ?? '');
+    setDesdeCasa(n?.desde_casa ?? false);
     setUbicacion(n?.lat != null && n?.lng != null ? { lat: n.lat, lng: n.lng } : null);
     setTelefono(n?.telefono ?? '');
     setActivo(n?.activo ?? true);
@@ -249,6 +273,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
       return;
     }
     if (!direccionValida(direccion)) { setErrores({ direccion: errorDireccion }); return; }
+    if (desdeCasa && !ubicacion) { setErrores({ lat: ERROR_CASA }); return; }
     if (telefono && !telefonoValido(telefono)) { setErrores({ telefono: errorTelefono }); return; }
     const minutos = parseInt(tiempo, 10);
     if (!(minutos >= 5 && minutos <= 180)) {
@@ -274,6 +299,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
         categorias: categoriasFinales,
         direccion: normalizarDireccion(direccion) || null,
         barrio: barrio.trim(),
+        desde_casa: desdeCasa,
         lat: ubicacion?.lat ?? null,
         lng: ubicacion?.lng ?? null,
         telefono: telefono.trim() || null,
@@ -398,6 +424,11 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
 
         <FadeInView delay={120} style={styles.seccion}>
           <Text style={styles.seccionTitulo}>Ubicación y contacto</Text>
+          <Fila
+            icono={negocio.desde_casa ? 'casa' : 'tienda'}
+            etiqueta="Dónde atiendes"
+            valor={negocio.desde_casa ? 'Desde tu casa, bajo pedido' : 'En un local'}
+          />
           <Fila icono="ubicacion" etiqueta="Dirección" valor={negocio.direccion} />
           <Fila
             icono="casa"
@@ -408,7 +439,9 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
           <Fila
             icono="mapa"
             etiqueta="Ubicación en el mapa"
-            valor={negocio.lat != null ? 'Fijada: los clientes te ven en el mapa' : null}
+            valor={negocio.lat == null ? null
+              : negocio.desde_casa ? 'Privada: solo la ve quien va a recoger un pedido o tiene una cita confirmada'
+                : 'Fijada: los clientes te ven en el mapa'}
             vacio="Sin fijar: no apareces en el mapa"
           />
           <Fila icono="telefono" etiqueta="Teléfono" valor={negocio.telefono} ultima />
@@ -469,7 +502,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
           <Text style={styles.seccionTitulo}>{`Paso ${pasoGuia + 1} de 3`}</Text>
           <Text style={styles.avisoTxt}>{[
             'Empieza aquí: escribe el nombre y elige qué vende tu negocio. Una foto y una descripción ayudan a reconocerlo.',
-            'Señala dónde queda tu negocio y cómo contactarlo. Fija el punto exacto en el mapa para facilitar la recogida.',
+            'Di si atiendes en un local o desde tu casa, dónde queda y cómo contactarte. Fija el punto exacto en el mapa para facilitar la recogida.',
             'Define un tiempo de preparación realista y cómo atiendes: a mano, con horario o abierto 24/7. Después de crear el negocio, añade tus productos desde Mis productos.',
           ][pasoGuia]}</Text>
         </Objetivo>}
@@ -570,7 +603,10 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
 
         {(!guia || pasoGuia === 1) && <View style={[styles.seccion, guia && { borderWidth: 2, borderColor: c.accent }]}>
           <Text style={styles.seccionTitulo}>Ubicación y contacto</Text>
-          <Text style={styles.label}>Dirección</Text>
+          <Text style={styles.label}>¿Dónde atiendes?</Text>
+          <DondeAtiende desdeCasa={desdeCasa} onCambiar={v => { setDesdeCasa(v); limpiarError('lat'); }} disabled={guardando} />
+
+          <Text style={styles.label}>{desdeCasa ? 'Dirección de tu casa' : 'Dirección'}</Text>
           <CamposDireccion value={direccion} onChangeText={valor => { setDireccion(valor); limpiarError('direccion'); }} editable={!guardando} />
           <FieldError mensaje={errores.direccion} />
 
@@ -585,9 +621,11 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
             titulo="Barrio del negocio"
             disabled={guardando}
           />
+          {desdeCasa && <Text style={styles.ayuda}>El barrio sí lo ven todos, para saber si les quedas cerca.</Text>}
           <FieldError mensaje={errores.barrio} />
 
           <SelectorUbicacion
+            tipo={desdeCasa ? 'casa' : 'negocio'}
             valor={ubicacion}
             onCambiar={valor => {
               setUbicacion(valor);
@@ -654,8 +692,8 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
               <Text style={styles.label}>Pedidos a domicilio</Text>
               <Text style={styles.switchSub}>
                 {haceDomicilios
-                  ? 'Sí: un domiciliario lleva los pedidos. También se pueden recoger en la tienda.'
-                  : 'No: los clientes solo piden para recoger en la tienda.'}
+                  ? `Sí: un domiciliario lleva los pedidos. También se pueden recoger en ${desdeCasa ? 'tu casa' : 'la tienda'}.`
+                  : `No: los clientes solo piden para recoger en ${desdeCasa ? 'tu casa' : 'la tienda'}.`}
               </Text>
             </View>
             <Switch
@@ -710,6 +748,19 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
         )}
       </ScrollView>
       </DesplazableTutorial>
+      {fijando && (
+        <ModalMapa
+          tipo="negocio"
+          inicial={null}
+          barrio={barrio}
+          direccion={direccion}
+          onCerrar={() => setFijando(false)}
+          onGuardar={punto => {
+            setUbicacion(punto);
+            setFijando(false);
+          }}
+        />
+      )}
     </KeyboardAvoidingView>
   );
 }

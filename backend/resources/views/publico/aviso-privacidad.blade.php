@@ -44,10 +44,10 @@
 
 <h2>Datos sensibles</h2>
 <p>
-    Lo que cuentas a una droguería y la foto de tu fórmula médica son datos de salud. Darlos es
-    <strong>voluntario</strong>: no estás obligado a autorizar su tratamiento. Si los das, los ven solo las droguerías
-    cercanas que pueden atenderte, sin tu nombre ni tu celular hasta que eliges una, y los usamos solo para que te
-    ofrezcan productos y para mostrarte el aviso de urgencias. Tampoco estás obligado a responder preguntas sobre
+    Vitrina no te pide datos de salud ni fórmulas médicas. Si pides ser domiciliario o conductor, darnos la
+    foto de tu cara y las de tus documentos es <strong>voluntario</strong>: no estás obligado a autorizar su
+    tratamiento, pero sin ellas no puedes trabajar con la app. Las usamos para comprobar quién eres y, si eres
+    conductor, para que el pasajero te reconozca. Tampoco estás obligado a responder preguntas sobre
     datos de niños, niñas y adolescentes.
 </p>
 

@@ -10,6 +10,7 @@ use App\Models\TipoNegocio;
 use App\Models\User;
 use App\Rules\Direccion;
 use App\Rules\Telefono;
+use App\Support\Droguerias;
 use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
 use App\Support\Telefono\CodigosTelefono;
@@ -41,7 +42,7 @@ class PreRegistroController extends Controller
     public function formulario(): View
     {
         return view('sitio.pre-registro', [
-            'tipos' => TipoNegocio::orderBy('nombre')->pluck('nombre'),
+            'tipos' => TipoNegocio::orderBy('nombre')->pluck('nombre')->reject(fn (string $n) => Droguerias::oculto($n))->values(),
             'barrios' => Barrio::aprobados()->orderBy('nombre')->pluck('nombre'),
             'caracteristicasCasa' => Propiedad::CARACTERISTICAS_CASA,
             'caracteristicasEventos' => Propiedad::CARACTERISTICAS_EVENTOS,

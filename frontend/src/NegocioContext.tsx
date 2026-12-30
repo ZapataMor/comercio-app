@@ -75,8 +75,8 @@ type NegocioContextType = {
   seleccionar: (id: number) => void;
   /** Crea un negocio nuevo y lo deja como activo. */
   crear: (input: NegocioInput, imagenUri?: string) => Promise<Negocio>;
-  /** Actualiza el negocio activo. `imagenUri` sube/reemplaza la foto. */
-  guardar: (input: NegocioInput, imagenUri?: string) => Promise<Negocio>;
+  /** Actualiza el negocio activo (solo lo que venga). `imagenUri` sube/reemplaza la foto. */
+  guardar: (input: Partial<NegocioInput>, imagenUri?: string) => Promise<Negocio>;
   /** Abrir/cerrar rápido (optimista). */
   setAbierto: (abierto: boolean) => Promise<void>;
 };
@@ -213,7 +213,7 @@ export function NegocioProvider({ children }: { children: React.ReactNode }) {
   );
 
   const guardar = useCallback(
-    async (input: NegocioInput, imagenUri?: string) => {
+    async (input: Partial<NegocioInput>, imagenUri?: string) => {
       if (!token || !negocio) {
         throw new Error('No hay un negocio seleccionado.');
       }

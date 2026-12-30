@@ -177,6 +177,17 @@ it('los celulares solo los ven el conductor y quien apartó; sin cuenta no van p
     $this->getJson("/api/salidas/{$s->id}")->assertJsonPath('salida.pasajeros.0.telefono', $laura->telefono);
 });
 
+it('sin iniciar sesión no se ven el precio ni el punto de encuentro', function () {
+    $s = salidaDe(chofer());
+    foreach (["/api/salidas/{$s->id}" => 'salida', '/api/salidas' => 'salidas.0'] as $ruta => $donde) {
+        $this->getJson($ruta)->assertOk()->assertJsonPath("{$donde}.destino", 'Riohacha')->assertJsonPath("{$donde}.restantes", 4)
+            ->assertJsonPath("{$donde}.precio_cupo", null)->assertJsonPath("{$donde}.punto_encuentro", null)->assertJsonPath("{$donde}.limitado", true);
+    }
+    Sanctum::actingAs(viajero());
+    $this->getJson("/api/salidas/{$s->id}")->assertJsonPath('salida.precio_cupo', 25000)->assertJsonPath('salida.punto_encuentro', 'Terminal')
+        ->assertJsonMissingPath('salida.limitado');
+});
+
 it('el viaje avanza: sale, ya no se sueltan cupos, y termina', function () {
     $chofer = chofer();
     $laura = viajero();

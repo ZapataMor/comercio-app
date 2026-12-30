@@ -6,6 +6,7 @@ use App\Models\Conductor;
 use App\Models\Negocio;
 use App\Models\PedidoReporte;
 use App\Models\PreRegistro;
+use App\Models\RegistroDomiciliario;
 use App\Models\Resena;
 use App\Models\ViajeEmergencia;
 
@@ -28,9 +29,11 @@ class MenuAdmin
         ['titulo' => 'Usuarios', 'pestanas' => [
             ['ruta' => 'admin.usuarios', 'texto' => 'Usuarios', 'activa' => ['admin.usuarios*', 'admin.usuario']],
             ['ruta' => 'admin.pre-registros', 'texto' => 'Pre-registros', 'activa' => ['admin.pre-registros*'], 'cuenta' => 'pre_registros'],
+            ['ruta' => 'admin.probadores', 'texto' => 'Probadores', 'activa' => ['admin.probadores*']],
         ]],
         ['titulo' => 'Negocios', 'pestanas' => [
             ['ruta' => 'admin.negocios', 'texto' => 'Negocios', 'activa' => ['admin.negocios', 'admin.negocio', 'admin.negocio.*'], 'cuenta' => 'negocios'],
+            ['ruta' => 'admin.negocios.eliminados', 'texto' => 'Tiendas eliminadas', 'activa' => ['admin.negocios.eliminados']],
             ['ruta' => 'admin.categorias', 'texto' => 'Categorías', 'activa' => ['admin.categorias']],
             ['ruta' => 'admin.servicios', 'texto' => 'Servicios de la app', 'activa' => ['admin.servicios*']],
             ['ruta' => 'admin.gestion', 'texto' => 'Vitrina Gestión', 'activa' => ['admin.gestion*']],
@@ -38,6 +41,7 @@ class MenuAdmin
         ['titulo' => 'Pedidos y domicilios', 'pestanas' => [
             ['ruta' => 'admin.pedidos', 'texto' => 'Pedidos', 'activa' => ['admin.pedidos', 'admin.pedido', 'admin.exportar']],
             ['ruta' => 'admin.mapa', 'texto' => 'Domiciliarios', 'activa' => ['admin.mapa']],
+            ['ruta' => 'admin.domiciliarios', 'texto' => 'Revisión de domiciliarios', 'activa' => ['admin.domiciliarios'], 'cuenta' => 'domiciliarios'],
             ['ruta' => 'admin.configuracion', 'texto' => 'Tarifa y barrios', 'activa' => ['admin.configuracion']],
         ]],
         ['titulo' => 'Transporte', 'pestanas' => [
@@ -50,15 +54,18 @@ class MenuAdmin
             ['ruta' => 'admin.resenas', 'texto' => 'Reseñas', 'activa' => ['admin.resenas'], 'cuenta' => 'resenas'],
             ['ruta' => 'admin.reputacion', 'texto' => 'Reputación', 'activa' => ['admin.reputacion*']],
         ]],
+        ['titulo' => 'Historial', 'pestanas' => [
+            ['ruta' => 'admin.historial', 'texto' => 'Actividad de los usuarios', 'activa' => ['admin.historial']],
+            ['ruta' => 'admin.auditoria', 'texto' => 'Registro de acciones', 'activa' => ['admin.auditoria']],
+        ]],
         ['titulo' => 'Ajustes', 'pestanas' => [
             ['ruta' => 'admin.modulos', 'texto' => 'Módulos de la app', 'activa' => ['admin.modulos*']],
             ['ruta' => 'admin.lugares', 'texto' => 'Lugares cercanos', 'activa' => ['admin.lugares*']],
-            ['ruta' => 'admin.auditoria', 'texto' => 'Registro de acciones', 'activa' => ['admin.auditoria']],
         ]],
     ];
 
     /** Lo que espera al administrador. Los pre-registros se cuentan todos (no se «atienden»). */
-    private const PENDIENTES = ['negocios', 'conductores', 'emergencias', 'reportes', 'resenas'];
+    private const PENDIENTES = ['negocios', 'domiciliarios', 'conductores', 'emergencias', 'reportes', 'resenas'];
 
     /**
      * El menú de la página actual: cada grupo con su enlace (su primera
@@ -98,6 +105,7 @@ class MenuAdmin
         return once(fn () => [
             'pre_registros' => PreRegistro::count(),
             'negocios' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
+            'domiciliarios' => RegistroDomiciliario::porRevisar()->count(),
             'conductores' => Conductor::porRevisar()->count() + Conductor::documentosPorRevisar()->count(),
             'emergencias' => ViajeEmergencia::sinAtender()->count(),
             'reportes' => PedidoReporte::whereNull('resuelto_at')->count(),

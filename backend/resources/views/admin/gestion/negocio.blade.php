@@ -1,15 +1,15 @@
 @extends('layouts.app')
 @section('titulo', 'Gestión · '.$negocio->nombre)
 @section('contenido')
-@include('admin._nav')
-<p><a href="{{ route('admin.gestion') }}">← Vitrina Gestión</a> · <a href="{{ route('admin.negocio', $negocio) }}">Ficha del negocio</a></p>
-<h1>{{ $negocio->nombre }}</h1>
-<p class="muted">Propietario: {{ $negocio->user?->nombre_completo ?? 'sin propietario' }} · {{ $negocio->barrio ?: 'sin barrio' }}</p>
+<x-admin.volver :href="route('admin.gestion')">Vitrina Gestión</x-admin.volver>
+<x-admin.encabezado :titulo="$negocio->nombre">Propietario: {{ $negocio->user?->nombre_completo ?? 'sin propietario' }} · {{ $negocio->barrio ?: 'sin barrio' }}
+    <x-slot:acciones><a class="button secundario" href="{{ route('admin.negocio', $negocio) }}">Ficha del negocio</a></x-slot:acciones>
+</x-admin.encabezado>
 
 <section class="card">
     <h2>Panel web</h2>
     @if($negocio->gestion_activa)
-        <p><span class="badge">Encendido</span> desde {{ $negocio->gestion_activada_at?->format('d/m/Y') }}. Los miembros entran en <code>{{ route('login') }}</code> con el QR desde la app, con WhatsApp o con Google.</p>
+        <p><span class="badge badge-exito">Encendido</span> desde {{ $negocio->gestion_activada_at?->format('d/m/Y') }}. Los miembros entran en <code>{{ route('login') }}</code> con el QR desde la app, con WhatsApp o con Google.</p>
     @else
         <p>Apagado. Al encenderlo se crea la sede principal con la dirección del negocio.</p>
     @endif
@@ -17,7 +17,7 @@
         @csrf
         <input type="hidden" name="activa" value="{{ $negocio->gestion_activa ? 0 : 1 }}">
         <label>Motivo<input name="motivo" required maxlength="255" placeholder="Ej.: contrató Vitrina Gestión"></label>
-        <button>{{ $negocio->gestion_activa ? 'Apagar panel web' : 'Encender panel web' }}</button>
+        <button @if($negocio->gestion_activa) class="peligro" @endif>{{ $negocio->gestion_activa ? 'Apagar panel web' : 'Encender panel web' }}</button>
     </form>
 </section>
 
@@ -40,20 +40,22 @@
 <section class="card">
     <h2>Módulos</h2>
     <p class="muted">El núcleo (Inicio, Mi tienda, Catálogo, Pedidos, Equipo, Agenda y Reseñas) siempre viene con el panel. Si marcas un módulo que necesita otro, el otro se enciende solo. Apagar un módulo lo esconde, no borra sus datos.</p>
-    <form method="POST" action="{{ route('admin.gestion.modulos', $negocio) }}" class="action-form">
+    <form method="POST" action="{{ route('admin.gestion.modulos', $negocio) }}">
         @csrf
         @foreach($grupos as $grupo => $modulos)
-            <fieldset style="border:1px solid #e0e6ed;border-radius:10px;padding:10px 14px;margin-bottom:10px">
-                <legend><strong>{{ \App\Gestion\Modulos::GRUPOS[$grupo] }}</strong></legend>
+            <fieldset class="grupo">
+                <legend>{{ \App\Gestion\Modulos::GRUPOS[$grupo] }}</legend>
+                <div class="opciones dos">
                 @foreach($modulos as $clave => $m)
-                    <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0">
-                        <input type="checkbox" name="modulos[]" value="{{ $clave }}" @checked(in_array($clave, $encendidos, true)) style="width:auto;margin-top:3px">
-                        <span><strong>{{ $m['nombre'] }}</strong>
-                            @if($m['estado'] !== 'disponible')<span class="muted">(en construcción)</span>@endif
-                            <br><span class="muted">{{ $m['descripcion'] }}@if($m['depende_de']) Necesita: {{ collect($m['depende_de'])->map(fn ($d) => \App\Gestion\Modulos::get($d)['nombre'])->join(', ') }}.@endif</span>
+                    <label class="casilla arriba opcion">
+                        <input type="checkbox" name="modulos[]" value="{{ $clave }}" @checked(in_array($clave, $encendidos, true))>
+                        <span>{{ $m['nombre'] }}
+                            @if($m['estado'] !== 'disponible')<span class="opcional">(en construcción)</span>@endif
+                            <span class="muted">{{ $m['descripcion'] }}@if($m['depende_de']) Necesita: {{ collect($m['depende_de'])->map(fn ($d) => \App\Gestion\Modulos::get($d)['nombre'])->join(', ') }}.@endif</span>
                         </span>
                     </label>
                 @endforeach
+                </div>
             </fieldset>
         @endforeach
         <button>Guardar módulos</button>
@@ -66,9 +68,9 @@
         <thead><tr><th>Sede</th><th>Tipo</th><th>Dirección</th><th>Factura</th><th>Estado</th></tr></thead>
         <tbody>
         @forelse($negocio->sedes as $s)
-            <tr><td>{{ $s->nombre }} @if($s->principal)<span class="badge">Principal</span>@endif</td><td>{{ $s->tipoTexto() }}</td><td>{{ $s->direccion }} {{ $s->barrio ? '· '.$s->barrio : '' }}</td><td>{{ $s->factura ? 'Sí' : 'No' }}</td><td>{{ $s->activa ? 'Activa' : 'Inactiva' }}</td></tr>
+            <tr><td>{{ $s->nombre }} @if($s->principal)<span class="badge badge-info">Principal</span>@endif</td><td>{{ $s->tipoTexto() }}</td><td>{{ $s->direccion }} {{ $s->barrio ? '· '.$s->barrio : '' }}</td><td>{{ $s->factura ? 'Sí' : 'No' }}</td><td><span @class(['badge', $s->activa ? 'badge-exito' : 'badge-neutro'])>{{ $s->activa ? 'Activa' : 'Inactiva' }}</span></td></tr>
         @empty
-            <tr><td colspan="5">Sin sedes (se crea la principal al encender el panel).</td></tr>
+            <tr><td colspan="5" class="celda-vacia">Sin sedes (se crea la principal al encender el panel).</td></tr>
         @endforelse
         </tbody>
     </table></div>
@@ -84,10 +86,10 @@
                 <td>{{ $a->user?->nombre_completo }}</td>
                 <td>{{ \App\Gestion\AccesosWeb::describirNavegador($a->navegador) }} · {{ $a->ip }}</td>
                 <td>{{ $a->usado_at?->format('d/m/Y H:i') }}</td>
-                <td><form method="POST" action="{{ route('admin.gestion.cerrar-acceso', [$negocio, $a]) }}" data-confirm="¿Cerrar esta sesión web?">@csrf<button>Cerrar</button></form></td>
+                <td><form method="POST" action="{{ route('admin.gestion.cerrar-acceso', [$negocio, $a]) }}" data-confirm="¿Cerrar esta sesión web?">@csrf<button class="secundario">Cerrar</button></form></td>
             </tr>
         @empty
-            <tr><td colspan="4">Nadie tiene la web abierta.</td></tr>
+            <tr><td colspan="4" class="celda-vacia">Nadie tiene la web abierta.</td></tr>
         @endforelse
         </tbody>
     </table></div>

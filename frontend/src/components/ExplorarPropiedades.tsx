@@ -1,4 +1,5 @@
 import ImagenConCarga from './ImagenConCarga';
+import InfoConCuenta from './InfoConCuenta';
 import CargaMascota from './mascota/CargaMascota';
 import ErrorCarga from './ErrorCarga';
 import { useLectura } from '../useLectura';
@@ -199,7 +200,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
                   style={styles.buscadorTexto}
                   value={busqueda}
                   onChangeText={setBusqueda}
-                  placeholder="Busca por barrio o calle"
+                  placeholder={auth ? 'Busca por barrio o calle' : 'Busca casas, apartamentos, patios…'}
                   placeholderTextColor={c.mutedSoft}
                   autoCapitalize="none"
                   returnKeyType="search"
@@ -210,7 +211,7 @@ export default function ExplorarPropiedades({ navigation }: Props) {
                   </TouchableOpacity>
                 )}
               </BordeDestello>
-              <PressableScale
+              {!!auth && <PressableScale
                 style={styles.botonMapa}
                 scaleTo={0.92}
                 onPress={() => navigation.navigate('MapaPropiedades')}
@@ -218,8 +219,9 @@ export default function ExplorarPropiedades({ navigation }: Props) {
                 <BordeDestello radio={24} reloj={relojDestello} style={styles.botonMapaBorde} contenidoStyle={styles.botonMapaCentro}>
                   <Icon name="mapa" size={20} color={c.textStrong} />
                 </BordeDestello>
-              </PressableScale>
+              </PressableScale>}
             </View>
+            {!auth && <InfoConCuenta que="los precios, la ubicación y el mapa" style={styles.conCuenta} />}
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.pestanas}>
@@ -307,7 +309,7 @@ export const TarjetaPropiedad = React.memo(function TarjetaPropiedad({
 
   return (
     <FadeInView delay={index < 4 ? index * 20 : 0} duration={180} style={styles.tarjeta}>
-      <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}, ${pesos(p.precio)}`} onPress={() => onPress(foto())}>
+      <PressableScale scaleTo={0.98} accessibilityRole="button" accessibilityLabel={`${tipo.texto}: ${p.titulo}${p.limitado ? '' : `, ${pesos(p.precio)}`}`} onPress={() => onPress(foto())}>
         <View ref={portada} collapsable={false} style={[styles.portada, { opacity: fotoFuera ? 0 : 1 }]}>
           {uri ? (
             <ImagenConCarga
@@ -328,14 +330,14 @@ export const TarjetaPropiedad = React.memo(function TarjetaPropiedad({
             <Text style={styles.selloTxt}>{tipo.texto}</Text>
           </View>
         </View>
-        <View style={styles.fila}>
+        {!p.limitado && <View style={styles.fila}>
           <Text style={styles.precio}>
             {pesos(p.precio)}
             <Text style={styles.periodo}>{periodoPrecio(p.tipo)}</Text>
           </Text>
           {p.negociable && <Text style={styles.negociable}>Negociable</Text>}
-        </View>
-        <Text style={styles.titulo} numberOfLines={1}>{p.titulo}</Text>
+        </View>}
+        <Text style={[styles.titulo, p.limitado && styles.tituloSinPrecio]} numberOfLines={1}>{p.titulo}</Text>
         {!!datos && <Text style={styles.meta} numberOfLines={1}>{datos}</Text>}
         <Text style={styles.meta} numberOfLines={1}>
           {[p.barrio, p.publicada_at ? `Publicada ${haceCuantoPublicada(p.publicada_at)}` : null].filter(Boolean).join(' · ')}
@@ -356,6 +358,8 @@ const useStyles = makeStyles((c, shadow) => ({
   buscador: { flex: 1, height: 48 },
   buscadorContenido: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 15 },
   buscadorTexto: { flex: 1, height: '100%', paddingVertical: 0, fontSize: 15, color: c.textStrong, fontFamily: font.regular },
+  conCuenta: { marginTop: 14 },
+  tituloSinPrecio: { marginTop: 10 },
   botonMapa: { width: 48, height: 48 },
   botonMapaBorde: { flex: 1 },
   botonMapaCentro: { alignItems: 'center', justifyContent: 'center' },

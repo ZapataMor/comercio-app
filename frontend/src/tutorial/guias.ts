@@ -268,7 +268,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'perfil.menu',
         titulo: 'Abre tu perfil',
-        texto: 'Toca tu perfil, arriba a la derecha, y elige «Ser domiciliario». Sigues siendo cliente: puedes comprar como siempre.',
+        texto: 'Toca tu perfil, arriba a la derecha, y elige «Ser domiciliario». Envías tu placa, tus fotos y tu cédula, y te avisamos al aprobarte. Sigues siendo cliente.',
       },
     ],
   },

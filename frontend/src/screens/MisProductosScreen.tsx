@@ -27,9 +27,12 @@ import {
   cambiarDisponibleProducto,
   eliminarProducto,
   getCategoriasCatalogo,
+  getListasSabores,
   getProductos,
   getTiposProducto,
+  guardarListaSabores,
   imagenUrl,
+  ListaSabores,
   Producto,
   TipoProducto,
   tienePermiso,
@@ -40,7 +43,9 @@ import { FadeInView, PressableScale } from '../components/anim';
 import { useConfirmar } from '../components/Confirmacion';
 import { Dropdown, DropdownMultiple } from '../components/Dropdown';
 import EditorComida, { DatosComida } from '../components/EditorComida';
+import EditorSabores, { datosSabores, DatosSabores, saboresFinales } from '../components/EditorSabores';
 import FieldError from '../components/FieldError';
+import HojaSabores from '../components/HojaSabores';
 import Icon from '../components/Icon';
 import ListaAtributos from '../components/ListaAtributos';
 import SelectorImagen from '../components/SelectorImagen';
@@ -80,6 +85,12 @@ function errorDeLista(errores: FieldErrors, prefijo: string) {
   return Object.entries(errores).find(([campo]) => campo.startsWith(prefijo))?.[1];
 }
 
+/** «Todos disponibles» o cuáles se acabaron, para verlo sin abrir la hoja. */
+function resumenSabores(listas: ListaSabores[]) {
+  const agotados = listas.flatMap(l => l.sabores).filter(s => !s.disponible).map(s => s.nombre);
+  return agotados.length ? `Se acabó: ${agotados.join(', ')}` : 'Toca aquí cuando se acabe uno';
+}
+
 function precioCOP(n: number) {
   return '$' + Math.round(n).toLocaleString('es-CO');
 }
@@ -90,6 +101,9 @@ const PRECIO_MAX = 99_999_999;
 /** Sin tildes ni mayúsculas, para comparar nombres. */
 const sinTildes = (texto: string) =>
   texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+
+/** Lo que el servidor no aceptó de la lista de sabores: sale en su sección. */
+class ErrorLista extends Error {}
 
 /** Máximo de categorías globales por producto (igual que el servidor). */
 const MAX_CATEGORIAS = 8;
@@ -126,6 +140,9 @@ export default function MisProductosScreen({ navigation }: Props) {
   const [tipos, setTipos] = useState<TipoProducto[]>([]);
   // Categorías globales (Comida, Bebidas...) que creó el administrador.
   const [categoriasCatalogo, setCategoriasCatalogo] = useState<CategoriaCatalogo[]>([]);
+  // Listas de sabores del negocio («Sabores de helado»).
+  const [listas, setListas] = useState<ListaSabores[]>([]);
+  const [hojaSabores, setHojaSabores] = useState(false);
   const [cargando, setCargando] = useState(true);
   const [refrescando, setRefrescando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -151,6 +168,7 @@ export default function MisProductosScreen({ navigation }: Props) {
   const [coloresIniciales, setColoresIniciales] = useState<string[]>([]);
   // Comida: ingredientes (se pueden quitar o van fijos) y extras con precio.
   const [comida, setComida] = useState<DatosComida>({ ingredientes: [], fijos: [], extras: [] });
+  const [sabores, setSabores] = useState<DatosSabores>(() => datosSabores(null, []));
   const [imagenUri, setImagenUri] = useState<string | null>(null);
   const [disponible, setDisponible] = useState(true);
   // false = solo se pide para recoger en la tienda.
@@ -166,7 +184,7 @@ export default function MisProductosScreen({ navigation }: Props) {
   // pregunta antes de perder lo escrito.
   const hayCambios = useHayCambios(
     JSON.stringify([
-      nombre, descripcion, precio, unidad, tipoId, categoriasIds, nombresAlternos, atributos, colores, comida,
+      nombre, descripcion, precio, unidad, tipoId, categoriasIds, nombresAlternos, atributos, colores, comida, sabores,
       imagenUri, disponible, domicilio, minutos,
     ]),
     modal,
@@ -260,6 +278,8 @@ export default function MisProductosScreen({ navigation }: Props) {
       if (modo === 'carga') setCargando(true);
       if (modo === 'refresco') setRefrescando(true);
       if (modo !== 'silencioso') setError(null);
+      // Aparte: los productos no esperan por los sabores.
+      getListasSabores(token, negocioId).then(setListas).catch(() => {});
       Promise.all([
         getProductos(token, negocioId, { porPagina: 100 }),
         getTiposProducto(token),
@@ -300,6 +320,7 @@ export default function MisProductosScreen({ navigation }: Props) {
     setColores([]);
     setColoresIniciales([]);
     setComida({ ingredientes: [], fijos: [], extras: [] });
+    setSabores(datosSabores(null, listas));
     setImagenUri(null);
     setDisponible(true);
     setDomicilio(true);
@@ -324,12 +345,31 @@ export default function MisProductosScreen({ navigation }: Props) {
     setColores(p.colores ?? []);
     setColoresIniciales(p.colores ?? []);
     setComida({ ingredientes: p.atributos ?? [], fijos: p.ingredientes_fijos ?? [], extras: p.extras ?? [] });
+    setSabores(datosSabores(p.sabores, listas));
     setImagenUri(null);
     setDisponible(p.disponible);
     setDomicilio(p.domicilio ?? true);
     setMinutos(p.minutos_preparacion ? String(p.minutos_preparacion) : '');
     setErrores({});
     setModal(true);
+  }
+
+  /** Crea la lista o guarda sus cambios (si los hay) y devuelve su id. */
+  async function guardarLista(negocio_id: number, finales: DatosSabores['sabores']): Promise<number> {
+    const nombreLista = sabores.nombreLista.trim();
+    const actual = listas.find(l => l.id === sabores.listaId);
+    if (actual && actual.nombre === nombreLista && JSON.stringify(actual.sabores) === JSON.stringify(finales)) return actual.id;
+    try {
+      const lista = await guardarListaSabores(token, negocio_id, { nombre: nombreLista, sabores: finales }, sabores.listaId);
+      // Si después falla el producto, el siguiente intento no crea otra lista.
+      setListas(prev => [...prev.filter(l => l.id !== lista.id), lista].sort((a, b) => a.nombre.localeCompare(b.nombre)));
+      setSabores(prev => ({ ...prev, listaId: lista.id, sabores: lista.sabores, escrito: '' }));
+      return lista.id;
+    } catch (e) {
+      // «nombre» aquí es el de la lista, no el del producto.
+      const [primero] = Object.values(fieldErrorsFromError(e));
+      throw primero ? new ErrorLista(primero) : e;
+    }
   }
 
   async function guardar() {
@@ -374,7 +414,16 @@ export default function MisProductosScreen({ navigation }: Props) {
     // Atributos limpios: sin espacios sobrantes, vacíos ni repetidos.
     const atributosLimpios = [...new Set((esComida ? comida.ingredientes : atributos).map(a => a.trim()).filter(Boolean))];
     const fijosLimpios = esComida ? comida.fijos.filter(f => atributosLimpios.includes(f)) : [];
-    const extrasLimpios = esComida ? comida.extras.map(e => ({ nombre: e.nombre, precio: e.precio ?? 0 })) : [];
+    const extrasLimpios = esComida ? comida.extras.map(e => ({ nombre: e.nombre, precio: e.precio ?? 0, con_sabor: sabores.activo && !!e.con_sabor })) : [];
+    const listaFinal = saboresFinales(sabores);
+    if (sabores.activo && !sabores.nombreLista.trim()) {
+      setErrores({ sabores: 'Ponle un nombre a la lista, por ejemplo «Sabores de helado».' });
+      return;
+    }
+    if (sabores.activo && listaFinal.length === 0) {
+      setErrores({ sabores: 'Agrega al menos un sabor a la lista.' });
+      return;
+    }
     const coloresLimpios = [...new Set(colores.map(a => a.trim()).filter(Boolean))];
     const alternosLimpios = [...new Set(nombresAlternos.map(a => a.trim()).filter(Boolean))];
     if (categoriasIds.length > MAX_CATEGORIAS) {
@@ -383,7 +432,14 @@ export default function MisProductosScreen({ navigation }: Props) {
     }
     setGuardando(true);
     try {
+      let listaId: number | null = null;
+      if (sabores.activo) {
+        listaId = await guardarLista(negocioId, listaFinal);
+      }
       const body = {
+        lista_sabores_id: listaId,
+        porciones_sabor: listaId ? sabores.porciones : null,
+        unidad_sabor: listaId ? sabores.unidad : null,
         nombre: nombre.trim(),
         descripcion: descripcion.trim() || null,
         precio: precioNum,
@@ -411,7 +467,11 @@ export default function MisProductosScreen({ navigation }: Props) {
       setModal(false);
       cargar('silencioso');
     } catch (e) {
-      const campos = fieldErrorsFromError(e, { tipo_producto_id: 'tipo_producto' });
+      if (e instanceof ErrorLista) {
+        setErrores({ sabores: e.message });
+        return;
+      }
+      const campos = fieldErrorsFromError(e, { tipo_producto_id: 'tipo_producto', lista_sabores_id: 'sabores', porciones_sabor: 'sabores' });
       if (Object.keys(campos).length > 0) {
         setErrores(campos);
       } else {
@@ -504,11 +564,22 @@ export default function MisProductosScreen({ navigation }: Props) {
           <RefreshControl enabled={!cargando} refreshing={refrescando} onRefresh={() => cargar('refresco')} colors={[c.accent]} tintColor={c.accent} />
         }
         ListHeaderComponent={
+          <>
           <Objetivo id="productos.agregar" activo={!cargando}>
             <PressableScale style={styles.nuevoBtn} disabled={cargando} onPress={abrirNuevo}>
               <Text style={styles.nuevoTxt}>+ Añadir producto</Text>
             </PressableScale>
           </Objetivo>
+          {listas.length > 0 && !cargando && (
+            <PressableScale style={styles.saboresBtn} accessibilityRole="button" onPress={() => setHojaSabores(true)}>
+              <View style={styles.itemTexto}>
+                <Text style={styles.nombre}>Sabores</Text>
+                <Text style={styles.tipo}>{resumenSabores(listas)}</Text>
+              </View>
+              <Icon name="chevron" size={18} color={c.muted} />
+            </PressableScale>
+          )}
+          </>
         }
         ListEmptyComponent={cargando ? (
           <CargaMascota accion="empacar" texto="Cargando tus productos" />
@@ -532,7 +603,7 @@ export default function MisProductosScreen({ navigation }: Props) {
                 <Text style={styles.nombre}>{item.nombre}</Text>
                 {item.tipo_producto && <Text style={styles.tipo}>{item.tipo_producto.nombre}</Text>}
                 <Text style={styles.precio}>{item.precio_formateado ?? precioCOP(item.precio)}</Text>
-                {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger en la tienda</Text>}
+                {item.domicilio === false && <Text style={styles.soloRecoger}>Solo para recoger</Text>}
               </View>
               <View style={styles.acciones}>
                 {/* Un toque lo marca agotado (o de nuevo disponible). */}
@@ -558,6 +629,17 @@ export default function MisProductosScreen({ navigation }: Props) {
           </FadeInView>
         )}
       />
+
+      {listas.length > 0 && (
+        <HojaSabores
+          visible={hojaSabores}
+          onCerrar={() => setHojaSabores(false)}
+          token={token}
+          negocioId={negocio.id}
+          listas={listas}
+          onCambio={setListas}
+        />
+      )}
 
       {/* Formulario crear/editar */}
       <Modal visible={modal} animationType="slide" transparent onRequestClose={cerrarFormulario}>
@@ -667,6 +749,22 @@ export default function MisProductosScreen({ navigation }: Props) {
               />
               <FieldError mensaje={errores.descripcion} />
 
+              {/* La ropa se elige por talla y color. */}
+              {tipoSeleccionado && (tipoSeleccionado.slug !== 'ropa-y-calzado' || sabores.activo) && (
+                <>
+                  <EditorSabores
+                    valor={sabores}
+                    onChange={valor => {
+                      setSabores(valor);
+                      limpiarError('sabores');
+                    }}
+                    listas={listas}
+                    disabled={guardando}
+                  />
+                  <FieldError mensaje={errores.sabores ?? errores.unidad_sabor} />
+                </>
+              )}
+
               {tipoSeleccionado?.slug === 'comida' && (
                 <>
                   <EditorComida
@@ -678,6 +776,7 @@ export default function MisProductosScreen({ navigation }: Props) {
                       setComida(datos);
                       limpiarError('extras');
                     }}
+                    conSabores={sabores.activo}
                     disabled={guardando}
                   />
                   <FieldError mensaje={errores.atributos ?? errores.extras ?? errorDeLista(errores, 'extras.')} />
@@ -792,8 +891,8 @@ export default function MisProductosScreen({ navigation }: Props) {
                     {negocio.hace_domicilios === false
                       ? 'Tu tienda no hace domicilios: por ahora todo se pide para recoger. Esto cuenta si los activas.'
                       : domicilio
-                        ? 'Sí: se puede pedir a domicilio o para recoger en la tienda.'
-                        : 'No: solo se pide para recoger en la tienda (por ejemplo, si es frágil o muy grande).'}
+                        ? 'Sí: se puede pedir a domicilio o para recoger.'
+                        : 'No: solo se pide para recoger (por ejemplo, si es frágil o muy grande).'}
                   </Text>
                 </View>
                 <Switch
@@ -839,6 +938,10 @@ const useStyles = makeStyles((c, shadow) => ({
   item: {
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: c.surface, borderRadius: radius.md, padding: 12, marginBottom: 10, ...shadow.low,
+  },
+  saboresBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    backgroundColor: c.surface, borderRadius: radius.md, padding: 14, marginBottom: 14, ...shadow.low,
   },
   thumb: {
     width: 52, height: 52, borderRadius: radius.sm, backgroundColor: c.surface2,

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Negocio;
 use App\Models\User;
+use App\Support\Resenas;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -75,6 +76,7 @@ class TrabajadoresDePrueba extends Command
             DB::table('personal_access_tokens')->where('tokenable_type', User::class)->whereIn('tokenable_id', $ids)->delete();
             DB::table('model_has_roles')->where('model_type', User::class)->whereIn('model_id', $ids)->delete();
             User::whereIn('id', $ids)->delete();
+            Resenas::cuadrar();
             $this->info("Se borraron {$ids->count()} trabajadores de prueba.");
 
             return self::SUCCESS;

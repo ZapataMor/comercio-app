@@ -1,11 +1,11 @@
 /**
- * Piezas de las consultas («¿Qué necesitas?»: droguerías y listas de mercado)
+ * Piezas de las listas de mercado («¿Qué necesitas?»)
  * que comparten la persona que pregunta y el negocio que responde.
  */
 import CargaMascota from './mascota/CargaMascota';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { ClienteDireccion, DatosConsulta, getClienteDirecciones } from '../api';
+import { ClienteDireccion, getClienteDirecciones } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useLecturaEnFoco } from '../useLectura';
 import { PressableScale } from './anim';
@@ -48,40 +48,6 @@ export function restanteTexto(segundos: number): string {
   const m = Math.floor(segundos / 60);
   const s = segundos % 60;
   return `${m}:${String(s).padStart(2, '0')}`;
-}
-
-/** Para quién, desde cuándo y las alergias, en chips. Las alergias van resaltadas: son lo que no se puede pasar por alto. */
-export function ChipsDatosConsulta({ datos, tieneFormula }: { datos: DatosConsulta; tieneFormula?: boolean }) {
-  const { c } = useTheme();
-  const styles = useStyles();
-  return (
-    <View style={styles.chips}>
-      {!!datos.para_texto && (
-        <View style={styles.chip}>
-          <Icon name="usuario" size={12} color={c.text} />
-          <Text style={styles.chipTxt}>{datos.para_texto}</Text>
-        </View>
-      )}
-      {!!datos.desde_texto && (
-        <View style={styles.chip}>
-          <Icon name="reloj" size={12} color={c.text} />
-          <Text style={styles.chipTxt}>{datos.desde_texto}</Text>
-        </View>
-      )}
-      {!!tieneFormula && (
-        <View style={[styles.chip, styles.chipInfo]}>
-          <Icon name="imagen" size={12} color={c.info} />
-          <Text style={[styles.chipTxt, { color: c.info }]}>Con fórmula</Text>
-        </View>
-      )}
-      {!!datos.alergias && (
-        <View style={[styles.chip, styles.chipAlerta]}>
-          <Icon name="alerta" size={12} color={c.danger} />
-          <Text style={[styles.chipTxt, { color: c.danger }]} numberOfLines={2}>Alergia: {datos.alergias}</Text>
-        </View>
-      )}
-    </View>
-  );
 }
 
 /** De ese punto se miden las distancias: sin él no se puede preguntar. */

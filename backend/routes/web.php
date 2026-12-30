@@ -9,6 +9,7 @@ use App\Http\Controllers\Web\ClientesController;
 use App\Http\Controllers\Web\GarantiasController;
 use App\Http\Controllers\Web\GestionAdminController;
 use App\Http\Controllers\Web\HerramientasController;
+use App\Http\Controllers\Web\HistorialController;
 use App\Http\Controllers\Web\InventarioController;
 use App\Http\Controllers\Web\LugaresController;
 use App\Http\Controllers\Web\ModelosController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\Web\OperacionController;
 use App\Http\Controllers\Web\PanelNegocioController;
 use App\Http\Controllers\Web\PantallaSedeController;
 use App\Http\Controllers\Web\PreRegistroController;
+use App\Http\Controllers\Web\ProbadoresController;
 use App\Http\Controllers\Web\ProduccionController;
 use App\Http\Controllers\Web\PublicoController;
 use App\Http\Controllers\Web\SeguimientoViajeController;
@@ -107,9 +109,11 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/pedidos/exportar', 'exportar')->name('exportar');
         Route::get('/pedidos/{pedido}', 'pedido')->whereNumber('pedido')->name('pedido');
         Route::get('/usuarios/{usuario}', 'usuario')->whereNumber('usuario')->name('usuario');
+        Route::get('/negocios/eliminados', 'negociosEliminados')->name('negocios.eliminados');
         Route::get('/negocios/{negocio}', 'negocio')->whereNumber('negocio')->name('negocio');
         Route::get('/negocios/{negocio}/pedidos/exportar', 'negocioExportar')->whereNumber('negocio')->name('negocio.exportar');
         Route::get('/negocios/{negocio}/pedidos/{pedido}', 'negocioPedido')->whereNumber('negocio')->whereNumber('pedido')->name('negocio.pedido');
+        Route::get('/domiciliarios', 'domiciliarios')->name('domiciliarios');
         Route::get('/conductores', 'conductores')->name('conductores');
         Route::get('/emergencias', 'emergencias')->name('emergencias');
         Route::get('/configuracion', 'configuracion')->name('configuracion');
@@ -121,6 +125,9 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::get('/auditoria', 'auditoria')->name('auditoria');
         Route::post('/acciones/{accion}/{id?}', 'accion')->whereNumber('id')->name('accion');
     });
+
+    // Inicios de sesión y acciones de los usuarios (App\Support\Historial).
+    Route::get('/historial', HistorialController::class)->name('historial');
 
     // Tarifas de Transporte, recargo nocturno y sitios que se piden con un toque.
     Route::controller(TransporteController::class)->prefix('transporte')->name('transporte')->group(function () {
@@ -160,6 +167,14 @@ Route::middleware(['auth', 'auth.session', 'role:administrador', AdminWeb::class
         Route::delete('/{preRegistro}', 'eliminar')->whereNumber('preRegistro')->name('.eliminar');
     });
 
+    // Asistencia de los probadores de Google Play (temporal, App\Support\Probadores).
+    Route::controller(ProbadoresController::class)->prefix('probadores')->name('probadores')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/marcar', 'marcar')->name('.marcar');
+        Route::post('/{usuario}/quitar', 'quitar')->whereNumber('usuario')->name('.quitar');
+        Route::post('/{usuario}/volver', 'volver')->whereNumber('usuario')->name('.volver');
+    });
+
     // --- Vitrina Gestión: configuración del super administrador (ADR-005) ---
     Route::controller(GestionAdminController::class)->prefix('gestion')->name('gestion')->group(function () {
         Route::get('/', 'index');
@@ -197,6 +212,9 @@ Route::prefix('negocio')->name('negocio.')->group(function () {
         Route::put('/catalogo/productos/{producto}', 'guardarProducto')->whereNumber('producto')->name('productos.guardar');
         Route::patch('/catalogo/productos/{producto}/disponible', 'disponibilidadProducto')->whereNumber('producto')->name('productos.disponible');
         Route::delete('/catalogo/productos/{producto}', 'eliminarProducto')->whereNumber('producto')->name('productos.eliminar');
+        Route::post('/catalogo/sabores', 'guardarSabores')->name('sabores.crear');
+        Route::put('/catalogo/sabores/{lista}', 'guardarSabores')->whereNumber('lista')->name('sabores.guardar');
+        Route::delete('/catalogo/sabores/{lista}', 'eliminarSabores')->whereNumber('lista')->name('sabores.eliminar');
         Route::post('/catalogo/servicios', 'guardarServicio')->name('servicios.crear');
         Route::put('/catalogo/servicios/{servicio}', 'guardarServicio')->whereNumber('servicio')->name('servicios.guardar');
         Route::patch('/catalogo/servicios/{servicio}/disponible', 'disponibilidadServicio')->whereNumber('servicio')->name('servicios.disponible');

@@ -5,14 +5,14 @@
         <tbody>
         @forelse($negocios as $n)
             <tr>
-                <td><a href="{{ route('admin.gestion.negocio', $n) }}">{{ $n->nombre }}</a><br><span class="muted">{{ $n->user?->nombre_completo }}</span></td>
-                <td>@if($n->gestion_activa)<span class="badge">Encendido</span>@else <span class="muted">Apagado</span>@endif</td>
+                <td><a href="{{ route('admin.gestion.negocio', $n) }}">{{ $n->nombre }}</a><small>{{ $n->user?->nombre_completo }}</small></td>
+                <td>@if($n->gestion_activa)<span class="badge badge-exito">Encendido</span>@else <span class="badge badge-neutro">Apagado</span>@endif</td>
                 <td>{{ $n->plantillaGestion?->nombre ?? '—' }}</td>
                 <td>{{ $n->modulos_activos }}</td>
                 <td>{{ $n->sedes_activas }}</td>
             </tr>
         @empty
-            <tr><td colspan="5">@if($filtrado)No hay negocios con ese filtro. <a href="{{ route('admin.gestion') }}" data-parcial-nav>Quitar filtros</a>@else Todavía no hay negocios.@endif</td></tr>
+            <tr><td colspan="5" class="celda-vacia">@if($filtrado)No hay negocios con ese filtro. <a href="{{ route('admin.gestion') }}" data-parcial-nav>Quitar filtros</a>@else Todavía no hay negocios.@endif</td></tr>
         @endforelse
         </tbody>
     </table></div>

@@ -41,7 +41,7 @@ class ProductosParecidos
         $precios = $faltantes->map(fn (PedidoItem $i) => (float) $i->precio)->filter(fn ($p) => $p > 0);
 
         return $negocio->productos()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereNotIn('id', $enElPedido)
             ->orderBy('nombre')->limit(500)->get()
             ->map(function (Producto $p) use ($categorias, $tipos, $palabras, $precios) {

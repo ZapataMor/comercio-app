@@ -38,6 +38,8 @@ export type Usuario = {
   negocios?: { id: number; nombre: string; rol: RolNegocio }[];
   /** Domiciliario: si está en turno (le llegan los avisos de pedidos). */
   en_turno?: boolean;
+  /** Pidió ser domiciliario: en qué va la revisión. */
+  registro_domiciliario?: 'pendiente' | 'rechazado' | 'aprobado' | null;
   /** Transporte: registró un vehículo para llevar pasajeros. */
   conductor?: boolean;
   /** Y el administrador ya lo aprobó: arranca en sus viajes. */
@@ -139,13 +141,15 @@ export type Negocio = {
   /** Otros nombres con que lo buscan («barbería» para una peluquería). */
   nombres_alternos?: string[];
   descripcion: string | null;
-  /** Tipo de negocio: Restaurante, Almacén de ropa, Farmacia, etc. */
+  /** Tipo de negocio: Restaurante, Almacén de ropa, Panadería, etc. */
   categoria: string | null;
   categorias: string[];
   direccion: string | null;
   /** Barrio de Maicao donde queda (null en negocios de antes de pedirlo). */
   barrio?: string | null;
   telefono: string | null;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   activo: boolean;
   desactivado?: boolean;
   estado_texto?: 'Abierto' | 'Cerrado' | 'Almorzando';
@@ -155,6 +159,8 @@ export type Negocio = {
   tiempo_preparacion?: number;
   /** ¿Lleva pedidos a domicilio? false = solo para recoger en la tienda. */
   hace_domicilios?: boolean;
+  /** Trabaja bajo pedido desde su casa: su dirección y su punto no son públicos (llegan en null). */
+  desde_casa?: boolean;
   reputacion?: Reputacion;
   resenas?: ResumenResenas;
   /** Horario semanal: abre y cierra solo a esas horas. */
@@ -190,9 +196,9 @@ export type FranjaHorario = { abre: string; cierra: string; almuerzo?: { inicio:
 /** `siempre`: abierto 24/7 (los días van en null y no se cierra solo). */
 export type HorarioSemana = Record<ClaveHorario, FranjaHorario | null> & { siempre?: boolean };
 
-/** "Calle 12 #8-30 · Centro": la dirección con el barrio, si lo tiene. */
-export function direccionConBarrio(n: { direccion?: string | null; barrio?: string | null }): string {
-  return [n.direccion, n.barrio].filter(Boolean).join(' · ');
+/** "Calle 12 #8-30 · Centro": la dirección con el barrio, si lo tiene. Quien trabaja en su casa solo dice el barrio. */
+export function direccionConBarrio(n: { direccion?: string | null; barrio?: string | null; desde_casa?: boolean }): string {
+  return [n.desde_casa ? 'Bajo pedido, desde su casa' : n.direccion, n.barrio].filter(Boolean).join(' · ');
 }
 
 export type Categoria = { id: number; nombre: string; productos?: number };
@@ -224,6 +230,8 @@ export type TipoProducto = {
 
 export type Producto = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   descripcion: string | null;
   precio: number;
@@ -253,19 +261,44 @@ export type Producto = {
   ingredientes_fijos?: string[];
   /** Comida: extras que se piden aparte, con su precio por porción (0 = gratis). */
   extras?: ExtraProducto[];
+  /** Porciones con sabor que reparte el cliente; null si no se eligen. */
+  sabores?: SaboresProducto | null;
   /** Tipo global; null en productos creados antes de existir esta función. */
   tipo_producto?: { id: number; nombre: string; slug: string; atributo_label: string } | null;
 };
 
 /** Un extra que ofrece un plato: "Porción de papas", $3.000 cada una. */
-export type ExtraProducto = { nombre: string; precio: number };
+export type ExtraProducto = {
+  nombre: string;
+  precio: number;
+  /** «Bola adicional»: por cada una el cliente elige un sabor más. */
+  con_sabor?: boolean;
+};
+
+export type Sabor = { nombre: string; disponible: boolean };
+/** Cómo se llama cada porción: «Elige 3 bolas». */
+export type UnidadSabor = 'bola' | 'porcion' | 'sabor';
+
+/** Lo que el cliente reparte al pedir el producto: 3 bolas entre los sabores que hay. */
+export type SaboresProducto = {
+  lista_id: number;
+  lista: string;
+  porciones: number;
+  unidad: UnidadSabor;
+  opciones: Sabor[];
+};
+
+/** Lista de sabores del negocio; la misma sirve para varios productos. */
+export type ListaSabores = { id: number; nombre: string; sabores: Sabor[]; productos: number };
 
 /** Negocio tal como aparece en la lista de "Explorar". */
 export type NegocioLista = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   descripcion: string | null;
-  /** Tipo de negocio: Restaurante, Almacén de ropa, Farmacia, etc. */
+  /** Tipo de negocio: Restaurante, Almacén de ropa, Panadería, etc. */
   categoria: string | null;
   categorias: string[];
   direccion: string | null;
@@ -281,6 +314,8 @@ export type NegocioLista = {
   abre_texto?: string | null;
   tiempo_preparacion?: number;
   hace_domicilios?: boolean;
+  /** Trabaja bajo pedido desde su casa: su dirección y su punto no son públicos (llegan en null). */
+  desde_casa?: boolean;
   reputacion?: Reputacion;
   resenas?: ResumenResenas;
   /** En una búsqueda: coincide por nombre o tipo (tolerando errores), no solo por lo que vende. */
@@ -745,7 +780,7 @@ async function authUpload(
     if (Array.isArray(v)) {
       // Una lista de objetos (los extras de un plato) va campo por campo: extras[0][nombre].
       v.forEach((item, i) => item && typeof item === 'object'
-        ? Object.entries(item).forEach(([campo, valor]) => form.append(`${k}[${i}][${campo}]`, String(valor)))
+        ? Object.entries(item).forEach(([campo, valor]) => form.append(`${k}[${i}][${campo}]`, typeof valor === 'boolean' ? (valor ? '1' : '0') : String(valor)))
         : form.append(`${k}[]`, String(item)));
     } else if (typeof v === 'boolean') form.append(k, v ? '1' : '0');
     else if (v === null) form.append(k, ''); // '' -> null en el backend
@@ -812,18 +847,39 @@ export async function actualizarPerfil(token: string, body: PerfilInput): Promis
   return d.user as Usuario;
 }
 
-/**
- * El cliente se vuelve domiciliario (sigue siendo cliente). Falla con 422 si
- * su cuenta no tiene teléfono.
- */
-export async function hacerseDomiciliario(token: string): Promise<{ message: string; user: Usuario }> {
-  const d = await authSend('POST', '/api/perfil/domiciliario', token);
-  return { message: d.message as string, user: d.user as Usuario };
+export type FotoDomiciliario = 'persona' | 'placa' | 'frente' | 'lado' | 'atras' | 'cedula_frente' | 'cedula_atras';
+
+/** Lo que envié para ser domiciliario. El administrador lo revisa en la web. */
+export type RegistroDomiciliario = {
+  placa: string;
+  estado: 'pendiente' | 'rechazado' | 'aprobado';
+  /** Qué me pidieron corregir. */
+  motivo: string | null;
+  /** Enlaces firmados (ver imagenUrl). */
+  fotos: Record<FotoDomiciliario, string>;
+};
+
+type EstadoRegistroDomiciliario = { registro: RegistroDomiciliario | null; user: Usuario };
+
+/** Mi registro de domiciliario (null si no lo he enviado) y mi cuenta al día. */
+export function getRegistroDomiciliario(token: string): Promise<EstadoRegistroDomiciliario> {
+  return authGet('/api/perfil/domiciliario', token);
+}
+
+/** Pedir ser domiciliario, o corregir: solo viajan las fotos nuevas. */
+export function enviarRegistroDomiciliario(
+  token: string,
+  placa: string,
+  fotos: Partial<Record<FotoDomiciliario, string>>,
+): Promise<EstadoRegistroDomiciliario & { message: string }> {
+  const archivos = Object.fromEntries(Object.entries(fotos).map(([k, uri]) => [`foto_${k}`, uri]));
+  return authUpload('POST', '/api/perfil/domiciliario', token, { placa }, undefined, undefined, archivos);
 }
 
 /**
- * El domiciliario deja de repartir y queda solo como cliente. Falla con 409
- * si tiene entregas en curso.
+ * El domiciliario deja de repartir y queda solo como cliente (o retira su
+ * solicitud si aún espera la revisión). Se borran su placa y sus fotos.
+ * Falla con 409 si tiene entregas en curso.
  */
 export async function dejarDeSerDomiciliario(token: string): Promise<{ message: string; user: Usuario }> {
   const d = await authSend('DELETE', '/api/perfil/domiciliario', token);
@@ -948,6 +1004,8 @@ export type NegocioInput = {
   tiempo_preparacion?: number;
   /** ¿Lleva pedidos a domicilio? */
   hace_domicilios?: boolean;
+  /** Trabaja desde su casa: exige el punto, que solo ve quien va a recoger o tiene cita. */
+  desde_casa?: boolean;
   /** null = sin horario (solo el switch Abierto/Cerrado). */
   horario?: HorarioSemana | null;
   /** Pin en el mapa; null en ambos lo quita. */
@@ -959,7 +1017,7 @@ export type NegocioInput = {
  * El horario viaja como texto JSON: el formulario con foto es multipart y ahí
  * no caben objetos anidados (el backend lo convierte de vuelta).
  */
-function cuerpoNegocio(body: NegocioInput): Record<string, any> {
+function cuerpoNegocio(body: Partial<NegocioInput>): Record<string, any> {
   const { horario, ...resto } = body;
   return horario === undefined ? resto : { ...resto, horario: JSON.stringify(horario) };
 }
@@ -981,7 +1039,8 @@ export async function crearNegocio(
 export async function actualizarNegocio(
   token: string,
   negocioId: number,
-  body: NegocioInput,
+  /** Solo lo que cambia: el servidor conserva lo demás. */
+  body: Partial<NegocioInput>,
   imagenUri?: string,
 ): Promise<Negocio> {
   const datos = cuerpoNegocio(body);
@@ -1028,6 +1087,10 @@ export type ProductoInput = {
   ingredientes_fijos?: string[] | null;
   /** Comida: extras con su precio por porción. */
   extras?: ExtraProducto[] | null;
+  /** Lista de la que el cliente elige sabores (null = no elige) y cuántas porciones trae. */
+  lista_sabores_id?: number | null;
+  porciones_sabor?: number | null;
+  unidad_sabor?: UnidadSabor | null;
   /** Otros nombres («bolígrafo» para un lapicero). `null` los borra. */
   nombres_alternos?: string[] | null;
   /** Ids de categorías globales (opcionales, varias). `null` las quita. */
@@ -1101,6 +1164,35 @@ export async function cambiarDisponibleProducto(token: string, negocioId: number
 
 export async function eliminarProducto(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('DELETE', `/api/negocios/${negocioId}/productos/${id}`, token);
+}
+
+// ---------- Listas de sabores del negocio ----------
+
+export async function getListasSabores(token: string, negocioId: number): Promise<ListaSabores[]> {
+  const d = await authGet(`/api/negocios/${negocioId}/sabores`, token);
+  return (d.listas ?? []) as ListaSabores[];
+}
+
+/** Crea la lista (sin `id`) o guarda sus cambios. */
+export async function guardarListaSabores(
+  token: string,
+  negocioId: number,
+  datos: { nombre?: string; sabores?: Sabor[] },
+  id?: number | null,
+): Promise<ListaSabores> {
+  const path = `/api/negocios/${negocioId}/sabores`;
+  const d = id ? await authSend('PUT', `${path}/${id}`, token, datos) : await authSend('POST', path, token, datos);
+  return d.lista as ListaSabores;
+}
+
+/** «Se acabó la fresa»: sale al instante de todos los productos que usan la lista. */
+export async function cambiarDisponibleSabor(token: string, negocioId: number, id: number, nombre: string, disponible: boolean): Promise<ListaSabores> {
+  const d = await authSend('PUT', `/api/negocios/${negocioId}/sabores/${id}/disponible`, token, { nombre, disponible });
+  return d.lista as ListaSabores;
+}
+
+export async function eliminarListaSabores(token: string, negocioId: number, id: number): Promise<void> {
+  await authSend('DELETE', `/api/negocios/${negocioId}/sabores/${id}`, token);
 }
 
 // ---------- Pago por transferencia ----------
@@ -1546,9 +1638,9 @@ export async function cerrarSesionWeb(token: string, id: number): Promise<void> 
 // ---------- Cliente: explorar negocios y ver catálogo ----------
 
 /** Página del listado de negocios (50 por página). */
-export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>
+export type TarjetaNegocio = Pick<NegocioLista, 'id' | 'limitado' | 'nombre' | 'imagen' | 'abierto' | 'estado_texto' | 'abre_texto' | 'resenas'>
   // Con lo que la tienda pinta su cabecera al abrir (un servidor anterior no lo manda).
-  & Partial<Pick<NegocioLista, 'descripcion' | 'categoria' | 'categorias' | 'direccion' | 'barrio' | 'horario_hoy' | 'tiempo_preparacion' | 'hace_domicilios'>>;
+  & Partial<Pick<NegocioLista, 'descripcion' | 'categoria' | 'categorias' | 'direccion' | 'barrio' | 'horario_hoy' | 'tiempo_preparacion' | 'hace_domicilios' | 'desde_casa'>>;
 export type NegociosPagina<T = NegocioLista> = {
   negocios: T[];
   pagina: number;
@@ -1592,7 +1684,7 @@ export type NegocioMapa = Coordenadas & {
   id: number;
   nombre: string;
   categoria: string | null;
-  /** Todos sus tipos de negocio (Farmacia, Peluquería...), para filtrar el mapa. */
+  /** Todos sus tipos de negocio (Panadería, Peluquería...), para filtrar el mapa. */
   tipos?: string[];
   direccion: string | null;
   imagen?: string | null;
@@ -1619,7 +1711,8 @@ export type ServicioEscaparate = {
  * Vitrina pública: lo que ve quien abre la app sin cuenta, en forma de
  * anuncios. En `destacados`, los primeros `vendidos` productos son lo más
  * vendido (en orden) y el resto completa al azar; `mas_vendidos` es false si
- * aún no hay ventas.
+ * aún no hay ventas. Va sin precios, sin ubicación y sin decir quién está
+ * abierto: eso se ve al iniciar sesión.
  */
 export type Escaparate = {
   destacados: { mas_vendidos: boolean; vendidos: number; productos: ProductoConNegocio[] };
@@ -1681,6 +1774,8 @@ export async function getServiciosGenerales(token: string): Promise<ServiciosGen
 /** Servicio de un negocio en la lista de una sección. */
 export type ServicioDeSeccion = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   descripcion: string;
   precio: number | null;
@@ -1731,6 +1826,8 @@ export async function buscarProductos(
 /** Lo esencial de la tienda que vende el producto de una vista previa. */
 export type NegocioVistaPrevia = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   nombre: string;
   categoria: string | null;
   barrio: string | null;
@@ -1852,7 +1949,7 @@ export async function getVisitasNegocio(token: string, negocioId: number): Promi
 /** Un plato que el cliente ya pidió varias veces con los mismos ajustes. */
 export type RecetaPreferida = {
   producto: Producto;
-  opciones: Pick<OpcionesLinea, 'sin' | 'extras'>;
+  opciones: Pick<OpcionesLinea, 'sin' | 'extras' | 'sabores'>;
   /** En cuántos pedidos entregados. */
   veces: number;
 };
@@ -2249,6 +2346,8 @@ export type Pedido = {
   negocio: {
     nombre: string;
     direccion: string | null;
+    /** Es la casa del vendedor: antes de tomarlo, `direccion` solo dice el barrio y no llega el punto. */
+    desde_casa?: boolean;
     telefono?: string | null;
     /** Foto del negocio, para su pin en el mapa. */
     imagen?: string | null;
@@ -2537,8 +2636,10 @@ export type SeguimientoPedido = {
   reembolso?: ReembolsoPedido | null;
   /** 'recoger': paso por él a la tienda y doy mi código allá. */
   tipo_entrega?: TipoEntrega;
-  /** Para recoger: dirección de la tienda. */
+  /** Para recoger: dirección de la tienda. Si es la casa del vendedor, solo llega con el pedido listo. */
   negocio_direccion?: string | null;
+  /** El vendedor trabaja desde su casa. */
+  desde_casa?: boolean;
   direccion_entrega: string;
   entrega_indicaciones?: string | null;
   minutos_recogida: number | null;
@@ -2827,7 +2928,7 @@ export async function calificarPedido(token: string, id: number, body: NuevaCali
   return d.message as string;
 }
 
-export type Servicio = { id: number; nombre: string; descripcion: string; disponible?: boolean; duracion_minutos?: number; precio?: number | null; permite_citas?: boolean; galeria?: string[] | null;
+export type Servicio = { id: number; limitado?: boolean; nombre: string; descripcion: string; disponible?: boolean; duracion_minutos?: number; precio?: number | null; permite_citas?: boolean; galeria?: string[] | null;
   /** Secciones de la ciudad donde el negocio lo puso (solo en las listas del negocio). */
   secciones?: { id: number; nombre: string }[];
 };
@@ -3038,6 +3139,8 @@ export type Cita = {
   llegada_at: string | null;
   /** Persona que recibe el servicio cuando el cliente la pidió para otra. */
   a_nombre_de: string | null; servicio_id: number | null;
+  /** Solo en las del cliente: atiende en su casa. La dirección llega con la cita confirmada. */
+  desde_casa?: boolean; negocio_direccion?: string | null; negocio_ubicacion?: Coordenadas | null;
 };
 export type DisponibilidadCitas = {
   /** null: «Cualquiera», el negocio asigna a quien esté libre. */
@@ -3139,6 +3242,8 @@ export type TipoPropiedad = 'venta' | 'alquiler' | 'eventos';
 /** Lo que muestran la tarjeta del listado y el pin del mapa. */
 export type PropiedadResumen = Coordenadas & {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   tipo: TipoPropiedad;
   titulo: string;
   /** Pesos: precio de venta, canon mensual o valor por evento. */
@@ -3308,6 +3413,8 @@ export type TipoActividad = 'trote' | 'bicicleta' | 'baile' | 'carreras' | 'otra
 /** Lo que muestra la tarjeta del listado. */
 export type ActividadResumen = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   tipo: TipoActividad;
   titulo: string;
   /** Una sola vez: 'AAAA-MM-DD'. Cada semana: null. */
@@ -3442,6 +3549,8 @@ export type PeriodoPago = 'mes' | 'quincena' | 'semana' | 'dia' | 'turno' | 'hor
 /** Lo que muestra la tarjeta del listado. */
 export type EmpleoResumen = {
   id: number;
+  /** Sin sesión: el servidor no manda precios, si está abierto, horario, ubicación ni contacto (llegan en null). */
+  limitado?: boolean;
   area: AreaEmpleo;
   titulo: string;
   /** Quién contrata: el negocio o la persona. */
@@ -4020,6 +4129,8 @@ export type Salida = {
   apartados: number;
   restantes: number;
   precio_cupo: number;
+  /** Sin iniciar sesión: el precio y el punto de encuentro llegan vacíos. */
+  limitado?: boolean;
   notas: string | null;
   motivo_cancelacion: string | null;
   /** El enlace para seguirlo en vivo: solo quienes van, desde que salen (no viene en las listas). */
@@ -4178,38 +4289,16 @@ export async function getReembolsos(token: string, pagina = 1): Promise<{ solici
   return authGet(`/api/negocios/mios/reembolsos?page=${pagina}`, token);
 }
 
-// ---------- Consultas abiertas («¿Qué necesitas?»): droguerías y listas de mercado ----------
+// ---------- Consultas abiertas («¿Qué necesitas?»): listas de mercado que cotizan las tiendas ----------
 
-/** drogueria: «Tengo cólicos». mercado: una lista que cotizan las tiendas de barrio. */
-export type TipoConsulta = 'drogueria' | 'mercado';
+/** El servidor también conoce otros tipos; la app solo publica listas de mercado. */
+export type TipoConsulta = 'mercado';
 
 /** Un producto de la lista de mercado. */
 export type ItemLista = { nombre: string; cantidad: number };
 
-/** Para quién es lo que se pregunta en la droguería. */
-export type ParaConsulta = 'adulto' | 'nino' | 'embarazo' | 'mayor';
-/** Desde cuándo le pasa. */
-export type DesdeConsulta = 'hoy' | 'dias' | 'semana';
-
-export const PARA_CONSULTA: { valor: ParaConsulta; texto: string }[] = [
-  { valor: 'adulto', texto: 'Adulto' },
-  { valor: 'nino', texto: 'Niño o niña' },
-  { valor: 'embarazo', texto: 'Embarazada o lactando' },
-  { valor: 'mayor', texto: 'Adulto mayor' },
-];
-export const DESDE_CONSULTA: { valor: DesdeConsulta; texto: string }[] = [
-  { valor: 'hoy', texto: 'Desde hoy' },
-  { valor: 'dias', texto: 'Hace unos días' },
-  { valor: 'semana', texto: 'Más de una semana' },
-];
-
 export type DatosConsulta = {
-  para: ParaConsulta | null;
-  para_texto: string | null;
-  alergias: string | null;
-  desde: DesdeConsulta | null;
-  desde_texto: string | null;
-  /** Mercado: la lista (cada línea de una oferta apunta a su posición con `item`). */
+  /** La lista (cada línea de una oferta apunta a su posición con `item`). */
   lista: ItemLista[] | null;
   nota: string | null;
   /** Si la tienda puede ofrecer otra marca cuando no tiene la que pidió. */
@@ -4277,7 +4366,6 @@ export type Consulta = {
   estado: EstadoConsulta;
   texto: string;
   datos: DatosConsulta;
-  tiene_formula: boolean;
   barrio: string | null;
   negocios_avisados: number;
   /** Las que dijeron «No lo tengo». */
@@ -4290,41 +4378,6 @@ export type Consulta = {
   expira_at: string;
   creada_at: string | null;
 };
-
-/** Lo que pide el servidor cuando la consulta parece una urgencia. */
-export type AlertaConsulta = { mensaje: string; telefonos: { numero: string; texto: string }[] };
-
-export type NuevaConsulta = {
-  texto: string;
-  para: ParaConsulta;
-  alergias: string;
-  desde: DesdeConsulta;
-  direccionId: number;
-  formulaUri?: string | null;
-  confirmoAlerta?: boolean;
-};
-
-/**
- * Publica la consulta. Si parece una urgencia el servidor responde 422 con
- * `codigo: 'senal_alarma'` y la alerta (ver ApiError.data); con
- * `confirmoAlerta` se publica igual.
- */
-export async function crearConsulta(token: string, d: NuevaConsulta): Promise<Consulta> {
-  const campos = {
-    tipo: 'drogueria',
-    texto: d.texto.trim(),
-    para: d.para,
-    alergias: d.alergias.trim() || null,
-    desde: d.desde,
-    direccion_id: d.direccionId,
-    confirmo_alerta: !!d.confirmoAlerta,
-    acepto_datos: true,
-  };
-  const r = d.formulaUri
-    ? await authUpload('POST', '/api/solicitudes', token, campos, undefined, undefined, { formula: d.formulaUri })
-    : await authSend('POST', '/api/solicitudes', token, campos);
-  return r.solicitud as Consulta;
-}
 
 export type NuevaLista = {
   lista: ItemLista[];
@@ -4361,7 +4414,7 @@ export type EleccionOferta = {
   pagaCon?: number | null;
 };
 
-/** Elige una oferta: queda un pedido ya aceptado por la droguería. */
+/** Elige una oferta: queda un pedido ya aceptado por la tienda. */
 export async function elegirOfertaConsulta(token: string, id: number, ofertaId: number, e: EleccionOferta): Promise<{ consulta: Consulta; pedidoId: number; message: string }> {
   const d = await authSend('POST', `/api/solicitudes/${id}/ofertas/${ofertaId}/elegir`, token, {
     metodo_pago: e.metodoPago,
@@ -4380,11 +4433,6 @@ export async function cancelarConsulta(token: string, id: number): Promise<Consu
   return (await authSend('PUT', `/api/solicitudes/${id}/cancelar`, token)).solicitud as Consulta;
 }
 
-/** Ruta de la foto de la fórmula (va con el token en el header). */
-export function rutaFormulaConsulta(id: number): string {
-  return `/api/solicitudes/${id}/formula`;
-}
-
 // --- Lado del negocio ---
 
 /**
@@ -4398,11 +4446,9 @@ export type ProductoSugerido = { id: number; nombre: string; precio: number; ima
 /** Una consulta como la ve el negocio: sin el nombre ni el celular de la persona. */
 export type ConsultaNegocio = {
   id: number;
-  tipo: TipoConsulta;
   estado: EstadoConsultaNegocio;
   texto: string;
   datos: DatosConsulta;
-  tiene_formula: boolean;
   barrio: string | null;
   distancia_m: number;
   descartada: boolean;

@@ -463,6 +463,8 @@ class DomiciliarioController extends Controller
 
     private function map(Pedido $p): array
     {
+        $veNegocio = $p->domiciliarioVeDondeRecoger(request()->user());
+
         return [
             'id' => $p->id,
             'codigo' => $p->codigo,
@@ -506,13 +508,19 @@ class DomiciliarioController extends Controller
             'segundos_para_reportar_ausencia' => $p->segundosParaReportarAusencia(),
             'negocio' => $p->negocio ? [
                 'nombre' => $p->negocio->nombre,
-                'direccion' => $p->negocio->direccion,
+                // El vendedor trabaja desde su casa: antes de tomarlo (y al terminar) solo el barrio.
+                'direccion' => $veNegocio ? $p->negocio->direccion
+                    : implode(' · ', array_filter([
+                        $p->negocio->barrio ? 'Barrio '.$p->negocio->barrio : 'Casa del vendedor',
+                        $p->domiciliario_id === null ? 'ves la dirección al tomarlo' : null,
+                    ])),
+                'desde_casa' => (bool) $p->negocio->desde_casa,
                 'telefono' => $p->negocio->telefono,
                 // Su foto, para el pin del mapa de la entrega.
                 'imagen' => $p->negocio->imagen ? '/storage/'.$p->negocio->imagen : null,
                 // Para abrir "Cómo llegar" en Google Maps.
-                'lat' => $p->negocio->lat,
-                'lng' => $p->negocio->lng,
+                'lat' => $veNegocio ? $p->negocio->lat : null,
+                'lng' => $veNegocio ? $p->negocio->lng : null,
             ] : ($p->negocio_nombre ? [
                 // El negocio fue eliminado: del historial solo queda su nombre.
                 'nombre' => $p->negocio_nombre, 'direccion' => null, 'telefono' => null, 'lat' => null, 'lng' => null,

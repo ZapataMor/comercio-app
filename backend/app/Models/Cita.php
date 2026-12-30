@@ -23,4 +23,14 @@ class Cita extends Model
     {
         return $this->belongsTo(User::class, 'profesional_id');
     }
+
+    /**
+     * ¿El cliente ve la dirección de quien atiende en su casa? Solo con la cita
+     * confirmada y hasta que termina: al cancelarla, atenderla o pedir otra
+     * hora deja de verla. (La de un local es pública y está en la tienda.)
+     */
+    public function clienteVeLaCasa(): bool
+    {
+        return (bool) $this->negocio?->desde_casa && $this->estado === 'confirmada' && $this->fin->isFuture();
+    }
 }

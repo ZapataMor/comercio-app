@@ -3,11 +3,11 @@ import { ActivityIndicator, Modal, Text, TouchableOpacity, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buscarEnMapa, Coordenadas, getCentroBarrio, LugarMapa } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
-import { useToast } from '../Toast';
 import { distanciaMetros, miUbicacion, pedirPermisoUbicacion, permisoUbicacion } from '../ubicacion';
 import { FadeInView, PressableScale } from './anim';
 import BuscadorMapa from './BuscadorMapa';
 import Icon, { IconName } from './Icon';
+import { useUbicacionApagada } from './UbicacionApagada';
 import { MAICAO, MapaRef, MapaVitrina, PinEntrega, PinNegocio, vistaDe, ZOOM } from './Mapa';
 
 type Props = {
@@ -22,7 +22,7 @@ type Props = {
   direccion?: string;
 };
 
-type Tipo = 'negocio' | 'entrega' | 'propiedad' | 'actividad';
+type Tipo = 'negocio' | 'casa' | 'entrega' | 'propiedad' | 'actividad';
 
 type Textos = {
   label: string;
@@ -47,6 +47,17 @@ const TEXTOS: Record<Tipo, Textos> = {
     primero: 'Primero mueve el mapa hasta tu negocio, o toca «Estoy en el negocio».',
     pregunta: '¿Esta es la puerta de tu negocio?',
     icono: 'tienda',
+  },
+  // La casa de quien vende bajo pedido: no es pública (ver DondeAtiende).
+  casa: {
+    label: 'Punto de tu casa *',
+    fijar: 'Marcar mi casa',
+    paraQue: 'No sale en el mapa: solo la ve quien va a recoger un pedido o tiene una cita confirmada.',
+    ayuda: 'Escribe la dirección o mueve el mapa hasta que el pin quede en la puerta de tu casa.',
+    estoyAqui: 'Estoy en mi casa: usar mi ubicación',
+    primero: 'Primero mueve el mapa hasta tu casa, o toca «Estoy en mi casa».',
+    pregunta: '¿Esta es la puerta de tu casa?',
+    icono: 'casa',
   },
   entrega: {
     label: 'Ubicación de tu casa (obligatoria)',
@@ -107,7 +118,7 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
               vista={vistaDe(valor, ZOOM.cuadra)}
               quieto
               recortado>
-              {tipo === 'negocio' ? <PinNegocio punto={valor} nombre="Mi negocio" /> : <PinEntrega punto={valor} nombre={tipo === 'propiedad' ? 'Mi propiedad' : tipo === 'actividad' ? 'Punto de encuentro' : undefined} icono={tipo === 'actividad' ? 'correr' : 'casa'} />}
+              {tipo === 'negocio' ? <PinNegocio punto={valor} nombre="Mi negocio" /> : <PinEntrega punto={valor} nombre={tipo === 'casa' ? 'Mi casa' : tipo === 'propiedad' ? 'Mi propiedad' : tipo === 'actividad' ? 'Punto de encuentro' : undefined} icono={tipo === 'actividad' ? 'correr' : 'casa'} />}
             </MapaVitrina>
           </View>
           <View style={styles.acciones}>
@@ -115,10 +126,11 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
               <Icon name="ubicacion" size={15} color={c.goldText} />
               <Text style={styles.accionTxt}>Cambiar</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => onCambiar(null)} disabled={disabled} style={styles.accion}>
+            {/* La casa no está en el mapa y sin su punto nadie sabría llegar a recoger. */}
+            {tipo !== 'casa' && <TouchableOpacity onPress={() => onCambiar(null)} disabled={disabled} style={styles.accion}>
               <Icon name="cerrar" size={15} color={c.muted} />
               <Text style={[styles.accionTxt, { color: c.muted }]}>Quitar del mapa</Text>
-            </TouchableOpacity>
+            </TouchableOpacity>}
           </View>
         </>
       ) : (
@@ -149,7 +161,8 @@ export default function SelectorUbicacion({ valor, onCambiar, disabled, tipo = '
   );
 }
 
-function ModalMapa({
+/** El mapa a pantalla completa para fijar el punto (también lo abren el aviso del Inicio y la guía de crear negocio). */
+export function ModalMapa({
   tipo,
   inicial,
   barrio,
@@ -167,7 +180,8 @@ function ModalMapa({
   const t = TEXTOS[tipo];
   const { c } = useTheme();
   const styles = useStyles();
-  const toast = useToast();
+  const apagada = useUbicacionApagada();
+  const { avisarSi } = apagada;
   const insets = useSafeAreaInsets();
   const mapa = useRef<MapaRef>(null);
   // Lo que queda bajo el pin del centro.
@@ -180,6 +194,10 @@ function ModalMapa({
   // moverlo hasta su puerta o decir que está ahí. Editando uno, ya lo eligió.
   const [elegido, setElegido] = useState(!!inicial);
   const [avisarPrimero, setAvisarPrimero] = useState(false);
+  // Por qué no se pudo ubicar. Va aquí y no en un toast: el toast queda detrás del <Modal>.
+  const [fallo, setFallo] = useState<string | null>(null);
+  // Sube al volver de encender la ubicación: se busca otra vez dónde está.
+  const [intento, setIntento] = useState(0);
   const [preguntando, setPreguntando] = useState(false);
   // Mientras se ubica al abrir, el mapa espera (no salta de la ciudad al barrio).
   const [ubicando, setUbicando] = useState(!inicial);
@@ -196,6 +214,7 @@ function ModalMapa({
   useEffect(() => {
     if (inicial) return;
     let vigente = true;
+    setUbicando(true);
     (async () => {
       const [enDireccion, enBarrio, aqui] = await Promise.all([
         direccion?.trim()
@@ -207,7 +226,8 @@ function ModalMapa({
             if ((await permisoUbicacion(false)) === 'denegado' && !(await pedirPermisoUbicacion())) return null;
             if (vigente) setConPermiso(true);
             return await miUbicacion();
-          } catch {
+          } catch (e) {
+            if (vigente) avisarSi(e, () => setIntento(n => n + 1));
             return null;
           }
         })(),
@@ -231,7 +251,7 @@ function ModalMapa({
     return () => {
       vigente = false;
     };
-  }, [inicial, barrio, direccion]);
+  }, [inicial, barrio, direccion, intento, avisarSi]);
 
   /** Lleva el pin a un sitio encontrado. Si es aproximado, falta moverlo hasta la puerta. */
   function irA(lugar: LugarMapa) {
@@ -239,6 +259,7 @@ function ModalMapa({
     const punto = { lat: lugar.lat, lng: lugar.lng };
     mapa.current?.irA(punto, lugar.aproximado ? ZOOM.cuadra : ZOOM.puerta);
     setFijo(punto);
+    setFallo(null);
     setElegido(!lugar.aproximado);
     setAvisarPrimero(false);
     setAviso(lugar.aproximado ? `«${lugar.nombre}» queda por aquí. Toca «Mover el pin» y déjalo en el punto exacto.` : `${lugar.nombre}. ¿No quedó justo en el sitio? Toca «Mover el pin».`);
@@ -256,9 +277,10 @@ function ModalMapa({
 
   async function usarMiUbicacion() {
     setBuscando(true);
+    setFallo(null);
     try {
       if (!(await pedirPermisoUbicacion())) {
-        toast.error('Sin permiso', 'Activa la ubicación de Vitrina en los ajustes del celular.');
+        setFallo('Vitrina no tiene permiso para ver tu ubicación. Actívalo en los ajustes del celular.');
         return;
       }
       setConPermiso(true);
@@ -271,7 +293,8 @@ function ModalMapa({
       setElegido(true);
       setAvisarPrimero(false);
     } catch (e) {
-      toast.error('No se pudo ubicar', e instanceof Error ? e.message : 'Revisa que la ubicación del celular esté encendida.');
+      if (avisarSi(e, usarMiUbicacion)) return;
+      setFallo(e instanceof Error ? e.message : 'No se pudo saber dónde estás. Intenta de nuevo.');
     } finally {
       setBuscando(false);
     }
@@ -297,6 +320,7 @@ function ModalMapa({
           onMover={setCentro}
           onArrastrar={() => {
             tocado.current = true;
+            setFallo(null);
             if (fijo) return;
             setElegido(true);
             setAvisarPrimero(false);
@@ -355,7 +379,13 @@ function ModalMapa({
               </>
             )}
           </PressableScale>
-          {avisarPrimero && (
+          {!!fallo && (
+            <FadeInView style={styles.primero} duration={160}>
+              <Icon name="alerta" size={16} color={c.warning} />
+              <Text style={styles.primeroTxt}>{fallo}</Text>
+            </FadeInView>
+          )}
+          {avisarPrimero && !fallo && (
             <FadeInView style={styles.primero} duration={160}>
               <Icon name="alerta" size={16} color={c.warning} />
               <Text style={styles.primeroTxt}>{fijo ? 'Toca «Mover el pin» y déjalo en el punto exacto.' : t.primero}</Text>
@@ -382,6 +412,7 @@ function ModalMapa({
               <Text style={styles.preguntaTexto}>
                 {tipo === 'entrega'
                   ? 'El domiciliario va a llegar justo al punto donde está el pin.'
+                  : tipo === 'casa' ? 'Solo lo verá quien vaya a recoger un pedido o tenga una cita confirmada.'
                   : 'Se guardará justo el punto donde está el pin.'}
               </Text>
               <PressableScale style={styles.preguntaSi} onPress={() => onGuardar(fijo ?? centro)}>
@@ -396,6 +427,7 @@ function ModalMapa({
             </FadeInView>
           </View>
         )}
+        {apagada.dialogo}
       </View>
     </Modal>
   );

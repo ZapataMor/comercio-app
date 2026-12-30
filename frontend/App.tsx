@@ -72,7 +72,6 @@ import CitasScreen from './src/screens/CitasScreen';
 import MiEspacioScreen from './src/screens/MiEspacioScreen';
 import ComercioPedidoDetalleScreen from './src/screens/ComercioPedidoDetalleScreen';
 import PedidosNegocioScreen from './src/screens/PedidosNegocioScreen';
-import ConsultarDrogueriaScreen from './src/screens/ConsultarDrogueriaScreen';
 import ConsultarMercadoScreen from './src/screens/ConsultarMercadoScreen';
 import ConsultaScreen from './src/screens/ConsultaScreen';
 import ConsultasNegocioScreen from './src/screens/ConsultasNegocioScreen';
@@ -119,6 +118,7 @@ import GananciasScreen from './src/screens/GananciasScreen';
 import PedirViajeScreen from './src/screens/PedirViajeScreen';
 import ViajeScreen from './src/screens/ViajeScreen';
 import ConductorScreen from './src/screens/ConductorScreen';
+import SerDomiciliarioScreen from './src/screens/SerDomiciliarioScreen';
 import SalidaScreen from './src/screens/SalidaScreen';
 import PublicarSalidaScreen from './src/screens/PublicarSalidaScreen';
 import RastreoConductor from './src/components/RastreoConductor';
@@ -303,8 +303,6 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={opcionesNegocio}
             />
             <Stack.Screen name="Resenas" component={ResenasScreen} options={{ title: 'Reseñas' }} />
-            <Stack.Screen name="Mapa" component={MapaScreen} options={{ title: 'Mapa', ...bordeABorde }} />
-            <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
             <Stack.Screen name="Propiedad" component={PropiedadScreen} options={opcionesPropiedad} />
             <Stack.Screen name="Actividad" component={ActividadScreen} options={({ route }) => ({ title: route.params.titulo, ...bordeABorde })} />
             <Stack.Screen name="Empleo" component={EmpleoScreen} options={{ title: 'Vacante' }} />
@@ -362,10 +360,9 @@ function Navegacion({ listo }: { listo: boolean }) {
                 <Stack.Screen name="Checkout" component={CheckoutScreen} options={{ title: 'Confirmar pedido' }} />
                 <Stack.Screen name="MisPedidos" component={MisPedidosScreen} options={{ title: 'Mis pedidos' }} />
                 <Stack.Screen name="PedidoDetalle" component={PedidoDetalleScreen} options={{ title: 'Seguimiento' }} />
-                {/* Consultas a droguerías: «¿Qué sientes?» y las ofertas que llegan. */}
-                <Stack.Screen name="ConsultarDrogueria" component={ConsultarDrogueriaScreen} options={{ title: 'Pregúntale a las droguerías' }} />
+                {/* Listas de mercado y las ofertas que llegan. */}
                 <Stack.Screen name="ConsultarMercado" component={ConsultarMercadoScreen} options={{ title: 'Cotiza tu mercado' }} />
-                <Stack.Screen name="Consulta" component={ConsultaScreen} options={{ title: 'Tu consulta' }} />
+                <Stack.Screen name="Consulta" component={ConsultaScreen} options={{ title: 'Tu lista de mercado' }} />
                 {/* Propiedades: casas en venta o alquiler y patios para eventos. */}
                 <Stack.Screen name="MapaPropiedades" component={MapaPropiedadesScreen} options={{ title: 'Mapa de propiedades', ...bordeABorde }} />
                 <Stack.Screen name="Propiedad" component={PropiedadScreen} options={opcionesPropiedad} />
@@ -392,7 +389,7 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={{ title: 'Vitrina', headerTitle: tituloVitrina }}
             />
             {/* "Mis entregas" del domiciliario. Va sin condición de rol porque
-                "Ser domiciliario" navega aquí en cuanto activa el rol, antes
+                "Ser domiciliario" navega aquí en cuanto lo aprueban, antes
                 de que esta lista se vuelva a pintar. */}
             <Stack.Screen
               name="Entregas"
@@ -420,6 +417,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="Salida" component={SalidaScreen} options={{ title: 'Viaje programado' }} />
             <Stack.Screen name="Ganancias" component={GananciasScreen} options={{ title: 'Tus ganancias' }} />
             <Stack.Screen name="PublicarSalida" component={PublicarSalidaScreen} options={{ title: 'Publicar un viaje' }} />
+            <Stack.Screen name="SerDomiciliario" component={SerDomiciliarioScreen} options={{ title: 'Ser domiciliario' }} />
             {/* «Cómo llegar» dentro de la app (cliente y domiciliario). */}
             <Stack.Screen name="Ruta" component={RutaScreen} options={{ title: 'Cómo llegar', ...bordeABorde }} />
 
@@ -449,9 +447,9 @@ function Navegacion({ listo }: { listo: boolean }) {
               options={{ title: 'Pedido' }}
             />
             <Stack.Screen name="PedidosNegocio" component={PedidosNegocioScreen} options={{ title: 'Pedidos' }} />
-            {/* Droguerías: la bandeja de consultas cercanas y responder una. */}
-            <Stack.Screen name="ConsultasNegocio" component={ConsultasNegocioScreen} options={{ title: 'Consultas' }} />
-            <Stack.Screen name="ResponderConsulta" component={ResponderConsultaScreen} options={{ title: 'Responder consulta' }} />
+            {/* Tiendas: la bandeja de listas de mercado cercanas y responder una. */}
+            <Stack.Screen name="ConsultasNegocio" component={ConsultasNegocioScreen} options={{ title: 'Listas de mercado' }} />
+            <Stack.Screen name="ResponderConsulta" component={ResponderConsultaScreen} options={{ title: 'Cotizar lista' }} />
 
             {roles.includes('administrador') && (
               <>

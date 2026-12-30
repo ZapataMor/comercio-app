@@ -219,6 +219,20 @@ test('el que se repite: se eligen los días al publicar y el conductor lo para',
   expect(navigation.goBack).toHaveBeenCalled();
 });
 
+test('sin cuenta no sale un precio en cero: invita a iniciar sesión', async () => {
+  mockSesion.auth = null;
+  const sinCuenta = salida({ limitado: true, precio_cupo: null as any, punto_encuentro: null as any });
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [sinCuenta], dias: {}, municipios: [] });
+  (getSalida as jest.Mock).mockResolvedValue(sinCuenta);
+  const lista = textos(await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />));
+  expect(lista).toContain('Quedan 2 de 4 cupos');
+  expect(lista).not.toContain('$');
+  act(() => raiz.unmount());
+  const viaje = textos(await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />));
+  expect(viaje).toContain('el precio y el punto de encuentro');
+  expect(viaje).not.toContain('$');
+});
+
 test('apartar no deja pasar de los que quedan', async () => {
   (getSalida as jest.Mock).mockResolvedValue(salida());
   (apartarCupos as jest.Mock).mockResolvedValue({ salida: salida({ restantes: 0, apartados: 4, mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' } }) });

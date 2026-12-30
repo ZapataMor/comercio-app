@@ -19,13 +19,14 @@ import { Animated, BackHandler, Pressable, StyleSheet, Text, View } from 'react-
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { getVistaProducto, imagenUrl, NegocioVistaPrevia, Producto, ProductoConNegocio } from '../api';
 import { useAuth } from '../AuthContext';
-import { coloresDe, cop, informacionDe, ingredientesDe, precioDe, tallasDe } from '../opcionesProducto';
+import { coloresDe, cop, informacionDe, ingredientesDe, precioDe, saboresDe, saboresQueHay, tallasDe } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
 import { FadeInView, PressableScale } from './anim';
 import { DatoFicha, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
 import { FotoOrigen } from './FotoViajera';
 import Icon from './Icon';
+import InfoConCuenta from './InfoConCuenta';
 import ImagenConCarga from './ImagenConCarga';
 import PistaMasAbajo, { useMasAbajo } from './PistaMasAbajo';
 import QuienLoOfrece from './QuienLoOfrece';
@@ -81,6 +82,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   const tienda = {
     id: negocio?.id ?? inicial.negocio.id,
     nombre: negocio?.nombre ?? inicial.negocio.nombre,
+    limitado: producto.limitado,
     abierto: negocio?.abierto ?? inicial.negocio.abierto,
     estado_texto: negocio?.estado_texto ?? inicial.negocio.estado_texto,
   };
@@ -145,6 +147,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   const tallas = tallasDe(producto);
   const colores = coloresDe(producto);
   const informacion = informacionDe(producto);
+  const sabores = saboresDe(producto);
   const esComida = ingredientes.length > 0;
 
   // Cuánto tarda y cómo llega desde esa tienda.
@@ -157,8 +160,8 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
     });
   }
   if (producto.domicilio === false || negocio?.hace_domicilios === false) {
-    datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'En la tienda' });
-  } else if (negocio?.hace_domicilios && tarifa !== null) {
+    datos.push({ icono: 'tienda', valor: 'Recoger', rotulo: 'Sin domicilio' });
+  } else if (negocio?.hace_domicilios && tarifa !== null && !producto.limitado) {
     datos.push({ icono: 'moto', valor: tarifa === 0 ? 'Gratis' : cop(tarifa), rotulo: 'Domicilio' });
   }
 
@@ -215,10 +218,14 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
           <View style={styles.cuerpo}>
             <Etiquetas textos={producto.categoria?.nombre ? [producto.categoria.nombre] : []} />
             <Text style={styles.nombre}>{producto.nombre}</Text>
-            <View style={styles.precioFila}>
-              <Text style={styles.precio}>{cifra}</Text>
-              {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
-            </View>
+            {producto.limitado ? (
+              <InfoConCuenta que="el precio y si la tienda está abierta" style={styles.conCuenta} />
+            ) : (
+              <View style={styles.precioFila}>
+                <Text style={styles.precio}>{cifra}</Text>
+                {!!unidad && <Text style={styles.unidad}>{unidad}</Text>}
+              </View>
+            )}
 
             <FichaDatos datos={datos} style={styles.ficha} />
             <View onLayout={e => setDebajoFicha(e.nativeEvent.layout.y)} />
@@ -230,6 +237,12 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
               </View>
             )}
 
+            {sabores && saboresQueHay(sabores).length > 0 && (
+              <View style={styles.seccion}>
+                <TituloSeccion texto="Sabores" style={styles.seccionTitulo} />
+                {chips(saboresQueHay(sabores), false)}
+              </View>
+            )}
             {esComida && (
               <View style={styles.seccion}>
                 <TituloSeccion texto="Ingredientes" style={styles.seccionTitulo} />
@@ -356,6 +369,7 @@ const useStyles = makeStyles((c, shadow) => ({
   precioFila: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 6 },
   precio: { color: c.textStrong, fontFamily: font.displayExtra, fontSize: 23 },
   unidad: { color: c.muted, fontFamily: font.medium, fontSize: 14 },
+  conCuenta: { marginTop: 14 },
   ficha: { marginTop: 16 },
   seccion: { marginTop: 22 },
   seccionTitulo: { marginBottom: 10 },

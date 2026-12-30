@@ -12,6 +12,7 @@ use App\Rules\Direccion;
 use App\Rules\Telefono;
 use App\Support\ConsultaDrogueria;
 use App\Support\ConsultaMercado;
+use App\Support\Droguerias;
 use App\Support\FotoOptimizada;
 use App\Support\Solicitudes;
 use Illuminate\Http\JsonResponse;
@@ -34,6 +35,8 @@ class SolicitudController extends Controller
     {
         $yo = $request->user();
         $tipo = $request->validate(['tipo' => ['required', Rule::in(Solicitud::TIPOS)]])['tipo'];
+        // Apagadas por la política de salud de Google Play (ver Droguerias).
+        abort_if($tipo === 'drogueria' && ! Droguerias::activas(), 403, 'Las consultas a droguerías no están disponibles.');
         foreach (['texto', 'alergias', 'nota'] as $campo) {
             if (is_string($request->input($campo))) {
                 $request->merge([$campo => trim(preg_replace('/\s+/', ' ', $request->input($campo)))]);
@@ -191,6 +194,7 @@ class SolicitudController extends Controller
         $yo = $request->user();
         Solicitudes::vencerDe($yo);
         $lista = Solicitud::where('user_id', $yo->id)
+            ->unless(Droguerias::activas(), fn ($q) => $q->where('tipo', '!=', 'drogueria'))
             ->orderByRaw("case when estado = 'abierta' then 0 else 1 end")->latest('id')->limit(20)->get();
 
         return response()->json(['solicitudes' => $lista->map(fn (Solicitud $s) => Solicitudes::paraCliente($s))->values()]);
@@ -238,7 +242,7 @@ class SolicitudController extends Controller
 
             $aDomicilio = $datos['tipo_entrega'] === 'domicilio';
             if ($aDomicilio && $o->costo_domicilio === null) {
-                throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Elige «Recoger en la tienda».']);
+                throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Pídelo para recoger.']);
             }
             if ($datos['metodo_pago'] === 'transferencia' && ! $negocio->aceptaTransferencia()) {
                 throw ValidationException::withMessages(['metodo_pago' => 'Esta '.Solicitudes::nombre($s->tipo).' no recibe transferencias. Elige efectivo.']);

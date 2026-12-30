@@ -7,6 +7,7 @@
  * Quien la organiza ve además quiénes van (solo los nombres) y «Editar».
  */
 import ImagenConCarga from '../components/ImagenConCarga';
+import InfoConCuenta from '../components/InfoConCuenta';
 import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
@@ -90,12 +91,14 @@ export default function ActividadScreen({ navigation, route }: Props) {
 
   const datos: { icono: IconName; titulo: string; texto: string }[] = [
     { icono: 'calendario', titulo: cuandoTexto(a), texto: a.ya_paso ? 'Ya pasó' : a.dias ? `Próxima vez: ${proxima}` : diaUnico(a.proxima) },
-    { icono: 'ubicacion', titulo: a.lugar, texto: a.barrio ?? '' },
-    {
-      icono: 'efectivo',
-      titulo: a.precio ? `${precioTexto(a.precio)} por persona` : 'Gratis',
-      texto: a.precio ? 'Se paga directo a quien organiza' : 'No tiene costo',
-    },
+    ...(a.limitado ? [] : [
+      { icono: 'ubicacion' as IconName, titulo: a.lugar, texto: a.barrio ?? '' },
+      {
+        icono: 'efectivo' as IconName,
+        titulo: a.precio ? `${precioTexto(a.precio)} por persona` : 'Gratis',
+        texto: a.precio ? 'Se paga directo a quien organiza' : 'No tiene costo',
+      },
+    ]),
     { icono: 'usuarios', titulo: cuposTexto(a), texto: a.cupo ? `Cupo para ${a.cupo} personas` : 'Sin límite de cupos' },
   ];
 
@@ -180,6 +183,8 @@ export default function ActividadScreen({ navigation, route }: Props) {
             ))}
           </View>
 
+          {a.limitado && <InfoConCuenta que="dónde es, cuánto cuesta y quién organiza" style={styles.conCuenta} />}
+
           <Text style={styles.seccion}>De qué se trata</Text>
           <Text style={styles.texto}>{a.descripcion}</Text>
 
@@ -200,6 +205,7 @@ export default function ActividadScreen({ navigation, route }: Props) {
             </>
           )}
 
+          {!a.limitado && <>
           <Text style={styles.seccion}>Organiza</Text>
           <View style={styles.contacto}>
             <View style={styles.avatar}>
@@ -210,6 +216,7 @@ export default function ActividadScreen({ navigation, route }: Props) {
               <Text style={styles.contactoTel}>Escríbele si tienes dudas</Text>
             </View>
           </View>
+          </>}
 
           {a.es_mia && (
             <>
@@ -237,9 +244,9 @@ export default function ActividadScreen({ navigation, route }: Props) {
 
       {/* Unirse y escribir, siempre a la vista. */}
       <View style={[styles.barra, { paddingBottom: insets.bottom + 12 }]}>
-        <PressableScale style={styles.whatsapp} onPress={escribir} accessibilityLabel={`Escribir por WhatsApp a ${a.contacto_nombre}`}>
+        {!a.limitado && <PressableScale style={styles.whatsapp} onPress={escribir} accessibilityLabel={`Escribir por WhatsApp a ${a.contacto_nombre}`}>
           <Icon name="whatsapp" size={20} color={c.textStrong} />
-        </PressableScale>
+        </PressableScale>}
         {/* Para el tutorial: «Me uno» (no se señala en las propias). */}
         <Objetivo id="actividad.unirme" activo={!a.es_mia && abierta} style={styles.lleno}>
         {a.es_mia ? (
@@ -327,6 +334,7 @@ const useStyles = makeStyles((c, shadow) => ({
     borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, paddingVertical: 11,
   },
   secundarioTxt: { color: c.text, fontFamily: font.semibold, fontSize: 14 },
+  conCuenta: { marginTop: 14 },
   contacto: {
     flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: radius.lg,
     backgroundColor: c.surface, ...shadow.soft,

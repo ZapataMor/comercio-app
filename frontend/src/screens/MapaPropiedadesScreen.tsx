@@ -58,6 +58,7 @@ import {
 } from '../propiedades';
 import { nombreElegido } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { useUbicacionApagada } from '../components/UbicacionApagada';
 import { useToast } from '../Toast';
 import { miUbicacion, pedirPermisoUbicacion } from '../ubicacion';
 import { usePolling } from '../usePolling';
@@ -80,6 +81,9 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
   const styles = useStyles();
   const tinta = useTintaVidrio();
   const toast = useToast();
+  const apagada = useUbicacionApagada();
+  const { revisarAlAbrir } = apagada;
+  const centrar = useRef<() => void>(() => {});
   const insets = useSafeAreaInsets();
   const { auth } = useAuth();
   // Sin cuenta también se ve (vacío = petición sin sesión).
@@ -132,8 +136,15 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
 
   // El punto azul de la persona, si ya dio el permiso.
   useEffect(() => {
-    pedirPermisoUbicacion().then(si => si && setConPermiso(true)).catch(() => {});
-  }, []);
+    pedirPermisoUbicacion()
+      .then(si => {
+        if (!si) return;
+        setConPermiso(true);
+        // Apagada, el punto azul no sale: se dice y se ofrece encenderla.
+        return revisarAlAbrir(() => centrar.current());
+      })
+      .catch(() => {});
+  }, [revisarAlAbrir]);
 
   const visibles = useMemo(
     () => filtrarPropiedades(propiedades, { tipo, precioMax, habitaciones }),
@@ -263,11 +274,12 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
       setConPermiso(true);
       mapa.current?.irA(await miUbicacion(), ZOOM.zona);
     } catch (e) {
-      toast.error('No se pudo ubicar', e instanceof Error ? e.message : 'Error');
+      if (!apagada.avisarSi(e, centrarEnMi)) toast.error('No se pudo ubicar', e instanceof Error ? e.message : 'Error');
     } finally {
       setUbicando(false);
     }
   }
+  centrar.current = centrarEnMi;
 
   const abajo = abajoBase;
   const sobreTarjeta = seleccion ? ALTO_TARJETA + ALTO_CERCA : 0;
@@ -509,6 +521,7 @@ export default function MapaPropiedadesScreen({ navigation }: Props) {
           />
         </FadeInView>
       )}
+      {apagada.dialogo}
     </View>
   );
 }

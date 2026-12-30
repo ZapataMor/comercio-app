@@ -332,6 +332,21 @@ test('el cliente consulta y cancela su cita sin usar las acciones del negocio', 
   expect(actualizarCita).not.toHaveBeenCalled();
 });
 
+test('si atienden en su casa, el cliente ve la dirección cuando le confirman', async () => {
+  await montarAgenda(false, { desde_casa: true, negocio_direccion: null, negocio_ubicacion: null });
+  expect(textos()).toContain('Atiende en su casa: aquí verás la dirección cuando confirme la cita.');
+  expect(textos()).not.toContain('Cómo llegar');
+  await act(async () => raiz.unmount());
+
+  await montarAgenda(false, {
+    estado: 'confirmada', desde_casa: true, negocio_direccion: 'Calle 77 #8-91', negocio_ubicacion: { lat: 11.38, lng: -72.24 },
+  });
+  expect(textos()).toContain('Dónde te atienden');
+  expect(textos()).toContain('Calle 77 #8-91');
+  expect(textos()).toContain('Cómo llegar');
+  expect(textos().join()).not.toContain('aquí verás la dirección');
+});
+
 test('el negocio registra la llegada de una cita confirmada', async () => {
   await montarAgenda(true, { estado: 'confirmada', llegada_at: null });
   await tocarTexto('Registrar llegada');

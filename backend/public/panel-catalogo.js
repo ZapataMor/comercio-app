@@ -52,6 +52,9 @@
             }
         }
         if (e.target.matches('[data-tipo-producto]')) ajustarTipo(e.target);
+        // Sabores: lo que se llena solo si el cliente los elige, y la lista nueva solo si se escoge.
+        if (e.target.matches('[data-elige-sabores]')) e.target.form.querySelectorAll('[data-con-sabores]').forEach((el) => { el.hidden = !e.target.checked; });
+        if (e.target.matches('[data-lista-sabores]')) e.target.form.querySelector('[data-lista-nueva]').hidden = e.target.value !== 'nueva';
         if (e.target.matches('[data-disponible]')) cambiarDisponible(e.target);
     });
 
@@ -149,6 +152,9 @@
         } else {
             obligatorio.remove();
         }
+        const hay = fila.querySelector('.lista-item-hay');
+        if (lista.hasAttribute('data-con-hay')) hay.querySelector('input').value = texto;
+        else hay.remove();
         filas.appendChild(fila);
         entrada.value = '';
         entrada.focus();

@@ -9,12 +9,14 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
 use App\Models\Producto;
+use App\Models\RegistroDomiciliario;
 use App\Models\Resena;
 use App\Models\User;
 use App\Models\ViajeEmergencia;
 use App\Support\AprobacionNegocios;
 use App\Support\Busqueda;
 use App\Support\HorarioNegocio;
+use App\Support\AprobacionDomiciliarios;
 use App\Support\UbicacionDomiciliario;
 use App\Support\CuentaPorAdmin;
 use Illuminate\Http\JsonResponse;
@@ -56,19 +58,22 @@ class AdminController extends Controller
             'citas_proximas' => Cita::where('estado', 'confirmada')->where('inicio', '>=', now())->count(),
             'citas_completadas' => Cita::where('estado', 'completada')->count(),
             'usuarios' => User::count(),
-            'negocios' => Negocio::count(),
-            'negocios_activos' => Negocio::where('activo', true)->count(),
-            'productos' => Producto::count(),
+            // Las tiendas eliminadas no cuentan: tienen su propio apartado.
+            'negocios' => Negocio::whereNull('eliminado_at')->count(),
+            'negocios_activos' => Negocio::whereNull('eliminado_at')->where('activo', true)->count(),
+            'productos' => Producto::whereHas('negocio', fn ($q) => $q->whereNull('eliminado_at'))->count(),
             // Pedidos vivos (revisar en Pedidos si alguno se atascó).
             'pedidos_en_curso' => Pedido::whereIn('estado', Pedido::EN_CURSO)->count(),
             'reportes_pendientes' => PedidoReporte::whereNull('resuelto_at')->count(),
             // Vetados por baja confiabilidad (revisar en Reputación).
             'domiciliarios_vetados' => User::whereNotNull('domiciliario_vetado_at')->count(),
-            'negocios_vetados' => Negocio::whereNotNull('vetado_at')->count(),
+            'negocios_vetados' => Negocio::whereNull('eliminado_at')->whereNotNull('vetado_at')->count(),
             // Negocios nuevos esperando revisión (revisar en Negocios).
             'negocios_por_aprobar' => Negocio::whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->count(),
             // Conductores de Transporte esperando revisión (revisar en Conductores).
             'conductores_por_aprobar' => Conductor::porRevisar()->count(),
+            // Quienes quieren ser domiciliarios (Pedidos y domicilios → Revisión de domiciliarios, en la web).
+            'domiciliarios_por_aprobar' => RegistroDomiciliario::porRevisar()->count(),
             // «Llamar al 123» durante un viaje, sin seguimiento todavía (Emergencias, en el panel web).
             'emergencias_sin_atender' => ViajeEmergencia::sinAtender()->count(),
             // Reseñas con reportes sin atender (revisar en Reseñas).
@@ -197,10 +202,11 @@ class AdminController extends Controller
 
         // Con entregas en curso no se le quita el rol: esos pedidos quedarían
         // sin nadie que los pueda terminar.
-        DB::transaction(function () use ($usuario, $datos) {
+        DB::transaction(function () use ($usuario, $datos, $request) {
             $usuario = User::lockForUpdate()->findOrFail($usuario->id);
             abort_if($datos['rol'] !== 'domiciliario' && UbicacionDomiciliario::tieneEntregaEnCurso($usuario), 409, 'Tiene una recogida, entrega o devolución en curso. Debe terminarla antes de quitar el rol.');
             $usuario->syncRoles(User::rolesDelTipo($datos['rol']));
+            AprobacionDomiciliarios::alCambiarTipo($usuario, $datos['rol'] === 'domiciliario', $request->user());
             if ($datos['rol'] !== 'domiciliario') {
                 $usuario->forceFill(['en_turno' => false])->save();
                 UbicacionDomiciliario::borrar($usuario);
@@ -245,6 +251,7 @@ class AdminController extends Controller
         $buscar = trim((string) $request->get('buscar', ''));
         $aprobacion = $request->get('aprobacion');
         $pagina = Negocio::with('user')
+            ->whereNull('eliminado_at')
             ->withCount('productos')
             ->when($buscar !== '', fn ($q) => Busqueda::contieneTodos($q, 'negocios.busqueda', Busqueda::terminos($buscar)))
             ->when($aprobacion === 'pendiente', fn ($q) => $q->whereNull('aprobado_at')->whereNull('rechazado_at')->whereNull('archivado_at')->oldest())

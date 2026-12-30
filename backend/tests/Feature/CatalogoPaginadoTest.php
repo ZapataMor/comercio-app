@@ -94,6 +94,7 @@ test('una tienda mixta pagina solo la sección solicitada, también al buscar un
 });
 
 test('las tarjetas de explorar mantienen filtros y visibilidad con los datos de la cabecera y sin conteos', function () {
+    $this->actingAs(User::factory()->create(), 'sanctum');
     $negocio = tiendaGrande();
     $negocio->forceFill(['activo' => false, 'imagen' => 'negocios/foto.webp'])->save();
     $url = '/api/negocios?vista=tarjetas&seccion=productos';

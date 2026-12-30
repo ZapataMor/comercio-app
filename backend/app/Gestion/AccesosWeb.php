@@ -4,6 +4,7 @@ namespace App\Gestion;
 
 use App\Models\AccesoWeb;
 use App\Models\User;
+use App\Support\Historial;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -152,6 +153,7 @@ final class AccesosWeb
         $request->session()->regenerate();
         $request->session()->forget(['acceso_web_pendiente', 'negocio_web_id', 'login_celular', 'login_google']);
         $request->session()->put('acceso_web_id', $acceso->id);
+        Historial::entradaWeb($request, $acceso->user, (string) $acceso->metodo);
     }
 
     /** ¿La sesión web sigue valiendo? (no se cerró desde la app y no pasó el máximo de horas) */

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\InformacionLimitada;
 use App\Models\Negocio;
 use App\Models\Servicio;
 use App\Models\ServicioGeneral;
@@ -10,6 +11,7 @@ use App\Support\Busqueda;
 use App\Support\HorarioNegocio;
 use App\Support\Resenas;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /**
  * Servicios generales de la sección Servicios: los «más pedidos» de la
@@ -49,9 +51,9 @@ class ServicioGeneralController extends Controller
      * aires»): los que el negocio puso en ella, se llame como se llame el
      * negocio. Los que aún no están en ninguna sección salen si su nombre o el
      * tipo de su negocio traen la palabra de la sección. Primero los de negocios
-     * abiertos y, entre ellos, los puestos en la sección.
+     * abiertos (con cuenta) y, entre ellos, los puestos en la sección.
      */
-    public function servicios(int $id): JsonResponse
+    public function servicios(Request $request, int $id): JsonResponse
     {
         $seccion = ServicioGeneral::query()->where('activo', true)->find($id);
         if (! $seccion) {
@@ -76,7 +78,8 @@ class ServicioGeneralController extends Controller
                 })))
             ->with('negocio')
             ->withExists(['secciones as en_seccion' => $enSeccion])
-            ->orderByDesc(Negocio::select('activo')->whereColumn('negocios.id', 'servicios.negocio_id')->limit(1))
+            ->unless(InformacionLimitada::aplica($request), fn ($q) => $q
+                ->orderByDesc(Negocio::select('activo')->whereColumn('negocios.id', 'servicios.negocio_id')->limit(1)))
             ->orderByDesc('en_seccion')
             ->orderBy('nombre')
             ->orderBy('id')

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\ListaSabores;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Notifications\EstadoPedidoActualizado;
@@ -98,6 +99,8 @@ class PedidoIncidenciaController extends Controller
             'items.*.sin' => ['nullable', 'array', 'max:30'], 'items.*.sin.*' => ['string', 'max:100'],
             'items.*.extras' => ['nullable', 'array', 'max:20'], 'items.*.extras.*.nombre' => ['required', 'string', 'max:100'],
             'items.*.extras.*.cantidad' => ['required', 'integer', 'min:0', 'max:'.OpcionesPedido::MAX_PORCIONES_EXTRA],
+            'items.*.sabores' => ['nullable', 'array', 'max:'.ListaSabores::MAX_SABORES],
+            'items.*.sabores.*.nombre' => ['required', 'string', 'max:60'], 'items.*.sabores.*.cantidad' => ['required', 'integer', 'min:0', 'max:999'],
             'items.*.extra' => ['nullable', 'array', 'max:30'], 'items.*.extra.*' => ['string', 'max:100'],
             'total_esperado' => ['required', 'numeric', 'min:0'],
             'faltante_version' => ['required', 'string'],

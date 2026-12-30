@@ -6,12 +6,15 @@
  * @format
  */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import BarraCatalogo from '../src/components/BarraCatalogo';
 import Icon from '../src/components/Icon';
 import VidrioNativo from '../src/components/VidrioNativo';
 import { SeccionCatalogo } from '../src/navTypes';
 import { paletas } from '../src/theme';
+
+const COLUMNAS_PANEL = 3;
 
 let mockVidrio = false;
 jest.mock('../src/components/VidrioNativo', () => ({
@@ -119,6 +122,33 @@ test('el «+» abre el panel con los seis catálogos; elegir uno cambia el catá
   expect(cambiar).toHaveBeenLastCalledWith('actividades');
   expect(botonMas(raiz)!.props.accessibilityState.expanded).toBe(false);
   act(() => raiz.unmount());
+});
+
+test('el panel reparte los catálogos en filas fijas de tres, sin anchos calculados', async () => {
+  const filas = (raiz: Raiz) => raiz.root.findAll(n => String(n.type) === 'View' && n.props.testID === 'fila-catalogos');
+  const nombres = (fila: ReactTestRenderer.ReactTestInstance) =>
+    fila
+      .findAll(n => typeof n.type !== 'string' && !!n.props.onPress && !!n.props.accessibilityHint)
+      .map(n => n.props.accessibilityLabel);
+  const raiz = await montar('productos');
+  expect(filas(raiz).map(nombres)).toEqual([
+    ['Productos', 'Servicios', 'Propiedades'],
+    ['Empleos', 'Transporte', 'Actividades'],
+  ]);
+  // Las casillas se reparten el ancho: una medida redondeada no puede mandar una a otra fila.
+  casillas(raiz).forEach(casilla => {
+    const estilo = StyleSheet.flatten(casilla.props.style({ pressed: false }));
+    expect(estilo.flex).toBe(1);
+    expect(estilo.width).toBeUndefined();
+  });
+  act(() => raiz.unmount());
+
+  // Con cuatro, la que queda sola conserva su ancho: dos huecos completan la fila.
+  mockModulos = { ...TODOS, productos: false, servicios: false };
+  const cuatro = await montar('propiedades');
+  expect(filas(cuatro).map(nombres)).toEqual([['Propiedades', 'Empleos', 'Transporte'], ['Actividades']]);
+  expect(React.Children.toArray(filas(cuatro)[1].props.children)).toHaveLength(COLUMNAS_PANEL);
+  act(() => cuatro.unmount());
 });
 
 test('elegir en el panel el catálogo que ya está activo solo cierra el panel', async () => {

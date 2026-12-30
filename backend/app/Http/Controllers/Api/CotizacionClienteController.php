@@ -65,6 +65,9 @@ class CotizacionClienteController extends Controller
         $datos = $request->validate(['motivo' => ['nullable', 'string', 'max:500']], [], ['motivo' => 'motivo']);
         $c = DB::transaction(function () use ($request, $id, $accion, $datos) {
             $c = $this->cotizacion($request, $id, bloquear: true);
+            if ($c->negocio->archivado_at) {
+                throw ValidationException::withMessages(['cotizacion' => 'Este negocio ya no está en Vitrina.']);
+            }
             if (! $c->respondibleDesdeApp()) {
                 throw ValidationException::withMessages(['cotizacion' => $c->estadoActual() === 'vencida'
                     ? 'Esta cotización ya venció. Pídele al negocio que te la actualice.'

@@ -25,10 +25,10 @@ const PASO_HECHO: Record<string, string> = {
   en_camino: 'Salió hacia tu casa',
 };
 
-/** El paso dicho al cliente; para recoger, «listo» es pasar por él a la tienda. */
+/** El paso dicho al cliente; para recoger, «listo» es que ya puede pasar por él. */
 export function pasoCliente(estado: string, tipoEntrega?: string, hecho = false): string | undefined {
   if (hecho && PASO_HECHO[estado]) return PASO_HECHO[estado];
-  if (tipoEntrega === 'recoger' && estado === 'listo') return 'Listo: pasa por él a la tienda';
+  if (tipoEntrega === 'recoger' && estado === 'listo') return 'Listo: ya puedes pasar por él';
   return PASO_CLIENTE[estado];
 }
 

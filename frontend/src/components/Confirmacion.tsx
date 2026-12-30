@@ -28,8 +28,10 @@ import { PressableScale } from './anim';
 import Icon, { IconName } from './Icon';
 
 /** Lo que se le pasa a `confirmar`: el contenido del diálogo y qué hacer al aceptar. */
-export type OpcionesConfirmacion = Omit<Props, 'visible' | 'enviando' | 'onCerrar' | 'onConfirmar'> & {
+export type OpcionesConfirmacion = Omit<Props, 'visible' | 'enviando' | 'onCerrar' | 'onConfirmar' | 'onCancelar'> & {
   accion: () => unknown;
+  /** Si la segunda opción también hace algo. Tocar fuera o «atrás» solo cierra. */
+  alCancelar?: () => void;
 };
 
 const ConfirmacionContext = createContext<(opciones: OpcionesConfirmacion) => void>(() => {});
@@ -68,6 +70,10 @@ export function ConfirmacionProvider({ children }: { children: React.ReactNode }
           visible={visible}
           enviando={enviando}
           onCerrar={() => setVisible(false)}
+          onCancelar={() => {
+            setVisible(false);
+            opciones.alCancelar?.();
+          }}
           onConfirmar={aceptar}
         />
       )}
@@ -87,6 +93,8 @@ type Props = {
   peligro?: boolean;
   enviando?: boolean;
   onCerrar: () => void;
+  /** El botón de la segunda opción (sin esto, solo cierra). */
+  onCancelar?: () => void;
   onConfirmar: () => void;
 };
 
@@ -101,6 +109,7 @@ export default function Confirmacion({
   peligro,
   enviando,
   onCerrar,
+  onCancelar = onCerrar,
   onConfirmar,
 }: Props) {
   const { c } = useTheme();
@@ -151,7 +160,7 @@ export default function Confirmacion({
               <Text style={[styles.botonTxt, peligro && styles.botonPeligroTxt]}>{textoBoton}</Text>
             )}
           </PressableScale>
-          <TouchableOpacity onPress={cerrar} disabled={enviando} hitSlop={8}>
+          <TouchableOpacity onPress={onCancelar} disabled={enviando} hitSlop={8}>
             <Text style={styles.cancelar}>{textoCancelar}</Text>
           </TouchableOpacity>
         </Animated.View>

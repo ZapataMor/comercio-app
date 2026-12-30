@@ -146,6 +146,12 @@ class User extends Authenticatable
         return $this->hasOne(Conductor::class);
     }
 
+    /** Lo que envió para ser domiciliario (placa, vehículo, cara y cédula). */
+    public function registroDomiciliario(): HasOne
+    {
+        return $this->hasOne(RegistroDomiciliario::class);
+    }
+
     /** Actividades que organiza (trote, bicicleta, baile…). */
     public function actividades(): HasMany
     {
@@ -200,6 +206,13 @@ class User extends Authenticatable
         return $tipo === 'usuario'
             ? $query->role('usuario')->withoutRole('domiciliario')
             : $query->role($tipo);
+    }
+
+    /** Sin las cuentas de prueba, que terminan en « - prueba» (en los apellidos o, si no tiene, en el nombre). */
+    public function scopeReales(Builder $query): Builder
+    {
+        return $query->where('name', 'not like', '%- prueba')
+            ->where(fn ($q) => $q->whereNull('apellidos')->orWhere('apellidos', 'not like', '%- prueba'));
     }
 
     /** ¿Vetado como domiciliario por baja reputación? No puede tomar pedidos. */

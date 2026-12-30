@@ -22,7 +22,6 @@
  */
 import ImagenConCarga from '../components/ImagenConCarga';
 import CargaMascota from '../components/mascota/CargaMascota';
-import { errorCodes, isErrorWithCode, pick, types } from '@react-native-documents/picker';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, RefreshControl, ScrollView, Switch, Text, TextInput, useWindowDimensions, View } from 'react-native';
@@ -46,6 +45,7 @@ import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import AgendadosConductor from '../components/AgendadosConductor';
 import AvisoUbicacion from '../components/AvisoUbicacion';
+import CampoFoto from '../components/CampoFoto';
 import { useConfirmar } from '../components/Confirmacion';
 import Icon, { IconName } from '../components/Icon';
 import { Estrellas } from '../components/PiezasViaje';
@@ -155,7 +155,7 @@ export default function ConductorScreen({ navigation, route }: Props) {
 
   useCompartirUbicacion(token, auth!.user.id, estado ? estado.compartir_ubicacion : null, motivo =>
     toast.error(
-      motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS',
+      motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende la ubicación',
       'Así te llegan las solicitudes cercanas y el pasajero te ve llegar.',
     ),
   );
@@ -599,41 +599,6 @@ function EnRevision({ yo, onCorregir }: { yo: MiConductor; onCorregir: () => voi
   );
 }
 
-/** Un recuadro grande para poner una foto: se toca y se elige del celular. */
-function CampoFoto({ titulo, ayuda, uri, icono, onElegir }: { titulo: string; ayuda: string; uri?: string; icono: IconName; onElegir: (uri: string) => void }) {
-  const { c } = useTheme();
-  const styles = useStyles();
-
-  async function elegir() {
-    try {
-      const [archivo] = await pick({ type: [types.images] });
-      if (archivo?.uri) onElegir(archivo.uri);
-    } catch (e) {
-      if (isErrorWithCode(e) && e.code === errorCodes.OPERATION_CANCELED) return;
-    }
-  }
-
-  return (
-    <PressableScale style={styles.foto} scaleTo={0.98} onPress={elegir} accessibilityRole="button" accessibilityLabel={`${titulo}: ${uri ? 'cambiar foto' : 'poner foto'}`}>
-      {uri ? (
-        <ImagenConCarga source={{ uri }} style={styles.fotoImagen} resizeMethod="resize" />
-      ) : (
-        <View style={[styles.fotoImagen, styles.fotoVacia]}>
-          <Icon name={icono} size={36} color={c.goldText} />
-        </View>
-      )}
-      <View style={styles.lleno}>
-        <Text style={styles.fotoTitulo}>{titulo}</Text>
-        <Text style={styles.fotoAyuda}>{ayuda}</Text>
-        <View style={styles.fotoBoton}>
-          <Icon name="camara" size={16} color={c.goldText} />
-          <Text style={styles.enlace}>{uri ? 'Cambiar foto' : 'Poner foto'}</Text>
-        </View>
-      </View>
-    </PressableScale>
-  );
-}
-
 const AYUDA_DOCUMENTO: Record<ClaveDocumento, string> = {
   licencia: 'Por el lado donde se ve la fecha de vencimiento.',
   soat: 'El de este vehículo: que se vean la placa y la fecha.',
@@ -967,12 +932,8 @@ const useStyles = makeStyles((c, shadow) => ({
   revisionTitulo: { color: c.textStrong, fontFamily: font.display, fontSize: 20, textAlign: 'center' },
   revisionTexto: { color: c.text, fontFamily: font.regular, fontSize: 16, lineHeight: 22, textAlign: 'center' },
   misDatos: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8, padding: 14, borderRadius: radius.md, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface },
-  foto: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 12, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface },
-  fotoImagen: { width: 104, height: 104, borderRadius: radius.md, backgroundColor: c.surface2 },
-  fotoVacia: { alignItems: 'center', justifyContent: 'center', backgroundColor: c.accentSoft },
   fotoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
   fotoAyuda: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 19, marginTop: 2 },
-  fotoBoton: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 },
   vehiculoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
   vehiculoPlaca: { color: c.muted, fontFamily: font.semibold, fontSize: 13, letterSpacing: 1, marginTop: 2 },
   cliente: { marginTop: 6 },

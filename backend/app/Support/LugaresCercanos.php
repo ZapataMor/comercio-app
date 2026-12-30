@@ -61,7 +61,7 @@ class LugaresCercanos
                 'lng' => $l->lng,
             ]);
 
-        $negocios = Negocio::query()->publicos()->whereNotNull('lat')->whereNotNull('lng')->tap($caja)
+        $negocios = Negocio::query()->enMapa()->tap($caja)
             ->with('tiposNegocio')->get()
             ->map(function (Negocio $n) {
                 $tipos = $n->tiposNegocio->pluck('nombre')->all() ?: array_filter([$n->categoria]);

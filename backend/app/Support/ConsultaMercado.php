@@ -110,7 +110,7 @@ class ConsultaMercado
         $todas = collect($terminos)->flatten()->unique()->values()->all();
 
         return $negocio->productos()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->where(fn ($q) => Busqueda::orContiene($q, 'busqueda', $todas))
             ->orderBy('nombre')->limit(60)->get()
             ->map(function (Producto $p) use ($terminos) {

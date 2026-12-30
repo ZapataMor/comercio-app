@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('titulo', 'Historial de reputación')
 @section('contenido')
-@include('admin._nav')
-<h1>Historial de reputación</h1>
+<x-admin.volver :href="route('admin.reputacion', ['tipo' => $tipo])">Reputación</x-admin.volver>
+<x-admin.encabezado titulo="Historial de reputación" />
 @include('admin._reputacion-detalle-contenido')
 @endsection

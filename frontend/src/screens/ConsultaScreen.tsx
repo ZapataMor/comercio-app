@@ -1,11 +1,10 @@
 /**
- * Mi consulta a las droguerías (o mi lista de mercado a las tiendas): las
- * ofertas llegan en vivo, en el orden en que llegaron (no por precio), y elijo
- * la que prefiera. En una lista, cada oferta dice cuánto de la lista tiene,
+ * Mi lista de mercado a las tiendas: las ofertas llegan en vivo, en el orden
+ * en que llegaron (no por precio), y elijo la que prefiera. Cada oferta dice cuánto de la lista tiene,
  * qué le falta y qué cambió de marca. Al elegir digo cómo pago
  * y si me lo traen o lo recojo, y queda un pedido normal ya aceptado
  * (PedidoDetalle). También puedo reportar una oferta que no es seria o
- * cancelar la consulta.
+ * cancelar la lista.
  */
 import ImagenConCarga from '../components/ImagenConCarga';
 import CargaMascota from '../components/mascota/CargaMascota';
@@ -28,7 +27,7 @@ import { useConfirmar } from '../components/Confirmacion';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
 import ErrorCarga from '../components/ErrorCarga';
 import Icon from '../components/Icon';
-import { ChipsDatosConsulta, cop, distanciaTexto, haceTexto, restanteTexto, useSegundosRestantes } from '../components/PiezasConsulta';
+import { cop, distanciaTexto, haceTexto, restanteTexto, useSegundosRestantes } from '../components/PiezasConsulta';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -38,7 +37,6 @@ import { usePolling } from '../usePolling';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Consulta'>;
 
-const MOTIVOS_REPORTE = ['Precio absurdo', 'No es lo que pedí', 'Necesita fórmula y no la subí', 'Otro'];
 const MOTIVOS_REPORTE_LISTA = ['Precio absurdo', 'No es lo que pedí', 'Otro'];
 
 /** Productos de la lista que se ven antes de «Ver todos». */
@@ -65,7 +63,7 @@ export default function ConsultaScreen({ navigation, route }: Props) {
         setConsulta(x);
         setError(null);
       })
-      .catch(e => setError(messageFromError(e, 'No pudimos abrir tu consulta.')));
+      .catch(e => setError(messageFromError(e, 'No pudimos abrir tu lista.')));
   }, [token, id]);
 
   useLecturaEnFoco(cargar);
@@ -82,12 +80,6 @@ export default function ConsultaScreen({ navigation, route }: Props) {
     if (consulta?.estado === 'abierta' && segundos === 0) cargar();
   }, [segundos, consulta?.estado, cargar]);
 
-  // El título de la barra según lo que se pidió.
-  const tipo = consulta?.tipo;
-  useEffect(() => {
-    if (tipo) navigation.setOptions({ title: tipo === 'mercado' ? 'Tu lista de mercado' : 'Tu consulta' });
-  }, [tipo, navigation]);
-
   if (error && !consulta) {
     return (
       <View style={styles.fondo}>
@@ -100,17 +92,15 @@ export default function ConsultaScreen({ navigation, route }: Props) {
   }
 
   const abierta = consulta.estado === 'abierta' && segundos > 0;
-  const mercado = consulta.tipo === 'mercado';
-  const negocios = mercado ? 'tiendas' : 'droguerías';
   const visibles = consulta.ofertas.filter(o => o.estado !== 'no_elegida' || consulta.estado !== 'abierta');
   const elegida = consulta.ofertas.find(o => o.id === consulta.oferta_id) ?? null;
 
   function cancelar() {
     confirmar({
       icono: 'cerrar',
-      titulo: mercado ? '¿Cancelar tu lista?' : '¿Cancelar la consulta?',
-      texto: `Las ${negocios} ya no podrán ofrecerte nada y se borran las ofertas que llegaron.`,
-      textoBoton: mercado ? 'Cancelar lista' : 'Cancelar consulta',
+      titulo: '¿Cancelar tu lista?',
+      texto: 'Las tiendas ya no podrán ofrecerte nada y se borran las ofertas que llegaron.',
+      textoBoton: 'Cancelar lista',
       textoCancelar: 'Seguir esperando',
       peligro: true,
       accion: async () => {
@@ -127,15 +117,8 @@ export default function ConsultaScreen({ navigation, route }: Props) {
     <View style={styles.fondo}>
       <ScrollView contentContainerStyle={styles.contenido}>
         <View style={styles.tarjeta}>
-          <Text style={styles.etiqueta}>{mercado ? 'Tu lista' : 'Tu consulta'}</Text>
-          {mercado ? (
-            <ListaPedida consulta={consulta} />
-          ) : (
-            <>
-              <Text style={styles.texto}>«{consulta.texto}»</Text>
-              <ChipsDatosConsulta datos={consulta.datos} tieneFormula={consulta.tiene_formula} />
-            </>
-          )}
+          <Text style={styles.etiqueta}>Tu lista</Text>
+          <ListaPedida consulta={consulta} />
           <View style={styles.estadoFila}>
             {abierta ? (
               <>
@@ -146,13 +129,13 @@ export default function ConsultaScreen({ navigation, route }: Props) {
               </>
             ) : (
               <Text style={styles.estadoTxt}>
-                {consulta.estado === 'elegida' ? 'Ya elegiste una oferta' : consulta.estado === 'cancelada' ? 'Cancelaste esta consulta' : 'Se cerró el tiempo para ofrecer'}
+                {consulta.estado === 'elegida' ? 'Ya elegiste una oferta' : consulta.estado === 'cancelada' ? 'Cancelaste esta lista' : 'Se cerró el tiempo para ofrecer'}
               </Text>
             )}
           </View>
           <Text style={styles.avisados}>
-            Le avisamos a {consulta.negocios_avisados} {mercado ? 'tienda' : 'droguería'}{consulta.negocios_avisados === 1 ? '' : 's'} cerca
-            {consulta.negocios_sin > 0 ? ` · ${consulta.negocios_sin} no ${mercado ? 'la' : 'lo'} tiene${consulta.negocios_sin === 1 ? '' : 'n'}` : ''}.
+            Le avisamos a {consulta.negocios_avisados} tienda{consulta.negocios_avisados === 1 ? '' : 's'} cerca
+            {consulta.negocios_sin > 0 ? ` · ${consulta.negocios_sin} no la tiene${consulta.negocios_sin === 1 ? '' : 'n'}` : ''}.
           </Text>
         </View>
 
@@ -180,12 +163,10 @@ export default function ConsultaScreen({ navigation, route }: Props) {
           <PressableScale
             style={styles.otraVez}
             onPress={() =>
-              mercado
-                ? navigation.replace('ConsultarMercado', { lista: consulta.datos.lista ?? undefined })
-                : navigation.replace('ConsultarDrogueria', { texto: consulta.texto })
+              navigation.replace('ConsultarMercado', { lista: consulta.datos.lista ?? undefined })
             }>
             <Icon name="refrescar" size={16} color={c.goldText} />
-            <Text style={styles.otraVezTxt}>{mercado ? 'Pedir otra cotización' : 'Preguntar otra vez'}</Text>
+            <Text style={styles.otraVezTxt}>Pedir otra cotización</Text>
           </PressableScale>
         )}
 
@@ -199,7 +180,6 @@ export default function ConsultaScreen({ navigation, route }: Props) {
           <FadeInView key={o.id} delay={i * 40}>
             <TarjetaOferta
               oferta={o}
-              mercado={mercado}
               puedeElegir={abierta && o.estado === 'pendiente'}
               onElegir={() => setEligiendo(o)}
               onReportar={() => setReportando(o)}
@@ -209,7 +189,7 @@ export default function ConsultaScreen({ navigation, route }: Props) {
 
         {consulta.estado === 'abierta' && (
           <Pressable style={styles.cancelar} onPress={cancelar}>
-            <Text style={styles.cancelarTxt}>{mercado ? 'Cancelar lista' : 'Cancelar consulta'}</Text>
+            <Text style={styles.cancelarTxt}>Cancelar lista</Text>
           </Pressable>
         )}
       </ScrollView>
@@ -217,7 +197,6 @@ export default function ConsultaScreen({ navigation, route }: Props) {
       {!!eligiendo && (
         <ElegirOferta
           oferta={eligiendo}
-          negocio={mercado ? 'tienda' : 'droguería'}
           telefonoInicial={auth!.user.telefono ?? ''}
           onCerrar={() => setEligiendo(null)}
           onConfirmar={async datos => {
@@ -235,9 +214,9 @@ export default function ConsultaScreen({ navigation, route }: Props) {
           <View style={styles.hoja}>
             <Text style={styles.hojaTitulo}>¿Qué pasa con esta oferta?</Text>
             <Text style={styles.hojaTxt}>
-              La quitamos de las ofertas. Si {mercado ? 'una tienda' : 'una droguería'} junta varios reportes, deja de recibir consultas un tiempo.
+              La quitamos de las ofertas. Si una tienda junta varios reportes, deja de recibir listas un tiempo.
             </Text>
-            {(mercado ? MOTIVOS_REPORTE_LISTA : MOTIVOS_REPORTE).map(m => (
+            {MOTIVOS_REPORTE_LISTA.map(m => (
               <PressableScale
                 key={m}
                 style={styles.motivo}
@@ -296,13 +275,11 @@ function ListaPedida({ consulta }: { consulta: Consulta }) {
 
 function TarjetaOferta({
   oferta: o,
-  mercado,
   puedeElegir,
   onElegir,
   onReportar,
 }: {
   oferta: OfertaConsulta;
-  mercado: boolean;
   puedeElegir: boolean;
   onElegir: () => void;
   onReportar: () => void;
@@ -313,7 +290,7 @@ function TarjetaOferta({
   const apagada = o.estado === 'no_elegida';
   const cob = o.cobertura;
   const completa = !!cob && cob.faltan.length === 0;
-  const lineas = mercado && !todas ? o.lineas.slice(0, VISTOS) : o.lineas;
+  const lineas = !todas ? o.lineas.slice(0, VISTOS) : o.lineas;
   return (
     <View style={[styles.oferta, apagada && styles.ofertaApagada, o.estado === 'elegida' && styles.ofertaElegida]}>
       <View style={styles.ofertaCabeza}>
@@ -324,7 +301,7 @@ function TarjetaOferta({
           <ImagenConCarga source={{ uri: imagenUrl(o.negocio.imagen) }} resizeMethod="resize" style={styles.logo} />
         ) : (
           <View style={[styles.logo, styles.logoVacio]}>
-            <Icon name={mercado ? 'tienda' : 'hospital'} size={18} color={c.muted} />
+            <Icon name="tienda" size={18} color={c.muted} />
           </View>
         )}
         <View style={styles.flex}>
@@ -367,7 +344,7 @@ function TarjetaOferta({
             <Text style={styles.lineaPrecio}>{cop(l.precio * l.cantidad)}</Text>
           </View>
         ))}
-        {mercado && o.lineas.length > VISTOS && (
+        {o.lineas.length > VISTOS && (
           <Pressable onPress={() => setTodas(t => !t)} hitSlop={6} accessibilityRole="button">
             <Text style={styles.verTodos}>{todas ? 'Ver menos' : `Ver los ${o.lineas.length} productos`}</Text>
           </Pressable>
@@ -383,7 +360,7 @@ function TarjetaOferta({
 
       <View style={styles.resumen}>
         <Text style={styles.resumenTxt}>
-          {o.costo_domicilio == null ? `Solo para recoger en la ${mercado ? 'tienda' : 'droguería'}` : `Domicilio ${cop(o.costo_domicilio)} · llega en ~${o.minutos} min`}
+          {o.costo_domicilio == null ? 'Solo para recoger' : `Domicilio ${cop(o.costo_domicilio)} · llega en ~${o.minutos} min`}
         </Text>
         <Text style={styles.total}>{cop(o.total)}</Text>
       </View>
@@ -408,14 +385,11 @@ type DatosEleccion = Parameters<typeof elegirOfertaConsulta>[3];
 /** La hoja para elegir: entrega, pago y celular. */
 function ElegirOferta({
   oferta,
-  negocio,
   telefonoInicial,
   onCerrar,
   onConfirmar,
 }: {
   oferta: OfertaConsulta;
-  /** «droguería» o «tienda», para los textos. */
-  negocio: string;
   telefonoInicial: string;
   onCerrar: () => void;
   onConfirmar: (e: DatosEleccion) => Promise<void>;
@@ -466,7 +440,7 @@ function ElegirOferta({
                 onPress={() => setPago('transferencia')}
               />
             </View>
-            {!oferta.negocio.acepta_transferencia && <Text style={styles.nota}>Esta {negocio} solo recibe efectivo.</Text>}
+            {!oferta.negocio.acepta_transferencia && <Text style={styles.nota}>Esta tienda solo recibe efectivo.</Text>}
 
             {pago === 'efectivo' && entrega === 'domicilio' && (
               <>
@@ -498,7 +472,7 @@ function ElegirOferta({
             {!!oferta.cobertura?.faltan.length && (
               <Text style={styles.nota}>No incluye: {oferta.cobertura.faltan.join(', ')}.</Text>
             )}
-            <Text style={styles.nota}>Le pagas directo a la {negocio}. Vitrina no cobra comisión.</Text>
+            <Text style={styles.nota}>Le pagas directo a la tienda. Vitrina no cobra comisión.</Text>
             {!!error && <Text style={styles.error}>{error}</Text>}
 
             <PressableScale style={[styles.boton, enviando && styles.botonOff]} onPress={confirmar} disabled={enviando}>

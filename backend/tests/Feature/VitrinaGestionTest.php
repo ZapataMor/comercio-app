@@ -1190,3 +1190,18 @@ test('con inventario y varias sedes, el inicio muestra por sede los materiales p
         // Nadie ha marcado llegada nunca: no se muestran (saldrían todos «sin llegar»).
         ->assertDontSee('sin llegar');
 });
+
+test('en Mi tienda el dueño dice que trabaja desde su casa si ya la marcó en la app', function () {
+    Gestion::activar($this->negocio);
+    entrarAlPanel($this, $this->dueno);
+    $datos = ['_formulario' => 'tienda', 'nombre' => 'Tortas de Ana', 'direccion' => 'Calle 12 # 5-20', 'barrio' => 'Centro', 'tiempo_preparacion' => 45, 'desde_casa' => '1'];
+
+    $this->negocio->update(['lat' => null, 'lng' => null]);
+    $this->from('/negocio/tienda')->put('/negocio/tienda', $datos)->assertRedirect('/negocio/tienda')->assertSessionHasErrors('desde_casa');
+    expect($this->negocio->fresh()->desde_casa)->toBeFalse();
+
+    $this->negocio->update(['lat' => 11.38, 'lng' => -72.24]);
+    $this->from('/negocio/tienda')->put('/negocio/tienda', $datos)->assertSessionHas('ok');
+    expect($this->negocio->fresh()->desde_casa)->toBeTrue();
+    $this->get('/negocio/tienda')->assertOk()->assertSee('Desde tu casa: tu dirección solo la ve quien va a recoger un pedido o tiene una cita confirmada');
+});

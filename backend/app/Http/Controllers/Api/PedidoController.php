@@ -6,6 +6,7 @@ use App\Gestion\ClientesPreferenciales;
 use App\Http\Controllers\Controller;
 use App\Models\Ajuste;
 use App\Models\BloqueoDomiciliario;
+use App\Models\ListaSabores;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\Producto;
@@ -59,6 +60,10 @@ class PedidoController extends Controller
             'items.*.extras' => ['nullable', 'array', 'max:20'],
             'items.*.extras.*.nombre' => ['required', 'string', 'max:100'],
             'items.*.extras.*.cantidad' => ['required', 'integer', 'min:0', 'max:'.OpcionesPedido::MAX_PORCIONES_EXTRA],
+            // Sabores: cuántas porciones de cada uno (3 bolas: 2 de vainilla y 1 de mora).
+            'items.*.sabores' => ['nullable', 'array', 'max:'.ListaSabores::MAX_SABORES],
+            'items.*.sabores.*.nombre' => ['required', 'string', 'max:60'],
+            'items.*.sabores.*.cantidad' => ['required', 'integer', 'min:0', 'max:999'],
             // De versiones anteriores de la app; ya no cuenta.
             'items.*.extra' => ['nullable', 'array', 'max:30'],
             'items.*.extra.*' => ['string', 'max:100'],
@@ -98,7 +103,7 @@ class PedidoController extends Controller
         $datos['tipo_entrega'] ??= 'domicilio';
         $aDomicilio = $datos['tipo_entrega'] === 'domicilio';
         if ($aDomicilio && ! $negocio->hace_domicilios) {
-            throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Elige «Recoger en la tienda».']);
+            throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Pídelo para recoger.']);
         }
 
         // Transferencia solo si el negocio dejó dónde recibirla.
@@ -109,7 +114,7 @@ class PedidoController extends Controller
         // Productos de ESTE negocio, disponibles, que estén en el pedido.
         $ids = collect($datos['items'])->pluck('producto_id');
         $productos = $negocio->productos()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereIn('id', $ids)
             ->with('tipoProducto')
             ->get()
@@ -281,7 +286,7 @@ class PedidoController extends Controller
             abort_if($cliente->eliminado_at || $cliente->suspendido_at, 403, 'Tu cuenta no está habilitada para hacer pedidos.');
             $aDomicilio = $datos['tipo_entrega'] === 'domicilio';
             if ($aDomicilio && ! $negocio->hace_domicilios) {
-                throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Elige «Recoger en la tienda».']);
+                throw ValidationException::withMessages(['tipo_entrega' => $negocio->nombre.' no hace domicilios. Pídelo para recoger.']);
             }
             // El punto se copia al pedido: si luego edita o borra la dirección,
             // este pedido sigue yendo a donde se pidió.
@@ -314,7 +319,7 @@ class PedidoController extends Controller
                 'pago_estado' => $datos['metodo_pago'] === 'transferencia' ? 'por_pagar' : null,
                 'paga_con' => $datos['paga_con'],
                 'total' => 0,
-                'direccion_entrega' => $direccion ? $direccion->direccion.' - Barrio '.$direccion->barrio : 'Recoger en la tienda: '.$negocio->direccion,
+                'direccion_entrega' => $direccion ? $direccion->direccion.' - Barrio '.$direccion->barrio : Pedido::textoRecoger($negocio),
                 'entrega_indicaciones' => $direccion?->indicaciones,
                 'entrega_fotos' => $direccion?->fotos,
                 'entrega_lat' => $direccion?->lat,
@@ -480,6 +485,8 @@ class PedidoController extends Controller
 
         $puedeCalificar = $pedido->puedeCalificarse();
         $calificacion = $pedido->calificacion;
+        $veNegocio = $pedido->clienteVeDondeRecoger();
+        $domiciliarioEn = UbicacionDomiciliario::paraCliente($pedido);
 
         return response()->json([
             'id' => $pedido->id,
@@ -495,8 +502,10 @@ class PedidoController extends Controller
             'total' => (float) $pedido->total,
             'metodo_pago' => $pedido->metodo_pago,
             'tipo_entrega' => $pedido->tipo_entrega ?? 'domicilio',
-            // Para recoger: a dónde pasa por él.
-            'negocio_direccion' => $pedido->negocio?->direccion,
+            // Para recoger: a dónde pasa por él. Si el vendedor trabaja desde su
+            // casa (`desde_casa`), solo mientras el pedido está listo para recoger.
+            'negocio_direccion' => $veNegocio ? $pedido->negocio?->direccion : null,
+            'desde_casa' => (bool) $pedido->negocio?->desde_casa,
             // Efectivo: con qué billete dijo que paga (null = el valor exacto).
             'paga_con' => $pedido->paga_con !== null ? (float) $pedido->paga_con : null,
             // Transferencia: cuentas del negocio, en qué va el pago y si puede avisar que pagó.
@@ -504,7 +513,8 @@ class PedidoController extends Controller
             'reembolso_solicitado' => $pedido->reembolso_solicitado_at !== null,
             // Devolución de la transferencia si se canceló: estado, a dónde, cuánto y comprobante.
             'reembolso' => Reembolso::datos($pedido),
-            'direccion_entrega' => $pedido->direccion_entrega,
+            'direccion_entrega' => $pedido->paraRecoger() && $pedido->negocio?->desde_casa
+                ? Pedido::textoRecoger($pedido->negocio) : $pedido->direccion_entrega,
             'entrega_indicaciones' => $pedido->entrega_indicaciones,
             'minutos_recogida' => $pedido->minutos_recogida,
             // Para cuándo dijo la tienda que lo tendría listo (con los minutos que
@@ -547,17 +557,15 @@ class PedidoController extends Controller
             'novedad' => $pedido->novedad,
             // Mapa: el cliente ve al domiciliario solo mientras le lleva el
             // pedido (desde que lo recoge hasta que lo entrega).
-            'domiciliario_ubicacion' => in_array($pedido->estado, ['recogido', 'en_camino'], true)
-                ? UbicacionDomiciliario::de($pedido->domiciliario)
-                : null,
-            'negocio_ubicacion' => $pedido->negocio?->tieneUbicacion()
+            'domiciliario_ubicacion' => $domiciliarioEn,
+            'negocio_ubicacion' => $veNegocio && $pedido->negocio?->tieneUbicacion()
                 ? ['lat' => $pedido->negocio->lat, 'lng' => $pedido->negocio->lng]
                 : null,
             // Su propia puerta en el mapa, y en cuánto llega el domiciliario
             // (aproximado por distancia; solo cuando ya viene en camino).
             'entrega_ubicacion' => $pedido->puntoEntrega(),
             'minutos_estimados' => $pedido->estado === 'en_camino'
-                ? TiempoEntrega::minutos(UbicacionDomiciliario::de($pedido->domiciliario), $pedido->puntoEntrega())
+                ? TiempoEntrega::minutos($domiciliarioEn, $pedido->puntoEntrega())
                 : null,
             'items' => $pedido->items->map(fn ($i) => [
                 // Para saber cuál línea no tiene el negocio (faltante_items).

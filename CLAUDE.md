@@ -138,6 +138,13 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   un modal sobre la lista (`VistaPreviaServicio`); desde ahí se pide la cita o se va a la tienda, ya
   en él (`Negocio` con `servicioId`). Los servicios sin ninguna sección salen si su nombre o
   el tipo de su negocio traen la palabra `buscar`; la descripción no cuenta.
+- **Sabores por porciones** (2026-12-28): un producto puede traer N porciones (`porciones_sabor`, llamadas bolas,
+  porciones o sabores) que el cliente reparte entre los sabores de una lista, repitiendo si quiere. Las listas
+  (`listas_sabores`) son del negocio y sirven para varios productos: marcar «Se acabó» una vez lo quita de todos.
+  Un extra «con_sabor» (bola adicional) suma una porción por elegir. La suma debe ser exacta: la app no deja
+  agregar y el servidor lo valida (`OpcionesPedido`). Todos los sabores valen lo mismo. Una app vieja que edita
+  el producto no borra sus sabores. App: `PersonalizarSabores` (cliente), `EditorSabores` y `HojaSabores`
+  (comerciante); web: «Sabores» en el catálogo. Demo: `SaboresDemoSeeder` (Helados La Nieve).
 - **Fotos del catálogo demo:** reales, nunca hechas con IA. Están en
   `database/seeders/imagenes/catalogo/` (Wikimedia Commons, autor y licencia en
   `FUENTES.md`; `catalogo.json` las asigna por nombre de producto y tipo de negocio).
@@ -150,12 +157,46 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   Minimercado y Supermercado, 30 min, hasta 30 productos; la tienda cotiza por producto (con
   sugerencias de su catálogo por palabra completa del nombre), el cliente ve «Tiene X de Y»,
   lo que falta y lo de «otra marca» (solo si aceptó reemplazos).
+- **Droguerías apagadas** (2026-12-28): Google Play rechazó la app porque las funciones médicas exigen
+  cuenta de organización y la de Vitrina es personal. En la app se quitó la consulta «¿Te sientes mal?»;
+  en el servidor `App\Support\Droguerias` (`VITRINA_DROGUERIAS`, apagado) oculta droguerías, medicamentos
+  y sus consultas. No encenderlo hasta tener cuenta de organización, declararlo en Play y publicar una
+  versión nueva. La lista de mercado sigue.
+- **Vista pública limitada** (2026-12-27): sin sesión se ven fotos, nombres, descripciones y reseñas,
+  pero no precios, salarios, quién está abierto, horarios, direcciones, mapas ni contactos. Lo quita el
+  servidor (middleware `limitada`, `InformacionLimitada`): esos campos llegan en `null` con
+  `limitado: true`, y los mapas piden sesión (401). Un campo nuevo de ese tipo va en `OCULTOS`. En la
+  app, `null` con `limitado` no es «Gratis» ni «Cerrado»: se muestra `InfoConCuenta`. Sin sesión,
+  propiedades, actividades y empleos se buscan solo por el título.
+- **Negocio sin punto en el mapa** (2026-12-29): el punto es opcional (hay quien atiende desde su casa) y sin él no
+  sale en el mapa con ningún filtro. La guía de crear negocio lo pregunta antes de seguir, y el Inicio del
+  comerciante lo avisa (`AvisoSinMapa`) y deja fijarlo ahí mismo; «Prefiero no salir en el mapa» lo calla en ese teléfono.
+- **Negocios desde casa** (2026-12-29, `negocios.desde_casa`): quien trabaja bajo pedido desde su casa marca el punto
+  (obligatorio), pero en público solo sale el barrio: ni dirección, ni mapa, ni buscador del mapa. El cliente la ve
+  solo si va a recoger y el pedido está `listo` (`clienteVeDondeRecoger`); el domiciliario, desde que lo toma y mientras
+  tenga que ir (`domiciliarioVeDondeRecoger`). A domicilio el cliente no la ve, ni al domiciliario en el mapa mientras
+  esté a menos de 200 m de la casa (`UbicacionDomiciliario::paraCliente`). Todo listado nuevo de negocios usa
+  `direccionPublica()`, `puntoPublico()` o `enMapa()`, nunca `direccion`/`lat` directo. Con cita,
+  el cliente la ve en «Mis citas» desde que se la confirman hasta que termina (`Cita::clienteVeLaCasa`).
 - **Módulos de la app:** el admin enciende o apaga los catálogos (Productos, Servicios,
   Propiedades, Empleos, Transporte, Actividades) en `/admin/modulos` (`ModulosApp`, ajuste
   `modulos_apagados`). La app los lee de `/api/ajustes` (`modulos.ts`) y solo los oculta en la
   barra de Explorar y en «Mi espacio». La API (`modulo:x`, middleware `ModuloActivo`) frena
   ver y empezar algo nuevo (403 `modulo_apagado`); lo en curso y lo propio siguen andando. «Mi perfil» va siempre arriba a
   la derecha (ya no en la barra inferior).
+- **Historial de actividad** (2026-12-29, `/admin/historial`, solo web): el middleware `RegistrarHistorial`
+  anota las entradas y cada acción que sale bien, con el texto de `Historial::acciones()`. Toda ruta nueva que
+  cambie datos lleva ahí su entrada (o `null`): lo exige `HistorialTest`. No guarda claves, celulares,
+  direcciones ni IP. Se borra a los 12 meses (`historial:limpiar`) y al eliminar la cuenta; lo dice la política
+  de privacidad. Lo del administrador en su panel sigue en «Registro de acciones» (`admin_acciones`).
+- **Probadores** (2026-12-29, `/admin/probadores`, **temporal** mientras dura la prueba cerrada de Play): tabla de cuentas reales
+  por días con ✓ o ✕. Se marca sola con el historial (solo lo hecho en la app) y con el último uso de la sesión, que
+  `probadores:anotar` guarda cada 10 minutos (el historial no ve a quien solo mira); un clic lo cambia a mano. Cómo quitarla: `App\Support\Probadores`.
+- **Tiendas eliminadas** (2026-12-29, `/admin/negocios/eliminados`): la que el administrador elimina desde su ficha queda
+  archivada con todos sus datos (`archivado_at` + `eliminado_at`, `EliminarNegocio::retirar`); desde ahí la restaura
+  o la borra para siempre escribiendo el nombre. No se elimina con pedidos en curso. En «Por revisar» hay «Pedir
+  corrección» y «Rechazar» (`AprobacionNegocios::rechazarDelTodo`): esta avisa al dueño, no admite otra revisión y va al
+  mismo apartado. El dueño que borra su negocio en la app sí lo borra del todo.
 - **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
   cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
@@ -180,8 +221,16 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Identificador:** en Android `applicationId` es `com.vitrinaapp` (definitivo en Play); el
   `namespace` y el paquete de Kotlin siguen en `com.comercioapp`, así que la actividad se abre con
   `com.vitrinaapp/com.comercioapp.MainActivity`. iOS sigue en `com.comercioapp`.
+- **Ser domiciliario** (2026-12-27): el cliente envía en la app (`SerDomiciliario`) la placa escrita y en
+  foto, el vehículo por el frente, un lado y detrás, su cara y la cédula por los dos lados
+  (`registros_domiciliario`, fotos en el disco privado). El rol `domiciliario` solo se da al aprobarlo a
+  mano en la web (`/admin/domiciliarios`, `AprobacionDomiciliarios`). Los de antes siguen sin registro; el
+  administrador también puede dar el rol desde Usuarios. Al dejar de serlo se borran sus fotos.
 - **Ubicación al trabajar:** domiciliarios y conductores la aceptan en Vitrina antes del permiso de
   Android (`AceptarUbicacion.tsx`, guardado por cuenta en el teléfono); sin aceptar no se lee el GPS.
+- **Ubicación del teléfono apagada:** `useUbicacionApagada` (`UbicacionApagada.tsx`) muestra el diálogo
+  con «Encender ubicación» y reintenta al volver de los ajustes. Su `dialogo` va dentro de la pantalla o
+  del `<Modal>` que lo usa: un toast queda detrás de los `<Modal>` y no se ve.
 - **Publicación:** cuenta personal de Play Console a nombre del usuario (persona natural, con
   RUT): prueba cerrada de 12 personas por 14 días. Lo que falta está en
   `PENDIENTES-PUBLICACION.md` (pospuesto; ahora se siguen funcionalidades) y en
@@ -207,6 +256,10 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   ya montada con `borderRadius` la deja con esquinas rectas. Fondo en vista aparte siempre
   montada y cambiar su `opacity`; `borderWidth` siempre puesto. Radio = mitad del alto, no
   `radius.pill`. Probar con captura **después** de cambiar de estado.
+- **Rejillas de columnas:** nunca `flexWrap` con un ancho calculado a partir de `onLayout`: Android lo entrega
+  redondeado al píxel y, con densidad fraccionaria (1,75), la última casilla salta de fila (pasó en el panel del «+»
+  de Explorar). Filas fijas con casillas `flex: 1` y huecos, como en `BarraCatalogo`. Probar con
+  `adb shell wm size 720x1600` y `wm density 280`; volver con `wm size reset` y `wm density reset`.
 - **Fotos de red:** toda `<Image>` con foto remota lleva `resizeMethod="resize"`; sin eso
   las texturas pasan la caché de HWUI y la app cae a ~15 fps.
 - **Capa bajo la barra superior:** un hijo `absoluteFill` arranca detrás de `HeaderVitrina`:
@@ -273,14 +326,18 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
   `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
-- **Último despliegue: 2026-12-23**, `develop` completo (`63e2c0f` más las cuentas de revisión) con el guion
+- **Último despliegue: 2026-12-30**, `develop` completo (`ef86420`, negocios desde casa y mapas) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
-  prueba en seco). APK del VPS desde `514a222` (17 dic, vidrio nativo en la barra y el acceso). Los negocios de prueba 3 a 7 tienen fotos
+  prueba en seco). APK del VPS desde `ef86420` (30 dic, versión 6, la misma del paquete para Play). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
 - En el VPS: WhatsApp en modo `log` con el código en pantalla
   (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
   negocio 11 y el panel de Gestión está encendido en Arepas El Fogón (negocio 3). El
   administrador de la web no es `admin@demo.co` (ese solo existe en local y Docker).
+- **Avisos push (FCM) encendidos en el VPS desde el 2026-12-29**: hasta ese día `FIREBASE_CREDENTIALS` estaba
+  vacío y no salía ninguno. La credencial está en `storage/app/firebase/` del servidor (los despliegues excluyen
+  `/storage/` y `/.env`). Sin ella `Push::enviar` no hace nada y no deja error: si «no llegan avisos con la app
+  cerrada», mirar primero `Push::configurado()`. Con la app abierta la alarma suena igual, por la conexión en vivo.
 - APK de pruebas: `gradlew assembleStaging -PreactNativeArchitectures=arm64-v8a,x86_64
   -PstagingApiUrl=https://vitrina.desarrollougmaicao.com` → `artifacts/vitrina-vps.apk`
   (renombrar antes el anterior con su fecha). **No va en git** desde el 2026-12-18: pesa más de

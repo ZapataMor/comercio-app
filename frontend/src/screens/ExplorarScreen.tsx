@@ -26,6 +26,7 @@ import BarraCatalogo, {
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from '../components/BarraCliente';
 import { FilaCruce, useCruceLista } from '../components/CruceLista';
 import ErrorCarga from '../components/ErrorCarga';
+import InfoConCuenta from '../components/InfoConCuenta';
 import ExplorarActividades from '../components/ExplorarActividades';
 import ExplorarEmpleos from '../components/ExplorarEmpleos';
 import ExplorarPropiedades from '../components/ExplorarPropiedades';
@@ -58,6 +59,8 @@ const titulo = (texto: string): Fila => ({ tipo: 'titulo', key: `titulo-${texto}
 /** Listado normal: la API trae primero los abiertos. */
 function filasListado(negocios: TarjetaNegocio[]): Fila[] {
   const fila = (negocio: TarjetaNegocio): Fila => ({ tipo: 'negocio', key: `n-${negocio.id}`, negocio });
+  // Sin cuenta no se dice cuáles están abiertos: van todos seguidos.
+  if (negocios.some(n => n.limitado)) return negocios.map(fila);
   const abiertos = negocios.filter(n => n.abierto);
   const almorzando = negocios.filter(n => !n.abierto && n.estado_texto === 'Almorzando');
   const cerrados = negocios.filter(n => !n.abierto && n.estado_texto !== 'Almorzando');
@@ -360,8 +363,8 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
                   </Pressable>
                 </BordeDestello>
               </Objetivo>
-              {/* Los negocios en el mapa de Maicao. */}
-              <Objetivo id="explorar.mapa">
+              {/* Los negocios en el mapa de Maicao (con cuenta). */}
+              {!!auth && <Objetivo id="explorar.mapa">
               <PressableScale
                 style={styles.botonMapa}
                 scaleTo={0.92}
@@ -371,8 +374,10 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
                   <Icon name="mapa" size={20} color={c.textStrong} />
                 </BordeDestello>
               </PressableScale>
-              </Objetivo>
+              </Objetivo>}
             </View>
+
+            {!auth && <InfoConCuenta que="precios, quién está abierto y el mapa" style={styles.conCuenta} />}
 
             {/* Servicios: los más pedidos en Maicao (los elige el administrador en la web). */}
             {seccion === 'servicios' && (
@@ -387,7 +392,7 @@ function ExplorarNegocios({ navigation, seccion }: { navigation: Props['navigati
             <View style={styles.pedidoEnCurso}>
               <AvisoPedidoEnCurso />
               <AvisoCotizacion />
-              {/* Pregúntale a las droguerías (y mis consultas abiertas): con lo que vende, no con servicios. */}
+              {/* Cotiza tu mercado (y mis listas abiertas): con lo que vende, no con servicios. */}
               {seccion === 'productos' && <AvisoConsulta />}
             </View>
           </View>
@@ -485,7 +490,7 @@ const CardNegocio = React.memo(function CardNegocio({
       <PressableScale
         scaleTo={0.98}
         accessibilityRole="button"
-        accessibilityLabel={item.abierto ? item.nombre : `${item.nombre}, ${(item.estado_texto ?? 'Cerrado').toLowerCase()}`}
+        accessibilityLabel={item.abierto || item.limitado ? item.nombre : `${item.nombre}, ${(item.estado_texto ?? 'Cerrado').toLowerCase()}`}
         onPress={() => onAbrir(item, foto())}>
         <View ref={portada} collapsable={false} style={[styles.portada, { opacity: fotoFuera ? 0 : 1 }]}>
           {img ? (
@@ -503,7 +508,7 @@ const CardNegocio = React.memo(function CardNegocio({
             <Icon name={ICONO_TIENDA.nombre} size={ICONO_TIENDA.tarjeta} color={c.mutedSoft} />
           )}
           {/* Cerrado: se ve en la foto, sin tener que entrar a la tienda. */}
-          {!item.abierto && (
+          {!item.abierto && !item.limitado && (
             <View style={styles.cerrado}>
               <Text style={styles.cerradoTitulo}>
                 {item.estado_texto === 'Almorzando' ? 'Almorzando' : 'Cerrado'}
@@ -531,6 +536,7 @@ const useStyles = makeStyles(c => ({
   pedidoEnCurso: { marginTop: 16, marginBottom: -16 },
   buscadorFila: { flexDirection: 'row', gap: 10, marginTop: 16 },
   buscadorObjetivo: { flex: 1 },
+  conCuenta: { marginTop: 14 },
   // El borde y el fondo los pone BordeDestello.
   buscador: { height: 48 },
   buscadorToque: {

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Middleware\CuentaActiva;
 use App\Http\Middleware\LoginWebAbierto;
 use App\Models\AccesoWeb;
+use App\Support\Historial;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -61,6 +62,7 @@ class AuthWebController extends Controller implements HasMiddleware
 
         // Evita "session fixation": nueva sesión tras autenticar.
         $request->session()->regenerate();
+        Historial::entradaWeb($request, $user, 'clave');
 
         return redirect()->intended(route('admin.panel'));
     }

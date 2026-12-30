@@ -20,13 +20,13 @@ import Icon from './Icon';
 const SUGERENCIAS_EXTRAS = ['Queso', 'Tocineta', 'Huevo', 'Porción de papas', 'Salsa de la casa', 'Carne', 'Aguacate'];
 
 type Ingrediente = { id: number; nombre: string; quitable: boolean };
-type Extra = { id: number; nombre: string; precio: string };
+type Extra = { id: number; nombre: string; precio: string; conSabor?: boolean };
 
 export type DatosComida = {
   ingredientes: string[];
   fijos: string[];
   /** `precio` null = el comerciante no escribió el precio de ese extra. */
-  extras: { nombre: string; precio: number | null }[];
+  extras: { nombre: string; precio: number | null; con_sabor?: boolean }[];
 };
 
 type Props = {
@@ -34,10 +34,12 @@ type Props = {
   fijos?: string[];
   extras?: ExtraProducto[];
   onChange: (datos: DatosComida) => void;
+  /** El producto pide sabores: un extra puede ser «una bola más» con su sabor. */
+  conSabores?: boolean;
   disabled?: boolean;
 };
 
-export default function EditorComida({ ingredientes = [], fijos = [], extras = [], onChange, disabled }: Props) {
+export default function EditorComida({ ingredientes = [], fijos = [], extras = [], onChange, conSabores = false, disabled }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const siguienteId = useRef(0);
@@ -45,7 +47,7 @@ export default function EditorComida({ ingredientes = [], fijos = [], extras = [
     ingredientes.map(nombre => ({ id: siguienteId.current++, nombre, quitable: !fijos.includes(nombre) })),
   );
   const [aparte, setAparte] = useState<Extra[]>(() =>
-    extras.map(e => ({ id: siguienteId.current++, nombre: e.nombre, precio: String(Math.round(e.precio)) })),
+    extras.map(e => ({ id: siguienteId.current++, nombre: e.nombre, precio: String(Math.round(e.precio)), conSabor: e.con_sabor })),
   );
   const ultimoAgregado = useRef<number | null>(null);
 
@@ -55,7 +57,7 @@ export default function EditorComida({ ingredientes = [], fijos = [], extras = [
       ingredientes: nombres.map(i => i.nombre),
       fijos: nombres.filter(i => !i.quitable).map(i => i.nombre),
       extras: nuevosExtras
-        .map(e => ({ nombre: e.nombre.trim(), precio: /^\d+$/.test(e.precio) ? Number(e.precio) : null }))
+        .map(e => ({ nombre: e.nombre.trim(), precio: /^\d+$/.test(e.precio) ? Number(e.precio) : null, ...(e.conSabor ? { con_sabor: true } : {}) }))
         .filter(e => e.nombre),
     });
   }
@@ -128,7 +130,8 @@ export default function EditorComida({ ingredientes = [], fijos = [], extras = [
         Lo que el cliente puede pedir aparte y cuántas veces. Cada porción suma su precio al plato; pon 0 si es gratis.
       </Text>
       {aparte.map(e => (
-        <View key={e.id} style={styles.fila}>
+        <View key={e.id}>
+        <View style={styles.fila}>
           <TextInput
             style={[styles.input, styles.flex1]}
             value={e.nombre}
@@ -162,6 +165,24 @@ export default function EditorComida({ ingredientes = [], fijos = [], extras = [
             onPress={() => cambiarExtras(aparte.filter(x => x.id !== e.id))}>
             <Icon name="basura" size={16} color={c.danger} />
           </TouchableOpacity>
+        </View>
+        {conSabores && (
+          <Pressable
+            style={styles.conSabor}
+            disabled={disabled}
+            hitSlop={4}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: !!e.conSabor }}
+            accessibilityLabel={`El cliente le elige sabor a ${e.nombre || 'este extra'}`}
+            onPress={() => cambiarExtras(aparte.map(x => (x.id === e.id ? { ...x, conSabor: !x.conSabor } : x)))}>
+            <View style={[styles.casilla, { borderColor: e.conSabor ? c.accent : c.borderStrong }]}>
+              <View style={[styles.casillaOn, { opacity: e.conSabor ? 1 : 0 }]}>
+                <Icon name="check" size={11} color={c.onAccent} strokeWidth={3} />
+              </View>
+            </View>
+            <Text style={styles.conSaborTxt}>El cliente le elige sabor (como una bola más)</Text>
+          </Pressable>
+        )}
         </View>
       ))}
       {sugerencias.length > 0 && (
@@ -201,6 +222,10 @@ const useStyles = makeStyles(c => ({
   },
   precioSigno: { color: c.muted, fontFamily: font.semibold, fontSize: 15 },
   precioInput: { flex: 1, paddingHorizontal: 6, paddingVertical: 10, fontSize: 15, color: c.textStrong, fontFamily: font.regular },
+  conSabor: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: -2, marginBottom: 12, paddingVertical: 4 },
+  casilla: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, overflow: 'hidden' },
+  casillaOn: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.accent },
+  conSaborTxt: { color: c.text, fontFamily: font.regular, fontSize: 13 },
   quitar: { padding: 4 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
   chip: {

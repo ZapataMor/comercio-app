@@ -36,6 +36,7 @@ import { tituloFuera } from '../otraCiudad';
 import { cuandoTexto } from '../salidas';
 import { cuantasDesde, nombreElegido, sucursalesDe } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { useUbicacionApagada } from '../components/UbicacionApagada';
 import { useToast } from '../Toast';
 import { distanciaMetros, miUbicacion, permisoUbicacion } from '../ubicacion';
 import { paradaTexto, pesos, primerNombre, redondearPrecio, vehiculo, VEHICULOS } from '../viajes';
@@ -61,6 +62,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
+  const apagada = useUbicacionApagada();
+  const { avisarSi } = apagada;
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { auth } = useAuth();
@@ -112,11 +115,15 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const [notas, setNotas] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [guardandoCasa, setGuardandoCasa] = useState(false);
+  /** Sube al volver de encender la ubicación: se busca otra vez dónde está. */
+  const [intentoGps, setIntentoGps] = useState(0);
   const [altoHoja, setAltoHoja] = useState(220);
   /** Cambia con el teclado: al bajar hay que volver a encuadrar. */
   const [altoMapa, setAltoMapa] = useState(0);
   /** Lo último que dijo el GPS, aunque sea aproximado: ahí abre el mapa. */
   const aqui = useRef<Coordenadas | null>(null);
+  const faseRef = useRef(fase);
+  faseRef.current = fase;
 
   // Si ya tiene un viaje andando, se lo mostramos en vez de pedir otro.
   useEffect(() => {
@@ -131,6 +138,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   // que falla por mucho (bajo techo) se le pide confirmarla en el mapa.
   useEffect(() => {
     let vigente = true;
+    setGps('buscando');
     (async () => {
       try {
         const permiso = await permisoUbicacion(true);
@@ -140,18 +148,22 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
         const { margen = 0, ...punto } = await miUbicacion();
         if (!vigente) return;
         aqui.current = punto;
+        // Volvió de encenderla y el mapa ya le pedía la recogida: se le acerca.
+        if (intentoGps > 0 && faseRef.current === 'origen') mapa.current?.irA(punto, ZOOM.puerta);
         if (permiso !== 'precisa' || margen > MARGEN_MAX_M) throw new Error('aproximada');
         // Si mientras tanto la marcó en el mapa, vale la del mapa.
         setOrigen(o => o ?? punto);
         setGps('si');
-      } catch {
-        if (vigente) setGps('no');
+      } catch (e) {
+        if (!vigente) return;
+        setGps('no');
+        avisarSi(e, () => setIntentoGps(n => n + 1));
       }
     })();
     return () => {
       vigente = false;
     };
-  }, []);
+  }, [intentoGps, avisarSi]);
 
   function marcarOrigen() {
     setFase('origen');
@@ -313,6 +325,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
       toast.exito('Guardamos tu casa', 'Cuando quieras volver, toca «Mi casa».');
       setFase('destinos');
     } catch (e) {
+      if (avisarSi(e, estoyEnCasa)) return;
       toast.error('No se pudo ubicar', e instanceof Error ? e.message : 'Revisa que el GPS esté encendido.');
     } finally {
       setGuardandoCasa(false);
@@ -650,6 +663,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
           </PressableScale>
         </FadeInView>
       )}
+      {apagada.dialogo}
     </View>
   );
 }

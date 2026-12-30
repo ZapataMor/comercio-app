@@ -147,6 +147,17 @@ Artisan::command('salidas:limpiar-avisos', function () {
 })->purpose('Borra los «Avísame si sale un viaje» que ya no valen');
 Schedule::command('salidas:limpiar-avisos')->dailyAt('03:20')->withoutOverlapping();
 
+Artisan::command('historial:limpiar', function () {
+    $this->info('Filas viejas borradas del historial: '.\App\Support\Historial::limpiar());
+})->purpose('Borra del historial de actividad lo que pasó hace más de un año');
+Schedule::command('historial:limpiar')->dailyAt('03:30')->withoutOverlapping();
+
+// Temporal, mientras dura la prueba cerrada (/admin/probadores).
+Artisan::command('probadores:anotar', function () {
+    $this->info('Días anotados de los probadores: '.\App\Support\Probadores::anotarAperturas());
+})->purpose('Anota qué días abrió la app cada probador');
+Schedule::command('probadores:anotar')->everyTenMinutes()->withoutOverlapping();
+
 Artisan::command('busqueda:reindexar', function () {
     $this->info('Filas reindexadas para la búsqueda: '.\App\Support\Busqueda::reindexar());
 })->purpose('Recalcula el texto normalizado de la búsqueda tolerante a errores');

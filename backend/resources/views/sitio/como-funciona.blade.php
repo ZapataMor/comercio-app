@@ -34,6 +34,7 @@
             'nombre' => 'Domiciliarios',
             'intro' => 'Trabajas cuando quieres: activa tu turno y toma las entregas que te sirvan.',
             'pasos' => [
+                ['Regístrate', 'Envía la placa, las fotos de tu vehículo, la de tu cara y tu cédula. Te avisamos al aprobarte.'],
                 ['Activa tu turno', 'Mientras estás en turno, los negocios te ven disponible.'],
                 ['Toma una entrega', 'Ves la dirección del negocio y la del cliente antes de aceptar.'],
                 ['Entrega y cobra', 'Sigue la ruta en el mapa y cobra en efectivo o confirma la transferencia.'],

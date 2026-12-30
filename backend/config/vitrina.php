@@ -45,6 +45,11 @@ return [
     'limite_api_ip' => (int) env('VITRINA_LIMITE_API_IP', 300),
     'limite_api_usuario' => (int) env('VITRINA_LIMITE_API_USUARIO', 300),
 
+    // Droguerías, medicamentos y la consulta «¿Te sientes mal?». Apagado: Google
+    // Play exige cuenta de organización para funciones médicas. Leer
+    // App\Support\Droguerias antes de encenderlo.
+    'droguerias' => (bool) env('VITRINA_DROGUERIAS', false),
+
     // Login web (/login: QR, WhatsApp, Google y usuario del administrador).
     // En false, /login muestra «cerrado por ahora» y no deja entrar a nadie
     // nuevo al panel del negocio ni al del administrador; las sesiones ya

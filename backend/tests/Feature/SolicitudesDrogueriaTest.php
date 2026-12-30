@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
+// Usa droguerías en sus ejemplos: están apagadas por defecto (ver DrogueriasApagadasTest).
+beforeEach(fn () => config(['vitrina.droguerias' => true]));
+
 // Consultas abiertas a droguerías: «Tengo cólicos» → las droguerías cercanas
 // ofrecen → la persona elige en el orden de llegada → pedido normal.
 

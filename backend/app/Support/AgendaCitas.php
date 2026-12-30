@@ -384,4 +384,18 @@ class AgendaCitas
             'notas' => $cita->notas, 'motivo' => $cita->motivo,
         ];
     }
+
+    /** Lo mismo para el cliente, con la casa donde lo atienden cuando ya puede verla. */
+    public static function datosCliente(Cita $cita): array
+    {
+        $negocio = $cita->negocio;
+        $laVe = $cita->clienteVeLaCasa();
+
+        return [...self::datos($cita),
+            'desde_casa' => (bool) $negocio?->desde_casa,
+            'negocio_direccion' => $laVe ? $negocio->direccion : null,
+            'negocio_ubicacion' => $laVe && $negocio->tieneUbicacion()
+                ? ['lat' => $negocio->lat, 'lng' => $negocio->lng] : null,
+        ];
+    }
 }

@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ExtraProducto, Producto } from './api';
+import { ExtraProducto, Producto, SaboresProducto } from './api';
 import { cantidadValida, esPorPeso, redondearCantidad } from './cantidades';
 import { useAuth } from './AuthContext';
 import { animarDespliegue } from './components/anim';
@@ -11,6 +11,7 @@ import {
   ingredientesFijosDe,
   OpcionesLinea,
   precioLinea,
+  saboresDe,
   tallasDe,
 } from './opcionesProducto';
 
@@ -36,6 +37,8 @@ export type CartItem = {
   ingredientes?: string[];
   ingredientesFijos?: string[];
   extrasDisponibles?: ExtraProducto[];
+  /** Porciones con sabor que reparte el cliente. */
+  sabores?: SaboresProducto | null;
   tallas?: string[];
   colores?: string[];
   /** false = solo se pide para recoger en la tienda. */
@@ -117,7 +120,9 @@ function claveLinea(productoId: number, o?: OpcionesLinea) {
   const lista = (v?: string[]) => [...(v ?? [])].sort().join(',');
   // El precio de un extra no separa líneas: solo cuáles y cuántas porciones.
   const extras = lista(o?.extras?.map(e => `${e.nombre}:${e.cantidad}`));
-  return [productoId, o?.talla ?? '', o?.color ?? '', lista(o?.sin), lista(o?.extra), extras].join('|');
+  // Solo si los hay: las líneas guardadas antes de los sabores conservan su clave.
+  const sabores = o?.sabores?.length ? [lista(o.sabores.map(s => `${s.nombre}:${s.cantidad}`))] : [];
+  return [productoId, o?.talla ?? '', o?.color ?? '', lista(o?.sin), lista(o?.extra), extras, ...sabores].join('|');
 }
 
 /** Deja solo lo elegido: sin nada elegido, dos líneas son la misma. */
@@ -129,6 +134,8 @@ function limpiarOpciones(o?: OpcionesLinea): OpcionesLinea | undefined {
   if (o?.extra?.length) limpias.extra = o.extra;
   const extras = o?.extras?.filter(e => e.cantidad > 0);
   if (extras?.length) limpias.extras = extras;
+  const sabores = o?.sabores?.filter(s => s.cantidad > 0);
+  if (sabores?.length) limpias.sabores = sabores;
   return Object.keys(limpias).length ? limpias : undefined;
 }
 
@@ -149,6 +156,7 @@ function crearLinea(p: Producto, opciones?: OpcionesLinea, cantidad = 1): CartIt
     ingredientes: ingredientesDe(p),
     ingredientesFijos: ingredientesFijosDe(p),
     extrasDisponibles: extrasDe(p),
+    sabores: saboresDe(p),
     tallas: tallasDe(p),
     colores: coloresDe(p),
     domicilio: p.domicilio ?? true,
@@ -381,6 +389,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         ingredientes: ingredientesDe(p),
         ingredientesFijos: ingredientesFijosDe(p),
         extrasDisponibles,
+        sabores: saboresDe(p),
         domicilio: p.domicilio ?? true,
         ...(extras ? { opciones: { ...i.opciones, extras } } : {}),
       };

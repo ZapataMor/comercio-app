@@ -53,7 +53,10 @@ export default function EditarEmpleoScreen({ navigation, route }: Props) {
   const misNegocios = (user.negocios ?? []).filter(n => n.rol === 'propietario');
   // Mis negocios con su dirección o barrio, para «¿Dónde se trabaja?» → «En <negocio>».
   const { negocios: negociosCompletos } = useNegocio();
-  const lugaresNegocio = negociosCompletos.filter(n => n.rol === 'propietario' && (n.direccion?.trim() || n.barrio?.trim()));
+  // De quien trabaja en su casa, solo el barrio: la vacante es pública.
+  const lugaresNegocio = negociosCompletos
+    .map(n => (n.desde_casa ? { ...n, direccion: null } : n))
+    .filter(n => n.rol === 'propietario' && (n.direccion?.trim() || n.barrio?.trim()));
 
   const [cargando, setCargando] = useState(!!id);
   const [negocioId, setNegocioId] = useState<number | null>(misNegocios.length ? misNegocios[0].id : null);

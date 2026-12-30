@@ -25,7 +25,7 @@ class AligerarFotos extends Command
     protected $description = 'Achica y recomprime las fotos ya subidas para que las páginas carguen más rápido';
 
     /** Carpetas del disco privado que guardan fotos. */
-    private const CARPETAS_PRIVADAS = ['conductores', 'referencias-entrega', 'comprobantes', 'comprobantes-reembolso', 'pre-registros'];
+    private const CARPETAS_PRIVADAS = ['conductores', 'domiciliarios', 'referencias-entrega', 'comprobantes', 'comprobantes-reembolso', 'pre-registros'];
 
     private const EXTENSIONES = ['jpg', 'jpeg', 'png', 'webp'];
 

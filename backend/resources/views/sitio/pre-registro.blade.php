@@ -91,7 +91,7 @@
                     <span class="pr-oferta-texto">
                         <strong>¿Ofreces solo productos?</strong>
                         <span>Cosas que el cliente compra y se lleva, o que le llevas a domicilio.</span>
-                        <small>Ej.: comida, víveres, ropa, zapatos, medicamentos, repuestos, celulares, materiales de construcción.</small>
+                        <small>Ej.: comida, víveres, ropa, zapatos, repuestos, celulares, materiales de construcción.</small>
                         <b class="pr-oferta-elegir" aria-hidden="true">Seleccionar</b>
                     </span>
                 </button>

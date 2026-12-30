@@ -22,7 +22,7 @@
             ['¿Quién devuelve el dinero si un pedido se cancela?', 'Tu negocio, porque es quien recibió la transferencia. La app te guía paso a paso y el cliente confirma cuando le llega.'],
         ],
         'Domiciliarios' => [
-            ['¿Cómo me vuelvo domiciliario?', 'Desde tu perfil en la app, toca «Ser domiciliario». Activas tu turno cuando quieras y tomas las entregas que te sirvan.'],
+            ['¿Cómo me vuelvo domiciliario?', 'Desde tu perfil en la app, toca «Ser domiciliario» y envía la placa y las fotos de tu vehículo, una de tu cara y tu cédula por los dos lados. Las revisamos y te avisamos. Ya aprobado, activas tu turno cuando quieras y tomas las entregas que te sirvan.'],
             ['¿Vitrina me cobra algo?', 'No. Lo que cobras por el domicilio es tuyo; el valor de los productos en efectivo se lo entregas al negocio, y la app te muestra cuánto le debes a cada uno.'],
             ['¿Cuándo se comparte mi ubicación?', 'Mientras estás en turno, llevas una entrega o le debes dinero a un negocio. La app muestra una notificación fija mientras la comparte.'],
             ['¿Trabajo para Vitrina?', 'No. Eres independiente: decides cuándo y cuánto trabajas.'],

@@ -4,34 +4,40 @@
     atiende un reporte, salvo mientras se escribe una resolución.
 --}}
 <span hidden data-cuenta="{{ $cuentaTexto }}"></span>
-<nav class="admin-pestanas" aria-label="Filtrar reportes">
+<nav class="admin-pestanas admin-filtro-pestanas" aria-label="Filtrar reportes">
     @foreach (['pendientes' => 'Pendientes', 'resueltos' => 'Resueltos', 'todos' => 'Todos'] as $clave => $nombre)
         <a href="{{ route('admin.reportes', ['estado' => $clave]) }}" data-parcial-nav data-precargar @class(['selected' => $estado === $clave]) @if($estado === $clave) aria-current="page" @endif>{{ $nombre }}</a>
     @endforeach
 </nav>
-@if ($errors->any()) <p role="alert" class="text-red-600 mb-4">{{ $errors->first() }}</p> @endif
 @forelse ($reportes as $reporte)
-    <article class="bg-white rounded-2xl shadow p-5 mb-4">
-        <h3 class="font-bold">Pedido #{{ $reporte->pedido?->codigo }} · {{ ucfirst($reporte->objetivo) }}</h3>
-        <p class="text-sm text-slate-500">{{ $reporte->created_at->format('d/m/Y H:i') }} · {{ $reporte->pedido?->estadoLabel() }}</p>
-        @if($reporte->pedido)<p><a href="{{ route('admin.pedido',$reporte->pedido) }}">Abrir pedido y revisar incidencia →</a></p>@endif
-        <p class="mt-2">Cliente: {{ $reporte->pedido?->cliente?->nombre_completo }} (ID {{ $reporte->pedido?->user_id }})</p>
-        <p>Comercio: {{ $reporte->pedido?->negocio?->nombre }} (ID {{ $reporte->pedido?->negocio_id }})</p>
-        <p>Domiciliario: {{ $reporte->pedido?->domiciliario?->nombre_completo ?? 'Sin asignar' }}</p>
-        <p class="mt-3 whitespace-pre-line">{{ $reporte->motivo }}</p>
+    <article class="card">
+        <div class="card-cabeza">
+            <div>
+                <h3>Pedido #{{ $reporte->pedido?->codigo }} · {{ ucfirst($reporte->objetivo) }}</h3>
+                <p>{{ $reporte->created_at->format('d/m/Y H:i') }} · {{ $reporte->pedido?->estadoLabel() }}</p>
+            </div>
+            <span @class(['badge', 'badge-exito' => $reporte->resuelto_at])>{{ $reporte->resuelto_at ? 'Resuelto' : 'Pendiente' }}</span>
+        </div>
+        <p class="cita">{{ $reporte->motivo }}</p>
+        <dl class="ficha-datos">
+            <div><dt>Cliente</dt><dd>{{ $reporte->pedido?->cliente?->nombre_completo }} (ID {{ $reporte->pedido?->user_id }})</dd></div>
+            <div><dt>Comercio</dt><dd>{{ $reporte->pedido?->negocio?->nombre }} (ID {{ $reporte->pedido?->negocio_id }})</dd></div>
+            <div><dt>Domiciliario</dt><dd>{{ $reporte->pedido?->domiciliario?->nombre_completo ?? 'Sin asignar' }}</dd></div>
+            @if($reporte->pedido)<div><dt>Pedido</dt><dd><a href="{{ route('admin.pedido',$reporte->pedido) }}">Abrir pedido y revisar incidencia →</a></dd></div>@endif
+        </dl>
         @if ($reporte->resuelto_at)
-            <p class="mt-3 font-semibold">Resolución: {{ $reporte->resolucion }}</p><p>Atendido el {{ $reporte->resuelto_at->format('d/m/Y H:i') }} por administrador #{{ $reporte->resuelto_por }}</p>
+            <div class="card-seccion"><p><strong>Resolución: {{ $reporte->resolucion }}</strong></p><p class="muted">Atendido el {{ $reporte->resuelto_at->format('d/m/Y H:i') }} por administrador #{{ $reporte->resuelto_por }}</p></div>
         @else
-            <form method="POST" action="{{ route('admin.reportes.resolver', $reporte->id) }}" class="mt-4">
+            <form method="POST" action="{{ route('admin.reportes.resolver', $reporte->id) }}" class="card-seccion">
                 @csrf @method('PUT')
-                <label for="resolucion-{{ $reporte->id }}" class="block text-sm font-semibold">Decisión y acciones tomadas</label>
-                <textarea id="resolucion-{{ $reporte->id }}" name="resolucion" required minlength="5" maxlength="1000" class="border rounded-lg w-full p-3 mt-2"></textarea>
-                <button class="bg-indigo-600 text-white rounded-lg px-4 py-2 mt-2">Guardar resolución</button>
+                <label for="resolucion-{{ $reporte->id }}">Decisión y acciones tomadas
+                <textarea id="resolucion-{{ $reporte->id }}" name="resolucion" required minlength="5" maxlength="1000"></textarea></label>
+                <div class="inline-actions" style="margin-top:12px"><button>Guardar resolución</button></div>
             </form>
         @endif
     </article>
 @empty
     {{-- Cada pestaña dice por qué está vacía. --}}
-    <p class="card">{{ ['pendientes' => 'No hay reportes pendientes: todo está atendido.', 'resueltos' => 'Todavía no hay reportes resueltos.'][$estado] ?? 'Todavía no hay reportes.' }}</p>
+    <x-admin.vacio icono="listo"><p>{{ ['pendientes' => 'No hay reportes pendientes: todo está atendido.', 'resueltos' => 'Todavía no hay reportes resueltos.'][$estado] ?? 'Todavía no hay reportes.' }}</p></x-admin.vacio>
 @endforelse
 {{ $reportes->links('negocio._paginas') }}

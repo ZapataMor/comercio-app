@@ -119,10 +119,10 @@ export type RootStackParamList = {
   Salida: { id: number };
   /** `inicial`: la ruta que alguien espera, o el regreso de un viaje con lo mismo de la ida. */
   PublicarSalida: { inicial?: { origen?: string; destino?: string; fecha?: string; cupos?: number; precio?: number; notas?: string; dias?: number[]; regreso?: boolean } } | undefined;
-  // Consultas a droguerías: contar qué siento (con `texto` ya escrito, al
-  // preguntar otra vez), mi consulta con sus ofertas, y del lado del negocio
-  // la bandeja y responder una.
-  ConsultarDrogueria: { texto?: string } | undefined;
+  // Enviar la placa, las fotos y la cédula para ser domiciliario, y ver en qué va.
+  SerDomiciliario: undefined;
+  // Lista de mercado: escribirla (con `lista` al pedir otra vez), verla con sus
+  // ofertas, y del lado de la tienda la bandeja y cotizar una.
   ConsultarMercado: { lista?: ItemLista[] } | undefined;
   Consulta: { id: number };
   ConsultasNegocio: { negocioId?: number } | undefined;

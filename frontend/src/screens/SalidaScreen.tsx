@@ -18,6 +18,7 @@ import { useConfirmar } from '../components/Confirmacion';
 import ErrorCarga from '../components/ErrorCarga';
 import { ScrollTeclado } from '../components/EspacioTeclado';
 import Icon, { IconName } from '../components/Icon';
+import InfoConCuenta from '../components/InfoConCuenta';
 import CargaMascota from '../components/mascota/CargaMascota';
 import { AvisoPago, ElegirEstrellas, FotoVehiculo, TarjetaConductor } from '../components/PiezasViaje';
 import { PuntosCupos } from '../components/TarjetaSalida';
@@ -185,8 +186,14 @@ export default function SalidaScreen({ navigation, route }: Props) {
       )}
 
       <View style={styles.tarjeta}>
-        <Dato icono="ubicacion" titulo="Se encuentran en" texto={s.punto_encuentro} />
-        <Dato icono="efectivo" titulo={carga ? 'Cada espacio' : 'Cada cupo'} texto={pesos(s.precio_cupo)} />
+        {s.limitado ? (
+          <InfoConCuenta que="el precio y el punto de encuentro" style={styles.conCuenta} />
+        ) : (
+          <>
+            <Dato icono="ubicacion" titulo="Se encuentran en" texto={s.punto_encuentro} />
+            <Dato icono="efectivo" titulo={carga ? 'Cada espacio' : 'Cada cupo'} texto={pesos(s.precio_cupo)} />
+          </>
+        )}
         {!!s.notas && <Dato icono="sobre" titulo="El conductor dice" texto={s.notas} />}
         {s.estado === 'programada' && (
           <View style={styles.quedan}>
@@ -229,7 +236,7 @@ export default function SalidaScreen({ navigation, route }: Props) {
             multiline
             accessibilityLabel={carga ? 'Qué vas a llevar' : 'Nota para el conductor'}
           />
-          <AvisoPago texto={`Le pagas ${totalTexto(s, cupos)} directo al conductor, en efectivo o por transferencia.`} />
+          <AvisoPago texto={`Le pagas ${s.limitado ? '' : `${totalTexto(s, cupos)} `}directo al conductor, en efectivo o por transferencia.`} />
           {cambio && (
             <PressableScale style={[styles.boton, faltaCarga && styles.off]} onPress={apartar} disabled={enviando || faltaCarga} accessibilityRole="button">
               {enviando ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.botonTxt}>{mia ? 'Guardar el cambio' : `Apartar ${cuposTexto(cupos, carga)}`}</Text>}
@@ -356,6 +363,7 @@ const useStyles = makeStyles(c => ({
   estadoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
   estadoTexto: { color: c.text, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginTop: 4 },
   tarjeta: { marginTop: 14, padding: 16, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  conCuenta: { marginBottom: 12 },
   dato: { flexDirection: 'row', gap: 12, marginBottom: 12 },
   datoTitulo: { color: c.muted, fontFamily: font.regular, fontSize: 13 },
   datoTxt: { color: c.textStrong, fontFamily: font.semibold, fontSize: 16, marginTop: 1 },

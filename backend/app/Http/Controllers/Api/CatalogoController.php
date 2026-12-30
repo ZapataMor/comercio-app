@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\InformacionLimitada;
 use App\Http\Resources\ProductoResource;
 use App\Models\CategoriaCatalogo;
 use App\Models\Negocio;
@@ -10,6 +11,7 @@ use App\Models\Producto;
 use App\Models\TipoNegocio;
 use App\Models\TipoProducto;
 use App\Support\Busqueda;
+use App\Support\Droguerias;
 use App\Support\FotoOptimizada;
 use App\Support\HorarioNegocio;
 use App\Support\Reputacion;
@@ -49,14 +51,14 @@ class CatalogoController extends Controller
         $tarjetas = $request->query('vista') === 'tarjetas';
         if ($tarjetas) {
             $query->with('tiposNegocio')->select(['id', 'nombre', 'imagen', 'activo', 'horario', 'cierre_original', 'cierre_ajustado',
-                'descripcion', 'categoria', 'direccion', 'barrio', 'tiempo_preparacion', 'hace_domicilios', 'resenas_promedio', 'resenas_total']);
+                'descripcion', 'categoria', 'direccion', 'barrio', 'tiempo_preparacion', 'hace_domicilios', 'desde_casa', 'resenas_promedio', 'resenas_total']);
         } else {
             $query->with('tiposNegocio')
-                ->withCount(['productos' => fn ($q) => $q->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
+                ->withCount(['productos' => fn ($q) => $q->sinMedicamentos()->where('disponible', true), 'servicios' => fn ($q) => $q->where('disponible', true)]);
         }
         $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
         if ($seccion) {
-            $query->whereHas($seccion, fn ($q) => $q->where('disponible', true));
+            $query->whereHas($seccion, fn ($q) => $q->when($seccion === 'productos', fn ($p) => $p->sinMedicamentos())->where('disponible', true));
         }
 
         if ($request->filled('tipo_negocio_id')) {
@@ -73,7 +75,7 @@ class CatalogoController extends Controller
             $query->whereRaw('1 = 0');
         } elseif ($categoria) {
             $query->where(fn ($q) => $q
-                ->whereHas('productos', fn ($p) => $p->where('disponible', true)
+                ->whereHas('productos', fn ($p) => $p->sinMedicamentos()->where('disponible', true)
                     ->whereHas('categoriasCatalogo', fn ($c) => $c->whereKey($categoria->id)))
                 ->orWhereHas('tiposNegocio', fn ($t) => $t->whereIn('tipos_negocio.busqueda', self::clavesTipo($categoria))));
         }
@@ -95,7 +97,7 @@ class CatalogoController extends Controller
                     // Por un producto disponible: su nombre, descripción,
                     // atributos o el nombre de su categoría.
                     ->when($seccion !== 'servicios' && ! $soloNombre, fn ($q) => $q->orWhereHas('productos', function ($p) use ($alternativas) {
-                        $p->where('disponible', true)->where(fn ($pp) => Busqueda::orContiene($pp, 'productos.busqueda', $alternativas)
+                        $p->sinMedicamentos()->where('disponible', true)->where(fn ($pp) => Busqueda::orContiene($pp, 'productos.busqueda', $alternativas)
                             ->orWhereHas('categoria', fn ($c) => Busqueda::contieneAlguna($c, 'categorias.busqueda', $alternativas))
                             ->orWhereHas('categoriasCatalogo', fn ($c) => Busqueda::contieneAlguna($c, 'categorias_catalogo.busqueda', $alternativas)));
                     }))
@@ -106,8 +108,9 @@ class CatalogoController extends Controller
         }
 
         $pagina = $query
-            // Primero los abiertos, y dentro de cada grupo por nombre.
-            ->orderByDesc('activo')
+            // Primero los abiertos, y dentro de cada grupo por nombre. Sin cuenta,
+            // solo por nombre: el orden diría cuáles están abiertos.
+            ->unless(InformacionLimitada::aplica($request), fn ($q) => $q->orderByDesc('activo'))
             ->orderBy('nombre')
             ->orderBy('id')
             ->paginate(50);
@@ -123,7 +126,8 @@ class CatalogoController extends Controller
             'descripcion' => $n->descripcion,
             'categoria' => $n->tiposNegocio->first()?->nombre ?? $n->categoria,
             'categorias' => $n->tiposNegocio->pluck('nombre')->values()->all(),
-            'direccion' => $n->direccion,
+            'direccion' => $n->direccionPublica(),
+            'desde_casa' => (bool) $n->desde_casa,
             'barrio' => $n->barrio,
             'horario_hoy' => HorarioNegocio::textoHoyDe($n, now()),
             'tiempo_preparacion' => $n->tiempo_preparacion,
@@ -151,14 +155,13 @@ class CatalogoController extends Controller
 
     /**
      * Negocios para el MAPA: todos los que ya fijaron su pin (abiertos y
-     * cerrados), sin paginar y solo con lo que necesita el marcador.
+     * cerrados), sin paginar y solo con lo que necesita el marcador. Quien
+     * trabaja desde su casa no sale.
      */
     public function mapa(): JsonResponse
     {
         $negocios = Negocio::query()
-            ->publicos()
-            ->whereNotNull('lat')
-            ->whereNotNull('lng')
+            ->enMapa()
             ->with('tiposNegocio')
             ->orderBy('nombre')
             ->get()
@@ -191,7 +194,7 @@ class CatalogoController extends Controller
             ->whereHas('negocios', function ($q) use ($seccion) {
                 $q->publicos();
                 if ($seccion) {
-                    $q->whereHas($seccion, fn ($items) => $items->where('disponible', true));
+                    $q->whereHas($seccion, fn ($items) => $items->when($seccion === 'productos', fn ($p) => $p->sinMedicamentos())->where('disponible', true));
                 }
             })
             ->orderBy('nombre')
@@ -210,7 +213,8 @@ class CatalogoController extends Controller
      */
     public function categoriasCatalogo(Request $request): JsonResponse
     {
-        $categorias = CategoriaCatalogo::activas()->orderBy('orden')->orderBy('nombre')->get();
+        $categorias = CategoriaCatalogo::activas()->orderBy('orden')->orderBy('nombre')->get()
+            ->reject(fn (CategoriaCatalogo $c) => Droguerias::oculto($c->nombre));
 
         if ($request->input('uso') === 'filtro') {
             $conProductos = DB::table('categoria_catalogo_producto')
@@ -273,6 +277,7 @@ class CatalogoController extends Controller
     public function tiposProducto(): JsonResponse
     {
         $tipos = TipoProducto::query()
+            ->when(Droguerias::tipoOculto(), fn ($q, $id) => $q->whereKeyNot($id))
             ->orderBy('orden')
             ->orderBy('nombre')
             ->get(['id', 'nombre', 'slug', 'atributo_label', 'atributo_boton', 'sugerencias', 'sugerencias_colores']);
@@ -312,7 +317,7 @@ class CatalogoController extends Controller
         $frase = Busqueda::fraseCorregida($texto, $terminos);
 
         $productos = Producto::query()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereHas('negocio', function ($q) use ($tipoNegocioId, $abierto) {
                 $q->publicos();
                 if ($abierto) {
@@ -333,11 +338,12 @@ class CatalogoController extends Controller
             })
             ->when($categoria, fn ($q) => $q->whereHas('categoriasCatalogo', fn ($c) => $c->whereKey($categoria->id)))
             ->with(['categoria', 'negocio'])
-            ->orderByDesc(
+            // Los de tiendas abiertas primero; sin cuenta no, que lo revelaría.
+            ->unless(InformacionLimitada::aplica($request), fn ($q) => $q->orderByDesc(
                 Negocio::select('activo')
                     ->whereColumn('negocios.id', 'productos.negocio_id')
                     ->limit(1)
-            )
+            ))
             // Ranking de cercanía de la coincidencia (0 = más cercana): nombre
             // igual, nombre que empieza por, nombre que contiene, otros campos
             // y, al final, lo que solo coincide palabra por palabra.
@@ -372,7 +378,7 @@ class CatalogoController extends Controller
     public function producto(int $id): JsonResponse
     {
         $producto = Producto::query()
-            ->where('disponible', true)->where('precio', '>', 0)
+            ->ofrecibles()
             ->whereHas('negocio', fn ($q) => $q->publicos())
             // El tipo dice cómo se llaman sus atributos («Ingredientes», «Tallas disponibles»...).
             ->with(['categoria', 'categoriasCatalogo', 'tipoProducto', 'negocio.tiposNegocio'])
@@ -386,7 +392,7 @@ class CatalogoController extends Controller
         $catalogo = $producto->categoriasCatalogo->pluck('id')->all();
 
         $relacionados = $negocio->productos()
-            ->where('productos.disponible', true)->where('productos.precio', '>', 0)
+            ->ofrecibles()
             ->whereKeyNot($producto->id)
             ->when($producto->categoria_id, fn ($q) => $q->orderByRaw(
                 'CASE WHEN productos.categoria_id = ? THEN 0 ELSE 1 END', [$producto->categoria_id]
@@ -498,7 +504,7 @@ class CatalogoController extends Controller
 
         $seccion = $request->validate(['seccion' => ['sometimes', 'in:productos,servicios']])['seccion'] ?? null;
         $consulta = fn () => $negocio->productos()
-            ->where('productos.disponible', true)->where('productos.precio', '>', 0);
+            ->ofrecibles();
         $ordenada = fn () => $consulta()
             ->leftJoin('categorias', 'categorias.id', '=', 'productos.categoria_id')
             ->orderByRaw(self::ORDEN_PRODUCTOS)
@@ -547,7 +553,9 @@ class CatalogoController extends Controller
                 'descripcion' => $negocio->descripcion,
                 'categoria' => $negocio->tiposNegocio->first()?->nombre ?? $negocio->categoria,
                 'categorias' => $negocio->tiposNegocio->pluck('nombre')->values()->all(),
-                'direccion' => $negocio->direccion,
+                // null y `desde_casa` = trabaja en su casa: solo se ve al recoger un pedido o con cita confirmada.
+                'direccion' => $negocio->direccionPublica(),
+                'desde_casa' => (bool) $negocio->desde_casa,
                 'barrio' => $negocio->barrio,
                 'telefono' => $negocio->telefono,
                 'activo' => (bool) $negocio->activo,
@@ -567,8 +575,7 @@ class CatalogoController extends Controller
                     : null,
                 'reputacion' => Reputacion::resumen(Reputacion::NEGOCIO, $negocio),
                 'resenas' => Resenas::resumen($negocio),
-                'lat' => $negocio->lat,
-                'lng' => $negocio->lng,
+                ...$negocio->puntoPublico(),
                 // Cliente preferencial de este negocio (solo si tiene el módulo): su porcentaje.
                 'mi_descuento' => \App\Gestion\ClientesPreferenciales::paraApp($negocio, $request->user('sanctum')),
             ],

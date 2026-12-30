@@ -8,6 +8,7 @@ use App\Rules\Direccion;
 use App\Models\User;
 use App\Support\ClavePin;
 use App\Support\Telefono\CodigosTelefono;
+use App\Support\AprobacionDomiciliarios;
 use App\Support\UbicacionDomiciliario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class AuthController extends Controller
      *
      * Toda cuenta nueva es de tipo Cliente (rol 'usuario'). Desde ahí la
      * persona puede crear sus negocios ("Mis negocios") y hacerse
-     * domiciliaria (hacerseDomiciliario). El rol 'administrador' lo asigna
+     * domiciliaria (RegistroDomiciliarioController). El rol 'administrador' lo asigna
      * otro admin.
      */
     public function register(Request $request, CodigosTelefono $codigos): JsonResponse
@@ -338,59 +339,33 @@ class AuthController extends Controller
     }
 
     /**
-     * Un cliente se vuelve domiciliario: sigue siendo cliente y además puede
-     * entrar en turno y tomar pedidos. Necesita un teléfono, porque el
-     * cliente y el negocio lo ven para llamarlo durante la entrega.
-     */
-    public function hacerseDomiciliario(Request $request): JsonResponse
-    {
-        $user = $request->user();
-
-        if (! $user->hasRole('usuario')) {
-            return response()->json(['message' => 'Solo una cuenta de cliente puede hacerse domiciliaria.'], 403);
-        }
-
-        if (blank($user->telefono)) {
-            return response()->json([
-                'message' => 'Agrega tu teléfono en Mi información: el cliente y el negocio lo usan para llamarte.',
-            ], 422);
-        }
-
-        $user->assignRole('domiciliario');
-
-        return response()->json([
-            'message' => 'Ya eres domiciliario. Entra en turno para recibir pedidos.',
-            'user' => self::userPayload($user->fresh()),
-        ]);
-    }
-
-    /**
      * El domiciliario deja de repartir y queda solo como cliente. No puede
      * con entregas en curso. Su confiabilidad (y un veto, si lo tiene) se
-     * conserva por si vuelve.
+     * conserva por si vuelve. Los datos que envió para serlo (cédula, placa y
+     * fotos) se borran; quien aún espera la revisión también los retira así.
      */
     public function dejarDeSerDomiciliario(Request $request): JsonResponse
     {
         $user = $request->user();
 
-        if (! $user->hasRole('domiciliario')) {
+        $era = $user->hasRole('domiciliario');
+        if (! $era && ! $user->registroDomiciliario()->exists()) {
             return response()->json(['message' => 'Tu cuenta no es de domiciliario.'], 409);
         }
 
         DB::transaction(function () use ($user) {
             $user = User::lockForUpdate()->findOrFail($user->id);
             abort_if(UbicacionDomiciliario::tieneEntregaEnCurso($user), 409, 'Tienes entregas en curso. Termínalas antes de dejar de ser domiciliario.');
-            $user->removeRole('domiciliario');
+            $user->registroDomiciliario()->first()?->borrarConFotos();
+            AprobacionDomiciliarios::quitarRol($user);
             if (! $user->hasRole('usuario')) {
                 $user->assignRole('usuario');
             }
-            $user->forceFill(['en_turno' => false])->save();
-            UbicacionDomiciliario::borrar($user);
         });
         $user->unsetRelation('roles');
 
         return response()->json([
-            'message' => 'Ya no eres domiciliario. Sigues siendo cliente.',
+            'message' => $era ? 'Ya no eres domiciliario. Sigues siendo cliente.' : 'Retiramos tu solicitud y borramos tus fotos.',
             'user' => self::userPayload($user->fresh()),
         ]);
     }
@@ -428,6 +403,8 @@ class AuthController extends Controller
             'tiene_pin' => $user->pin !== null,
             // Domiciliario: si está en turno (le llegan los avisos de pedidos).
             'en_turno' => (bool) $user->en_turno,
+            // Si pidió ser domiciliario: pendiente | rechazado | aprobado (null si no).
+            'registro_domiciliario' => $user->registroDomiciliario()->first()?->estado(),
             // Transporte: si registró un vehículo para llevar pasajeros.
             'conductor' => $user->conductor()->exists(),
             // Y ya lo aprobaron: la app arranca en sus viajes.

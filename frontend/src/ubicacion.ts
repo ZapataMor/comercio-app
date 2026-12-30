@@ -9,7 +9,9 @@ import { detenerServicioUbicacion, iniciarServicioUbicacion } from './servicioUb
  * GPS del celular para el mapa.
  *
  *  - pedirPermisoUbicacion(): pide el permiso (si ya lo tiene no muestra nada).
- *  - miUbicacion(): dónde estoy ahora (para "Usar mi ubicación").
+ *  - miUbicacion(): dónde estoy ahora (para "Usar mi ubicación"). Si falla,
+ *    ErrorUbicacion dice por qué; con la ubicación del teléfono apagada las
+ *    pantallas muestran el diálogo para encenderla (UbicacionApagada.tsx).
  *  - useCompartirUbicacion() / iniciarRastreo(): el domiciliario manda su
  *    posición al backend mientras trabaja, TAMBIÉN con la app en segundo plano
  *    (minimizada, con la pantalla apagada, usando otra app) o cerrada. En
@@ -36,6 +38,11 @@ const SIN_MOVERSE_MS = 30000;
 const MOVIMIENTO_M = 6;
 /** Un envío que no responde en este tiempo se da por perdido. */
 const ENVIO_COLGADO_MS = 30000;
+/**
+ * Con la app a la vista, cada cuánto se revisa si apagó la ubicación (desde la
+ * cortina de Android la app ni se entera: las lecturas solo dejan de llegar).
+ */
+const REVISAR_APAGADA_MS = 5000;
 
 const FINA = PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION;
 const APROXIMADA = PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION;
@@ -132,7 +139,8 @@ export function miUbicacion(): Promise<Lectura> {
       if (deRed) return terminar(deRed);
       if (fallos.length === 2) {
         listo = true;
-        reject(errorUbicacion(fallos.find(f => f.code === 1) ?? fallos[0]));
+        // Apagada solo si las dos (GPS y red) dicen que no hay por dónde ubicarse.
+        reject(errorUbicacion(fallos.find(f => f.code === 1) ?? fallos.find(f => f.code !== SIN_PROVEEDOR) ?? fallos[0]));
       }
     };
 
@@ -146,13 +154,44 @@ export function miUbicacion(): Promise<Lectura> {
   });
 }
 
-function errorUbicacion(e: { code?: number }): Error {
-  return new Error(
-    e?.code === 1
-      ? 'Sin permiso de ubicación.'
+/** Android: ni GPS ni red encendidos (la librería lo contesta de inmediato). */
+const SIN_PROVEEDOR = 2;
+
+/** apagada: la ubicación del teléfono está apagada. sin-senal: encendida, pero no contesta. */
+export class ErrorUbicacion extends Error {
+  constructor(public motivo: 'permiso' | 'apagada' | 'sin-senal', mensaje: string) {
+    super(mensaje);
+  }
+}
+
+function errorUbicacion(e: { code?: number }): ErrorUbicacion {
+  if (e?.code === 1) return new ErrorUbicacion('permiso', 'Sin permiso de ubicación.');
+  // En iOS ese código también es «sin señal»: no se puede asegurar que esté apagada.
+  if (e?.code === SIN_PROVEEDOR && Platform.OS === 'android') {
+    return new ErrorUbicacion('apagada', 'La ubicación del teléfono está apagada. Enciéndela e intenta de nuevo.');
+  }
+  return new ErrorUbicacion(
+    'sin-senal',
+    Platform.OS === 'android'
+      ? 'No llega señal para saber dónde estás. Acércate a una ventana o sal un momento, e intenta de nuevo.'
       : 'No se pudo saber dónde estás. Revisa que la ubicación del celular esté encendida.',
   );
 }
+
+/**
+ * ¿Está apagada la ubicación del teléfono? No espera al GPS: acepta cualquier
+ * lectura vieja y solo mira si hay por dónde ubicarse. Pide tener ya el permiso.
+ */
+export async function ubicacionApagada(): Promise<boolean> {
+  if (Platform.OS !== 'android') return false;
+  try {
+    await leer(false, UNA_VIDA_MS, 1);
+    return false;
+  } catch (e) {
+    return (e as { code?: number })?.code === SIN_PROVEEDOR;
+  }
+}
+const UNA_VIDA_MS = 1e12;
 
 /** Distancia aproximada en metros (suficiente para "¿se movió?"). */
 export function distanciaMetros(a: Coordenadas, b: Coordenadas): number {
@@ -258,7 +297,7 @@ export function useEstadoUbicacion(): EstadoUbicacion | null {
 }
 
 /** Abre los ajustes de ubicación del teléfono (o los de la app si no se puede). */
-async function abrirAjustesUbicacion() {
+export async function abrirAjustesUbicacion() {
   try {
     await Linking.sendIntent('android.settings.LOCATION_SOURCE_SETTINGS');
   } catch {
@@ -331,6 +370,7 @@ function crearRastreo(token: string, usuarioId: number): Rastreo {
   let permitido = false;
   let avisado = false;
   let watchId: number | null = null;
+  let leidaAt = 0;
   let servicio = false;
   let enviada: { punto: Coordenadas; at: number } | null = null;
   let enviandoDesde: number | null = null;
@@ -396,6 +436,22 @@ function crearRastreo(token: string, usuarioId: number): Rastreo {
     }
   };
 
+  // La apagó mientras trabajaba, o la volvió a encender: se dice o se retoma.
+  const revisarApagada = async () => {
+    if (!permitido || rechazado || cerrado || AppState.currentState !== 'active') return;
+    if (Date.now() - leidaAt < REVISAR_APAGADA_MS) return;
+    const apagada = await ubicacionApagada();
+    if (!permitido || rechazado || cerrado) return;
+    if (apagada) {
+      fijarEstado('gps-apagado');
+      problema('gps');
+    } else if (estadoActual === 'gps-apagado') {
+      pararGps();
+      fijarEstado('buscando');
+      iniciar();
+    }
+  };
+
   const iniciar = () => {
     if (!permitido || rechazado || cerrado) return;
     asegurarServicio();
@@ -404,6 +460,8 @@ function crearRastreo(token: string, usuarioId: number): Rastreo {
     watchId = Geolocation.watchPosition(
       p => {
         if (cerrado) return;
+        leidaAt = Date.now();
+        avisado = false; // si la apaga más tarde, se le vuelve a avisar
         fijarEstado('activa');
         const punto = { lat: p.coords.latitude, lng: p.coords.longitude };
         fijarPosicion(punto);
@@ -490,7 +548,10 @@ function crearRastreo(token: string, usuarioId: number): Rastreo {
     if (estadoActual === 'gps-apagado') pararGps();
     servicio = false;
     iniciar();
+    revisarApagada().catch(() => {});
   });
+  // Este sí puede ser un timer: solo importa con la app a la vista.
+  const vigia = setInterval(() => revisarApagada().catch(() => {}), REVISAR_APAGADA_MS);
 
   return {
     token,
@@ -498,6 +559,7 @@ function crearRastreo(token: string, usuarioId: number): Rastreo {
       cerrado = true;
       if (reintentarActual === comprobar) reintentarActual = null;
       detener();
+      clearInterval(vigia);
       sub.remove();
     },
   };

@@ -17,9 +17,9 @@
                     <div class="negocio-card-top">
                         <span class="negocio-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($n->nombre, 0, 1)) }}</span>
                         @if($n->rechazado_at)
-                            <span class="negocio-estado cerrado">Esperando corrección</span>
+                            <span class="badge badge-neutro">Esperando corrección</span>
                         @else
-                            <span class="negocio-estado revision">En revisión</span>
+                            <span class="badge">En revisión</span>
                         @endif
                     </div>
                     <h3><a href="{{ route('admin.negocio', $n) }}">{{ $n->nombre }}</a></h3>
@@ -38,21 +38,25 @@
                             @include('admin._accion', ['accion'=>'rechazar-negocio', 'id'=>$n->id, 'motivo'=>true, 'label'=>'Enviar al dueño', 'confirmar'=>'¿Pedir al dueño que corrija su negocio?'])
                         </details>
                     @endunless
+                    <details><summary>Rechazar</summary>
+                        <p class="muted">No se publicará y el dueño no podrá pedir otra revisión. Le avisamos con el motivo.</p>
+                        @include('admin._accion', ['accion'=>'descartar-negocio', 'id'=>$n->id, 'motivo'=>true, 'label'=>'Rechazar negocio', 'confirmar'=>'¿Rechazar «'.$n->nombre.'»? Pasará a «Tiendas eliminadas».'])
+                    </details>
                 </article>
             @endforeach
         </div>
     </section>
 @endif
-<h2>Todos los negocios ({{ $negocios->total() }})</h2>
+<h2 class="admin-subtitulo">Todos los negocios ({{ $negocios->total() }})</h2>
 <div class="negocios-cards">
     @forelse($negocios as $n)
         <article class="negocio-card">
             <div class="negocio-card-top">
                 <span class="negocio-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($n->nombre, 0, 1)) }}</span>
                 @if($n->aprobado_at === null)
-                    <span class="negocio-estado revision">{{ $n->rechazado_at ? 'Esperando corrección' : 'En revisión' }}</span>
+                    <span @class(['badge', 'badge-neutro' => $n->rechazado_at])>{{ $n->rechazado_at ? 'Esperando corrección' : 'En revisión' }}</span>
                 @else
-                    <span class="negocio-estado {{ $n->activo ? 'abierto' : 'cerrado' }}">{{ $n->activo ? 'Abierto' : 'Cerrado' }}</span>
+                    <span @class(['badge', $n->activo ? 'badge-exito' : 'badge-neutro'])>{{ $n->activo ? 'Abierto' : 'Cerrado' }}</span>
                 @endif
             </div>
             <h3><a href="{{ route('admin.negocio', $n) }}">{{ $n->nombre }}</a></h3>
@@ -61,7 +65,7 @@
             <div class="negocio-card-actions">
                 <a href="{{ route('admin.negocio', $n) }}">Ver negocio →</a>
                 @if($n->lat !== null && $n->lng !== null && abs($n->lat)<=90 && abs($n->lng)<=180)
-                    <button type="button" class="negocio-ver-mapa" data-negocio-id="{{ $n->id }}" hidden>Ver en mapa</button>
+                    <button type="button" class="negocio-ver-mapa secundario chico" data-negocio-id="{{ $n->id }}" hidden>Ver en mapa</button>
                 @else
                     <span class="muted">Sin ubicación</span>
                 @endif
@@ -69,9 +73,9 @@
         </article>
     @empty
         @if($filtrado)
-            <div class="card vacio-filtros"><p>No hay negocios con estos filtros.</p><a href="{{ route('admin.negocios') }}" data-parcial-nav>Quitar filtros</a></div>
+            <x-admin.vacio icono="buscar" class="vacio-filtros"><p>No hay negocios con estos filtros.</p><a href="{{ route('admin.negocios') }}" data-parcial-nav>Quitar filtros</a></x-admin.vacio>
         @else
-            <p class="card">Todavía no hay negocios registrados.</p>
+            <x-admin.vacio icono="negocios"><p>Todavía no hay negocios registrados.</p></x-admin.vacio>
         @endif
     @endforelse
 </div>

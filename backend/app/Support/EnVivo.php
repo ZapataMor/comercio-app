@@ -6,6 +6,7 @@ use App\Events\CambioEnVivo;
 use App\Http\Controllers\Api;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CategoriaController;
+use App\Http\Controllers\ListaSaboresController;
 use App\Http\Controllers\NegocioController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ServicioController;
@@ -19,6 +20,7 @@ use App\Models\InvitacionTrabajo;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
+use App\Models\RegistroDomiciliario;
 use App\Models\ReputacionEvento;
 use App\Models\Resena;
 use App\Models\Solicitud;
@@ -517,6 +519,8 @@ class EnVivo
             Web\PanelNegocioController::class.'@guardarProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@disponibilidadProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@eliminarProducto' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@guardarSabores' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
+            Web\PanelNegocioController::class.'@eliminarSabores' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@guardarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@disponibilidadServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
             Web\PanelNegocioController::class.'@eliminarServicio' => ['despues' => fn (Request $r) => self::catalogo($r->attributes->get('negocio_web')?->id)],
@@ -540,7 +544,7 @@ class EnVivo
             Api\ClaveController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             Api\GoogleController::class.'@desconectar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             AuthController::class.'@actualizarPerfil' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
-            AuthController::class.'@hacerseDomiciliario' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
+            Api\RegistroDomiciliarioController::class.'@guardar' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             // Verificar el celular cambia el número que ven negocios y domiciliarios.
             Api\TelefonoController::class.'@verificarPerfil' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
             AuthController::class.'@dejarDeSerDomiciliario' => ['despues' => fn (Request $r) => self::perfil($yo($r))],
@@ -632,6 +636,10 @@ class EnVivo
             ServicioController::class.'@store' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             ServicioController::class.'@update' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             ServicioController::class.'@destroy' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@store' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@update' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@disponible' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
+            ListaSaboresController::class.'@destroy' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             CategoriaController::class.'@store' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             CategoriaController::class.'@update' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
             CategoriaController::class.'@destroy' => ['despues' => fn (Request $r) => self::catalogo($negocioRuta($r))],
@@ -813,7 +821,7 @@ class EnVivo
             Api\CotizacionClienteController::class.'@rechazar' => ['despues' => fn (Request $r) => self::medida(Cotizacion::whereKey($id($r))->value('negocio_id'))],
 
             // --- Administración ---
-            Web\OperacionController::class.'@accion' => ['despues' => function (Request $r) {
+            Web\OperacionController::class.'@accion' => ['antes' => fn (Request $r) => str_ends_with((string) $r->route('accion'), '-negocio') ? self::miembros((int) $r->route('id')) : [], 'despues' => function (Request $r, Response $res, array $miembros) {
                 if (! $r->attributes->get('admin_accion_ok')) {
                     return;
                 }
@@ -831,9 +839,15 @@ class EnVivo
                         break;
                     case 'aprobar-negocio': case 'rechazar-negocio': self::datosNegocio($id);
                         break;
+                    case 'eliminar-negocio': case 'descartar-negocio': case 'restaurar-negocio': case 'borrar-negocio':
+                        self::datosNegocio($id);
+                        self::equipo($id, $miembros);
+                        break;
                     case 'aprobar-conductor': case 'rechazar-conductor': case 'documentos-conductor': self::perfil(Conductor::whereKey($id)->value('user_id'));
                         break;
-                    case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
+                    case 'aprobar-domiciliario': case 'rechazar-domiciliario': self::perfil(RegistroDomiciliario::whereKey($id)->value('user_id'));
+                        break;
+                    case 'crear-barrio': case 'aprobar-barrio': case 'rechazar-barrio': self::avisar([self::CATALOGO, self::ADMIN], 'barrios');
                         break;
                     case 'ocultar': case 'restaurar': self::resenas(Resena::whereKey($id)->value('negocio_id'));
                         break;
@@ -865,6 +879,10 @@ class EnVivo
             // Pre-registro público (temporal): la lista del administrador no se refresca en vivo.
             Web\PreRegistroController::class.'@guardar' => null,
             Web\PreRegistroController::class.'@eliminar' => null,
+            // Asistencia de los probadores (temporal): solo la ve quien la marca.
+            Web\ProbadoresController::class.'@marcar' => null,
+            Web\ProbadoresController::class.'@quitar' => null,
+            Web\ProbadoresController::class.'@volver' => null,
 
             Api\AdminController::class.'@storeUsuario' => ['despues' => fn () => self::avisar(self::ADMIN, 'usuarios')],
             Api\AdminController::class.'@updateRol' => ['despues' => fn (Request $r) => self::perfil(self::idUsuarioRuta($r))],

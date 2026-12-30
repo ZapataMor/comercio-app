@@ -42,7 +42,9 @@ export const PERIODOS_PAGO: { valor: PeriodoPago; texto: string; corto: string }
 ];
 
 /** '$1.500.000 al mes', '$60.000 el día' o 'Pago a convenir'. */
-export function salarioTexto(e: Pick<EmpleoResumen, 'salario' | 'periodo_pago'>): string {
+export function salarioTexto(e: Pick<EmpleoResumen, 'salario' | 'periodo_pago' | 'limitado'>): string {
+  // Sin sesión el salario no llega: no es «a convenir».
+  if (e.limitado) return '';
   if (!e.salario) return 'Pago a convenir';
   const periodo = PERIODOS_PAGO.find(p => p.valor === e.periodo_pago)?.corto;
   return periodo ? `${pesos(e.salario)} ${periodo}` : pesos(e.salario);

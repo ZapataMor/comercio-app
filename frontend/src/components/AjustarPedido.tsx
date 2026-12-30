@@ -9,7 +9,7 @@ import { ajustarMiPedido, getCatalogo, imagenUrl, Producto, ProductoOfrecido, re
 import { useAuth } from '../AuthContext';
 import { CartItem } from '../CartContext';
 import { messageFromError } from '../formErrors';
-import { coloresDe, costoExtras, detalleOpciones, extrasDe, ingredientesDe, ingredientesFijosDe, OpcionesLinea, precioLinea, precioUnitario, sePersonaliza, tallasDe } from '../opcionesProducto';
+import { coloresDe, costoExtras, detalleOpciones, extrasDe, ingredientesDe, ingredientesFijosDe, OpcionesLinea, precioLinea, precioUnitario, faltanSabores, saboresDe, sePersonaliza, tallasDe } from '../opcionesProducto';
 import { font, makeStyles, radius } from '../theme';
 import PersonalizarLinea from './PersonalizarLinea';
 import { EspacioTecladoModal } from './EspacioTeclado';
@@ -66,7 +66,7 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
         // El precio guardado incluye los extras de la línea: aquí va sin ellos.
         return { linea: `original-${idx}`, producto_id: i.producto_id!, nombre: i.nombre,
           precio: i.precio - costoExtras(i.opciones), cantidad: i.cantidad, opciones: i.opciones, tipo_venta: p?.tipo_venta, unidad_medida: i.unidad_medida ?? p?.unidad_medida,
-          ingredientes: p ? ingredientesDe(p) : [], ingredientesFijos: p ? ingredientesFijosDe(p) : [], extrasDisponibles: p ? extrasDe(p) : [],
+          ingredientes: p ? ingredientesDe(p) : [], ingredientesFijos: p ? ingredientesFijosDe(p) : [], extrasDisponibles: p ? extrasDe(p) : [], sabores: p ? saboresDe(p) : null,
           tallas: p ? tallasDe(p) : [], colores: p ? coloresDe(p) : [] };
       }));
     }).catch(e => { if (activo) setError(messageFromError(e)); }).finally(() => { if (activo) setCargando(false); });
@@ -81,7 +81,7 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
     const precioAnterior = precioBase(p.id);
     setLineas(prev => [...prev, { linea, producto_id: p.id, nombre: p.nombre, precio: precioAnterior ?? p.precio,
       cantidad: 1, tipo_venta: p.tipo_venta, unidad_medida: p.unidad_medida, opciones, ingredientes: ingredientesDe(p),
-      ingredientesFijos: ingredientesFijosDe(p), extrasDisponibles: extrasDe(p), tallas, colores }]);
+      ingredientesFijos: ingredientesFijosDe(p), extrasDisponibles: extrasDe(p), sabores: saboresDe(p), tallas, colores }]);
     if (sePersonaliza(p)) setPersonalizar(linea);
   }
   /** Cambia una línea que no hay por uno de los que ofrece el negocio, con la misma cantidad si se vende igual. */
@@ -96,7 +96,7 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
     const nueva = `cambio-${Date.now()}-${p.id}`;
     setLineas(prev => prev.map(i => i.linea !== linea ? i : { linea: nueva, producto_id: p.id, nombre: p.nombre, precio: precioBase(p.id) ?? p.precio,
       cantidad, tipo_venta: p.tipo_venta, unidad_medida: p.unidad_medida, opciones, ingredientes: ingredientesDe(p),
-      ingredientesFijos: ingredientesFijosDe(p), extrasDisponibles: extrasDe(p), tallas, colores }));
+      ingredientesFijos: ingredientesFijosDe(p), extrasDisponibles: extrasDe(p), sabores: saboresDe(p), tallas, colores }));
     if (sePersonaliza(p)) setPersonalizar(nueva);
   }
   /** Precio con el que se pidió el producto, sin los extras de esa línea. */
@@ -108,6 +108,7 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
   const sumaProductos = lineas.reduce((s, i) => s + precioLinea(i), 0);
   const total = sumaProductos - rebajaCliente(sumaProductos, pedido.descuento?.porcentaje) + pedido.costo_domicilio;
   const noDisponibles = lineas.some(i => sinExistencia.includes(i.linea) || !productos.some(p => p.id === i.producto_id && p.disponible));
+  const sinSabores = lineas.some(i => faltanSabores(i) > 0);
   const ofrecidosEnCatalogo = ofrecidos.map(o => productos.find(p => p.id === o.id && p.disponible)).filter((p): p is Producto => !!p);
   async function guardar() {
     if (!auth || enviando || !pedido.faltante_version) return;
@@ -141,13 +142,14 @@ export default function AjustarPedido({ pedido, visible, onCerrar, onGuardado }:
           </>}
           <TouchableOpacity disabled={enviando} onPress={() => setLineas(prev => prev.filter(v => v.linea !== i.linea))}><Text style={styles.error}>Quitar</Text></TouchableOpacity>
         </View>
-        {!!(i.ingredientes?.length || i.extrasDisponibles?.length || i.tallas?.length || i.colores?.length) && <TouchableOpacity disabled={enviando} onPress={() => setPersonalizar(i.linea)}><Text style={styles.enlace}>Cambiar ingredientes u opciones</Text></TouchableOpacity>}
+        {faltanSabores(i) > 0 && <Text style={styles.error}>Falta elegir los sabores.</Text>}
+        {!!(i.sabores || i.ingredientes?.length || i.extrasDisponibles?.length || i.tallas?.length || i.colores?.length) && <TouchableOpacity disabled={enviando} onPress={() => setPersonalizar(i.linea)}><Text style={styles.enlace}>{i.sabores ? 'Elegir sabores y opciones' : 'Cambiar ingredientes u opciones'}</Text></TouchableOpacity>}
       </View>)}
       <Text style={styles.nombre}>Agregar una alternativa</Text>
       {productos.filter(p => p.disponible).map(p => <TouchableOpacity key={p.id} disabled={enviando} onPress={() => agregar(p)}><Text style={styles.enlace}>+ {p.nombre} · {cop(precioBase(p.id) ?? p.precio)}</Text></TouchableOpacity>)}
       <Text style={styles.nombre}>Total con domicilio{pedido.descuento ? ` y tu descuento de ${pedido.descuento.porcentaje} %` : ''}: {cop(total)}</Text>
       {!!error && <Text style={styles.error}>{error}</Text>}
-      <TouchableOpacity style={styles.boton} disabled={enviando || cargando || !lineas.length || noDisponibles} onPress={guardar}><Text style={styles.botonTexto}>{enviando ? 'Confirmando…' : 'Confirmar nueva elección'}</Text></TouchableOpacity>
+      <TouchableOpacity style={styles.boton} disabled={enviando || cargando || !lineas.length || noDisponibles || sinSabores} onPress={guardar}><Text style={styles.botonTexto}>{enviando ? 'Confirmando…' : 'Confirmar nueva elección'}</Text></TouchableOpacity>
       <TouchableOpacity disabled={enviando} onPress={onCerrar}><Text style={styles.enlace}>Volver al pedido</Text></TouchableOpacity>
     </ScrollView></EspacioTecladoModal>
     <PersonalizarLinea item={lineas.find(i => i.linea === personalizar) ?? null} modo="ajustar" onCerrar={() => setPersonalizar(null)} onGuardar={(linea, opciones) => { setLineas(prev => prev.map(i => i.linea === linea ? { ...i, opciones } : i)); setPersonalizar(null); }} />

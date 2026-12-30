@@ -23,7 +23,7 @@ beforeEach(function () {
     Notification::fake();
     $this->admin = User::factory()->create(['name' => 'Operadora']);
     $this->admin->assignRole('administrador');
-    $this->cliente = User::factory()->create(['name' => 'Cliente Uno']);
+    $this->cliente = User::factory()->create(['name' => 'Cliente Uno', 'email' => 'cliente@demo.test']); // Fijo: uno al azar (rosales@…) sale al buscar «Rosa».
     $this->cliente->assignRole('usuario');
     $this->tienda = $this->cliente->negocio()->create(['nombre' => 'Ferretería Sol', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
 });
@@ -121,6 +121,54 @@ test('usuarios busca dentro del tipo, las pestañas conservan la búsqueda y el 
     $this->get('/admin/usuarios')->assertOk()
         ->assertSee('data-parcial="usuarios" data-parcial-vivo="usuarios perfil"', false)
         ->assertSee('data-parcial-filtros="usuarios"', false);
+});
+
+test('usuarios se ordena y se filtra por fecha de registro, estado y cuentas de prueba', function () {
+    $this->actingAs($this->admin);
+    $crear = function (string $nombre, ?string $apellidos, string $fecha, array $extra = []): User {
+        $u = User::factory()->create(['name' => $nombre, 'apellidos' => $apellidos]);
+        $u->forceFill(['created_at' => $fecha] + $extra)->save();
+        $u->assignRole('usuario');
+
+        return $u;
+    };
+    $this->cliente->forceFill(['created_at' => '2026-01-01 08:00:00'])->save();
+    $ana = $crear('Ana', 'Uriana', '2026-03-10 23:30:00');
+    $crear('Beto', 'Solano - prueba', '2026-03-11 00:10:00');
+    $crear('Carla - prueba', null, '2026-03-12 09:00:00', ['suspendido_at' => now()]);
+    pedidoAdmin($this->tienda, $ana, 'entregado');
+    $this->cliente->dispositivosConfianza()->create(['token' => 'x', 'nombre' => 'Teléfono', 'ultimo_uso_at' => '2026-04-01 10:00:00']);
+
+    $nombres = fn (string $consulta) => $this->get('/admin/usuarios?rol=usuario'.$consulta)->assertOk()
+        ->viewData('usuarios')->pluck('name')->all();
+
+    // Orden: sin elegir nada, los más recientes primero.
+    expect($nombres(''))->toBe(['Carla - prueba', 'Beto', 'Ana', 'Cliente Uno'])
+        ->and($nombres('&orden=antiguos'))->toBe(['Cliente Uno', 'Ana', 'Beto', 'Carla - prueba'])
+        ->and($nombres('&orden=nombre'))->toBe(['Ana', 'Beto', 'Carla - prueba', 'Cliente Uno'])
+        ->and($nombres('&orden=nombre_desc'))->toBe(['Cliente Uno', 'Carla - prueba', 'Beto', 'Ana'])
+        ->and($nombres('&orden=pedidos')[0])->toBe('Ana')
+        ->and($nombres('&orden=entrada')[0])->toBe('Cliente Uno')
+        // Fechas: los dos días cuentan completos.
+        ->and($nombres('&desde=2026-03-10&hasta=2026-03-10'))->toBe(['Ana'])
+        ->and($nombres('&desde=2026-03-11'))->toBe(['Carla - prueba', 'Beto'])
+        // Estado y cuentas de prueba, con la marca en el nombre o en los apellidos.
+        ->and($nombres('&estado=suspendidas'))->toBe(['Carla - prueba'])
+        ->and($nombres('&estado=activas'))->toBe(['Beto', 'Ana', 'Cliente Uno'])
+        ->and($nombres('&cuentas=prueba'))->toBe(['Carla - prueba', 'Beto'])
+        ->and($nombres('&cuentas=reales'))->toBe(['Ana', 'Cliente Uno'])
+        // La búsqueda también mira los apellidos.
+        ->and($nombres('&buscar=Uriana'))->toBe(['Ana']);
+
+    // Las pestañas conservan los filtros; quitarlos conserva la pestaña y el orden.
+    $html = piezaAdmin($this, '/admin/usuarios?rol=usuario&orden=nombre&cuentas=reales', 'usuarios');
+    expect($html)->toContain('rol=domiciliario&amp;cuentas=reales&amp;orden=nombre')
+        ->toContain('rol=usuario&amp;orden=nombre" data-parcial-nav>Quitar filtros')
+        ->toContain('Se registró el 10/03/2026');
+    expect(piezaAdmin($this, '/admin/usuarios?rol=domiciliario&estado=suspendidas', 'usuarios'))
+        ->toContain('coincide con estos filtros')->toContain('Quitar filtros');
+    // Solo ordenar no es filtrar.
+    expect(piezaAdmin($this, '/admin/usuarios?rol=usuario&orden=nombre', 'usuarios'))->not->toContain('Quitar filtros');
 });
 
 test('negocios filtra tarjetas y puntos del mapa en la misma zona', function () {

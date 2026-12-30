@@ -109,7 +109,7 @@ android {
         applicationId "com.vitrinaapp"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        versionCode 6
         versionName "1.0"
         buildConfigField 'String', 'STAGING_API_URL', '""'
     }

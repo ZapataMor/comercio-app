@@ -9,7 +9,7 @@
         estado.textContent = 'No se pudo cargar el mapa. La lista sigue disponible abajo.';
         return;
     }
-    const COLORES = {casa: '#64748b', negocio: '#d98a0b', propiedad: '#176e59'};
+    const COLORES = {casa: '#6E76B8', negocio: '#D98A0B', propiedad: '#C2471F'};
     const mapa = L.map(caja, {scrollWheelZoom: false}).setView([11.378, -72.24], 13);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap contributors', maxZoom: 19})
         .on('tileerror', () => { estado.textContent = 'No se pudo cargar parte del mapa. Revisa tu conexión.'; })

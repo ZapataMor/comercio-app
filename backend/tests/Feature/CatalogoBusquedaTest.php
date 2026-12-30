@@ -8,6 +8,9 @@ use App\Support\Busqueda;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
 
+// Usa droguerías en sus ejemplos: están apagadas por defecto (ver DrogueriasApagadasTest).
+beforeEach(fn () => config(['vitrina.droguerias' => true]));
+
 beforeEach(function () {
     foreach (['administrador', 'usuario', 'domiciliario'] as $rol) {
         Role::findOrCreate($rol, 'web');
