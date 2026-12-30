@@ -392,10 +392,12 @@ export default function ConductorScreen({ navigation, route }: Props) {
             <View style={styles.fijo}>
               <View style={[styles.linea, { borderColor: yo.en_linea ? c.success : c.border }]}>
                 <View style={[styles.lineaPunto, { backgroundColor: yo.en_linea ? c.success : c.mutedSoft }]} />
-                <View style={styles.lleno}>
+                {/* Lo de hoy lleva a sus ganancias. */}
+                <PressableScale style={styles.lleno} onPress={() => navigation.navigate('Ganancias')} accessibilityRole="button" accessibilityHint="Ver tus ganancias por semana y mes">
                   <Text style={styles.lineaTitulo}>{yo.en_linea ? 'Estás en línea' : 'Estás fuera de línea'}</Text>
                   <Text style={styles.lineaTexto}>{`Hoy ${pesos(yo.hoy.ganado)} · ${yo.hoy.viajes} ${yo.hoy.viajes === 1 ? 'viaje' : 'viajes'}`}</Text>
-                </View>
+                  <Text style={styles.enlace}>Ver mis ganancias</Text>
+                </PressableScale>
                 {cambiando ? (
                   <ActivityIndicator color={c.accent} />
                 ) : (

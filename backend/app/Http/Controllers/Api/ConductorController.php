@@ -10,12 +10,12 @@ use App\Models\Viaje;
 use App\Models\ViajeOferta;
 use App\Support\AprobacionConductores;
 use App\Support\FotoOptimizada;
+use App\Support\GananciasConductor;
 use App\Support\Salidas;
 use App\Support\TarifaViaje;
 use App\Support\TiempoEntrega;
 use App\Support\UbicacionDomiciliario;
 use App\Support\Viajes;
-use App\Support\ViajesAgendados;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -277,6 +277,20 @@ class ConductorController extends Controller
         return response()->json(['solicitudes' => $lista, 'sin_ubicacion' => false] + $this->estado($yo));
     }
 
+    /** Cuánto he ganado por día en una semana o un mes, y a qué horas piden más. */
+    public function ganancias(Request $request): JsonResponse
+    {
+        $yo = $request->user();
+        $conductor = $this->perfil($yo);
+        $datos = $request->validate([
+            'periodo' => ['nullable', Rule::in(['semana', 'mes'])],
+            'atras' => ['nullable', 'integer', 'between:0,60'],
+        ]);
+
+        return response()->json(GananciasConductor::periodo($yo->id, $datos['periodo'] ?? 'semana', (int) ($datos['atras'] ?? 0))
+            + ['horas' => GananciasConductor::horas($conductor->vehiculo)]);
+    }
+
     /**
      * Viajes para más tarde: los que tomé y los que siguen libres para mi
      * vehículo. Se ven sin estar en línea y sin importar dónde esté.
@@ -524,7 +538,6 @@ class ConductorController extends Controller
             return ['conductor' => null, 'viaje_actual' => null, 'compartir_ubicacion' => UbicacionDomiciliario::debeCompartir($yo)];
         }
         $actual = Viajes::conduciendo($yo);
-        $hoy = Viaje::where('conductor_id', $yo->id)->where('estado', 'terminado')->where('terminado_at', '>=', today());
         $stats = Viajes::estadisticas([$yo->id], 'conductor')[$yo->id] ?? null;
 
         return [
@@ -544,7 +557,7 @@ class ConductorController extends Controller
                 'en_linea' => $c->en_linea,
                 'estrellas' => $stats['estrellas'] ?? null,
                 'viajes' => $stats['viajes'] ?? 0,
-                'hoy' => ['viajes' => (clone $hoy)->count(), 'ganado' => (int) (clone $hoy)->sum('precio_final')],
+                'hoy' => GananciasConductor::hoy($yo->id),
             ],
             'viaje_actual' => $actual ? Viajes::payload($actual, $yo) : null,
             'compartir_ubicacion' => UbicacionDomiciliario::debeCompartir($yo),

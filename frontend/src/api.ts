@@ -3878,6 +3878,21 @@ export async function calificarViaje(token: string, id: number, estrellas: numbe
   return (await authSend('PUT', `/api/viajes/${id}/calificar`, token, { estrellas })).viaje as Viaje;
 }
 
+/** Lo ganado por día en una semana o un mes. `antes`: el periodo anterior, a la misma altura. `horas`: pedidos por hora del día (24). */
+export type GananciasConductor = {
+  desde: string;
+  hasta: string;
+  ganado: number;
+  viajes: number;
+  antes: number;
+  dias: { fecha: string; ganado: number; viajes: number }[];
+  horas: number[];
+};
+
+export function getGananciasConductor(token: string, periodo: 'semana' | 'mes', atras: number): Promise<GananciasConductor> {
+  return authGet(`/api/conductor/ganancias?periodo=${periodo}&atras=${atras}`, token);
+}
+
 /** Mi perfil de conductor (null si no lo soy) y el viaje que llevo. */
 export function getConductor(token: string): Promise<EstadoConductor> {
   return authGet('/api/conductor', token);

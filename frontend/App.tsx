@@ -115,6 +115,7 @@ import EditarEmpleoScreen from './src/screens/EditarEmpleoScreen';
 import MisPostulacionesScreen from './src/screens/MisPostulacionesScreen';
 import MisCotizacionesScreen from './src/screens/MisCotizacionesScreen';
 import CotizacionScreen from './src/screens/CotizacionScreen';
+import GananciasScreen from './src/screens/GananciasScreen';
 import PedirViajeScreen from './src/screens/PedirViajeScreen';
 import ViajeScreen from './src/screens/ViajeScreen';
 import ConductorScreen from './src/screens/ConductorScreen';
@@ -417,6 +418,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="Viaje" component={ViajeScreen} options={{ title: 'Tu viaje', ...bordeABorde }} />
             <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor', headerTitle: tituloVitrina }} />
             <Stack.Screen name="Salida" component={SalidaScreen} options={{ title: 'Viaje programado' }} />
+            <Stack.Screen name="Ganancias" component={GananciasScreen} options={{ title: 'Tus ganancias' }} />
             <Stack.Screen name="PublicarSalida" component={PublicarSalidaScreen} options={{ title: 'Publicar un viaje' }} />
             {/* «Cómo llegar» dentro de la app (cliente y domiciliario). */}
             <Stack.Screen name="Ruta" component={RutaScreen} options={{ title: 'Cómo llegar', ...bordeABorde }} />

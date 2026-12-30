@@ -26,6 +26,7 @@ import {
   getNegocios,
   getSalidas,
   getAgendadosConductor,
+  getGananciasConductor,
   getSolicitudesViaje,
   getViaje,
   getViajeActual,
@@ -49,6 +50,8 @@ import { paletas } from '../src/theme';
 import MapaSolicitudes from '../src/components/MapaSolicitudes';
 import ConductorScreen from '../src/screens/ConductorScreen';
 import ExplorarScreen from '../src/screens/ExplorarScreen';
+import GananciasScreen from '../src/screens/GananciasScreen';
+import { comparacionTexto, horasPicoTexto, periodoTexto } from '../src/ganancias';
 import PedirViajeScreen from '../src/screens/PedirViajeScreen';
 import ViajeScreen from '../src/screens/ViajeScreen';
 import { miUbicacion, permisoUbicacion, useMiPosicion } from '../src/ubicacion';
@@ -108,6 +111,7 @@ jest.mock('../src/api', () => ({
   getViajesAgendados: jest.fn(),
   getAgendadosConductor: jest.fn(),
   tomarAgendado: jest.fn(),
+  getGananciasConductor: jest.fn(),
   salirAgendado: jest.fn(),
   getHistorialViajes: jest.fn(),
   getMisSalidas: jest.fn(),
@@ -743,6 +747,38 @@ test('el conductor toma uno para más tarde y sale por la persona cuando falta u
   expect(salirAgendado).toHaveBeenCalledWith('t', 31);
   expect(textos(r)).toContain('Ve por Laura');
   act(() => r.unmount());
+});
+
+test('las ganancias en palabras: el periodo, la comparación y la hora con más pedidos', () => {
+  expect(periodoTexto('2026-12-28', '2027-01-03', 'semana', 0)).toBe('Esta semana');
+  expect(periodoTexto('2026-12-28', '2027-01-03', 'semana', 2)).toBe('Del 28 de diciembre al 3 de enero');
+  expect(periodoTexto('2027-01-04', '2027-01-10', 'semana', 3)).toBe('Del 4 al 10 de enero');
+  expect(periodoTexto('2026-12-01', '2026-12-31', 'mes', 1)).toBe('Diciembre de 2026');
+  expect(comparacionTexto(50000, 30000, 'semana', 0)).toBe('$20.000 más que la semana pasada a esta altura');
+  expect(comparacionTexto(30000, 50000, 'mes', 1)).toBe('$20.000 menos que el mes anterior');
+  expect(comparacionTexto(30000, 0, 'mes', 1)).toBeNull();
+  const horas = Array(24).fill(0);
+  expect(horasPicoTexto(horas)).toBeNull();
+  horas[23] = 15; horas[0] = 9; horas[7] = 16;
+  expect(horasPicoTexto(horas)).toContain('Entre 11:00 p. m. y 1:00 a. m.');
+});
+
+test('las ganancias: se toca un día para ver cuánto, y se puede mirar atrás o por mes', async () => {
+  const dias = Array.from({ length: 7 }, (_, i) => ({ fecha: `2026-12-${14 + i}`, ganado: i === 1 ? 50000 : 0, viajes: i === 1 ? 3 : 0 }));
+  (getGananciasConductor as jest.Mock).mockResolvedValue({ desde: '2026-12-14', hasta: '2026-12-20', ganado: 50000, viajes: 3, antes: 30000, dias, horas: Array(24).fill(2) });
+  let raiz!: ReactTestRenderer.ReactTestRenderer;
+  await act(async () => {
+    raiz = ReactTestRenderer.create(<GananciasScreen navigation={{} as any} route={{ key: 'g', name: 'Ganancias' } as any} />);
+  });
+  await espera();
+  for (const texto of ['Esta semana', '$50.000', '3 viajes · todo es tuyo', '$20.000 más que la semana pasada']) expect(textos(raiz)).toContain(texto);
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'mar 15 dic: $50.000, 3 viajes' && n.props.onPress)[0].props.onPress());
+  expect(textos(raiz)).toContain('mar 15 dic: $50.000 · 3 viajes');
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Semana anterior' && n.props.onPress)[0].props.onPress());
+  expect(getGananciasConductor).toHaveBeenLastCalledWith('t', 'semana', 1);
+  await act(async () => boton(raiz, 'Mes').props.onPress());
+  expect(getGananciasConductor).toHaveBeenLastCalledWith('t', 'mes', 0);
+  act(() => raiz.unmount());
 });
 
 test('el recordatorio del próximo viaje dice cuándo en palabras', () => {

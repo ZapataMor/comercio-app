@@ -3,6 +3,7 @@
 use App\Models\Barrio;
 use App\Models\Conductor;
 use App\Models\Negocio;
+use App\Models\Salida;
 use App\Models\User;
 use App\Models\Viaje;
 use App\Models\ViajeEmergencia;
@@ -846,4 +847,37 @@ it('una parada en el camino suma al recorrido y al precio, y todos la ven', func
     $viaje = Viaje::find($id);
     $viaje->update(['estado' => 'aceptado', 'conductor_id' => $c->id]);
     $this->get($viaje->fresh()->enlaceSeguimiento())->assertOk()->assertSee('Con una parada en Droguería La 15');
+});
+
+it('el conductor ve lo que ganó por día, comparado con la semana pasada, y a qué horas piden más', function () {
+    // Un miércoles a las 3.
+    $this->travelTo(now()->next('Wednesday')->setTime(15, 0));
+    $c = conductor();
+    $p = pasajero();
+    $hizo = fn (Carbon\Carbon $cuando, int $precio) => Viaje::create(puntos() + [
+        'pasajero_id' => $p->id, 'conductor_id' => $c->id, 'vehiculo' => 'moto', 'estado' => 'terminado', 'destino_texto' => 'Centro', 'distancia_m' => 1000, 'duracion_s' => 300,
+        'precio_sugerido' => $precio, 'precio_ofrecido' => $precio, 'precio_final' => $precio, 'terminado_at' => $cuando,
+    ])->forceFill(['created_at' => $cuando->copy()->setTime(7, 10)])->save();
+    $hizo(now(), 5000);
+    $hizo(now(), 4000);
+    $hizo(today()->subDays(2)->setTime(8, 0), 6000);
+    $hizo(today()->subDays(7)->setTime(10, 0), 3000);
+    // El jueves pasado: a estas alturas de la semana todavía no lo llevaba.
+    $hizo(today()->subDays(6)->setTime(10, 0), 90000);
+    // Un programado con dos cupos, y otro que nunca salió.
+    foreach ([now()->subDay(), null] as $salio) {
+        Salida::create(['conductor_id' => $c->id, 'vehiculo' => 'carro', 'origen' => 'Maicao', 'destino' => 'Riohacha', 'punto_encuentro' => 'Terminal', 'sale_at' => now()->subDay(), 'cupos' => 4,
+            'precio_cupo' => 25000, 'estado' => 'terminada', 'inicio_at' => $salio, 'terminada_at' => now()])->reservas()->create(['pasajero_id' => $p->id, 'cupos' => 2]);
+    }
+
+    Sanctum::actingAs($c);
+    $res = $this->getJson('/api/conductor/ganancias')->assertOk()->assertJsonCount(7, 'dias')->assertJsonCount(24, 'horas')
+        ->assertJsonPath('ganado', 65000)->assertJsonPath('viajes', 4)->assertJsonPath('antes', 3000)->assertJsonPath('horas.7', 5);
+    expect(array_column($res->json('dias'), 'ganado'))->toBe([6000, 50000, 9000, 0, 0, 0, 0]);
+    $this->getJson('/api/conductor/ganancias?atras=1')->assertJsonPath('ganado', 93000);
+    $this->getJson('/api/conductor/ganancias?periodo=mes')->assertJsonCount(now()->daysInMonth, 'dias');
+    $this->getJson('/api/conductor/ganancias?periodo=siglo')->assertJsonValidationErrors('periodo');
+    $this->getJson('/api/conductor')->assertJsonPath('conductor.hoy', ['viajes' => 2, 'ganado' => 9000]);
+    Sanctum::actingAs($p);
+    $this->getJson('/api/conductor/ganancias')->assertForbidden();
 });

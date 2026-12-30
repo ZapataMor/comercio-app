@@ -256,6 +256,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/conductor/solicitudes', [ConductorController::class, 'solicitudes']);
     Route::put('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'ofertar'])->whereNumber('id');
     Route::delete('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'retirarOferta'])->whereNumber('id');
+    Route::get('/conductor/ganancias', [ConductorController::class, 'ganancias']);
     // Viajes para más tarde: verlos, tomar uno y «Voy en camino».
     Route::get('/conductor/agendados', [ConductorController::class, 'agendados']);
     Route::put('/conductor/agendados/{id}/tomar', [ConductorController::class, 'tomarAgendado'])->whereNumber('id');

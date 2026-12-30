@@ -1,11 +1,14 @@
 <?php
 
 use App\Models\Salida;
+use App\Models\SalidaAviso;
+use App\Models\SalidaSerie;
 use App\Models\User;
 use App\Notifications\AvisoSalida;
 use App\Support\AjustesTransporte;
 use App\Support\AprobacionConductores;
 use App\Support\Salidas;
+use App\Support\Viajes;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
@@ -256,7 +259,7 @@ it('al terminar se califican los dos y cuenta en sus estrellas; antes no se pued
     $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 5])->assertNotFound();
     $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 5, 'reserva_id' => $r->id])->assertOk()
         ->assertJsonPath('salida.pasajeros.0.mis_estrellas', 5);
-    expect(App\Support\Viajes::estadisticas([$laura->id], 'pasajero')[$laura->id])->toBe(['estrellas' => 5.0, 'viajes' => 1]);
+    expect(Viajes::estadisticas([$laura->id], 'pasajero')[$laura->id])->toBe(['estrellas' => 5.0, 'viajes' => 1]);
 });
 
 it('«Avísame si sale uno» avisa una vez cuando se publica, y el conductor ve cuántos esperan', function () {
@@ -289,7 +292,7 @@ it('«Avísame si sale uno» avisa una vez cuando se publica, y el conductor ve 
     $this->travelTo(today()->addDays(4)->setTime(4, 0));
     $this->getJson('/api/salidas')->assertJsonCount(0, 'avisos');
     $this->artisan('salidas:limpiar-avisos')->assertSuccessful();
-    expect(App\Models\SalidaAviso::count())->toBe(1);
+    expect(SalidaAviso::count())->toBe(1);
 });
 
 it('el viaje dice cuándo vuelve el mismo conductor', function () {
@@ -321,7 +324,7 @@ it('un viaje que se repite se publica solo en sus días, sin duplicar, y se pued
     $res = $this->postJson('/api/salidas', datosSalida(['fecha' => today()->toDateString(), 'dias' => [5, 1]]))->assertCreated()
         ->assertJsonPath('salida.serie.dias', [1, 5]);
     expect(substr($res->json('salida.sale_at'), 0, 10))->toBe(today()->addDays(4)->toDateString());
-    $serie = App\Models\SalidaSerie::sole();
+    $serie = SalidaSerie::sole();
     expect($serie->salidas()->count())->toBe(4);
     Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
 
