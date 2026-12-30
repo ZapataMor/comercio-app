@@ -68,7 +68,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'perfil.menu',
         titulo: 'Tu perfil',
-        texto: 'Tus datos, tus direcciones, tus negocios y la opción de ser domiciliario. En «¿Cómo se usa?» repites estas guías.',
+        texto: 'Tus datos, tus direcciones, tus negocios y la opción de ser domiciliario. En «Ayuda y legal» repites estas guías.',
       },
     ],
   },
@@ -90,7 +90,7 @@ export const TUTORIALES: Tutorial[] = [
       {
         objetivo: 'perfil.menu',
         titulo: 'Tus citas',
-        texto: 'Las citas que pidas las encuentras en tu perfil, en «Mis citas».',
+        texto: 'Las citas que pidas las encuentras en tu perfil, en «Mi espacio».',
       },
     ],
   },

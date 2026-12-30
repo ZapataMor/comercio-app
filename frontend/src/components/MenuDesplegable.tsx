@@ -59,6 +59,8 @@ const ALTO_PILDORA_VIDRIO = 40;
 export type Elegir = (accion: () => void) => void;
 
 const VidrioContext = createContext(false);
+/** Desliza la lista del menú hasta que se vea completo lo que se acaba de abrir. */
+const RevelarContext = createContext<(nodo: View | null) => void>(() => {});
 
 type Props = {
   /** Botón y menú de vidrio (Mi perfil; con `texto`, la píldora de los filtros del Mapa). */
@@ -366,6 +368,19 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
   const altoVisible = useMemo(() => Animated.multiply(despliegue, altoLista), [despliegue, altoLista]);
   // Solo una lista más alta que la pantalla (los tipos de negocio) se desliza.
   const [desliza, setDesliza] = useState(false);
+  // Cuánto se ha deslizado: un grupo que se abre abajo se sube hasta verse entero.
+  const lista = useRef<ScrollView>(null);
+  const caja = useRef<View>(null);
+  const deslizado = useRef(0);
+  const revelar = useRef((nodo: View | null) => {
+    caja.current?.measureInWindow((_x, arriba, _w, alto) =>
+      nodo?.measureInWindow((_nx, y, _nw, h) => {
+        // Nunca tanto que se pierda su título por arriba.
+        const falta = Math.min(y + h - (arriba + alto), y - arriba);
+        if (falta > 0) lista.current?.scrollTo({ y: deslizado.current + falta, animated: true });
+      }),
+    );
+  }).current;
   // Un valor por renglón para la cascada.
   const filas = useRef(contenido.map(() => new Animated.Value(0))).current;
   const empezado = useRef(false);
@@ -540,8 +555,13 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
           {vidrio && <FondoVidrio radio={radius.lg} />}
           {/* La lista se mide en una capa absoluta y la caja crece hasta su
               alto (o hasta altoMax: entonces se desliza). */}
-          <Animated.View style={[styles.lista, { height: altoVisible }]}>
+          <Animated.View ref={caja} collapsable={false} style={[styles.lista, { height: altoVisible }]}>
             <ScrollView
+              ref={lista}
+              scrollEventThrottle={16}
+              onScroll={e => {
+                deslizado.current = e.nativeEvent.contentOffset.y;
+              }}
               style={[styles.listaScroll, haciaArriba && styles.listaScrollAbajo, { maxHeight: altoMax }]}
               contentContainerStyle={styles.listaContenido}
               scrollEnabled={desliza}
@@ -558,11 +578,13 @@ function Menu({ ancla, vidrio = false, fuenteVidrio, icono, etiqueta, renglones,
                 }
               }}>
               <VidrioContext.Provider value={vidrio}>
-                {contenido.map((renglon, i) => (
-                  <Cascada key={i} v={filas[i]} desde={haciaArriba ? 12 : -12} vidrio={vidrio}>
-                    {renglon}
-                  </Cascada>
-                ))}
+                <RevelarContext.Provider value={revelar}>
+                  {contenido.map((renglon, i) => (
+                    <Cascada key={i} v={filas[i]} desde={haciaArriba ? 12 : -12} vidrio={vidrio}>
+                      {renglon}
+                    </Cascada>
+                  ))}
+                </RevelarContext.Provider>
               </VidrioContext.Provider>
             </ScrollView>
           </Animated.View>
@@ -650,6 +672,78 @@ export function OpcionMenu({ icono, titulo, detalle, variante, activa, onPress }
       </View>
       {activa && <Icon name="check" size={18} color={c.success} strokeWidth={2} />}
     </PressableScale>
+  );
+}
+
+/**
+ * Un renglón que guarda otros: al tocarlo se abre ahí mismo, sin cambiar de
+ * pantalla ni recoger el menú, y al tocarlo de nuevo los esconde.
+ */
+export function GrupoMenu({ icono, titulo, detalle, children }: { icono: IconName; titulo: string; detalle?: string; children: React.ReactNode }) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const vidrio = useContext(VidrioContext);
+  const revelar = useContext(RevelarContext);
+  const [abierto, setAbierto] = useState(false);
+  // Lo de adentro se arma la primera vez que se abre.
+  const [armado, setArmado] = useState(false);
+  const grupo = useRef<View>(null);
+  const alto = useRef(0);
+  const v = useRef(new Animated.Value(0)).current;
+  const altura = useRef(new Animated.Value(0)).current;
+  const visible = useMemo(() => Animated.multiply(v, altura), [v, altura]);
+  const giro = useMemo(() => v.interpolate({ inputRange: [0, 1], outputRange: ['90deg', '-90deg'] }), [v]);
+
+  function mover(abrir: boolean) {
+    // `height` no admite el driver nativo.
+    Animated.timing(v, { toValue: abrir ? 1 : 0, duration: 240, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }).start(
+      ({ finished }) => finished && abrir && revelar(grupo.current),
+    );
+  }
+
+  return (
+    <View ref={grupo} collapsable={false}>
+      <PressableScale
+        style={[styles.opcion, vidrio && styles.opcionVidrio]}
+        accessibilityRole="button"
+        accessibilityLabel={titulo}
+        accessibilityHint={detalle}
+        accessibilityState={{ expanded: abierto }}
+        onPress={() => {
+          setAbierto(!abierto);
+          setArmado(true);
+          if (alto.current > 0) mover(!abierto);
+        }}>
+        <View style={styles.opcionIcono}>
+          <Icon name={icono} size={18} color={c.accent} strokeWidth={2} />
+        </View>
+        <View style={styles.opcionTexto}>
+          <Text style={styles.opcionTxt}>{titulo}</Text>
+          {!!detalle && <Text style={styles.opcionDetalle}>{detalle}</Text>}
+        </View>
+        <Animated.View style={{ transform: [{ rotate: giro }] }}>
+          <Icon name="chevron" size={16} color={c.chevron} strokeWidth={2.2} />
+        </Animated.View>
+      </PressableScale>
+      <Animated.View
+        style={[styles.grupo, { height: visible }]}
+        pointerEvents={abierto ? 'auto' : 'none'}
+        accessibilityElementsHidden={!abierto}
+        importantForAccessibility={abierto ? 'auto' : 'no-hide-descendants'}>
+        {armado && (
+          <View
+            style={styles.grupoContenido}
+            onLayout={e => {
+              const primera = alto.current === 0;
+              alto.current = e.nativeEvent.layout.height;
+              altura.setValue(alto.current);
+              if (primera && abierto) mover(true);
+            }}>
+            {children}
+          </View>
+        )}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -877,6 +971,8 @@ const useStyles = makeStyles((c, shadow) => ({
   opcionTexto: { flex: 1 },
   opcionTxt: { fontSize: 14, fontFamily: font.semibold, color: c.textStrong },
   opcionDetalle: { fontSize: 11.5, lineHeight: 15, fontFamily: font.regular, color: c.muted, marginTop: 1 },
+  grupo: { overflow: 'hidden' },
+  grupoContenido: { position: 'absolute', top: 0, left: 0, right: 0, gap: 2, paddingTop: 2, paddingBottom: 6, paddingLeft: 10 },
   activa: { borderColor: c.accent },
   opcionCheck: { paddingVertical: 10 },
   casilla: {
