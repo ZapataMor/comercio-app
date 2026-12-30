@@ -499,7 +499,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
               {/* Lo que casi siempre queda igual, en una sola fila: el mapa necesita el espacio. */}
               <View style={styles.ajustes}>
                 <Ajuste icono="reloj" texto={para ? cuandoTexto(para.replace(' ', 'T')) : 'Ahora'} onPress={() => setFase('cuando')} etiqueta="Pedirlo para más tarde" />
-                <Ajuste icono="usuarios" texto={quien ? `Viaja ${quien}` : 'Viajas tú'} onPress={() => setFase('persona')} etiqueta="Cambiar quién viaja" />
+                <Ajuste icono="usuarios" texto={quien ? `Para ${quien}` : 'Para mí'} onPress={() => setFase('persona')} etiqueta="Cambiar para quién es el viaje" />
                 {!parada && <Ajuste icono="mas" texto="Parada" onPress={marcarParada} etiqueta="Agregar una parada en el camino" />}
               </View>
             </View>

@@ -440,8 +440,8 @@ test('para otra persona: su nombre y celular, y se recoge donde está ella', asy
   (permisoUbicacion as jest.Mock).mockResolvedValueOnce('precisa');
   (miUbicacion as jest.Mock).mockResolvedValueOnce({ ...AQUI, margen: 10 });
   const { raiz } = await abrirPedir({ destino: hospital, vehiculo: 'moto' });
-  expect(textos(raiz)).toContain('Viajas tú');
-  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Viajas tú. Cambiar quién viaja' && n.props.onPress)[0].props.onPress());
+  expect(textos(raiz)).toContain('Para mí');
+  await act(async () => raiz.root.findAll(n => n.props.accessibilityLabel === 'Para mí. Cambiar para quién es el viaje' && n.props.onPress)[0].props.onPress());
   const campo = (etiqueta: string) => raiz.root.findAllByType(TextInput).find(t => t.props.accessibilityLabel === etiqueta)!;
   await act(async () => campo('Nombre de quien viaja').props.onChangeText('Rosa Pérez'));
   await act(async () => boton(raiz, 'Seguir').props.onPress());
@@ -452,7 +452,7 @@ test('para otra persona: su nombre y celular, y se recoge donde está ella', asy
   expect(textos(raiz)).toContain('¿Dónde recogemos a Rosa?');
   await act(async () => boton(raiz, 'Está en mi casa').props.onPress());
   await espera();
-  expect(textos(raiz)).toContain('Viaja Rosa');
+  expect(textos(raiz)).toContain('Para Rosa');
   const pedir = raiz.root.findAll(n => n.props.onPress && n.findAllByType(Text).some(t => [t.props.children].flat(3).join('').startsWith('Pedir')));
   await act(async () => pedir[pedir.length - 1].props.onPress());
   expect(pedirViaje).toHaveBeenCalledWith('t', expect.objectContaining({
