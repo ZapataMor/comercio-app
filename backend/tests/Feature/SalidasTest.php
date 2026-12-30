@@ -302,3 +302,46 @@ it('el viaje dice cuándo vuelve el mismo conductor', function () {
     $vuelta = salidaDe($chofer, ['origen' => 'Riohacha', 'destino' => 'Maicao', 'sale_at' => today()->addDays(2)->setTime(16, 0)]);
     $this->getJson("/api/salidas/{$ida->id}")->assertJsonPath('salida.regreso.id', $vuelta->id)->assertJsonPath('salida.regreso.restantes', 4);
 });
+
+it('un viaje que se repite se publica solo en sus días, sin duplicar, y se puede parar', function () {
+    simularFirebase();
+    // Un lunes, para contar los días.
+    $this->travelTo(now()->next('Monday')->setTime(10, 0));
+    $laura = viajero();
+    Sanctum::actingAs($laura);
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha'])->assertOk();
+    $chofer = chofer();
+    // Un viaje suyo a la misma hora el miércoles: ese día no se repite.
+    $otro = salidaDe($chofer, ['sale_at' => today()->addDays(2)->setTime(6, 30)]);
+
+    Sanctum::actingAs($chofer);
+    $this->postJson('/api/salidas', datosSalida(['dias' => [8]]))->assertUnprocessable();
+    // Hoy a las 6 ya pasó: empieza el viernes (el miércoles choca con el otro, y se dice).
+    $this->postJson('/api/salidas', datosSalida(['fecha' => today()->toDateString(), 'dias' => [3, 5]]))->assertConflict();
+    $res = $this->postJson('/api/salidas', datosSalida(['fecha' => today()->toDateString(), 'dias' => [5, 1]]))->assertCreated()
+        ->assertJsonPath('salida.serie.dias', [1, 5]);
+    expect(substr($res->json('salida.sale_at'), 0, 10))->toBe(today()->addDays(4)->toDateString());
+    $serie = App\Models\SalidaSerie::sole();
+    expect($serie->salidas()->count())->toBe(4);
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
+
+    // El conductor cancela uno: no vuelve a salir. A la semana entra el viernes que sigue.
+    $this->putJson('/api/salidas/'.$res->json('salida.id').'/cancelar')->assertOk();
+    $this->artisan('salidas:repetir')->assertSuccessful();
+    expect($serie->salidas()->count())->toBe(4);
+    $this->travelTo(now()->addDays(7));
+    $this->artisan('salidas:repetir')->assertSuccessful();
+    expect($serie->salidas()->count())->toBe(5);
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
+
+    // Al parar quedan solo los que ya tienen gente.
+    $conGente = $serie->salidas()->abiertas()->orderBy('sale_at')->first();
+    $conGente->reservas()->create(['pasajero_id' => $laura->id, 'cupos' => 1]);
+    Sanctum::actingAs($laura);
+    $this->deleteJson("/api/salidas/series/{$serie->id}")->assertNotFound();
+    Sanctum::actingAs($chofer);
+    $this->deleteJson("/api/salidas/series/{$serie->id}")->assertOk();
+    expect($serie->salidas()->abiertas()->pluck('id')->all())->toBe([$conGente->id])->and($otro->fresh())->not->toBeNull();
+    $this->artisan('salidas:repetir')->assertSuccessful();
+    expect($serie->salidas()->abiertas()->count())->toBe(1);
+});

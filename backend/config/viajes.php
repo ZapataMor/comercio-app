@@ -74,6 +74,8 @@ return [
         // En el camión son espacios de carga, no personas.
         'cupos_maximos' => ['taxi' => 4, 'carro' => 7, 'carga' => 10],
         'dias_adelante' => 60,
+        // De los que se repiten cada semana se publican los de los próximos días.
+        'dias_repetidos' => 14,
         'minutos_antes' => 30,
         'horas_recordatorio' => 2,
         // Tantas horas después de la hora de salida se cierra sola, si se le olvidó al conductor.

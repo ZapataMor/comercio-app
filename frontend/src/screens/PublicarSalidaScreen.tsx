@@ -1,7 +1,8 @@
 /**
  * El conductor publica un viaje programado: de dónde a dónde, qué día y a qué
  * hora, dónde se encuentran, cuántos cupos lleva y cuánto cuesta cada uno. En
- * camión los cupos son espacios de carga. Al publicar pasa al viaje.
+ * camión los cupos son espacios de carga. Si lo hace cada semana, elige los días
+ * y se publican solos. Al publicar pasa al viaje.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useState } from 'react';
@@ -19,11 +20,13 @@ import CargaMascota from '../components/mascota/CargaMascota';
 import RelojHoras from '../components/RelojHoras';
 import { fieldErrorsFromError, FieldErrors, messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
-import { cuposTexto, diaTexto, horasParaPublicar, horaTexto } from '../salidas';
+import { cuposTexto, diaTexto, horasParaPublicar, horaTexto, repiteTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { useLectura } from '../useLectura';
 import { pesos } from '../viajes';
+
+const SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PublicarSalida'>;
 
@@ -48,6 +51,8 @@ export default function PublicarSalidaScreen({ navigation, route }: Props) {
   const [destino, setDestino] = useState<string | null>(inicial?.destino ?? null);
   const [fecha, setFecha] = useState(() => inicial?.fecha ?? sumarDias(hoyColombia(), 1));
   const [hora, setHora] = useState('');
+  /** Se repite cada semana esos días (1 lunes a 7 domingo). */
+  const [dias, setDias] = useState<number[]>(inicial?.dias ?? []);
   const [punto, setPunto] = useState('');
   const [cupos, setCupos] = useState<number | null>(inicial?.cupos ?? null);
   const [precio, setPrecio] = useState(inicial?.precio ?? 0);
@@ -110,7 +115,7 @@ export default function PublicarSalidaScreen({ navigation, route }: Props) {
     setEnviando(true);
     try {
       const r = await publicarSalida(token, {
-        origen: origen!, destino: destino!, fecha, hora, punto_encuentro: punto.trim(), cupos: cantidad, precio_cupo: precio, notas: notas.trim() || null,
+        origen: origen!, destino: destino!, fecha, hora, punto_encuentro: punto.trim(), cupos: cantidad, precio_cupo: precio, notas: notas.trim() || null, ...(dias.length ? { dias } : null),
       });
       toast.exito('Viaje publicado', r.message);
       navigation.replace('Salida', { id: r.salida.id });
@@ -142,6 +147,26 @@ export default function PublicarSalidaScreen({ navigation, route }: Props) {
       <Text style={styles.etiqueta}>¿Qué día?</Text>
       <CalendarioCitas fecha={fecha} onCambiar={setFecha} diasAdelante={60} />
       <Falta texto={errores.fecha} />
+
+      <Text style={styles.etiqueta}>¿Lo haces cada semana? (opcional)</Text>
+      <View style={styles.semana}>
+        {SEMANA.map((texto, i) => {
+          const d = i + 1;
+          const activo = dias.includes(d);
+          return (
+            <PressableScale
+              key={d}
+              style={[styles.diaSemana, { backgroundColor: activo ? c.brand : c.surface, borderColor: activo ? c.brand : c.borderStrong }]}
+              onPress={() => setDias(activo ? dias.filter(x => x !== d) : [...dias, d])}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: activo }}
+              accessibilityLabel={`Repetir ${repiteTexto([d])}`}>
+              <Text style={[styles.diaSemanaTxt, { color: activo ? c.onBrand : c.textStrong }]}>{texto}</Text>
+            </PressableScale>
+          );
+        })}
+      </View>
+      <Text style={styles.ayuda}>{dias.length ? `Sale ${repiteTexto(dias)} desde ese día, hasta que lo pares.` : 'Toca los días y se publica solo. Si no, es un solo viaje.'}</Text>
 
       <Text style={styles.etiqueta}>¿A qué hora sales?</Text>
       {horas.length ? <RelojHoras horas={horas} valor={hora} onCambiar={setHora} sugerida={horas.includes('06:00') ? '06:00' : horas[0]} /> : <Text style={styles.intro}>Por hoy ya es tarde: elige otro día.</Text>}
@@ -188,7 +213,7 @@ export default function PublicarSalidaScreen({ navigation, route }: Props) {
 
       {!!destino && !!hora && precio >= 1000 && (
         <Text style={styles.resumen}>
-          {origen === destino ? `Dentro de ${origen}` : `${origen} → ${destino}`} · {diaTexto(fecha)}, {horaTexto(hora)} · {cuposTexto(cantidad, carga)} a {pesos(precio)}
+          {origen === destino ? `Dentro de ${origen}` : `${origen} → ${destino}`} · {dias.length ? repiteTexto(dias) : diaTexto(fecha)}, {horaTexto(hora)} · {cuposTexto(cantidad, carga)} a {pesos(precio)}
         </Text>
       )}
       <PressableScale style={styles.boton} onPress={publicar} disabled={enviando} accessibilityRole="button">
@@ -216,6 +241,10 @@ const useStyles = makeStyles(c => ({
   etiqueta: { color: c.textStrong, fontFamily: font.bold, fontSize: 16, marginTop: 20, marginBottom: 8 },
   campo: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, color: c.textStrong, fontFamily: font.medium, fontSize: 16, backgroundColor: c.surface },
   precio: { fontFamily: font.display, fontSize: 22 },
+  semana: { flexDirection: 'row', gap: 5 },
+  diaSemana: { flex: 1, height: 44, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  diaSemanaTxt: { fontFamily: font.bold, fontSize: 13 },
+  ayuda: { color: c.muted, fontFamily: font.regular, fontSize: 14, lineHeight: 20, marginTop: 8 },
   numeros: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   numero: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   numeroTxt: { fontFamily: font.bold, fontSize: 17 },

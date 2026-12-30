@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Conductor;
 use App\Models\Salida;
 use App\Models\SalidaReserva;
+use App\Models\SalidaSerie;
 use App\Models\User;
 use App\Notifications\AvisoSalida;
 use Illuminate\Support\Carbon;
@@ -100,6 +101,8 @@ class Salidas
             'precio_cupo' => $s->precio_cupo,
             'notas' => $s->notas,
             'motivo_cancelacion' => $s->motivo_cancelacion,
+            // Los días que se repite, para quien lo publicó.
+            'serie' => $soyConductor && $s->serie?->activa ? ['id' => $s->serie_id, 'dias' => $s->serie->dias] : null,
             // El mismo conductor vuelve: quien va puede apartar también la vuelta.
             'regreso' => $enLista || ($vuelve = self::regreso($s)) === null ? null : ['id' => $vuelve->id, 'sale_at' => $vuelve->sale_at->toIso8601String(), 'cupos' => $vuelve->cupos, 'restantes' => max(0, $vuelve->cupos - (int) $vuelve->confirmadas()->sum('cupos'))],
             'conductor' => $conductor,
@@ -113,6 +116,13 @@ class Salidas
                 'mis_estrellas' => $r->estrellas_pasajero,
             ])->values()->all() : [],
         ];
+    }
+
+    /** Otro viaje suyo a menos de una hora de ese. */
+    public static function choca(int $conductorId, Carbon $sale): ?Salida
+    {
+        return Salida::where('conductor_id', $conductorId)->whereIn('estado', Salida::ACTIVAS)
+            ->whereBetween('sale_at', [$sale->copy()->subMinutes(59), $sale->copy()->addMinutes(59)])->first();
     }
 
     /** El viaje contrario que ese conductor tiene publicado para los días siguientes. */
@@ -165,6 +175,7 @@ class Salidas
     /** Dejó de ser conductor, le quitaron la aprobación o eliminó la cuenta. */
     public static function cancelarDeConductor(int $userId, string $motivo): void
     {
+        SalidaSerie::where('conductor_id', $userId)->update(['activa' => false]);
         Salida::where('conductor_id', $userId)->where('estado', 'programada')->get()
             ->each(fn (Salida $s) => self::cancelar($s, $motivo));
     }

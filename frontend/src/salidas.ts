@@ -54,6 +54,16 @@ export function recordatorioTexto(s: Pick<Salida, 'origen' | 'destino' | 'sale_a
   return `Recuerda que tienes un viaje ${dentro ? `dentro de ${s.origen}` : `a ${s.destino}`} ${cuando} a ${hora.startsWith('1:') ? 'la' : 'las'} ${hora}`;
 }
 
+/** [1, 3, 5] → 'todos los lunes, miércoles y viernes'; los siete → 'todos los días'. */
+export function repiteTexto(dias: number[]): string {
+  if (dias.length === 7) return 'todos los días';
+  const nombres = [...dias].sort((a, b) => a - b).map(d => {
+    const n = DIAS_LARGOS[d % 7];
+    return n.endsWith('s') ? n : `${n}s`;
+  });
+  return `todos los ${nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}` : nombres[0]}`;
+}
+
 export const esCarga = (s: Pick<Salida, 'vehiculo'>) => s.vehiculo === 'carga';
 
 /** '1 cupo', '3 cupos'; en un camión, '2 espacios'. */

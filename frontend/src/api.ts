@@ -3972,6 +3972,8 @@ export type Salida = {
   precio_cupo: number;
   notas: string | null;
   motivo_cancelacion: string | null;
+  /** Se repite esos días de la semana (1 lunes a 7 domingo): solo para quien lo publicó. */
+  serie?: { id: number; dias: number[] } | null;
   /** El viaje contrario del mismo conductor, si ya lo publicó (no viene en las listas). */
   regreso?: { id: number; sale_at: string; cupos: number; restantes: number } | null;
   /** El celular, solo para quien apartó. Sin cuenta no trae placa ni fotos. */
@@ -4016,10 +4018,15 @@ export async function getSalida(token: string, id: number): Promise<Salida> {
 
 type RespuestaSalida = Promise<{ salida: Salida; message?: string }>;
 
-export type DatosSalida = { origen: string; destino: string; punto_encuentro: string; fecha: string; hora: string; cupos: number; precio_cupo: number; notas: string | null };
+export type DatosSalida = { origen: string; destino: string; punto_encuentro: string; fecha: string; hora: string; cupos: number; precio_cupo: number; notas: string | null; /** Se repite cada semana esos días. */ dias?: number[] };
 
 export function publicarSalida(token: string, d: DatosSalida): RespuestaSalida {
   return authSend('POST', '/api/salidas', token, d);
+}
+
+/** Deja de repetirse; los que ya tienen gente siguen. */
+export function pararSerieSalida(token: string, serieId: number): Promise<{ message: string }> {
+  return authSend('DELETE', `/api/salidas/series/${serieId}`, token);
 }
 
 /** Apartar cupos o cambiar cuántos tengo. */

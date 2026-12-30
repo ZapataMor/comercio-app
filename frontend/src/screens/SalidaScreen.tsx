@@ -9,7 +9,7 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
-import { apartarCupos, avanzarSalida, calificarSalida, cancelarSalida, getSalida, Salida, soltarCupos } from '../api';
+import { apartarCupos, avanzarSalida, calificarSalida, cancelarSalida, getSalida, pararSerieSalida, Salida, soltarCupos } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import BotonesContacto from '../components/BotonesContacto';
@@ -22,7 +22,7 @@ import { AvisoPago, ElegirEstrellas, FotoVehiculo, TarjetaConductor } from '../c
 import { PuntosCupos } from '../components/TarjetaSalida';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
-import { cuandoTexto, cuposTexto, diaDe, esCarga, estadoSalida, restantesTexto, rutaTexto, totalTexto } from '../salidas';
+import { cuandoTexto, cuposTexto, diaDe, esCarga, estadoSalida, repiteTexto, restantesTexto, rutaTexto, totalTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { useExigirCuenta } from '../useExigirCuenta';
@@ -107,9 +107,31 @@ export default function SalidaScreen({ navigation, route }: Props) {
     });
   }
 
+  function pararSerie() {
+    confirmar({
+      icono: 'alerta',
+      titulo: '¿Dejar de repetirlo?',
+      texto: 'No se publican más. Los que ya tienen gente siguen en pie, y los demás se quitan.',
+      textoBoton: 'Dejar de repetirlo',
+      textoCancelar: 'Volver',
+      peligro: true,
+      accion: async () => {
+        try {
+          const r = await pararSerieSalida(token, s!.serie!.id);
+          toast.exito('Dejó de repetirse', r.message);
+          // Si nadie lo había apartado, este también se quitó.
+          if (s!.apartados) cargar();
+          else navigation.goBack();
+        } catch (e) {
+          toast.error('No se pudo', messageFromError(e));
+        }
+      },
+    });
+  }
+
   function publicarRegreso() {
     navigation.push('PublicarSalida', {
-      inicial: { origen: s!.destino, destino: s!.origen, fecha: diaDe(s!.sale_at), cupos: s!.cupos, precio: s!.precio_cupo, notas: s!.notas ?? undefined, regreso: true },
+      inicial: { origen: s!.destino, destino: s!.origen, fecha: diaDe(s!.sale_at), cupos: s!.cupos, precio: s!.precio_cupo, notas: s!.notas ?? undefined, dias: s!.serie?.dias, regreso: true },
     });
   }
 
@@ -227,6 +249,18 @@ export default function SalidaScreen({ navigation, route }: Props) {
         </PressableScale>
       )}
 
+      {!!s.serie && (
+        <View style={styles.serie}>
+          <Icon name="calendario" size={20} color={c.goldText} />
+          <View style={styles.lleno}>
+            <Text style={styles.regresoTitulo}>Se repite {repiteTexto(s.serie.dias)}</Text>
+            <PressableScale onPress={pararSerie} hitSlop={10} accessibilityRole="button">
+              <Text style={styles.pararTxt}>Dejar de repetirlo</Text>
+            </PressableScale>
+          </View>
+        </View>
+      )}
+
       {/* Lo del conductor: quiénes van y los pasos del viaje. */}
       {s.soy_conductor && (
         <>
@@ -319,6 +353,8 @@ const useStyles = makeStyles(c => ({
   off: { opacity: 0.35 },
   campo: { minHeight: 52, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, color: c.textStrong, fontFamily: font.medium, fontSize: 15, backgroundColor: c.surface },
   regreso: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 14, borderRadius: radius.md, backgroundColor: c.accentSoft },
+  serie: { flexDirection: 'row', gap: 12, marginTop: 14, padding: 14, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  pararTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 14, marginTop: 6 },
   regresoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
   boton: { alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingVertical: 15, borderRadius: radius.md, backgroundColor: c.brand },
   botonTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },

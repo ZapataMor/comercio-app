@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Salida;
 use App\Models\SalidaAviso;
+use App\Models\SalidaSerie;
 use App\Models\User;
 use App\Support\AjustesTransporte;
 use App\Support\AvisosSalida;
 use App\Support\Salidas;
+use App\Support\SeriesSalida;
 use App\Support\Viajes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -88,7 +90,10 @@ class SalidaController extends Controller
         return response()->json(['salida' => Salidas::payload($s, $yo)]);
     }
 
-    /** El conductor publica una salida. */
+    /**
+     * El conductor publica una salida. Con `dias` (1 lunes a 7 domingo) se
+     * repite cada semana desde esa fecha, hasta que la pare.
+     */
     public function store(Request $request): JsonResponse
     {
         $yo = $request->user();
@@ -110,6 +115,8 @@ class SalidaController extends Controller
             'cupos' => ['required', 'integer', 'between:1,'.$maximo],
             'precio_cupo' => ['required', 'integer', 'between:1000,5000000'],
             'notas' => ['nullable', 'string', 'max:200'],
+            'dias' => ['nullable', 'array', 'max:7'],
+            'dias.*' => ['integer', 'between:1,7', 'distinct'],
         ], [
             'origen.*' => 'Elige de dónde sales.',
             'destino.*' => 'Elige a dónde vas.',
@@ -125,7 +132,9 @@ class SalidaController extends Controller
         if ($datos['origen'] !== $datos['destino'] && ! AjustesTransporte::municipios()) {
             throw ValidationException::withMessages(['destino' => ['Por ahora no hacemos viajes a otros municipios.']]);
         }
-        $sale = Carbon::createFromFormat('Y-m-d H:i', $datos['fecha'].' '.$datos['hora'])->startOfMinute();
+        $repite = collect($datos['dias'] ?? [])->map(fn ($d) => (int) $d)->sort()->values()->all();
+        $desde = Carbon::createFromFormat('Y-m-d H:i', $datos['fecha'].' '.$datos['hora'])->startOfMinute();
+        $sale = $repite ? SeriesSalida::primera($desde, $datos['hora'], $repite) : $desde;
         $antes = (int) config('viajes.salidas.minutos_antes');
         if ($sale->lt(now()->addMinutes($antes))) {
             throw ValidationException::withMessages(['hora' => ["Publícalo al menos {$antes} minutos antes de salir."]]);
@@ -137,22 +146,39 @@ class SalidaController extends Controller
             throw ValidationException::withMessages(['fecha' => ["Tu {$doc} vence antes de ese día: renuévalo para publicar este viaje."]]);
         }
 
-        $salida = DB::transaction(function () use ($yo, $conductor, $datos, $sale) {
+        $publicadas = DB::transaction(function () use ($yo, $conductor, $datos, $sale, $repite) {
             // Dos toques seguidos no la publican dos veces.
             User::whereKey($yo->id)->lockForUpdate()->first();
-            $choca = Salida::where('conductor_id', $yo->id)->whereIn('estado', Salida::ACTIVAS)
-                ->whereBetween('sale_at', [$sale->copy()->subMinutes(59), $sale->copy()->addMinutes(59)])->first();
+            $choca = Salidas::choca($yo->id, $sale);
             abort_if($choca !== null, 409, $choca ? 'Ya tienes un viaje a esa hora: '.$choca->ruta().', '.Salidas::cuando($choca->sale_at).'.' : '');
 
-            return Salida::create([
-                'conductor_id' => $yo->id,
-                'vehiculo' => $conductor->vehiculo,
-                'sale_at' => $sale,
-            ] + collect($datos)->only(['origen', 'destino', 'punto_encuentro', 'cupos', 'precio_cupo', 'notas'])->all());
-        });
-        AvisosSalida::publicadas([$salida]);
+            $viaje = ['conductor_id' => $yo->id, 'vehiculo' => $conductor->vehiculo]
+                + collect($datos)->only(['origen', 'destino', 'punto_encuentro', 'cupos', 'precio_cupo', 'notas'])->all();
+            if (! $repite) {
+                return collect([Salida::create($viaje + ['sale_at' => $sale])]);
+            }
+            abort_if(SalidaSerie::where('conductor_id', $yo->id)->where('activa', true)->count() >= 10, 409, 'Ya tienes 10 viajes que se repiten. Para uno antes de publicar otro.');
 
-        return response()->json(['salida' => Salidas::payload($salida, $yo), 'message' => 'Tu viaje ya se ve. Te avisamos cuando aparten.'], 201);
+            return SeriesSalida::generar(SalidaSerie::create($viaje + ['dias' => $repite, 'hora' => $datos['hora'], 'desde' => $sale->toDateString()]));
+        });
+        $salida = $publicadas->first();
+        AvisosSalida::publicadas($publicadas);
+
+        return response()->json(['salida' => Salidas::payload($salida, $yo), 'message' => $repite
+            ? 'Ya se ven los de las próximas dos semanas. Los demás salen solos hasta que lo pares.'
+            : 'Tu viaje ya se ve. Te avisamos cuando aparten.'], 201);
+    }
+
+    /** Deja de repetirse. Los que ya tienen gente siguen en pie. */
+    public function pararSerie(Request $request, int $id): JsonResponse
+    {
+        $quedan = SeriesSalida::parar(SalidaSerie::where('conductor_id', $request->user()->id)->findOrFail($id));
+
+        return response()->json(['message' => match (true) {
+            $quedan === 0 => 'Ya no se publican más.',
+            $quedan === 1 => 'Queda uno, porque ya tiene gente. Si no puedes hacerlo, cancélalo.',
+            default => "Quedan {$quedan}, porque ya tienen gente. Si no puedes hacerlos, cancélalos.",
+        }]);
     }
 
     /** «Avísame si sale uno»: la ruta que nadie ha publicado todavía. */

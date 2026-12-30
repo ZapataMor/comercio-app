@@ -6,9 +6,9 @@
 import React from 'react';
 import { Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { apartarCupos, avisarmeSalida, calificarSalida, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
+import { apartarCupos, avisarmeSalida, calificarSalida, getConductor, getMisSalidas, getSalida, getSalidas, pararSerieSalida, publicarSalida, Salida } from '../src/api';
 import { hoyColombia, sumarDias } from '../src/citas';
-import { cuandoTexto, cuposTexto, diasParaElegir, horasParaPublicar, restantesTexto, rutaTexto } from '../src/salidas';
+import { cuandoTexto, cuposTexto, diasParaElegir, horasParaPublicar, repiteTexto, restantesTexto, rutaTexto } from '../src/salidas';
 import { parecidas } from '../src/components/CampoQueCrece';
 import SalidasProgramadas from '../src/components/SalidasProgramadas';
 import PublicarSalidaScreen from '../src/screens/PublicarSalidaScreen';
@@ -31,7 +31,7 @@ jest.mock('../src/usePolling', () => ({ ...jest.requireActual('../src/usePolling
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getSalidas: jest.fn(), getMisSalidas: jest.fn(), getSalida: jest.fn(), getConductor: jest.fn(),
-  avisarmeSalida: jest.fn(), calificarSalida: jest.fn(), apartarCupos: jest.fn(), soltarCupos: jest.fn(), publicarSalida: jest.fn(),
+  avisarmeSalida: jest.fn(), pararSerieSalida: jest.fn(), calificarSalida: jest.fn(), apartarCupos: jest.fn(), soltarCupos: jest.fn(), publicarSalida: jest.fn(),
 }));
 
 const hoy = hoyColombia();
@@ -49,7 +49,7 @@ const textos = (r: ReactTestRenderer.ReactTestRenderer) => r.root.findAllByType(
 const boton = (r: ReactTestRenderer.ReactTestRenderer, texto: string) =>
   r.root.findAll(n => n.props.onPress && n.findAllByType(Text).some(t => [t.props.children].flat(3).join('') === texto)).pop()!;
 const etiqueta = (r: ReactTestRenderer.ReactTestRenderer, l: string) => r.root.findAll(n => n.props.onPress && n.props.accessibilityLabel === l)[0];
-const navigation = { navigate: jest.fn(), replace: jest.fn(), push: jest.fn() } as any;
+const navigation = { navigate: jest.fn(), replace: jest.fn(), push: jest.fn(), goBack: jest.fn() } as any;
 
 let raiz: ReactTestRenderer.ReactTestRenderer;
 async function abrir(pantalla: React.ReactElement) {
@@ -73,6 +73,9 @@ test('fechas, horas y cupos en palabras', () => {
   expect(restantesTexto(salida())).toBe('Quedan 2 de 4 cupos');
   expect(restantesTexto(salida({ restantes: 1 }))).toBe('Queda 1 de 4 cupos');
   expect(restantesTexto(salida({ restantes: 0 }))).toBe('Lleno');
+  expect(repiteTexto([5, 1, 3])).toBe('todos los lunes, miércoles y viernes');
+  expect(repiteTexto([7])).toBe('todos los domingos');
+  expect(repiteTexto([1, 2, 3, 4, 5, 6, 7])).toBe('todos los días');
   expect(rutaTexto({ origen: 'Maicao', destino: 'Maicao' })).toBe('Dentro de Maicao');
   // Dos semanas seguidas y, más lejos, solo los días con viajes.
   expect(diasParaElegir({ '2027-02-20': 1, '2027-01-03': 2 }, '2027-01-01')).toHaveLength(15);
@@ -194,6 +197,24 @@ test('el regreso: el conductor lo publica con lo de la ida y quien viaja lo encu
   const viajero = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
   act(() => boton(viajero, 'También vuelve a Maicao').props.onPress());
   expect(navigation.push).toHaveBeenLastCalledWith('Salida', { id: 8 });
+});
+
+test('el que se repite: se eligen los días al publicar y el conductor lo para', async () => {
+  (getConductor as jest.Mock).mockResolvedValue({ conductor: { vehiculo: 'carro', puede_trabajar: true } });
+  const r = await abrir(<PublicarSalidaScreen navigation={navigation} route={{ params: { inicial: { origen: 'Maicao', destino: 'Riohacha' } } } as any} />);
+  act(() => etiqueta(r, 'Repetir todos los lunes').props.onPress());
+  act(() => etiqueta(r, 'Repetir todos los viernes').props.onPress());
+  expect(textos(r)).toContain('Sale todos los lunes y viernes desde ese día, hasta que lo pares.');
+  act(() => r.unmount());
+
+  (getSalida as jest.Mock).mockResolvedValue(salida({ soy_conductor: true, apartados: 0, serie: { id: 4, dias: [1, 5] } }));
+  (pararSerieSalida as jest.Mock).mockResolvedValue({ message: 'Ya no se publican más.' });
+  const viaje = await abrir(<SalidaScreen navigation={navigation} route={{ params: { id: 1 } } as any} />);
+  expect(textos(viaje)).toContain('Se repite todos los lunes y viernes');
+  act(() => boton(viaje, 'Dejar de repetirlo').props.onPress());
+  await act(async () => { await mockConfirmar.mock.calls[0][0].accion(); });
+  expect(pararSerieSalida).toHaveBeenCalledWith('t', 4);
+  expect(navigation.goBack).toHaveBeenCalled();
 });
 
 test('apartar no deja pasar de los que quedan', async () => {

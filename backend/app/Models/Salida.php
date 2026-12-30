@@ -25,7 +25,7 @@ class Salida extends Model
     public const VEHICULOS = ['taxi', 'carro', 'carga'];
 
     protected $fillable = [
-        'conductor_id', 'vehiculo', 'origen', 'destino', 'punto_encuentro', 'sale_at', 'cupos', 'precio_cupo', 'notas',
+        'conductor_id', 'serie_id', 'vehiculo', 'origen', 'destino', 'punto_encuentro', 'sale_at', 'cupos', 'precio_cupo', 'notas',
         'estado', 'recordada_at', 'inicio_at', 'terminada_at', 'cancelada_at', 'motivo_cancelacion',
     ];
 
@@ -42,6 +42,12 @@ class Salida extends Model
     public function conductor(): BelongsTo
     {
         return $this->belongsTo(User::class, 'conductor_id');
+    }
+
+    /** Si es de un viaje que se repite. */
+    public function serie(): BelongsTo
+    {
+        return $this->belongsTo(SalidaSerie::class, 'serie_id');
     }
 
     public function reservas(): HasMany

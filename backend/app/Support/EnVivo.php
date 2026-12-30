@@ -665,6 +665,7 @@ class EnVivo
             // Los conductores ven cuánta gente espera viaje; basta con su refresco.
             Api\SalidaController::class.'@avisarme' => null,
             Api\SalidaController::class.'@quitarAviso' => null,
+            Api\SalidaController::class.'@pararSerie' => ['despues' => fn (Request $r) => self::avisar([self::CATALOGO, self::usuario($yo($r))], 'salidas')],
             Api\SalidaController::class.'@reservar' => $salida,
             Api\SalidaController::class.'@soltar' => $salida,
             Api\SalidaController::class.'@cancelar' => $salida,
