@@ -97,7 +97,7 @@ export default function BarrioSelect({
       </TouchableOpacity>
 
       <Modal visible={abierto} animationType="slide" transparent onRequestClose={() => setAbierto(false)}>
-        <EspacioTecladoModal style={styles.fondo}>
+        <EspacioTecladoModal pegado style={styles.fondo}>
           <View style={styles.hoja}>
             <View style={styles.encabezado}>
               <Text style={styles.titulo}>{titulo}</Text>
@@ -178,8 +178,8 @@ const useStyles = makeStyles((c, shadow) => ({
     borderTopLeftRadius: radius.xl,
     borderTopRightRadius: radius.xl,
     padding: 20,
-    maxHeight: '80%',
-    minHeight: '55%',
+    // Un solo alto: con mínimo y máximo en porcentaje, al salir el teclado quedaba separado de él.
+    height: '80%',
     ...shadow.card,
   },
   encabezado: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },

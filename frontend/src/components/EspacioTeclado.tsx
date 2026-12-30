@@ -62,6 +62,8 @@ type Props = ViewProps & {
    * teclado por su cuenta (ver useTecladoPropio).
    */
   cederAPantallas?: boolean;
+  /** Un panel que sube desde abajo: queda pegado al teclado, sin el aire que se deja a los campos. */
+  pegado?: boolean;
 };
 
 /** Pantallas enfocadas que manejan el teclado por su cuenta (Buscar). */
@@ -89,13 +91,13 @@ export function tomarTeclado(): () => void {
 export const AIRE_TECLADO = 16;
 
 /** Cuánto tapa el teclado de una vista que ocupa de `y` a `y + alto`. */
-export function tramoTapado(y: number, alto: number, arribaTeclado: number, descontar = 0): number {
+export function tramoTapado(y: number, alto: number, arribaTeclado: number, descontar = 0, aire = AIRE_TECLADO): number {
   if (![y, alto, arribaTeclado].every(Number.isFinite)) return 0;
   const tapado = Math.round(y + alto - arribaTeclado - descontar);
-  return tapado > 0 ? tapado + AIRE_TECLADO : 0;
+  return tapado > 0 ? tapado + aire : 0;
 }
 
-export default function EspacioTeclado({ descontar = 0, minimo = 0, cederAPantallas = false, style, children, ...props }: Props) {
+export default function EspacioTeclado({ descontar = 0, minimo = 0, cederAPantallas = false, pegado = false, style, children, ...props }: Props) {
   const ref = useRef<View>(null);
   const [tapado, setTapado] = useState(0);
 
@@ -105,7 +107,7 @@ export default function EspacioTeclado({ descontar = 0, minimo = 0, cederAPantal
       if (cederAPantallas && pantallasConTecladoPropio > 0) return;
       const arriba = e.endCoordinates.screenY;
       ref.current?.measureInWindow((_x, y, _ancho, alto) => {
-        setTapado(tramoTapado(y, alto, arriba, descontar));
+        setTapado(tramoTapado(y, alto, arriba, descontar, pegado ? 0 : AIRE_TECLADO));
       });
     };
     const abre = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', medir);
@@ -114,7 +116,7 @@ export default function EspacioTeclado({ descontar = 0, minimo = 0, cederAPantal
       abre.remove();
       cierra.remove();
     };
-  }, [descontar, cederAPantallas]);
+  }, [descontar, cederAPantallas, pegado]);
 
   return (
     <View ref={ref} style={[style, Math.max(tapado, minimo) > 0 && { paddingBottom: Math.max(tapado, minimo) }]} {...props}>
