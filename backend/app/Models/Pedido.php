@@ -383,6 +383,15 @@ class Pedido extends Model
         return self::ESTADO_LABEL[$this->estado] ?? $this->estado;
     }
 
+    /**
+     * La etiqueta en el panel del administrador: ahí se ven juntos los de
+     * domicilio y los de recoger, así que «listo» dice quién pasa por él.
+     */
+    public function estadoLabelAdmin(): string
+    {
+        return $this->estado === 'listo' && ! $this->paraRecoger() ? 'Listo para el domiciliario' : $this->estadoLabel();
+    }
+
     // ---------- Pago por transferencia ----------
 
     /** ¿Es por transferencia y el negocio aún no confirma que le llegó? */

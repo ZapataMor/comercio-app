@@ -7,9 +7,11 @@
 @php
     $enNegocio = isset($contextoNegocio);
     // En la ficha del negocio se ven todos por defecto; en la lista global, los que están en curso.
+    // «Listo» a secas: reúne los que esperan al cliente y los que esperan al domiciliario.
+    $etiquetas = array_replace(\App\Models\Pedido::ESTADO_LABEL, ['listo' => 'Listo']);
     $estados = $enNegocio
-        ? ['todos' => 'Todos', 'en_curso' => 'En curso', ...\App\Models\Pedido::ESTADO_LABEL]
-        : ['en_curso' => 'En curso', 'todos' => 'Todos', ...\App\Models\Pedido::ESTADO_LABEL];
+        ? ['todos' => 'Todos', 'en_curso' => 'En curso', ...$etiquetas]
+        : ['en_curso' => 'En curso', 'todos' => 'Todos', ...$etiquetas];
     $limpio = $enNegocio ? route('admin.negocio', [$contextoNegocio, 'seccion' => 'pedidos']) : route('admin.pedidos');
 @endphp
 <form class="filters" method="GET" action="{{ $enNegocio ? route('admin.negocio', $contextoNegocio) : route('admin.pedidos') }}" data-parcial-filtros="resultados">

@@ -76,11 +76,13 @@ test('la lista de pedidos dice si es a domicilio o para recoger y se filtra por 
     $this->actingAs($this->operador);
 
     $this->get('/admin/pedidos')->assertOk()
+        ->assertSee('Listo para el domiciliario')->assertSee('Listo para recoger')->assertSee('>Listo</option>', false)
         ->assertSee('<td>A domicilio</td><td><span class="muted">Sin asignar</span>', false)
         ->assertSee('<td>Para recoger</td><td><span class="muted">No necesita</span>', false);
     $this->get('/admin/pedidos?entrega=recoger')->assertSee($recoger->codigo)->assertDontSee($this->pedidoWeb->codigo)
+        ->assertSee('Listo para recoger')->assertDontSee('Listo para el domiciliario')
         ->assertSee('data-quitar-filtros >Quitar filtros', false)->assertSee('entrega=recoger', false);
-    $this->get('/admin/negocios/'.$this->tiendaWeb->id.'?seccion=pedidos&entrega=domicilio')->assertSee($this->pedidoWeb->codigo)->assertDontSee($recoger->codigo);
+    $this->get('/admin/negocios/'.$this->tiendaWeb->id.'?seccion=pedidos&entrega=domicilio')->assertSee('Listo para el domiciliario')->assertDontSee('Listo para recoger')->assertSee($this->pedidoWeb->codigo)->assertDontSee($recoger->codigo);
     $this->get('/admin/pedidos?entrega=otra')->assertSessionHasErrors('entrega');
 
     $csv = $this->get('/admin/pedidos/exportar?entrega=recoger')->assertOk()->streamedContent();

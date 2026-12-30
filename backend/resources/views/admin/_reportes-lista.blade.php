@@ -14,7 +14,7 @@
         <div class="card-cabeza">
             <div>
                 <h3>Pedido #{{ $reporte->pedido?->codigo }} · {{ ucfirst($reporte->objetivo) }}</h3>
-                <p>{{ $reporte->created_at->format('d/m/Y H:i') }} · {{ $reporte->pedido?->estadoLabel() }}</p>
+                <p>{{ $reporte->created_at->format('d/m/Y H:i') }} · {{ $reporte->pedido?->estadoLabelAdmin() }}</p>
             </div>
             <span @class(['badge', 'badge-exito' => $reporte->resuelto_at])>{{ $reporte->resuelto_at ? 'Resuelto' : 'Pendiente' }}</span>
         </div>

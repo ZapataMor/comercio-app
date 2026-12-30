@@ -136,7 +136,7 @@ class OperacionController extends Controller
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, ['Código', 'Fecha de creación', 'Estado', 'Entrega', 'Negocio', 'Cliente', 'Domiciliario', 'Total COP', 'Pago'], ';', '"', '');
             foreach ($query->lazyById(500) as $p) {
-                $row = [$p->codigo, $p->created_at, $p->estadoLabel(), Pedido::TIPO_ENTREGA_LABEL[$p->tipo_entrega], $p->nombreNegocio(), $p->cliente?->nombre_completo, $p->domiciliario?->nombre_completo, $p->total, $p->metodo_pago];
+                $row = [$p->codigo, $p->created_at, $p->estadoLabelAdmin(), Pedido::TIPO_ENTREGA_LABEL[$p->tipo_entrega], $p->nombreNegocio(), $p->cliente?->nombre_completo, $p->domiciliario?->nombre_completo, $p->total, $p->metodo_pago];
                 $row = array_map(fn ($v) => preg_match('/^[\s]*[=+@-]/u', (string) $v) ? "'".$v : $v, $row);
                 fputcsv($out, $row, ';', '"', '');
             }
