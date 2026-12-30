@@ -243,10 +243,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
                   </View>
                 ))}
               </View>
-              <View style={styles.sellos}>
-                <Sello icono="efectivo" texto="Le pagas directo al conductor: efectivo o transferencia" />
-                <Sello icono="escudo" texto="Ves su foto, su vehículo y la placa, y puedes compartir tu viaje" />
-              </View>
             </>
           )}
         </>
@@ -254,17 +250,6 @@ export default function ExplorarTransporte({ navigation }: Props) {
 
       {!esConductor && conductor}
     </ScrollView>
-  );
-}
-
-function Sello({ icono, texto }: { icono: IconName; texto: string }) {
-  const { c } = useTheme();
-  const styles = useStyles();
-  return (
-    <View style={styles.sello}>
-      <Icon name={icono} size={18} color={c.success} />
-      <Text style={styles.selloTxt}>{texto}</Text>
-    </View>
   );
 }
 
@@ -316,9 +301,6 @@ const useStyles = makeStyles((c, shadow) => ({
   pasoNumeroTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 14 },
   pasoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 17 },
   pasoTexto: { color: c.muted, fontFamily: font.regular, fontSize: 15, marginTop: 1, lineHeight: 20 },
-  sellos: { marginHorizontal: 20, marginTop: 12, gap: 8 },
-  sello: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: c.successSoft },
-  selloTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 15, lineHeight: 20 },
   conductor: {
     flexDirection: 'row',
     alignItems: 'center',
