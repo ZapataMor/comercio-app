@@ -159,6 +159,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
   cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
+  Se califican al terminar, se repiten por días de la semana (`SalidaSerie`), se publica el regreso con un toque y, si no
+  hay ninguno, la gente pide que le avisen (`SalidaAviso`) y el conductor ve cuántos esperan.
+- **Pedir viaje:** también para más tarde (`Viaje::AGENDADO`, `ViajesAgendados`: un conductor lo toma desde ya) y con una
+  parada en el camino. El conductor ve sus ganancias por semana y mes (`GananciasConductor`). Datos para probarlo:
+  `php artisan db:seed --class=ConductorDemoSeeder` (conductor `3990000002`, pasajera `3990000004`, clave `1920`).
 - **Pantalla de inicio por rol** (`rutaInicio`): el conductor aprobado arranca en sus viajes (`Conductor`), antes que
   domiciliario (`Entregas`) y negocio (`Home`); el que está en revisión sigue en la que le toque. Conductor y
   domiciliario son roles distintos. Su pantalla abre en «Solicitudes» (mapa y lista) y tiene aparte «Programados»

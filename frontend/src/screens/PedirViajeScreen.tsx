@@ -70,7 +70,12 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const mapa = useRef<MapaRef>(null);
   const destinos = useDestinosViaje();
 
-  const [fase, setFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : 'destinos');
+  const [fase, ponerFase] = useState<Fase>(route.params?.destino ? 'vehiculo' : 'destinos');
+  // El teclado se baja antes de cambiar: si el campo desaparece con él abierto, se queda arriba.
+  function setFase(nueva: Fase) {
+    Keyboard.dismiss();
+    ponerFase(nueva);
+  }
   const [marcandoCasa, setMarcandoCasa] = useState(false);
   /** La lista de resultados está abierta: la tarjeta deja solo el campo. */
   const [buscandoEnMapa, setBuscandoEnMapa] = useState(false);
@@ -108,6 +113,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const [enviando, setEnviando] = useState(false);
   const [guardandoCasa, setGuardandoCasa] = useState(false);
   const [altoHoja, setAltoHoja] = useState(220);
+  /** Cambia con el teclado: al bajar hay que volver a encuadrar. */
+  const [altoMapa, setAltoMapa] = useState(0);
   /** Lo último que dijo el GPS, aunque sea aproximado: ahí abre el mapa. */
   const aqui = useRef<Coordenadas | null>(null);
 
@@ -196,15 +203,18 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   // La recogida y el destino juntos, arriba de la hoja (que crece con los precios).
   useEffect(() => {
     if (fase !== 'vehiculo' || !origen || !destino) return;
+    // Con el teclado arriba no queda mapa: encuadrar ahí lo alejaría muchísimo.
+    if (altoMapa && altoMapa - altoHoja < 150) return;
     mapa.current?.encuadrar([origen, ...(parada ? [parada] : []), destino], { top: 70, right: 60, bottom: altoHoja + 20, left: 60 });
-  }, [fase, origen, destino, parada, altoHoja]);
+  }, [fase, origen, destino, parada, altoHoja, altoMapa]);
 
   // Las sucursales juntas, encima de la tarjeta (que cambia de alto al cerrar la lista).
   const hayFijo = !!fijo;
   useEffect(() => {
     if (!viendoTodas || !hayFijo || (fase !== 'mapa' && fase !== 'origen' && fase !== 'parada')) return;
+    if (altoMapa && altoMapa - altoHoja < 150) return;
     mapa.current?.encuadrar(sucursales, { top: 70, right: 50, bottom: altoHoja + 20, left: 50 });
-  }, [viendoTodas, hayFijo, fase, sucursales, altoHoja]);
+  }, [viendoTodas, hayFijo, fase, sucursales, altoHoja, altoMapa]);
 
   function elegirDestino(d: DestinoViaje) {
     setFijo(null);
@@ -382,7 +392,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const iconoPin = fase === 'origen' ? 'usuario' : fase === 'parada' ? 'ubicacion' : marcandoCasa ? 'casa' : 'bandera';
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={e => setAltoMapa(e.nativeEvent.layout.height)}>
       <MapaVitrina
         ref={mapa}
         style={styles.lleno}

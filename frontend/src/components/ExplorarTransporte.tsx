@@ -61,6 +61,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
   const [porCalificar, setPorCalificar] = useState<Salida | null>(null);
   /** Los que pedí para más tarde. */
   const [agendados, setAgendados] = useState<Viaje[]>([]);
+  const [verTodos, setVerTodos] = useState(false);
   const [modo, setModo] = useState<'ahora' | 'programados'>('ahora');
   const esConductor = !!auth?.user.conductor;
 
@@ -101,7 +102,27 @@ export default function ExplorarTransporte({ navigation }: Props) {
   }
 
   const andando = actual && actual.estado !== 'cancelado' ? actual : null;
-  const proxima = apartadas.find(s => s.estado === 'en_camino' || s.estado === 'programada');
+  /** Lo que tengo pendiente, del más próximo al más lejano: se ve el primero y los demás con un toque. */
+  const mios = [
+    ...agendados.map(v => ({
+      clave: `v${v.id}`,
+      cuando: v.programado_para!,
+      icono: 'reloj' as IconName,
+      titulo: cuandoTexto(v.programado_para!),
+      texto: `A ${v.destino.texto} · ${v.conductor ? `va ${primerNombre(v.conductor.nombre)}` : 'buscando conductor'}`,
+      abrir: () => navigation.navigate('Viaje', { id: v.id }),
+    })),
+    ...apartadas
+      .filter(s => s.estado === 'en_camino' || s.estado === 'programada')
+      .map(s => ({
+        clave: `s${s.id}`,
+        cuando: s.sale_at,
+        icono: 'calendario' as IconName,
+        titulo: s.estado === 'en_camino' ? 'Tu viaje va en camino' : cuandoTexto(s.sale_at),
+        texto: `${rutaTexto(s)} · ${cuposTexto(s.mi_reserva?.cupos ?? 1, esCarga(s))}`,
+        abrir: () => navigation.navigate('Salida', { id: s.id }),
+      })),
+  ].sort((a, b) => new Date(a.cuando).getTime() - new Date(b.cuando).getTime());
   const estado = andando ? estadoTexto(andando) : null;
 
   const conductor = (
@@ -153,44 +174,23 @@ export default function ExplorarTransporte({ navigation }: Props) {
       )}
 
       {modo === 'ahora' &&
-        agendados.map(v => (
-          <PressableScale
-            key={v.id}
-            style={styles.proxima}
-            scaleTo={0.98}
-            onPress={() => navigation.navigate('Viaje', { id: v.id })}
-            accessibilityRole="button"
-            accessibilityLabel={`Tu viaje de ${cuandoTexto(v.programado_para!)} a ${v.destino.texto}`}>
-            <Icon name="reloj" size={22} color={v.conductor ? c.success : c.goldText} />
+        (verTodos ? mios : mios.slice(0, 1)).map(m => (
+          <PressableScale key={m.clave} style={styles.proxima} scaleTo={0.98} onPress={m.abrir} accessibilityRole="button" accessibilityLabel={`${m.titulo}: ${m.texto}`}>
+            <Icon name={m.icono} size={22} color={c.goldText} />
             <View style={styles.lleno}>
-              <Text style={styles.proximaTitulo}>{cuandoTexto(v.programado_para!)}</Text>
-              <Text style={styles.proximaTexto} numberOfLines={1}>
-                {`A ${v.destino.texto} · ${v.conductor ? `va ${primerNombre(v.conductor.nombre)}` : 'buscando conductor'}`}
-              </Text>
+              <Text style={styles.proximaTitulo}>{m.titulo}</Text>
+              <Text style={styles.proximaTexto} numberOfLines={1}>{m.texto}</Text>
             </View>
             <Icon name="chevron" size={18} color={c.chevron} />
           </PressableScale>
         ))}
-
-      {!!proxima && modo === 'ahora' && (
-        <PressableScale
-          style={styles.proxima}
-          scaleTo={0.98}
-          onPress={() => navigation.navigate('Salida', { id: proxima.id })}
-          accessibilityRole="button"
-          accessibilityLabel={`Tu próximo viaje: ${rutaTexto(proxima)}, ${cuandoTexto(proxima.sale_at)}`}>
-          <Icon name="calendario" size={22} color={c.success} />
-          <View style={styles.lleno}>
-            <Text style={styles.proximaTitulo}>{proxima.estado === 'en_camino' ? 'Tu viaje va en camino' : cuandoTexto(proxima.sale_at)}</Text>
-            <Text style={styles.proximaTexto} numberOfLines={1}>
-              {rutaTexto(proxima)} · {cuposTexto(proxima.mi_reserva?.cupos ?? 1, esCarga(proxima))}
-            </Text>
-          </View>
-          <Icon name="chevron" size={18} color={c.chevron} />
+      {modo === 'ahora' && mios.length > 1 && (
+        <PressableScale style={styles.masViajes} onPress={() => setVerTodos(v => !v)} accessibilityRole="button">
+          <Text style={styles.masViajesTxt}>{verTodos ? 'Ver solo el próximo' : mios.length === 2 ? 'Tienes 1 viaje más' : `Tienes ${mios.length - 1} viajes más`}</Text>
         </PressableScale>
       )}
 
-      {!!porCalificar && !proxima && (
+      {!!porCalificar && (
         <PressableScale style={styles.proxima} scaleTo={0.98} onPress={() => navigation.navigate('Salida', { id: porCalificar.id })} accessibilityRole="button">
           <Icon name="estrella" size={22} color={c.goldText} />
           <View style={styles.lleno}>
@@ -368,8 +368,10 @@ const useStyles = makeStyles((c, shadow) => ({
     marginTop: 16,
     padding: 14,
     borderRadius: radius.lg,
-    backgroundColor: c.successSoft,
+    backgroundColor: c.accentSoft,
   },
+  masViajes: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 16 },
+  masViajesTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 15 },
   proximaTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 15 },
   proximaTexto: { color: c.text, fontFamily: font.medium, fontSize: 13, marginTop: 1 },
   conductorIcono: { width: 42, height: 42, borderRadius: radius.sm, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' },

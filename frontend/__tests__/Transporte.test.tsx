@@ -242,6 +242,8 @@ test('Transporte: el próximo viaje apartado sale arriba y «Programados» abre 
     mi_reserva: { cupos: 2, notas: null, estado: 'confirmada' }, pasajeros: [],
   };
   (getMisSalidas as jest.Mock).mockResolvedValue({ publicadas: [], apartadas: [mia], municipios: [], cupos_maximos: {} });
+  // Uno para más tarde, pero después: no sale hasta tocar «Tienes 1 viaje más».
+  (getViajesAgendados as jest.Mock).mockResolvedValueOnce([viaje({ id: 31, estado: 'agendado', soy: 'pasajero', programado_para: '2030-01-06T06:00:00-05:00', conductor: null })]);
   const navigation = { navigate: jest.fn(), setParams: jest.fn() };
   let raiz!: ReactTestRenderer.ReactTestRenderer;
   await act(async () => {
@@ -252,9 +254,12 @@ test('Transporte: el próximo viaje apartado sale arriba y «Programados» abre 
   await espera();
   // Quien ya ha viajado no necesita la explicación.
   expect(textos(raiz)).not.toContain('Así de fácil');
-  const proximo = raiz.root.findAll(n => n.props.onPress && String(n.props.accessibilityLabel).startsWith('Tu próximo viaje: Maicao → Riohacha'))[0];
+  const proximo = raiz.root.findAll(n => n.props.onPress && String(n.props.accessibilityLabel).includes('Maicao → Riohacha'))[0];
   act(() => proximo.props.onPress());
   expect(navigation.navigate).toHaveBeenLastCalledWith('Salida', { id: 8 });
+  expect(textos(raiz)).not.toContain('buscando conductor');
+  act(() => boton(raiz, 'Tienes 1 viaje más').props.onPress());
+  expect(textos(raiz)).toContain('buscando conductor');
 
   await act(async () => boton(raiz, 'Programados').props.onPress());
   await espera();
