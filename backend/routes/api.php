@@ -261,6 +261,8 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // Viajes programados con cupos: el conductor los publica y la gente aparta.
     Route::get('/salidas/mias', [SalidaController::class, 'mias']);
     Route::post('/salidas', [SalidaController::class, 'store'])->middleware('modulo:transporte');
+    Route::post('/salidas/avisos', [SalidaController::class, 'avisarme'])->middleware('modulo:transporte');
+    Route::delete('/salidas/avisos/{id}', [SalidaController::class, 'quitarAviso'])->whereNumber('id');
     Route::put('/salidas/{id}/reserva', [SalidaController::class, 'reservar'])->whereNumber('id')->middleware('modulo:transporte');
     Route::delete('/salidas/{id}/reserva', [SalidaController::class, 'soltar'])->whereNumber('id');
     Route::put('/salidas/{id}/cancelar', [SalidaController::class, 'cancelar'])->whereNumber('id');

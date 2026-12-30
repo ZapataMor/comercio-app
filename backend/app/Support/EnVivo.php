@@ -662,6 +662,9 @@ class EnVivo
             Api\ViajeController::class.'@calificar' => $viaje,
             Api\ViajeController::class.'@emergencia' => ['despues' => fn () => self::avisar(self::ADMIN, 'emergencias')],
             Api\SalidaController::class.'@store' => ['despues' => fn (Request $r, Response $res) => self::salida($json($res, 'salida', 'id'))],
+            // Los conductores ven cuánta gente espera viaje; basta con su refresco.
+            Api\SalidaController::class.'@avisarme' => null,
+            Api\SalidaController::class.'@quitarAviso' => null,
             Api\SalidaController::class.'@reservar' => $salida,
             Api\SalidaController::class.'@soltar' => $salida,
             Api\SalidaController::class.'@cancelar' => $salida,

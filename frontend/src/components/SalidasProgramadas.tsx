@@ -2,7 +2,8 @@
  * La pestaña «Programados» de Transporte: quién sale, qué día y cuántos cupos
  * le quedan. Se elige carros a otra ciudad o camiones, la ruta y el día (cada
  * día dice cuántos viajes tiene). Los que ya aparté salen arriba y no se
- * repiten abajo. Se ve sin cuenta; para apartar hay que entrar.
+ * repiten abajo. Si nadie sale en esa ruta, «Avísame si sale uno». Se ve sin
+ * cuenta; para apartar hay que entrar.
  *
  * Al tocar otro día, los viajes de antes y los nuevos se cruzan (crossfade).
  */
@@ -10,9 +11,10 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useCallback, useRef, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import { getSalidas, Salida } from '../api';
+import { AvisoSalida, getSalidas, Salida } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from './anim';
+import AvisosSalida from './AvisosSalida';
 import { FilaCruce, useCruceLista } from './CruceLista';
 import CampoQueCrece from './CampoQueCrece';
 import ErrorCarga from './ErrorCarga';
@@ -51,6 +53,7 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
   const [salidas, setSalidas] = useState<Salida[] | null>(null);
   const [dias, setDias] = useState<Record<string, number>>({});
   const [municipios, setMunicipios] = useState<string[]>([]);
+  const [avisos, setAvisos] = useState<AvisoSalida[]>([]);
   const [error, setError] = useState<string | null>(null);
   /** Si lo que se ve salió con filtros: cambia con la lista, no al tocar. */
   const [filtrado, setFiltrado] = useState(false);
@@ -85,6 +88,7 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
         setFiltrado(!!(fecha || origen || destino));
         setDias(r.dias);
         setMunicipios(r.municipios);
+        setAvisos(r.avisos ?? []);
         setError(null);
       })
       .catch(e => {
@@ -105,9 +109,12 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
     : otras && [
         {
           aviso: salidas?.length ? 'No hay más viajes' : filtrado ? 'No hay viajes con esos datos' : 'Todavía no hay viajes programados',
-          texto: filtrado ? 'Prueba con otro día u otra ruta.' : 'Cuando un conductor publique otro, aparece aquí.',
+          texto: origen || destino ? 'Deja el aviso y te escribimos apenas salga uno.' : filtrado ? 'Prueba con otro día, o elige la ruta y te avisamos.' : 'Cuando un conductor publique otro, aparece aquí.',
         },
       ];
+
+  // Sin cupos en la ruta que busca: que le avisen.
+  const sinCupos = !!salidas && !salidas.some(s => s.restantes > 0);
 
   function elegirDia(d: string | null) {
     if (d === fecha) return;
@@ -181,6 +188,8 @@ export default function SalidasProgramadas({ navigation, mias }: Props) {
           </FilaCruce>
         </View>
       </Animated.View>
+
+      <AvisosSalida avisos={avisos} onCambio={setAvisos} buscado={sinCupos && (origen || destino) ? { tipo, origen, destino, fecha } : null} />
 
       {!!auth?.user.conductor && (
         <PressableScale style={styles.publicar} onPress={() => navigation.navigate('PublicarSalida')} accessibilityRole="button">

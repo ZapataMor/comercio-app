@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Salida;
+use App\Models\SalidaAviso;
 use App\Models\User;
 use App\Support\AjustesTransporte;
+use App\Support\AvisosSalida;
 use App\Support\Salidas;
 use App\Support\Viajes;
 use Illuminate\Http\JsonResponse;
@@ -53,6 +55,7 @@ class SalidaController extends Controller
             'salidas' => $lista->map(fn (Salida $s) => Salidas::payload($s, $yo, $stats))->values(),
             'dias' => (object) $todas->countBy(fn (Salida $s) => $s->sale_at->toDateString())->all(),
             'municipios' => Salidas::municipios(),
+            'avisos' => AvisosSalida::de($yo),
         ]);
     }
 
@@ -69,6 +72,8 @@ class SalidaController extends Controller
             'apartadas' => $vigentes(Salida::whereHas('reservas', fn ($q) => $q->where('pasajero_id', $yo->id)->where('estado', 'confirmada'))),
             'municipios' => Salidas::municipios(),
             'cupos_maximos' => config('viajes.salidas.cupos_maximos'),
+            // Para el conductor: cuánta gente espera un viaje y a dónde.
+            'esperan' => AvisosSalida::esperan($yo),
         ]);
     }
 
@@ -145,8 +150,45 @@ class SalidaController extends Controller
                 'sale_at' => $sale,
             ] + collect($datos)->only(['origen', 'destino', 'punto_encuentro', 'cupos', 'precio_cupo', 'notas'])->all());
         });
+        AvisosSalida::publicadas([$salida]);
 
         return response()->json(['salida' => Salidas::payload($salida, $yo), 'message' => 'Tu viaje ya se ve. Te avisamos cuando aparten.'], 201);
+    }
+
+    /** «Avísame si sale uno»: la ruta que nadie ha publicado todavía. */
+    public function avisarme(Request $request): JsonResponse
+    {
+        $yo = $request->user();
+        $datos = $request->validate([
+            'tipo' => ['required', Rule::in(['personas', 'carga'])],
+            'origen' => ['nullable', Rule::in(Salidas::municipios())],
+            'destino' => ['nullable', 'required_without:origen', Rule::in(Salidas::municipios())],
+            'fecha' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.today()->addDays((int) config('viajes.salidas.dias_adelante'))->toDateString()],
+        ], ['destino.*' => 'Elige a dónde vas.', 'origen.*' => 'Elige de dónde sales.', 'fecha.*' => 'Elige un día que todavía no pase.']);
+        $buscado = ['user_id' => $yo->id, 'tipo' => $datos['tipo'], 'origen' => $datos['origen'] ?? null, 'destino' => $datos['destino'] ?? null];
+        $fecha = $datos['fecha'] ?? null;
+
+        DB::transaction(function () use ($yo, $buscado, $fecha) {
+            User::whereKey($yo->id)->lockForUpdate()->first();
+            $vence = $fecha ?? today()->addDays(30)->toDateString();
+            $ya = SalidaAviso::where($buscado)->when($fecha, fn ($q) => $q->whereDate('fecha', $fecha), fn ($q) => $q->whereNull('fecha'))->first();
+            if ($ya) {
+                $ya->update(['vence' => $vence]);
+
+                return;
+            }
+            abort_if(SalidaAviso::vigentes()->where('user_id', $yo->id)->count() >= 10, 409, 'Ya tienes 10 avisos. Quita uno que no necesites.');
+            SalidaAviso::create($buscado + ['fecha' => $fecha, 'vence' => $vence]);
+        });
+
+        return response()->json(['avisos' => AvisosSalida::de($yo), 'message' => 'Te avisamos apenas un conductor lo publique.']);
+    }
+
+    public function quitarAviso(Request $request, int $id): JsonResponse
+    {
+        SalidaAviso::where('user_id', $request->user()->id)->whereKey($id)->delete();
+
+        return response()->json(['avisos' => AvisosSalida::de($request->user())]);
     }
 
     /** Apartar cupos, o cambiar cuántos tengo. Bloquea la salida: nunca se apartan más de los que hay. */

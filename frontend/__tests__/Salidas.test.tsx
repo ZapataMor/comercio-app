@@ -6,7 +6,7 @@
 import React from 'react';
 import { Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { apartarCupos, calificarSalida, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
+import { apartarCupos, avisarmeSalida, calificarSalida, getConductor, getMisSalidas, getSalida, getSalidas, publicarSalida, Salida } from '../src/api';
 import { hoyColombia, sumarDias } from '../src/citas';
 import { cuandoTexto, cuposTexto, diasParaElegir, horasParaPublicar, restantesTexto, rutaTexto } from '../src/salidas';
 import { parecidas } from '../src/components/CampoQueCrece';
@@ -31,7 +31,7 @@ jest.mock('../src/usePolling', () => ({ ...jest.requireActual('../src/usePolling
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
   getSalidas: jest.fn(), getMisSalidas: jest.fn(), getSalida: jest.fn(), getConductor: jest.fn(),
-  calificarSalida: jest.fn(), apartarCupos: jest.fn(), soltarCupos: jest.fn(), publicarSalida: jest.fn(),
+  avisarmeSalida: jest.fn(), calificarSalida: jest.fn(), apartarCupos: jest.fn(), soltarCupos: jest.fn(), publicarSalida: jest.fn(),
 }));
 
 const hoy = hoyColombia();
@@ -135,6 +135,26 @@ test('«Va para» crece, se escribe el municipio y al tocarlo filtra los viajes'
   expect(getSalidas).toHaveBeenLastCalledWith('t', expect.objectContaining({ origen: '', destino: 'Riohacha' }));
   expect(etiqueta(r, 'Va para: Riohacha')).toBeDefined();
   expect(r.root.findAllByType(TextInput)).toHaveLength(0);
+});
+
+test('si nadie sale en esa ruta, deja el aviso', async () => {
+  const municipios = ['Maicao', 'Riohacha'];
+  (getSalidas as jest.Mock).mockResolvedValue({ salidas: [salida({ restantes: 0 })], dias: {}, municipios, avisos: [] });
+  (avisarmeSalida as jest.Mock).mockResolvedValue({ avisos: [{ id: 3, tipo: 'personas', origen: null, destino: 'Riohacha', fecha: null }] });
+  const r = await abrir(<SalidasProgramadas navigation={navigation} mias={[]} />);
+  // Sin elegir la ruta no hay qué avisar.
+  expect(boton(r, 'Avísame si sale uno')).toBeUndefined();
+  const campo = etiqueta(r, 'Va para: Cualquiera');
+  const vista = r.root.findAll(n => n.instance?.measureInWindow && n.findAll(x => x === campo).length > 0).pop()!;
+  (vista.instance as any).measureInWindow = (cb: (...n: number[]) => void) => cb(200, 380, 180, 52);
+  await act(async () => { campo.props.onPress(); });
+  await act(async () => { r.root.findAll(n => typeof n.props.onShow === 'function' && n.props.visible)[0].props.onShow(); });
+  await act(async () => { etiqueta(r, 'Riohacha').props.onPress(); });
+  await act(async () => { await new Promise<void>(ok => setTimeout(() => ok(), 450)); });
+  await act(async () => { boton(r, 'Avísame si sale uno').props.onPress(); });
+  expect(avisarmeSalida).toHaveBeenCalledWith('t', { tipo: 'personas', origen: '', destino: 'Riohacha', fecha: null });
+  expect(boton(r, 'Avísame si sale uno')).toBeUndefined();
+  expect(textos(r)).toContain('A Riohacha');
 });
 
 test('lo que ya aparté sale arriba y no se repite abajo', async () => {

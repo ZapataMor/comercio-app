@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
-import { getHistorialViajes, getMisSalidas, Salida, Viaje } from '../api';
+import { getHistorialViajes, EsperaSalida, getMisSalidas, Salida, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
 import { navigationRef } from '../RootNavigation';
 import { cuandoTexto, cuposTexto, esCarga, estadoSalida, recordatorioTexto, restantesTexto, rutaTexto, totalTexto } from '../salidas';
@@ -18,6 +18,7 @@ import { useLecturaEnFoco } from '../useLectura';
 import { usePolling } from '../usePolling';
 import { estadoTexto, pesos, primerNombre, vehiculo } from '../viajes';
 import { PressableScale } from './anim';
+import EsperanViaje from './EsperanViaje';
 import Icon, { IconName } from './Icon';
 import TarjetaSalida, { PuntosCupos } from './TarjetaSalida';
 
@@ -41,15 +42,17 @@ export function ViajeEnCurso({ viaje: v }: { viaje: Viaje }) {
   );
 }
 
-/** Los viajes con fecha y cupos que publicó y no han terminado (null: cargando). */
-export function useViajesPublicados(activo: boolean): Salida[] | null {
+export type Publicados = { salidas: Salida[]; esperan: EsperaSalida[] };
+
+/** Los viajes con fecha y cupos que publicó y no han terminado, y quién espera otros (null: cargando). */
+export function useViajesPublicados(activo: boolean): Publicados | null {
   const { auth } = useAuth();
   const token = auth!.token;
-  const [salidas, setSalidas] = useState<Salida[] | null>(null);
+  const [salidas, setSalidas] = useState<Publicados | null>(null);
   const cargar = useCallback(() => {
     if (!activo) return;
     getMisSalidas(token)
-      .then(r => setSalidas(r.publicadas.filter(s => s.estado === 'programada' || s.estado === 'en_camino')))
+      .then(r => setSalidas({ salidas: r.publicadas.filter(s => s.estado === 'programada' || s.estado === 'en_camino'), esperan: r.esperan ?? [] }))
       .catch(() => {});
   }, [token, activo]);
   useLecturaEnFoco(cargar);
@@ -73,9 +76,10 @@ export function AvisoProximoViaje({ salidas }: { salidas: Salida[] | null }) {
 }
 
 /** La pestaña «Programados»: el próximo, los demás y publicar otro. */
-export function ViajesProgramados({ salidas }: { salidas: Salida[] | null }) {
+export function ViajesProgramados({ publicados }: { publicados: Publicados | null }) {
   const { c } = useTheme();
   const styles = useStyles();
+  const salidas = publicados?.salidas;
   const [proximo, ...otros] = salidas ?? [];
   return (
     <>
@@ -103,6 +107,7 @@ export function ViajesProgramados({ salidas }: { salidas: Salida[] | null }) {
         <Icon name="mas" size={20} color={c.onBrand} strokeWidth={2.4} />
         <Text style={styles.publicarTxt}>Publicar un viaje</Text>
       </PressableScale>
+      <EsperanViaje esperan={publicados?.esperan ?? []} />
     </>
   );
 }

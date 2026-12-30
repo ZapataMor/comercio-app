@@ -30,7 +30,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'PublicarSalida'>;
 /** La moto y el motocarro no van a otro municipio. */
 export const publicaSalidas = (v: Vehiculo | null | undefined) => v === 'carro' || v === 'taxi' || v === 'carga';
 
-export default function PublicarSalidaScreen({ navigation }: Props) {
+export default function PublicarSalidaScreen({ navigation, route }: Props) {
+  const inicial = route.params?.inicial;
   const { c } = useTheme();
   const styles = useStyles();
   const toast = useToast();
@@ -43,9 +44,9 @@ export default function PublicarSalidaScreen({ navigation }: Props) {
   const [errores, setErrores] = useState<FieldErrors>({});
   const [enviando, setEnviando] = useState(false);
 
-  const [origen, setOrigen] = useState<string | null>('Maicao');
-  const [destino, setDestino] = useState<string | null>(null);
-  const [fecha, setFecha] = useState(() => sumarDias(hoyColombia(), 1));
+  const [origen, setOrigen] = useState<string | null>(inicial?.origen ?? (inicial?.destino === 'Maicao' ? null : 'Maicao'));
+  const [destino, setDestino] = useState<string | null>(inicial?.destino ?? null);
+  const [fecha, setFecha] = useState(() => inicial?.fecha ?? sumarDias(hoyColombia(), 1));
   const [hora, setHora] = useState('');
   const [punto, setPunto] = useState('');
   const [cupos, setCupos] = useState<number | null>(null);

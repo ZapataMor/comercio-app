@@ -258,3 +258,36 @@ it('al terminar se califican los dos y cuenta en sus estrellas; antes no se pued
         ->assertJsonPath('salida.pasajeros.0.mis_estrellas', 5);
     expect(App\Support\Viajes::estadisticas([$laura->id], 'pasajero')[$laura->id])->toBe(['estrellas' => 5.0, 'viajes' => 1]);
 });
+
+it('«Avísame si sale uno» avisa una vez cuando se publica, y el conductor ve cuántos esperan', function () {
+    simularFirebase();
+    $laura = viajero();
+    $pedro = viajero('Pedro');
+    $dia = today()->addDays(2)->toDateString();
+    Sanctum::actingAs($laura);
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas'])->assertJsonValidationErrors('destino');
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha', 'fecha' => today()->subDay()->toDateString()])->assertJsonValidationErrors('fecha');
+    foreach ([1, 2] as $_) {
+        $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'origen' => 'Maicao', 'destino' => 'Riohacha', 'fecha' => $dia])->assertOk()->assertJsonCount(1, 'avisos');
+    }
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha'])->assertOk()->assertJsonCount(2, 'avisos');
+    // Pedro espera otro día y un camión: este viaje no le sirve.
+    Sanctum::actingAs($pedro);
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha', 'fecha' => today()->addDays(3)->toDateString()])->assertOk();
+    $id = $this->postJson('/api/salidas/avisos', ['tipo' => 'carga', 'destino' => 'Riohacha'])->json('avisos.1.id');
+
+    Sanctum::actingAs($chofer = chofer());
+    $this->getJson('/api/salidas/mias')->assertJsonCount(3, 'esperan')->assertJsonFragment(['origen' => 'Maicao', 'destino' => 'Riohacha', 'fecha' => $dia, 'personas' => 1]);
+    $this->postJson('/api/salidas', datosSalida())->assertCreated();
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
+    Notification::assertNotSentTo($pedro, AvisoSalida::class);
+
+    Sanctum::actingAs($laura);
+    $this->deleteJson("/api/salidas/avisos/{$id}")->assertOk()->assertJsonCount(2, 'avisos');
+    Sanctum::actingAs($pedro);
+    $this->deleteJson("/api/salidas/avisos/{$id}")->assertOk()->assertJsonCount(1, 'avisos');
+    $this->travelTo(today()->addDays(4)->setTime(4, 0));
+    $this->getJson('/api/salidas')->assertJsonCount(0, 'avisos');
+    $this->artisan('salidas:limpiar-avisos')->assertSuccessful();
+    expect(App\Models\SalidaAviso::count())->toBe(1);
+});

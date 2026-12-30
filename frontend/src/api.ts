@@ -3983,12 +3983,26 @@ export type Salida = {
 export type FiltrosSalidas = { tipo?: 'personas' | 'carga'; origen?: string; destino?: string; fecha?: string | null };
 
 /** Las que vienen, la más próxima primero. `dias`: cuántas hay cada día con los mismos filtros. */
-export async function getSalidas(token: string, f: FiltrosSalidas): Promise<{ salidas: Salida[]; dias: Record<string, number>; municipios: string[] }> {
+export async function getSalidas(token: string, f: FiltrosSalidas): Promise<{ salidas: Salida[]; dias: Record<string, number>; municipios: string[]; avisos?: AvisoSalida[] }> {
   const q = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
   return authGet(`/api/salidas${q ? `?${q}` : ''}`, token);
 }
 
-export type MisSalidas = { publicadas: Salida[]; apartadas: Salida[]; municipios: string[]; cupos_maximos: Record<string, number> };
+/** «Avísame si sale uno»: sin origen, destino o fecha es cualquiera. */
+export type AvisoSalida = { id: number; tipo: 'personas' | 'carga'; origen: string | null; destino: string | null; fecha: string | null };
+
+/** Cuánta gente espera un viaje en esa ruta, para el conductor. */
+export type EsperaSalida = { origen: string | null; destino: string | null; fecha: string | null; personas: number };
+
+export function avisarmeSalida(token: string, f: FiltrosSalidas): Promise<{ avisos: AvisoSalida[]; message?: string }> {
+  return authSend('POST', '/api/salidas/avisos', token, { tipo: f.tipo, origen: f.origen || null, destino: f.destino || null, fecha: f.fecha || null });
+}
+
+export function quitarAvisoSalida(token: string, id: number): Promise<{ avisos: AvisoSalida[]; message?: string }> {
+  return authSend('DELETE', `/api/salidas/avisos/${id}`, token);
+}
+
+export type MisSalidas = { publicadas: Salida[]; apartadas: Salida[]; municipios: string[]; cupos_maximos: Record<string, number>; esperan?: EsperaSalida[] };
 
 export function getMisSalidas(token: string): Promise<MisSalidas> {
   return authGet('/api/salidas/mias', token);

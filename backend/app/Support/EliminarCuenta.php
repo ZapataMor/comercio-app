@@ -114,6 +114,7 @@ class EliminarCuenta
             // Transporte: sus viajes programados se cancelan y suelta los cupos que apartó.
             Salidas::cancelarDeConductor($user->id, 'El conductor ya no está en Vitrina.');
             Salidas::soltarReservas($user->id);
+            \App\Models\SalidaAviso::where('user_id', $user->id)->delete();
             // Deja de ser conductor y sus solicitudes abiertas se cancelan.
             $fotosConductor = array_values(array_filter($user->conductor()->first()?->only(array_map(fn ($f) => 'foto_'.$f, \App\Models\Conductor::FOTOS)) ?? []));
             $user->conductor()->delete();

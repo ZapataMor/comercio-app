@@ -69,6 +69,10 @@ export function restantesTexto(s: Pick<Salida, 'vehiculo' | 'cupos' | 'restantes
 
 export const rutaTexto = (s: Pick<Salida, 'origen' | 'destino'>) => (s.origen === s.destino ? `Dentro de ${s.origen}` : `${s.origen} → ${s.destino}`);
 
+/** La ruta que alguien espera: «A Riohacha» si le sirve desde cualquier parte. */
+export const esperaTexto = (e: { origen: string | null; destino: string | null }) =>
+  e.origen && e.destino ? rutaTexto({ origen: e.origen, destino: e.destino }) : e.destino ? `A ${e.destino}` : `Desde ${e.origen}`;
+
 export const totalTexto = (s: Pick<Salida, 'precio_cupo'>, cupos: number) => pesos(s.precio_cupo * cupos);
 
 /** Los días para filtrar: las próximas dos semanas y, más adelante, solo los que tienen viajes. */

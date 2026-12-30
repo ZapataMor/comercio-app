@@ -131,6 +131,11 @@ Artisan::command('salidas:al-dia', function () {
 })->purpose('Recuerda los viajes programados que salen pronto y cierra los que el conductor olvidó terminar');
 Schedule::command('salidas:al-dia')->everyFiveMinutes()->withoutOverlapping();
 
+Artisan::command('salidas:limpiar-avisos', function () {
+    $this->info('Avisos de viajes vencidos: '.\App\Models\SalidaAviso::whereDate('vence', '<', today())->delete());
+})->purpose('Borra los «Avísame si sale un viaje» que ya no valen');
+Schedule::command('salidas:limpiar-avisos')->dailyAt('03:20')->withoutOverlapping();
+
 Artisan::command('busqueda:reindexar', function () {
     $this->info('Filas reindexadas para la búsqueda: '.\App\Support\Busqueda::reindexar());
 })->purpose('Recalcula el texto normalizado de la búsqueda tolerante a errores');

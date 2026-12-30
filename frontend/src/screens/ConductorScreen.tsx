@@ -105,7 +105,7 @@ export default function ConductorScreen({ navigation, route }: Props) {
   const tarjetasY = useRef(new Map<number, number>());
   const altoMapa = Math.round(Math.min(260, Math.max(180, useWindowDimensions().height * 0.28)));
   const publica = estado?.conductor?.revision === 'aprobado' && publicaSalidas(estado.conductor.vehiculo);
-  const salidas = useViajesPublicados(publica);
+  const publicados = useViajesPublicados(publica);
   // Tocó el aviso de una solicitud nueva: se ve aunque estuviera en «Programados».
   const aviso = route.params?.aviso;
   useEffect(() => {
@@ -290,7 +290,7 @@ export default function ConductorScreen({ navigation, route }: Props) {
         <Text style={styles.docsRevision}>Recibimos tus documentos nuevos: puedes seguir trabajando mientras los revisamos.</Text>
       )}
 
-      {aprobado && <AvisoProximoViaje salidas={salidas} />}
+      {aprobado && <AvisoProximoViaje salidas={publicados?.salidas ?? null} />}
 
       {!!estado.viaje_actual && <ViajeEnCurso viaje={estado.viaje_actual} />}
 
@@ -379,7 +379,7 @@ export default function ConductorScreen({ navigation, route }: Props) {
       )}
       {publica && pestana === 'programados' ? (
         <ScrollView style={styles.lleno} contentContainerStyle={styles.contenidoProgramados}>
-          <ViajesProgramados salidas={salidas} />
+          <ViajesProgramados publicados={publicados} />
         </ScrollView>
       ) : (
         <>
