@@ -26,6 +26,9 @@ class Direcciones
     /** Si la calle no llega hasta la otra, sirve el punto que le quede más cerca. */
     private const CASI_M = 600;
 
+    /** Dos sitios con el mismo nombre a más de esto son dos sucursales, no el mismo repetido. */
+    private const SUCURSAL_KM = 0.4;
+
     /** Más lejos que esto del centro de un municipio, no se está en él. */
     private const CERCA_KM = 12;
 
@@ -138,7 +141,7 @@ class Direcciones
         $archivos = [self::archivo(), resource_path('mapa/lugares.json')];
         $version = implode('-', array_map(fn ($a) => is_file($a) ? filemtime($a) : 0, $archivos));
 
-        return self::$sitios ??= Cache::store('file')->remember("mapa.sitios.3.{$version}", now()->addDays(30), function () use ($archivos) {
+        return self::$sitios ??= Cache::store('file')->remember("mapa.sitios.4.{$version}", now()->addDays(30), function () use ($archivos) {
             $lugares = is_file($archivos[1]) ? json_decode(file_get_contents($archivos[1]), true)['municipios'] : [];
             $todos = [];
             foreach (self::mapa() as $municipio => $m) {
@@ -146,12 +149,12 @@ class Direcciones
                 foreach ([[$m['sitios'], false], [$lugares[$municipio] ?? [], true]] as [$lista, $aproximado]) {
                     foreach ($lista as $s) {
                         $busqueda = Busqueda::normalizar($s[0].' '.$municipio);
-                        // «Hotel Maicao» está en las dos fuentes: queda el primero.
+                        // «Hotel Maicao» está en las dos fuentes: queda el primero. Lejos es otra sucursal.
                         $iguales = collect(explode(' ', $busqueda))->unique()->sort()->implode(' ');
-                        if (isset($vistos[$iguales])) {
+                        if (collect($vistos[$iguales] ?? [])->contains(fn (array $v) => TiempoEntrega::km($v[0], $v[1], $s[2], $s[3]) < self::SUCURSAL_KM)) {
                             continue;
                         }
-                        $vistos[$iguales] = true;
+                        $vistos[$iguales][] = [$s[2], $s[3]];
                         $todos[$municipio][] = [
                             'nombre' => $s[0], 'tipo' => $s[1], 'municipio' => $municipio, 'lat' => $s[2], 'lng' => $s[3],
                             'direccion' => $s[4] ?? '', 'aproximado' => $aproximado || $s[1] === 'via',

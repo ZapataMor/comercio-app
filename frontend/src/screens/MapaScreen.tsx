@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BuscadorMapa from '../components/BuscadorMapa';
+import PinesBuscados from '../components/PinesBuscados';
 import Icon, { iconoSeguro } from '../components/Icon';
 import { comoLlegar } from '../comoLlegar';
 import {
@@ -39,6 +40,7 @@ import MenuDesplegable, {
 import { RootStackParamList } from '../navTypes';
 import SuperficieVidrio, { useTintaVidrio } from '../components/SuperficieVidrio';
 import { useEstadoPantalla } from '../recordarPantallas';
+import { nombreElegido } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo, useObjetivo } from '../tutorial/Objetivo';
 import { conservarIguales, Estado, ESTADOS, filtrarNegocios, mismoNegocio, tiposDe } from '../filtrosMapa';
@@ -92,6 +94,7 @@ export default function MapaScreen({ navigation, route }: Props) {
   const [casa, setCasa] = useState<ClienteDireccion | null>(null);
   const [seleccion, setSeleccion] = useState<Seleccion>(null);
   const [buscado, setBuscado] = useState<LugarMapa | null>(null);
+  const [sucursales, setSucursales] = useState<LugarMapa[]>([]);
   const [conPermiso, setConPermiso] = useState(false);
   const [ubicando, setUbicando] = useState(false);
   const esCliente = puedeVerTienda && !admin;
@@ -177,7 +180,14 @@ export default function MapaScreen({ navigation, route }: Props) {
   }, [visibles]);
 
   /** Lo buscado: si es un negocio del mapa se abre su tarjeta; si no, queda su pin. */
-  function irABuscado(lugar: LugarMapa) {
+  function irABuscado(lugar: LugarMapa, varias: LugarMapa[], todas: boolean) {
+    setSucursales(varias);
+    if (todas) {
+      setBuscado(lugar);
+      setSeleccion(null);
+      mapa.current?.encuadrar(varias, { top: 210, right: 50, bottom: 110, left: 50 });
+      return;
+    }
     const negocio = visibles.find(n => n.nombre === lugar.nombre && n.lat === lugar.lat && n.lng === lugar.lng);
     setBuscado(negocio ? null : lugar);
     if (negocio) return elegirNegocio(negocio);
@@ -241,12 +251,12 @@ export default function MapaScreen({ navigation, route }: Props) {
           />
         ))}
         {/* Lo buscado va de último: así no recoloca los demás pines. */}
-        {!!buscado && <PinEntrega punto={buscado} nombre={buscado.nombre} icono={buscado.icono === 'ubicacion' ? 'bandera' : iconoSeguro(buscado.icono)} color={c.brand} />}
+        {!!buscado && <PinesBuscados elegido={buscado} sucursales={sucursales} onElegir={setBuscado} icono={buscado.icono === 'ubicacion' ? 'bandera' : iconoSeguro(buscado.icono)} color={c.brand} />}
       </MapaVitrina>
 
       {/* Arriba: dos botones que despliegan los filtros (como el menú del perfil). */}
       <View style={styles.arriba} pointerEvents="box-none">
-        <BuscadorMapa style={styles.buscador} onElegir={irABuscado} onLimpiar={() => setBuscado(null)} />
+        <BuscadorMapa style={styles.buscador} onElegir={irABuscado} textoElegido={buscado ? nombreElegido(buscado, sucursales) : undefined} onLimpiar={() => setBuscado(null)} />
         <View style={styles.filaArriba} pointerEvents="box-none">
           <Objetivo id="mapa.tipos">
           <MenuDesplegable

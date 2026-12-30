@@ -105,6 +105,20 @@ it('pone primero lo de la ciudad donde se está y dice cuando queda en otra', fu
     $this->getJson('/api/viajes/destinos?buscar=olimpica'.$riohacha)->assertOk()->assertJsonPath('resultados.0.ciudad', 'Riohacha');
 });
 
+it('de una tienda con varias sucursales salen todas, primero la más cercana', function () {
+    $this->seed(LugaresMapaSeeder::class);
+    $buscar = fn (string $q, string $desde) => collect($this->getJson('/api/mapa/buscar?buscar='.urlencode($q).$desde)->assertOk()->json('resultados'));
+
+    $aras = $buscar('aras', '&lat=11.3749&lng=-72.2352')->where('nombre', 'Tiendas Ara')->values();
+    // La de la Calle 12 también está en los mapas abiertos: sale una vez.
+    expect($aras)->toHaveCount(5)
+        ->and($aras[0]['detalle'])->toBe('Calle 8 # 8-27')
+        ->and($buscar('ara', '&lat=11.3763&lng=-72.2526')[0]['detalle'])->toBe('Calle 14 # 27-33')
+        ->and($buscar('d1', '&lat=11.378&lng=-72.24')->where('nombre', 'Tiendas D1')->where('ciudad', 'Maicao'))->toHaveCount(2)
+        // En los mapas abiertos también hay varias.
+        ->and($buscar('efecty', '&lat=11.545&lng=-72.915')->where('ciudad', 'Riohacha')->count())->toBeGreaterThan(1);
+});
+
 it('encuentra los lugares que agrega el administrador, por su nombre o por lo que son', function () {
     $this->seed(LugaresMapaSeeder::class);
     $this->seed(LugaresMapaSeeder::class);

@@ -19,16 +19,18 @@ import { ApiError, buscarDestinosViaje, CotizacionViaje, Coordenadas, cotizarVia
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import BuscadorMapa from '../components/BuscadorMapa';
+import PinesBuscados from '../components/PinesBuscados';
 import BotonesDestino, { FilaDestino } from '../components/BotonesDestino';
 import Icon, { iconoSeguro, IconName } from '../components/Icon';
-import { MAICAO, MapaRef, MapaVitrina, PinEntrega, vistaDe, ZOOM } from '../components/Mapa';
+import { MAICAO, MapaRef, MapaVitrina, vistaDe, ZOOM } from '../components/Mapa';
 import { AvisoPago, ControlPrecio, LineaViaje, PinViaje } from '../components/PiezasViaje';
 import SuperficieVidrio from '../components/SuperficieVidrio';
 import { casaEn, guardarCasa, SIN_NOMBRE, textoDestino, useDestinosViaje } from '../destinosViaje';
 import { telefonoValido } from '../direccion';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
-import { nombreConCiudad, tituloFuera } from '../otraCiudad';
+import { tituloFuera } from '../otraCiudad';
+import { cuantasDesde, nombreElegido, sucursalesDe } from '../sucursales';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { distanciaMetros, miUbicacion, permisoUbicacion } from '../ubicacion';
@@ -71,6 +73,10 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   const [textoCasa, setTextoCasa] = useState('');
   /** El sitio buscado: su pin se queda ahí aunque se mueva el mapa, hasta «Mover el pin». */
   const [fijo, setFijo] = useState<DestinoViaje | null>(null);
+  /** Las demás sucursales de lo buscado, con la elegida. */
+  const [sucursales, setSucursales] = useState<DestinoViaje[]>([]);
+  /** Pidió verlas todas: el mapa las encuadra y deja cambiar de una a otra. */
+  const [viendoTodas, setViendoTodas] = useState(false);
   const [destino, setDestino] = useState<DestinoViaje | null>(route.params?.destino ?? null);
   const [nombreSitio, setNombreSitio] = useState('');
   /** Quién viaja; null: yo. */
@@ -175,6 +181,13 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
     mapa.current?.encuadrar([origen, destino], { top: 70, right: 60, bottom: altoHoja + 20, left: 60 });
   }, [fase, origen, destino, altoHoja]);
 
+  // Las sucursales juntas, encima de la tarjeta (que cambia de alto al cerrar la lista).
+  const hayFijo = !!fijo;
+  useEffect(() => {
+    if (!viendoTodas || !hayFijo || (fase !== 'mapa' && fase !== 'origen')) return;
+    mapa.current?.encuadrar(sucursales, { top: 70, right: 50, bottom: altoHoja + 20, left: 50 });
+  }, [viendoTodas, hayFijo, fase, sucursales, altoHoja]);
+
   function elegirDestino(d: DestinoViaje) {
     setFijo(null);
     setDestino(d);
@@ -182,22 +195,30 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
   }
 
   /** Lo que se escribió queda con su pin en el mapa, para ver dónde es antes de decir «Voy aquí». */
-  function elegirBuscado(d: DestinoViaje) {
+  function elegirBuscado(d: DestinoViaje, varias: DestinoViaje[], todas: boolean) {
     if (d.municipio) return elegirDestino(d);
     abrirMapa(false);
-    setNombreSitio(nombreConCiudad(d));
-    fijarEn(d);
+    setNombreSitio(nombreElegido(d, varias));
+    fijarEn(d, varias, todas);
   }
 
   /** Lo que se buscó en el mapa: el pin va hasta allá y queda escrito el nombre. */
-  function irABuscado(d: DestinoViaje) {
-    fijarEn(d);
-    escribirNombre(nombreConCiudad(d));
+  function irABuscado(d: DestinoViaje, varias: DestinoViaje[], todas: boolean) {
+    fijarEn(d, varias, todas);
+    escribirNombre(nombreElegido(d, varias));
   }
 
-  function fijarEn(d: DestinoViaje) {
+  /** Tocó el pin de otra sucursal: el mapa no se mueve. */
+  function cambiarSucursal(d: DestinoViaje) {
     setFijo(d);
-    mapa.current?.irA(d, d.aproximado ? ZOOM.cuadra : ZOOM.puerta);
+    escribirNombre(nombreElegido(d, sucursales));
+  }
+
+  function fijarEn(d: DestinoViaje, varias: DestinoViaje[], todas: boolean) {
+    setFijo(d);
+    setSucursales(varias);
+    setViendoTodas(todas);
+    if (!todas) mapa.current?.irA(d, d.aproximado ? ZOOM.cuadra : ZOOM.puerta);
   }
 
   /** El pin vuelve al centro de la pantalla, en el mismo punto, y se mueve con el mapa. */
@@ -340,7 +361,7 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
           Keyboard.dismiss();
           setBuscandoEnMapa(false);
         }}>
-        {enMapa && fijo && <PinEntrega punto={fijo} nombre={fijo.nombre} icono={iconoPin} color={fase === 'mapa' ? c.brand : undefined} />}
+        {enMapa && fijo && <PinesBuscados elegido={fijo} sucursales={sucursales} onElegir={cambiarSucursal} icono={iconoPin} color={fase === 'mapa' ? c.brand : undefined} />}
         {fase === 'vehiculo' && origen && <PinViaje punto={origen} tipo="recogida" />}
         {fase === 'vehiculo' && destino && <PinViaje punto={destino} tipo="destino" />}
         {fase === 'vehiculo' && origen && destino && <LineaViaje linea={cotizacion?.linea} desde={origen} hasta={destino} />}
@@ -367,6 +388,8 @@ export default function PedirViajeScreen({ navigation, route }: Props) {
             <Text style={styles.ayuda}>
               {!fijo
                 ? 'Búscalo o mueve el mapa hasta que el pin quede en el sitio.'
+                : viendoTodas
+                  ? `Hay ${sucursales.length}. Toca el pin de la que quieras.`
                 : fijo.aproximado
                   ? 'Queda por aquí. Si no es el punto exacto, toca «Mover el pin».'
                   : 'El pin quedó fijo: puedes mirar el mapa sin moverlo.'}
@@ -645,7 +668,7 @@ function Buscador({
   /** Dónde está la persona: primero los sitios de su ciudad. */
   cerca?: Coordenadas;
   enfocar: boolean;
-  onElegir: (d: DestinoViaje) => void;
+  onElegir: (d: DestinoViaje, sucursales: DestinoViaje[], todas: boolean) => void;
   onMapa: () => void;
   children: React.ReactNode;
 }) {
@@ -698,7 +721,8 @@ function Buscador({
           {resultados?.map((r, i) => (
             <React.Fragment key={`${r.nombre}-${r.lat},${r.lng}`}>
             {!!tituloFuera(resultados, i, consulta) && <Text style={styles.otraCiudadLista}>{tituloFuera(resultados, i, consulta)}</Text>}
-            <FilaDestino icono={iconoSeguro(r.icono)} texto={r.nombre} detalle={r.detalle} onPress={() => onElegir(r)} />
+            {cuantasDesde(resultados, i) > 0 && <FilaDestino icono="mapa" texto={`Ver las ${cuantasDesde(resultados, i)} en el mapa`} onPress={() => onElegir(r, sucursalesDe(r, resultados), true)} />}
+            <FilaDestino icono={iconoSeguro(r.icono)} texto={r.nombre} detalle={r.detalle} onPress={() => onElegir(r, sucursalesDe(r, resultados), false)} />
             </React.Fragment>
           ))}
           {(!!resultados || fallo) && <FilaDestino icono="mapa" texto="Otro lugar" detalle="Márcalo en el mapa" onPress={onMapa} />}

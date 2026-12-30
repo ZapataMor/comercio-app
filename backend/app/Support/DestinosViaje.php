@@ -130,7 +130,8 @@ class DestinosViaje
 
     /**
      * Sitios conocidos, barrios y negocios que se llaman así: primero los de la
-     * ciudad donde se está (o la que se escribió) y luego los más cercanos.
+     * ciudad donde se está (o la que se escribió) y luego los más cercanos. De
+     * una tienda con varias sucursales salen todas.
      */
     private static function porNombre(string $texto, int $cuantos, ?array $cerca, bool $soloMaicao, string $aqui): Collection
     {
@@ -143,7 +144,10 @@ class DestinosViaje
         if ($palabras === []) {
             return collect();
         }
-        $seLlama = fn (string $nombre) => Busqueda::coincide(Busqueda::normalizar($nombre), $palabras);
+        // «aras» y «olímpicas» también son «Ara» y «Olímpica», pero solo la palabra entera («donals» no es «Donaldo»).
+        $tiene = fn (string $p, array $suyas) => in_array($p, $suyas, true) || (strlen($p) > 3 && str_ends_with($p, 's') && in_array(substr($p, 0, -1), $suyas, true));
+        $coincide = fn (string $busqueda) => collect($palabras)->every(fn (array $p) => $tiene($p[0], explode(' ', $busqueda)) || Busqueda::coincide($busqueda, [$p]));
+        $seLlama = fn (string $nombre) => $coincide(Busqueda::normalizar($nombre));
 
         $lugares = self::lugares()->concat(self::municipios())->filter(fn ($l) => $seLlama($l['nombre'].' '.$l['detalle']));
 
@@ -173,7 +177,7 @@ class DestinosViaje
         $conocidos = $lugares->concat($agregados)->concat($negocios)
             ->map(fn (array $l) => $l + ['busqueda' => Busqueda::normalizar($l['nombre'])]);
         $sitios = ($dice ? Direcciones::sitios($cerca, $soloMaicao) : collect())
-            ->filter(fn (array $s) => Busqueda::coincide($s['busqueda'], $palabras))
+            ->filter(fn (array $s) => $coincide($s['busqueda']))
             // Sin repetir los que puso el administrador ni los negocios de Vitrina.
             ->reject(fn (array $s) => $conocidos->contains(fn ($l) => str_contains($s['busqueda'], $l['busqueda'])
                 && TiempoEntrega::km($l['lat'], $l['lng'], $s['lat'], $s['lng']) < self::REPETIDO_KM))
@@ -181,20 +185,21 @@ class DestinosViaje
                 + ($s['aproximado'] ? ['aproximado' => true] : []) + ['ciudad' => $s['municipio'], 'sitio' => true]);
 
         $primero = Direcciones::nombrado($texto) ?? $aqui;
-        $literales = array_column($palabras, 0);
-        $orden = function (array $l) use ($seLlama, $literales, $primero, $cerca) {
+        $orden = function (array $l) use ($seLlama, $palabras, $tiene, $primero, $cerca) {
             $dice = $l['nombre'].' '.$l['detalle'].' '.$l['ciudad'];
+            $suyas = explode(' ', Busqueda::normalizar($dice));
             $afuera = $l['ciudad'] !== null && $l['ciudad'] !== $primero;
 
             return [
                 $afuera ? 1 : 0,
                 // Los que se llaman así, los que suenan parecido y los que son de ese tipo.
-                array_diff($literales, explode(' ', Busqueda::normalizar($dice))) === [] ? 0 : ($seLlama($dice) ? 1 : 2),
-                $afuera && $cerca ? TiempoEntrega::km($cerca['lat'], $cerca['lng'], $l['lat'], $l['lng']) : 0,
+                collect($palabras)->every(fn (array $p) => $tiene($p[0], $suyas)) ? 0 : ($seLlama($dice) ? 1 : 2),
+                // Los del botón de Transporte («Hospital»), antes que el que quede más cerca.
+                $cerca && ! isset($l['fijo']) ? TiempoEntrega::km($cerca['lat'], $cerca['lng'], $l['lat'], $l['lng']) : 0,
             ];
         };
 
-        return $lugares->concat($barrios)->concat($negocios)->concat($agregados)
+        return $lugares->map(fn (array $l) => $l + ['fijo' => true])->concat($barrios)->concat($negocios)->concat($agregados)
             // Al pueblo entero («Riohacha») no hay que decirle en qué ciudad queda.
             ->map(fn (array $l) => $l + ['ciudad' => isset($l['municipio']) ? null : Direcciones::ciudadDe($l)])
             ->concat($sitios)
@@ -207,7 +212,7 @@ class DestinosViaje
                 } elseif (isset($l['sitio'])) {
                     $l['detalle'] = implode(', ', array_filter([$l['detalle'], $l['ciudad']]));
                 }
-                unset($l['sitio']);
+                unset($l['sitio'], $l['fijo']);
 
                 return array_merge($l, $ciudad);
             });
