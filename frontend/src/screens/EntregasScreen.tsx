@@ -2,6 +2,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import HeaderPerfil from '../components/HeaderPerfil';
+import { ScrollTeclado } from '../components/EspacioTeclado';
 import PanelDomiciliario, { PanelDomiciliarioRef } from '../components/PanelDomiciliario';
 import { IrAExplorar, Saludo } from '../components/SaludoInicio';
 import { RootStackParamList } from '../navTypes';
@@ -39,7 +40,7 @@ export default function EntregasScreen({ navigation }: Props) {
   }
 
   return (
-    <ScrollView
+    <ScrollTeclado
       ref={scroll}
       // El código de entrega se escribe aquí: el primer toque debe llegar al botón.
       keyboardShouldPersistTaps="handled"
@@ -58,7 +59,7 @@ export default function EntregasScreen({ navigation }: Props) {
       </View>
       {/* Explorar va al final: lo primero es el trabajo del domiciliario. */}
       <IrAExplorar enEntregas />
-    </ScrollView>
+    </ScrollTeclado>
   );
 }
 

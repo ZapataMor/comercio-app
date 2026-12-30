@@ -11,7 +11,7 @@ import { messageFromError } from '../formErrors';
 import { font, makeStyles, radius } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 
-export default function MisDireccionesScreen() {
+export default function MisDireccionesScreen({ route }: { route?: { params?: { nueva?: boolean } } }) {
   const { auth, actualizarUsuario } = useAuth();
   const confirmar = useConfirmar();
   const [guardando, setGuardando] = useState(false);
@@ -19,7 +19,7 @@ export default function MisDireccionesScreen() {
   const [direcciones, setDirecciones] = useState<ClienteDireccion[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [editando, setEditando] = useState<ClienteDireccion | null | undefined>(undefined);
+  const [editando, setEditando] = useState<ClienteDireccion | null | undefined>(route?.params?.nueva ? null : undefined);
   const cargar = useCallback(async () => {
     if (!auth) return;
     setCargando(true); setError('');

@@ -324,7 +324,7 @@ export default function CatalogoServicios({
               onPress={guardar}
             >
               {guardando ? (
-                <ActivityIndicator color={c.onBrand} />
+                <ActivityIndicator color={c.onAccent} />
               ) : (
                 <Text style={styles.botonTexto}>Guardar servicio</Text>
               )}
@@ -356,7 +356,7 @@ const useStyles = makeStyles(c => ({
     borderRadius: radius.md,
     alignItems: 'center',
   },
-  botonTexto: { color: c.onBrand, fontFamily: font.semibold },
+  botonTexto: { color: c.onAccent, fontFamily: font.semibold },
   titulo: {
     color: c.textStrong,
     fontSize: 20,

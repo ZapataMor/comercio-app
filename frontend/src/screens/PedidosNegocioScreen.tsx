@@ -25,6 +25,7 @@ import Icon from '../components/Icon';
 import { useNegocio } from '../NegocioContext';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { fechaPedido } from '../fechaPedido';
 import { useToast } from '../Toast';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PedidosNegocio'>;
@@ -205,7 +206,7 @@ export default function PedidosNegocioScreen({ navigation }: Props) {
             </View>
             <View style={styles.fila}>
               <Text style={[styles.chip, { color: ec.fg, backgroundColor: ec.bg }]}>{vencido ? 'Vencido' : p.estado_label}</Text>
-              {!!p.fecha && <Text style={styles.fecha}>{p.fecha}</Text>}
+              {!!p.fecha && <Text style={styles.fecha}>{fechaPedido(p.fecha)}</Text>}
             </View>
             <View style={styles.fila}>
               <Icon name="usuario" size={14} color={c.text} />

@@ -85,6 +85,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
       .then(d => {
         if (vigente) {
           setDisponibilidad(d);
+          // Al cambiar de profesional se conserva la hora si también la tiene libre.
           setHora(h => (d.horas.includes(h) ? h : ''));
         }
       })
@@ -198,7 +199,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
           ? 'Registra aquí las citas pactadas en persona o por teléfono para mantener una sola agenda.'
           : reprogramar
           ? 'Elige la nueva fecha y hora. El horario anterior se libera y el negocio tendrá hasta una hora para confirmar el cambio; mientras tanto la cita queda pendiente.'
-          : 'El negocio revisará también sus citas presenciales y tendrá hasta una hora para responder. La cita quedará reservada únicamente cuando la confirme. Si no responde a tiempo, la solicitud vencerá. Te recordaremos la cita un día, 5 horas, 1 hora y 15 minutos antes.'}
+          : 'El negocio tiene hasta una hora para confirmarte. La cita queda reservada solo cuando la confirme, y te enviamos recordatorios antes de la hora.'}
       </Text>
       <Text style={styles.subtitulo}>1. Elige la fecha</Text>
       <CalendarioCitas
@@ -226,7 +227,6 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
             accessibilityState={{ selected: disponibilidad.profesional_id === null }}
             onPress={() => {
               setProfesional('cualquiera');
-              setHora('');
             }}
           >
             <Text
@@ -253,7 +253,6 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
             }}
             onPress={() => {
               setProfesional(p.id);
-              setHora('');
             }}
           >
             <Text
@@ -420,7 +419,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
         onPress={guardar}
       >
         {guardando ? (
-          <ActivityIndicator color={c.onBrand} />
+          <ActivityIndicator color={c.onAccent} />
         ) : (
           <Text style={styles.botonTexto}>
             {presencial
@@ -451,6 +450,7 @@ const useStyles = makeStyles(c => ({
     backgroundColor: c.surface2,
     padding: 14,
     borderRadius: radius.md,
+    fontFamily: font.regular,
     lineHeight: 22,
   },
   opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -462,21 +462,22 @@ const useStyles = makeStyles(c => ({
   },
   chipTexto: { color: c.textStrong, fontFamily: font.medium },
   seleccion: { backgroundColor: c.accent, borderColor: c.accent },
-  seleccionTexto: { color: c.onBrand },
+  seleccionTexto: { color: c.onAccent },
   input: {
     borderWidth: 1,
     borderColor: c.borderStrong,
     color: c.text,
     borderRadius: radius.md,
+    fontFamily: font.regular,
     padding: 14,
   },
-  error: { color: c.danger, lineHeight: 22 },
+  error: { color: c.danger, fontFamily: font.regular, lineHeight: 22 },
   boton: {
     backgroundColor: c.accent,
     borderRadius: radius.md,
     padding: 16,
     alignItems: 'center',
   },
-  botonTexto: { color: c.onBrand, fontFamily: font.semibold },
+  botonTexto: { color: c.onAccent, fontFamily: font.semibold },
   inactivo: { opacity: 0.45 },
 }));

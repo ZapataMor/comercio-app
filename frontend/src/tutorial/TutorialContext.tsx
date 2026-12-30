@@ -187,7 +187,16 @@ export function TutorialProvider({ children, listo }: { children: React.ReactNod
     const intentar = () => {
       if (pantallaRef.current?.nombre !== nombre) return;
       const hay = !primero || objetivos.current.has(primero);
-      if (hay || Date.now() - inicio > ESPERA_OBJETIVO) {
+      const tarde = Date.now() - inicio > ESPERA_OBJETIVO;
+      const alguno = candidato.tutorial.pasos.some(p => !p.objetivo || objetivos.current.has(p.objetivo));
+      // No hay nada que señalar (el carrito vacío): no oscurece la pantalla en
+      // vano ni lo da por visto. Sigue pendiente por si aparece algo.
+      if (tarde && !alguno) {
+        setEsperando(false);
+        timer = setTimeout(intentar, 600);
+        return;
+      }
+      if (hay || tarde) {
         setActivo({ tutorial: candidato.tutorial, paso: 0, enGuia: candidato.enGuia });
         setEsperando(false);
         return;

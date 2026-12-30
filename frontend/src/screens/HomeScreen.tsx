@@ -470,7 +470,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           {!!negocio && <MisTareas token={token} negocioId={negocio.id} siempre={negocio.rol !== 'propietario'} />}
           <CuadrosAcceso accesos={accesos} />
           {!!negocio && tieneServicios && citasPendientes > 0 && <PressableScale style={styles.pedidoCard} onPress={() => navigation.navigate('AgendaNegocio', { negocioId: negocio.id })}>
-            <Text style={styles.pedidoId}>{citasPendientes}{citasPendientes === 30 ? '+' : ''} solicitud(es) de cita por confirmar</Text>
+            <Text style={styles.pedidoId}>{citasPendientes}{citasPendientes === 30 ? '+' : ''} {citasPendientes === 1 ? 'solicitud' : 'solicitudes'} de cita por confirmar</Text>
             <Text style={styles.pedidoVer}>Revisa la agenda presencial y responde antes de una hora. Ver agenda ›</Text>
           </PressableScale>}
 
@@ -513,7 +513,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                       </View>
                       <View style={[styles.pedidoItems, styles.fila]}>
                         <Text style={styles.pedidoItems}>
-                          {p.items.reduce((s, i2) => s + i2.cantidad, 0)} artículo(s) ·
+                          {p.items.length} {p.items.length === 1 ? 'producto' : 'productos'} ·
                         </Text>
                         <Icon name="ubicacion" size={13} color={c.muted} />
                         <Text style={[styles.pedidoItems, { flex: 1 }]} numberOfLines={1}>

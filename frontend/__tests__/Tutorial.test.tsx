@@ -205,8 +205,15 @@ describe('TutorialProvider', () => {
   const { TutorialProvider, useTutorial } = require('../src/tutorial/TutorialContext');
 
   let api: ReturnType<typeof useTutorial>;
+  // Lo que hay para señalar en la pantalla (vacío: un carrito sin productos).
+  let marcados: string[] = [];
   function Espia() {
     api = useTutorial();
+    const { registrar } = React.useContext(require('../src/tutorial/contexto').RegistroContext) as any;
+    React.useEffect(() => {
+      const quitar = marcados.map(id => registrar(id, { ref: { current: null } }));
+      return () => quitar.forEach(q => q());
+    }, [registrar]);
     return <Text>{api.activo ? `${api.activo.tutorial.id}:${api.activo.paso}` : 'nada'}</Text>;
   }
 
@@ -215,6 +222,7 @@ describe('TutorialProvider', () => {
     await AsyncStorage.clear();
     mockRuta.name = 'Carrito';
     mockRuta.params = undefined;
+    marcados = ['carrito.total', 'direcciones.agregar'];
     mockNavigate.mockClear();
   });
   afterEach(() => jest.useRealTimers());
@@ -252,6 +260,13 @@ describe('TutorialProvider', () => {
     await act(async () => r.unmount());
     const otra = await montar();
     expect(texto(otra)).toBe('nada');
+  });
+
+  it('sin nada que señalar no oscurece la pantalla ni lo da por visto', async () => {
+    marcados = [];
+    const r = await montar();
+    expect(texto(r)).toBe('nada');
+    expect(await AsyncStorage.getItem('vitrina.tutoriales.v1.7')).toBeNull();
   });
 
   it('una guía lleva a su pantalla y muestra el tutorial aunque ya se haya visto', async () => {

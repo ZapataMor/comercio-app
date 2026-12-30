@@ -746,7 +746,7 @@ const useStyles = makeStyles((c, shadow) => ({
   linea: { color: c.text, fontSize: 14, flex: 1, fontFamily: font.regular },
   filaInfo: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 5 },
   filaNota: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 16 },
-  notaInline: { marginTop: 0 },
+  notaInline: { marginTop: 0, flexShrink: 1 },
   // Fondo y borde de color desde que se monta (el color llega en línea).
   item: {
     flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 8,

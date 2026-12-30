@@ -139,7 +139,8 @@ export type RootStackParamList = {
   Resenas: { negocioId: number; titulo: string; productoId?: number };
   Carrito: undefined;
   Checkout: undefined;
-  MisDirecciones: undefined;
+  /** `nueva`: abre de una vez el formulario si aún no hay ninguna guardada. */
+  MisDirecciones: { nueva?: boolean } | undefined;
   MisPedidos: undefined;
   PedidoDetalle: { id: number };
   // Admin

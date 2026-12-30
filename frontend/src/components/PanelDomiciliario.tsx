@@ -776,7 +776,7 @@ function DisponibleCard({ pedido, onTomar }: { pedido: Pedido; onTomar: () => vo
         <Text style={[styles.linea, { flex: 1 }]}>{textoEntrega(pedido)}</Text>
       </View>
       <Text style={styles.lineaSub}>
-        {pedido.items.reduce((s, i) => s + (i.unidad_medida && i.unidad_medida !== 'unidad' ? 1 : i.cantidad), 0)} producto(s) · Domicilio {cop(pedido.costo_domicilio ?? 0)} ·{' '}
+        {pedido.items.length} {pedido.items.length === 1 ? 'producto' : 'productos'} · Domicilio {cop(pedido.costo_domicilio ?? 0)} ·{' '}
         {pedido.metodo_pago === 'efectivo' ? textoCobro(pedido) : 'ya pagado'}
       </Text>
       {/* Abre el modal para elegir en cuántos minutos lo recojo. */}

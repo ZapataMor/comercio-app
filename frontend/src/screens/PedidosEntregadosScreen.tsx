@@ -7,6 +7,7 @@ import { useAuth } from '../AuthContext';
 import { FadeInView } from '../components/anim';
 import Icon from '../components/Icon';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { fechaPedido } from '../fechaPedido';
 
 function cop(n: number) {
   return '$' + Math.round(n).toLocaleString('es-CO');
@@ -132,7 +133,7 @@ function Entregado({ pedido: p }: { pedido: Pedido }) {
         {!!p.fecha_entrega && (
           <>
             <Icon name="reloj" size={13} color={c.mutedSoft} />
-            <Text style={styles.fecha}>{p.fecha_entrega}</Text>
+            <Text style={styles.fecha}>{fechaPedido(p.fecha_entrega)}</Text>
           </>
         )}
       </View>
@@ -154,7 +155,7 @@ function Entregado({ pedido: p }: { pedido: Pedido }) {
         </Text>
       </View>
       <Text style={styles.lineaSub}>
-        {productos} producto(s) · Productos {cop(p.subtotal ?? p.total)} · Domicilio {cop(p.costo_domicilio ?? 0)}
+        {productos} {productos === 1 ? 'producto' : 'productos'} · Productos {cop(p.subtotal ?? p.total)} · Domicilio {cop(p.costo_domicilio ?? 0)}
       </Text>
     </View>
   );

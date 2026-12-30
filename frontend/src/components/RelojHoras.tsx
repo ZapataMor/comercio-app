@@ -278,7 +278,7 @@ const useStyles = makeStyles(c => ({
     backgroundColor: c.accent,
   },
   numeroTexto: { color: c.textStrong, fontFamily: font.semibold, fontSize: 16 },
-  textoElegido: { color: c.onBrand },
+  textoElegido: { color: c.onAccent },
   inactivo: { opacity: 0.3 },
   visible: { opacity: 1 },
   oculto: { opacity: 0 },

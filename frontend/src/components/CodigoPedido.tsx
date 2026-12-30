@@ -73,6 +73,8 @@ export function PedirCodigo({
       }}
       keyboardType="number-pad"
       maxLength={4}
+      // Tras un código equivocado, al tocarlo se escribe encima.
+      selectTextOnFocus
       placeholder="0000"
       placeholderTextColor={c.mutedSoft}
       editable={!enviando}
