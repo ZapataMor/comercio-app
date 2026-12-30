@@ -4,11 +4,12 @@
  * suelta mientras no haya salido). El conductor ve quiénes van, los llama y
  * marca «Ya salimos» y «Terminar», o cancela y se les avisa. Al llegar, los
  * dos se califican. Si el conductor también vuelve, desde aquí se va al regreso
- * (o él lo publica con lo mismo de la ida).
+ * (o él lo publica con lo mismo de la ida). Desde que salen, quienes van
+ * comparten un enlace para que la familia los siga en vivo.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Share, Text, TextInput, View } from 'react-native';
 import { apartarCupos, avanzarSalida, calificarSalida, cancelarSalida, getSalida, pararSerieSalida, Salida, soltarCupos } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
@@ -25,10 +26,11 @@ import { RootStackParamList } from '../navTypes';
 import { cuandoTexto, cuposTexto, diaDe, esCarga, estadoSalida, repiteTexto, restantesTexto, rutaTexto, totalTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
+import { useCompartirUbicacion } from '../ubicacion';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
-import { pesos, primerNombre } from '../viajes';
+import { mensajeCompartirSalida, pesos, primerNombre } from '../viajes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Salida'>;
 
@@ -57,6 +59,11 @@ export default function SalidaScreen({ navigation, route }: Props) {
   }, [token, id]);
   useLectura(cargar, [cargar]);
   usePolling(cargar, 30000, ['salidas']);
+
+  // En la carretera el conductor comparte por dónde va (también con la app cerrada). Apagarlo le toca a RastreoConductor.
+  useCompartirUbicacion(token, auth?.user.id ?? 0, s?.soy_conductor && s.estado === 'en_camino' && s.seguimiento ? true : null, motivo =>
+    toast.error(motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS', 'Así las familias de quienes llevas ven por dónde van.'),
+  );
 
   async function hacer(accion: () => Promise<{ salida: Salida; message?: string }>, titulo: string) {
     if (enviando) return;
@@ -156,6 +163,16 @@ export default function SalidaScreen({ navigation, route }: Props) {
         <View style={[styles.estado, { backgroundColor: s.estado === 'cancelada' ? c.dangerSoft : c.successSoft }]}>
           <Text style={styles.estadoTitulo}>{estadoSalida[s.estado]}</Text>
           {!!s.motivo_cancelacion && <Text style={styles.estadoTexto}>{s.motivo_cancelacion}</Text>}
+        </View>
+      )}
+
+      {s.estado === 'en_camino' && !!s.seguimiento && (
+        <View style={styles.tarjeta}>
+          <Text style={styles.titulo}>{carga ? 'Que vean por dónde va' : 'Que tu familia vea por dónde vas'}</Text>
+          <Text style={styles.estadoTexto}>Mándales el enlace: lo abren sin instalar nada. En la carretera puede perderse la señal por ratos.</Text>
+          <PressableScale style={styles.boton} onPress={() => Share.share({ message: mensajeCompartirSalida(s) }).catch(() => {})} accessibilityRole="button">
+            <Text style={styles.botonTxt}>Compartir en vivo</Text>
+          </PressableScale>
         </View>
       )}
 

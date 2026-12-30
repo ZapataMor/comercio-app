@@ -348,3 +348,49 @@ it('un viaje que se repite se publica solo en sus días, sin duplicar, y se pued
     $this->artisan('salidas:repetir')->assertSuccessful();
     expect($serie->salidas()->abiertas()->count())->toBe(1);
 });
+
+it('desde que salen, la familia sigue el viaje programado en vivo con un enlace', function () {
+    $c = chofer();
+    $laura = viajero();
+    $c->forceFill(['ubicacion_lat' => 10.1, 'ubicacion_lng' => -73.1, 'ubicacion_at' => now()->subDays(2)])->save();
+    $s = salidaDe($c, ['sale_at' => now()->addMinutes(30)]);
+    $s->reservas()->create(['pasajero_id' => $laura->id, 'cupos' => 1]);
+    $enlace = fn (User $u) => $this->actingAs($u, 'sanctum')->getJson("/api/salidas/{$s->id}")->assertOk()->json('salida.seguimiento');
+
+    // Antes de salir no hay enlace ni se comparte la ubicación.
+    expect($enlace($laura))->toBeNull();
+    $this->actingAs($c, 'sanctum')->putJson('/api/ubicacion', ['lat' => 11.4, 'lng' => -72.4])->assertJsonPath('compartir', false);
+    $c->forceFill(['ubicacion_lat' => 10.1, 'ubicacion_lng' => -73.1, 'ubicacion_at' => now()->subDays(2)])->save();
+
+    $this->putJson("/api/salidas/{$s->id}/salir")->assertOk();
+    $url = $enlace($laura);
+    expect($url)->toMatch('#/viaje/[A-Za-z0-9]{32}$#')->and($enlace($c))->toBe($url);
+    $this->actingAs(viajero('Otra'), 'sanctum')->getJson("/api/salidas/{$s->id}")->assertNotFound();
+    $ruta = parse_url($url, PHP_URL_PATH);
+
+    // La ubicación de hace dos días no se muestra; la de ahora sí.
+    $this->getJson($ruta.'/estado')->assertOk()->assertJsonPath('titulo', 'Va camino a Riohacha')->assertJsonPath('conductor', null)->assertJsonPath('destino.lat', 11.544938);
+    $this->actingAs($c, 'sanctum')->putJson('/api/ubicacion', ['lat' => 11.4, 'lng' => -72.4])->assertJsonPath('compartir', true);
+    $this->app['auth']->forgetGuards();
+    $this->getJson($ruta.'/estado')->assertJsonPath('conductor.lat', 11.4);
+    $pagina = $this->get($ruta)->assertOk()->assertSee('Va camino a Riohacha')->assertSee('Carlos Pérez')->assertSee('ABC123');
+    expect($pagina->getContent())->not->toContain($c->telefono)->not->toContain('Laura')->not->toContain($laura->telefono);
+
+    // Al llegar deja de compartirse; el enlace se vence en una hora.
+    $this->actingAs($c, 'sanctum')->putJson("/api/salidas/{$s->id}/terminar")->assertOk();
+    expect($c->fresh()->ubicacion_at)->toBeNull();
+    $this->getJson($ruta.'/estado')->assertJsonPath('titulo', 'Llegó a Riohacha')->assertJsonPath('en_camino', false);
+    $this->travel(61)->minutes();
+    $this->get($ruta)->assertStatus(410);
+});
+
+it('si el conductor olvida terminar el viaje, no se le sigue todo el día', function () {
+    $c = chofer();
+    $s = salidaDe($c, ['sale_at' => now(), 'estado' => 'en_camino', 'inicio_at' => now()]);
+    $ruta = parse_url($s->enlaceSeguimiento(), PHP_URL_PATH);
+    $this->travel(5)->hours();
+    $this->get($ruta)->assertOk();
+    $this->travel(61)->minutes();
+    $this->get($ruta)->assertStatus(410);
+    $this->actingAs($c, 'sanctum')->putJson('/api/ubicacion', ['lat' => 11.4, 'lng' => -72.4])->assertJsonPath('compartir', false);
+});

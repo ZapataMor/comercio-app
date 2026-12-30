@@ -4,7 +4,7 @@
  * @format
  */
 import React from 'react';
-import { Text, TextInput } from 'react-native';
+import { Share, Text, TextInput } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { apartarCupos, avisarmeSalida, calificarSalida, getConductor, getMisSalidas, getSalida, getSalidas, pararSerieSalida, publicarSalida, Salida } from '../src/api';
 import { hoyColombia, sumarDias } from '../src/citas';
@@ -24,6 +24,8 @@ jest.mock('@react-navigation/native', () => ({
 }));
 jest.mock('@maplibre/maplibre-react-native', () => ({ GeoJSONSource: () => null, Layer: () => null }));
 jest.mock('../src/components/Mapa', () => ({ PinEntrega: () => null, PinDomiciliario: () => null }));
+const mockCompartir = jest.fn();
+jest.mock('../src/ubicacion', () => ({ useCompartirUbicacion: (...a: unknown[]) => mockCompartir(a[2]) }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
 jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
@@ -268,4 +270,28 @@ test('publicar avisa lo que falta, y la moto no publica', async () => {
 
   (getConductor as jest.Mock).mockResolvedValue({ conductor: { vehiculo: 'moto', puede_trabajar: true } });
   expect(textos(await abrir(<PublicarSalidaScreen navigation={navigation} route={{} as any} />))).toContain('Esto es para carro, taxi o camión');
+});
+
+test('en camino, quien va comparte el enlace para que lo sigan en vivo', async () => {
+  const compartir = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' } as any);
+  const enCamino = salida({ estado: 'en_camino', abierta: false, seguimiento: 'https://vitrina.co/viaje/abc', mi_reserva: { cupos: 1, notas: null, estado: 'confirmada' } });
+  (getSalida as jest.Mock).mockResolvedValue(enCamino);
+  await abrir(<SalidaScreen navigation={navigation} route={{ key: 's', name: 'Salida', params: { id: 1 } } as any} />);
+  await act(async () => boton(raiz, 'Compartir en vivo').props.onPress());
+  const { message } = compartir.mock.calls[0][0] as { message: string };
+  expect(message).toContain('Voy en un viaje de Vitrina de Maicao a Riohacha. Me lleva Carlos Pérez');
+  expect(message).toContain('Síguelo en vivo: https://vitrina.co/viaje/abc');
+  // El GPS que se comparte es el del conductor, nunca el del pasajero.
+  expect(mockCompartir).not.toHaveBeenCalledWith(true);
+  act(() => raiz.unmount());
+
+  (getSalida as jest.Mock).mockResolvedValue({ ...enCamino, soy_conductor: true, mi_reserva: null });
+  await abrir(<SalidaScreen navigation={navigation} route={{ key: 's', name: 'Salida', params: { id: 1 } } as any} />);
+  expect(mockCompartir).toHaveBeenLastCalledWith(true);
+});
+
+test('antes de salir todavía no se comparte', async () => {
+  (getSalida as jest.Mock).mockResolvedValue(salida({ mi_reserva: { cupos: 1, notas: null, estado: 'confirmada' } }));
+  await abrir(<SalidaScreen navigation={navigation} route={{ key: 's', name: 'Salida', params: { id: 1 } } as any} />);
+  expect(textos(raiz)).not.toContain('Compartir en vivo');
 });

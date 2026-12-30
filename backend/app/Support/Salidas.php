@@ -28,6 +28,17 @@ class Salidas
         return $n.' '.($carga ? ($n === 1 ? 'espacio' : 'espacios') : ($n === 1 ? 'cupo' : 'cupos'));
     }
 
+    /** Dónde queda un municipio, para el mapa. */
+    public static function punto(string $municipio): ?array
+    {
+        if ($municipio === config('viajes.salidas.base')) {
+            return config('viajes.salidas.base_punto');
+        }
+        $m = collect(config('viajes.municipios'))->firstWhere('nombre', $municipio);
+
+        return $m ? ['lat' => $m['lat'], 'lng' => $m['lng']] : null;
+    }
+
     /** «mar 5 ene, 6:00 a. m.» */
     public static function cuando(Carbon $f): string
     {
@@ -101,6 +112,8 @@ class Salidas
             'precio_cupo' => $s->precio_cupo,
             'notas' => $s->notas,
             'motivo_cancelacion' => $s->motivo_cancelacion,
+            // Para que la familia lo siga en vivo: solo quienes van, y desde que salen.
+            'seguimiento' => ! $enLista && ($soyConductor || $viaja) ? $s->enlaceSeguimiento() : null,
             // Los días que se repite, para quien lo publicó.
             'serie' => $soyConductor && $s->serie?->activa ? ['id' => $s->serie_id, 'dias' => $s->serie->dias] : null,
             // El mismo conductor vuelve: quien va puede apartar también la vuelta.

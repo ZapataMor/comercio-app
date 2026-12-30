@@ -50,9 +50,9 @@
 
     <section class="seguimiento-tarjeta">
         <p class="seguimiento-etiqueta">Hacia</p>
-        <p class="seguimiento-destino">{{ $viaje->destino_texto ?: 'El punto marcado en el mapa' }}</p>
-        @if ($viaje->parada())
-            <p class="seguimiento-etiqueta">Con una parada en {{ $viaje->parada_texto ?: 'el camino' }}</p>
+        <p class="seguimiento-destino">{{ $estado['destino']['texto'] ?: 'El punto marcado en el mapa' }}</p>
+        @if ($estado['parada'])
+            <p class="seguimiento-etiqueta">Con una parada en {{ $estado['parada']['texto'] ?: 'el camino' }}</p>
         @endif
     </section>
 

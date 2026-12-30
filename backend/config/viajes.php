@@ -85,6 +85,7 @@ return [
     'salidas' => [
         // Se sale de aquí o se llega aquí; los demás son los `municipios` de arriba.
         'base' => 'Maicao',
+        'base_punto' => ['lat' => 11.37730, 'lng' => -72.23876],
         // En el camión son espacios de carga, no personas.
         'cupos_maximos' => ['taxi' => 4, 'carro' => 7, 'carga' => 10],
         'dias_adelante' => 60,
@@ -94,6 +95,8 @@ return [
         'horas_recordatorio' => 2,
         // Tantas horas después de la hora de salida se cierra sola, si se le olvidó al conductor.
         'horas_cierre' => 18,
+        // Lo más que se comparte por dónde va: si el conductor olvida terminarlo, no se le sigue todo el día.
+        'horas_en_vivo' => 6,
     ],
 
     // Lo más lejos que se puede pedir un viaje (Maicao → Riohacha son ~80 km).

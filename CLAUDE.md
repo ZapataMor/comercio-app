@@ -161,6 +161,8 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
   Se califican al terminar, se repiten por días de la semana (`SalidaSerie`), se publica el regreso con un toque y, si no
   hay ninguno, la gente pide que le avisen (`SalidaAviso`) y el conductor ve cuántos esperan.
+  Desde «Ya salimos», quienes van comparten el enlace en vivo (`/viaje/{token}`, la misma página de los viajes
+  normales) y el GPS del conductor se comparte hasta que termina, máximo 6 horas.
 - **Pedir viaje:** también para más tarde (`Viaje::AGENDADO`, `ViajesAgendados`: un conductor lo toma desde ya) y con una
   parada en el camino. El conductor ve sus ganancias por semana y mes (`GananciasConductor`). Datos para probarlo:
   `php artisan db:seed --class=ConductorDemoSeeder` (conductor `3990000002`, pasajera `3990000004`, clave `1920`).

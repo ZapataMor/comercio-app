@@ -4022,6 +4022,8 @@ export type Salida = {
   precio_cupo: number;
   notas: string | null;
   motivo_cancelacion: string | null;
+  /** El enlace para seguirlo en vivo: solo quienes van, desde que salen (no viene en las listas). */
+  seguimiento?: string | null;
   /** Se repite esos días de la semana (1 lunes a 7 domingo): solo para quien lo publicó. */
   serie?: { id: number; dias: number[] } | null;
   /** El viaje contrario del mismo conductor, si ya lo publicó (no viene en las listas). */

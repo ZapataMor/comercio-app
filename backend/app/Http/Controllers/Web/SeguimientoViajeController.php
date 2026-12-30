@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Models\Salida;
 use App\Models\Viaje;
+use App\Support\Salidas;
 use App\Support\UbicacionDomiciliario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
@@ -15,6 +17,8 @@ use Illuminate\Http\Response;
  * Muestra lo justo para estar tranquilos: el conductor, su vehículo y placa,
  * por dónde va y a dónde se dirige. Nunca los celulares ni el nombre del
  * pasajero. Deja de funcionar una hora después de que el viaje termina.
+ *
+ * Sirve igual para los viajes programados (Salida), desde que salen.
  */
 class SeguimientoViajeController extends Controller
 {
@@ -41,9 +45,10 @@ class SeguimientoViajeController extends Controller
         return response()->json(self::estadoDe($viaje))->header('Cache-Control', 'no-store');
     }
 
-    private function viaje(string $token): ?Viaje
+    private function viaje(string $token): Viaje|Salida|null
     {
-        $viaje = Viaje::with('conductor')->where('seguimiento', $token)->first();
+        $viaje = Viaje::with('conductor')->where('seguimiento', $token)->first()
+            ?? Salida::with('conductor')->where('seguimiento', $token)->first();
 
         return $viaje?->seguimientoActivo() ? $viaje : null;
     }
@@ -51,8 +56,11 @@ class SeguimientoViajeController extends Controller
     /**
      * @return array{estado: string, titulo: string, detalle: string, en_camino: bool, conductor: ?array, origen: array, parada: ?array, destino: array}
      */
-    public static function estadoDe(Viaje $v): array
+    public static function estadoDe(Viaje|Salida $v): array
     {
+        if ($v instanceof Salida) {
+            return self::estadoDeSalida($v);
+        }
         $destino = $v->destino_texto ?: 'su destino';
         $enCamino = in_array($v->estado, Viaje::CON_CONDUCTOR, true);
         // Su última posición, aunque el GPS lleve unos minutos sin señal (se dice cuánto).
@@ -74,6 +82,31 @@ class SeguimientoViajeController extends Controller
             'origen' => ['texto' => $v->origen_texto, 'lat' => $v->origen_lat, 'lng' => $v->origen_lng],
             'parada' => $v->parada(),
             'destino' => ['texto' => $v->destino_texto, 'lat' => $v->destino_lat, 'lng' => $v->destino_lng],
+        ];
+    }
+
+    /** Los municipios van con su punto; dentro del mismo no se sabe a qué sitio va. */
+    private static function estadoDeSalida(Salida $s): array
+    {
+        $enCamino = $s->estado === 'en_camino';
+        $posicion = $enCamino ? UbicacionDomiciliario::de($s->conductor, true) : null;
+        // La de antes de salir (otro día, otro sitio) solo confundiría.
+        if ($posicion && $posicion['hace_segundos'] > $s->inicio_at->diffInSeconds(now()) + 300) {
+            $posicion = null;
+        }
+        $hora = fn ($f) => $f->format('g:i').($f->hour < 12 ? ' a. m.' : ' p. m.');
+        $nada = ['lat' => null, 'lng' => null];
+        $mismo = $s->origen === $s->destino;
+
+        return [
+            'estado' => $s->estado,
+            'titulo' => $enCamino ? ($mismo ? "Va en camino por {$s->destino}" : "Va camino a {$s->destino}") : ($mismo ? 'El viaje terminó' : "Llegó a {$s->destino}"),
+            'detalle' => $enCamino ? "Salió de {$s->origen} a las {$hora($s->inicio_at)}" : "El viaje terminó a las {$hora($s->terminada_at)}",
+            'en_camino' => $enCamino,
+            'conductor' => $posicion,
+            'origen' => ['texto' => $s->origen] + (Salidas::punto($s->origen) ?? $nada),
+            'parada' => null,
+            'destino' => ['texto' => $s->destino] + ($mismo ? $nada : (Salidas::punto($s->destino) ?? $nada)),
         ];
     }
 }

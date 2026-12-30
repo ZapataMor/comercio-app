@@ -2,7 +2,7 @@
  * Transporte (viajes al estilo «propón tu precio»): vehículos, estados y
  * textos en palabras sencillas. Sin React, para poder probarlo solo.
  */
-import { EstadoViaje, PuntoViaje, Vehiculo, Viaje } from './api';
+import { EstadoViaje, PuntoViaje, Vehiculo, Salida, Viaje } from './api';
 import { IconName } from './components/Icon';
 import { pesos } from './propiedades';
 import { cuandoTexto } from './salidas';
@@ -167,6 +167,20 @@ export function mensajeParaPersona(v: Viaje): string {
     c.telefono ? `Su celular: ${c.telefono}.` : null,
     `Cuesta ${pesos(v.precio_final ?? v.precio_ofrecido)}. Revisa la placa antes de subir.`,
     v.seguimiento ? `Míralo llegar en vivo: ${v.seguimiento}` : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Lo mismo para un viaje programado: con el enlace la familia ve por dónde va. */
+export function mensajeCompartirSalida(s: Salida): string {
+  const c = s.conductor;
+  const carga = s.vehiculo === 'carga';
+  return [
+    s.soy_conductor ? `Voy manejando hacia ${s.destino}.` : `${carga ? 'Mi carga va' : 'Voy'} en un viaje de Vitrina de ${s.origen} a ${s.destino}.`,
+    c && !s.soy_conductor ? `${carga ? 'La lleva' : 'Me lleva'} ${c.nombre}, ${vehiculo(c.vehiculo).texto.toLowerCase()} ${vehiculoDescripcion(c)}.` : null,
+    `Síguelo en vivo: ${s.seguimiento}`,
+    c?.telefono && !s.soy_conductor ? `Su celular: ${c.telefono}.` : null,
   ]
     .filter(Boolean)
     .join(' ');

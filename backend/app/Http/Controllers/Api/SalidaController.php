@@ -11,6 +11,7 @@ use App\Support\AjustesTransporte;
 use App\Support\AvisosSalida;
 use App\Support\Salidas;
 use App\Support\SeriesSalida;
+use App\Support\UbicacionDomiciliario;
 use App\Support\Viajes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -295,7 +296,7 @@ class SalidaController extends Controller
             abort_if($s->sale_at->gt(now()->addHour()), 409, 'Todavía falta para la hora de salida: '.Salidas::cuando($s->sale_at).'.');
             abort_unless($request->user()->conductor()->first()?->puedeTrabajar() ?? false, 409, 'Necesitas estar aprobado y con los documentos al día para salir.');
         });
-        Salidas::avisar(Salidas::viajeros($salida), $salida, 'Tu viaje ya salió 🚗', $salida->ruta().'. Buen viaje.');
+        Salidas::avisar(Salidas::viajeros($salida), $salida, 'Tu viaje ya salió 🚗', $salida->ruta().'. '.($salida->esCarga() ? 'Desde aquí puedes compartir por dónde va.' : 'Desde aquí puedes compartirlo en vivo con tu familia.'));
 
         return response()->json(['salida' => Salidas::payload($salida, $request->user())]);
     }
@@ -303,6 +304,9 @@ class SalidaController extends Controller
     public function terminar(Request $request, int $id): JsonResponse
     {
         $salida = $this->avanzar($request, $id, 'en_camino', ['estado' => 'terminada', 'terminada_at' => now()]);
+        if (! UbicacionDomiciliario::debeCompartir($request->user())) {
+            UbicacionDomiciliario::borrar($request->user());
+        }
         Salidas::avisar(Salidas::viajeros($salida), $salida, 'Llegaste a '.$salida->destino.' ✅', 'Págale al conductor lo que acordaron y cuéntanos cómo te fue.');
 
         return response()->json(['salida' => Salidas::payload($salida, $request->user())]);

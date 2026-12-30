@@ -1,6 +1,6 @@
 /**
  * Conductor de Transporte: su posición se comparte mientras está en línea o
- * lleva a un pasajero, en cualquier pantalla y también con la app cerrada (el
+ * lleva a un pasajero (también en un viaje programado), en cualquier pantalla y también con la app cerrada (el
  * mismo rastreo del domiciliario). Pregunta cada tanto al servidor si le toca,
  * y al instante cuando le avisan en vivo de un cambio en sus viajes o su perfil.
  *
@@ -40,7 +40,7 @@ export default function RastreoConductor() {
     };
   }, [revisar]);
 
-  useAvisosEnVivo(['viajes', 'perfil'], revisar);
+  useAvisosEnVivo(['viajes', 'salidas', 'perfil'], revisar);
 
   useCompartirUbicacion(token, auth!.user.id, compartir, motivo =>
     toast.error(motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS', 'Así te llegan las solicitudes cercanas y el pasajero te ve llegar.'),
