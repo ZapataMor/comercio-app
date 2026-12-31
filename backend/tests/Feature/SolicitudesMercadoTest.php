@@ -255,3 +255,36 @@ it('pedir «huevos» encuentra el huevo suelto y pone primero el panal que alcan
         ->and($sugeridos(6)->pluck('nombre')->first())->toBe('Huevo AA')
         ->and($sugeridos(6)->first())->not->toHaveKey('puntos');
 });
+
+it('avisa una sola vez que la lista se va a cerrar, y solo si hay ofertas sin elegir', function () {
+    $t = tiendaMercado('Tienda Don Pepe');
+    $u = clienteMercado();
+    $id = pedirLista($u)->json('solicitud.id');
+    $sinOfertas = pedirLista($otro = clienteMercado())->json('solicitud.id');
+    cotizar($t, $id, [['item' => 0, 'nombre' => 'Arroz', 'precio' => 4500, 'cantidad' => 2]])->assertOk();
+    $avisos = fn (User $quien) => Notification::sent($quien, AvisoSolicitud::class, fn ($n) => str_starts_with($n->titulo, 'Tu lista se cierra'));
+
+    // Aún falta mucho.
+    $this->artisan('solicitudes:avisar-cierre')->assertSuccessful();
+    expect($avisos($u))->toHaveCount(0);
+
+    $this->travel(26)->minutes();
+    $this->artisan('solicitudes:avisar-cierre')->assertSuccessful();
+    $this->artisan('solicitudes:avisar-cierre')->assertSuccessful();
+    expect($avisos($u))->toHaveCount(1)
+        ->and($avisos($u)->first()->titulo)->toBe('Tu lista se cierra en 4 minutos 🛒')
+        ->and($avisos($u)->first()->cuerpo)->toBe('Tienes 1 oferta esperando. Mírala y decide.')
+        ->and($avisos($otro))->toHaveCount(0);
+});
+
+it('no avisa del cierre si ya eligió o canceló', function () {
+    $t = tiendaMercado('Tienda Don Pepe');
+    $u = clienteMercado();
+    $id = pedirLista($u)->json('solicitud.id');
+    cotizar($t, $id, [['item' => 0, 'nombre' => 'Arroz', 'precio' => 4500, 'cantidad' => 2]])->assertOk();
+    Sanctum::actingAs($u);
+    $this->putJson("/api/solicitudes/{$id}/cancelar")->assertOk();
+
+    $this->travel(27)->minutes();
+    expect(App\Support\Solicitudes::avisarCierre())->toBe(0);
+});

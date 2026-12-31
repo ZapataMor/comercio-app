@@ -158,7 +158,8 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   sugerencias de su catálogo por palabra completa del nombre), el cliente ve «Tiene X de Y»,
   lo que falta y lo de «otra marca» (solo si aceptó reemplazos). Desde el 2026-12-30: 30 huevos se cotizan como un
   panal x30, no 30 (`ConsultaMercado::paquetes`); la lista a medio hacer se guarda en el teléfono (`mercado.ts`), y con dos
-  ofertas o más sale la tabla `CompararOfertas` (el orden de las ofertas no cambia). Datos: `MercadoDemoSeeder`.
+  ofertas o más sale la tabla `CompararOfertas` (el orden de las ofertas no cambia). Faltando 5 minutos se le avisa al cliente
+  si tiene ofertas sin elegir (`solicitudes:avisar-cierre`). Datos: `MercadoDemoSeeder`.
 - **Droguerías apagadas** (2026-12-28): Google Play rechazó la app porque las funciones médicas exigen
   cuenta de organización y la de Vitrina es personal. En la app se quitó la consulta «¿Te sientes mal?»;
   en el servidor `App\Support\Droguerias` (`VITRINA_DROGUERIAS`, apagado) oculta droguerías, medicamentos

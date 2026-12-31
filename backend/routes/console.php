@@ -100,6 +100,11 @@ Schedule::command('pedidos:vencer')->everyThirtySeconds()->withoutOverlapping();
 Schedule::command('pedidos:vencer-ofertas')->everyThirtySeconds()->withoutOverlapping();
 Schedule::command('pedidos:avisar-atrasos')->everyThirtySeconds()->withoutOverlapping();
 
+Artisan::command('solicitudes:avisar-cierre', function () {
+    $this->info('Listas de mercado por cerrarse avisadas: '.\App\Support\Solicitudes::avisarCierre());
+})->purpose('Avisa a quien tiene ofertas en su lista de mercado que está por cerrarse');
+Schedule::command('solicitudes:avisar-cierre')->everyMinute()->withoutOverlapping();
+
 Artisan::command('citas:vencer', function () {
     $this->info('Solicitudes de cita vencidas: '.AgendaCitas::vencer());
 })->purpose('Libera las solicitudes de cita sin respuesta en una hora');

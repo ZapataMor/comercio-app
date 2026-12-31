@@ -39,6 +39,9 @@ return [
     // Ofertas que recibe como máximo: después ya no se aceptan más.
     'max_ofertas' => 8,
 
+    // Con ofertas y sin elegir: se le avisa a la persona faltando estos minutos.
+    'minutos_aviso_cierre' => 5,
+
     // Consultas abiertas a la vez por persona (contra el abuso).
     'max_activas' => 2,
 
