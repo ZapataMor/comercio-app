@@ -3126,6 +3126,10 @@ export async function guardarServicio(token: string, negocioId: number, datos: O
   const { galeria, secciones, ...campos } = datos;
   return (await authUpload(id ? 'PUT' : 'POST', `/api/negocios/${negocioId}/servicios${id ? `/${id}` : ''}`, token, { ...campos, secciones: JSON.stringify(secciones), conservar_imagenes: JSON.stringify(galeria ?? []) }, undefined, nuevasImagenes)).servicio;
 }
+/** Mostrarlo u ocultarlo a los clientes: lo que no se manda (precio, fotos, secciones) queda como estaba. */
+export async function cambiarVisibleServicio(token: string, negocioId: number, s: Servicio, disponible: boolean): Promise<void> {
+  await authSend('PUT', `/api/negocios/${negocioId}/servicios/${s.id}`, token, { nombre: s.nombre, descripcion: s.descripcion, disponible });
+}
 export async function eliminarServicio(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('DELETE', `/api/negocios/${negocioId}/servicios/${id}`, token);
 }

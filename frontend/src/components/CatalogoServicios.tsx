@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import {
+  cambiarVisibleServicio,
   eliminarServicio,
   getServicios,
   guardarServicio,
@@ -22,6 +23,7 @@ import {
 } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
+import { PressableScale } from './anim';
 import { useConfirmar } from './Confirmacion';
 import {
   FieldErrors,
@@ -72,6 +74,8 @@ export default function CatalogoServicios({
   const [galeria, setGaleria] = useState<string[]>([]);
   const [nuevasImagenes, setNuevasImagenes] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
+  // Los que se están mostrando u ocultando: no se tocan dos veces.
+  const [cambiando, setCambiando] = useState<number[]>([]);
   const [errores, setErrores] = useState<FieldErrors>({});
   const cargar = useCallback(() => {
     setError('');
@@ -140,6 +144,26 @@ export default function CatalogoServicios({
       setGuardando(false);
     }
   }
+  async function alternarVisible(servicio: Servicio) {
+    if (cambiando.includes(servicio.id)) return;
+    const visible = !servicio.disponible;
+    const poner = (disponible?: boolean) =>
+      setServicios(prev => prev.map(s => (s.id === servicio.id ? { ...s, disponible } : s)));
+    setCambiando(prev => [...prev, servicio.id]);
+    poner(visible);
+    try {
+      await cambiarVisibleServicio(token, negocioId, servicio, visible);
+      toast.exito(
+        visible ? 'De nuevo a la vista' : 'Servicio oculto',
+        visible ? `Los clientes ya ven «${servicio.nombre}».` : `Los clientes no verán «${servicio.nombre}» hasta que lo vuelvas a mostrar.`,
+      );
+    } catch (e) {
+      poner(servicio.disponible);
+      toast.error('No se pudo cambiar', messageFromError(e, 'Intenta de nuevo.'));
+    } finally {
+      setCambiando(prev => prev.filter(id => id !== servicio.id));
+    }
+  }
   function eliminar(servicio: Servicio) {
     confirmar({
       icono: 'basura',
@@ -162,12 +186,9 @@ export default function CatalogoServicios({
   }
   return (
     <View>
-      <View style={styles.botones}>
-        <TouchableOpacity style={styles.boton} onPress={() => abrir(null)}>
-          <Text style={styles.botonTexto}>+ Añadir servicios</Text>
-        </TouchableOpacity>
-      </View>
-      <Text style={styles.titulo}>Servicios</Text>
+      <PressableScale style={styles.nuevoBtn} accessibilityRole="button" onPress={() => abrir(null)}>
+        <Text style={styles.nuevoTxt}>+ Añadir servicio</Text>
+      </PressableScale>
       {cargando ? (
         <CargaMascota accion="leer" texto="Cargando servicios" icono="herramientas" compacto />
       ) : error ? (
@@ -175,40 +196,67 @@ export default function CatalogoServicios({
           <Text style={styles.error}>{error} · Reintentar</Text>
         </TouchableOpacity>
       ) : servicios.length === 0 ? (
-        <Text style={styles.detalle}>
-          Aún no tienes servicios. Añade el primero para que los clientes lo
-          encuentren.
+        <Text style={styles.sinServicios}>
+          {'Aún no tienes servicios.\nAñade el primero para que los clientes lo encuentren.'}
         </Text>
       ) : (
-        servicios.map(servicio => (
-          <View key={servicio.id} style={styles.tarjeta}>
+        <>
+          {servicios.some(s => !s.secciones?.length) && (
+            <View style={styles.aviso}>
+              <Icon name="lupa" size={18} color={c.goldText} strokeWidth={2.2} />
+              <Text style={styles.avisoTxt}>Toca los que dicen «Sin sección» y elígeles una: así te encuentran más fácil.</Text>
+            </View>
+          )}
+          {servicios.map(servicio => (
             <TouchableOpacity
+              key={servicio.id}
+              style={styles.item}
               accessibilityLabel={`Editar ${servicio.nombre}`}
               onPress={() => abrir(servicio)}
             >
-              {!!servicio.galeria?.[0] && <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoServicio} resizeMode="cover" />}
-              <Text style={styles.nombre}>{servicio.nombre}</Text>
-              <Text style={styles.nombre}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
-              <Text style={styles.detalle}>{textoDuracion(servicio.duracion_minutos)}</Text>
-              <Text style={styles.detalle}>{servicio.descripcion}</Text>
-              <Text style={styles.detalle}>
-                {servicio.secciones?.length
-                  ? `Sale en: ${servicio.secciones.map(s => s.nombre).join(', ')}`
-                  : 'Sin secciones: elígelas para que te encuentren más fácil'}
-              </Text>
-              <Text style={styles.detalle}>
-                {servicio.disponible ? 'Visible para clientes' : 'Oculto'} ·
-                Toca para editar
-              </Text>
+              <View style={styles.thumb}>
+                {servicio.galeria?.[0] ? (
+                  <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.thumbImg} resizeMode="cover" />
+                ) : (
+                  <Icon name="herramientas" size={22} color={c.muted} />
+                )}
+              </View>
+              <View style={styles.itemTexto}>
+                <Text style={styles.nombre}>{servicio.nombre}</Text>
+                <Text style={styles.dato} numberOfLines={1}>{servicio.descripcion}</Text>
+                <Text style={styles.dato} numberOfLines={2}>
+                  {textoDuracion(servicio.duracion_minutos)} ·{' '}
+                  {servicio.secciones?.length ? (
+                    servicio.secciones.map(s => s.nombre).join(', ')
+                  ) : (
+                    <Text style={styles.sinSeccion}>Sin sección</Text>
+                  )}
+                </Text>
+                <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+              </View>
+              <View style={styles.acciones}>
+                {/* Un toque lo oculta a los clientes (o lo vuelve a mostrar). */}
+                <TouchableOpacity
+                  onPress={() => alternarVisible(servicio)}
+                  disabled={cambiando.includes(servicio.id)}
+                  hitSlop={8}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: !!servicio.disponible }}
+                  accessibilityLabel={servicio.disponible ? `Ocultar ${servicio.nombre} a los clientes` : `Mostrar ${servicio.nombre} a los clientes`}
+                  style={[styles.estado, servicio.disponible ? styles.visible : styles.oculto]}
+                >
+                  <Text style={[styles.estadoTxt, { color: servicio.disponible ? c.success : c.danger }]}>
+                    {servicio.disponible ? 'Visible' : 'Oculto'}
+                  </Text>
+                  <Text style={styles.estadoAyuda}>{servicio.disponible ? 'Toca para ocultar' : 'Toca para mostrar'}</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={`Eliminar ${servicio.nombre}`} hitSlop={8} onPress={() => eliminar(servicio)}>
+                  <Icon name="basura" size={18} color={c.danger} />
+                </TouchableOpacity>
+              </View>
             </TouchableOpacity>
-            <TouchableOpacity
-              accessibilityLabel={`Eliminar ${servicio.nombre}`}
-              onPress={() => eliminar(servicio)}
-            >
-              <Text style={styles.error}>Eliminar</Text>
-            </TouchableOpacity>
-          </View>
-        ))
+          ))}
+        </>
       )}
       <Modal
         visible={modal}
@@ -218,7 +266,9 @@ export default function CatalogoServicios({
           if (!guardando) setModal(false);
         }}
       >
-        <EspacioTecladoModal style={styles.fondo}>
+        <EspacioTecladoModal pegado style={styles.fondo}>
+          {/* Sigue el panel detrás de la barra del sistema: sin esto se ve una franja gris. */}
+          <View style={styles.pie} />
           <ScrollView
             style={styles.formulario}
             keyboardShouldPersistTaps="handled"
@@ -226,7 +276,7 @@ export default function CatalogoServicios({
             <Text style={styles.titulo}>
               {editando ? 'Editar servicio' : 'Añadir servicio'}
             </Text>
-            <Text style={styles.nombre}>Nombre *</Text>
+            <Text style={styles.label}>Nombre *</Text>
             <TextInput
               accessibilityLabel="Nombre del servicio"
               style={styles.input}
@@ -238,7 +288,7 @@ export default function CatalogoServicios({
               placeholderTextColor={c.muted}
             />
             <FieldError mensaje={errores.nombre} />
-            <Text style={styles.nombre}>Descripción *</Text>
+            <Text style={styles.label}>Descripción *</Text>
             <TextInput
               accessibilityLabel="Descripción del servicio"
               style={[styles.input, styles.descripcion]}
@@ -253,7 +303,7 @@ export default function CatalogoServicios({
             <FieldError mensaje={errores.descripcion} />
             <SeccionesServicio token={token} elegidas={secciones} onCambiar={setSecciones} disabled={guardando} />
             <FieldError mensaje={errores.secciones} />
-            <Text style={styles.nombre}>Duración del servicio *</Text>
+            <Text style={styles.label}>Duración del servicio *</Text>
             <View style={styles.duracionCaja}>
               <TextInput accessibilityLabel="Duración del servicio" style={styles.duracionInput} value={duracion} onChangeText={setDuracion} keyboardType="number-pad" editable={!guardando} />
               <TouchableOpacity
@@ -291,15 +341,16 @@ export default function CatalogoServicios({
               </View>
             )}
             <FieldError mensaje={errores.duracion_minutos} />
-            <Text style={styles.nombre}>Precio en pesos (opcional)</Text>
+            <Text style={styles.label}>Precio en pesos (opcional)</Text>
             <TextInput accessibilityLabel="Precio del servicio" style={styles.input} value={precio} onChangeText={setPrecio} keyboardType="number-pad" editable={!guardando} placeholder="Consultar precio" placeholderTextColor={c.muted} />
             <FieldError mensaje={errores.precio} />
-            <View style={styles.botones}>
-              <Text style={styles.nombre}>Permitir citas para este servicio</Text>
-              <Switch accessibilityLabel="Permitir citas" value={permiteCitas} onValueChange={setPermiteCitas} disabled={guardando} />
+            <View style={styles.switchRow}>
+              <Text style={styles.switchTxt}>Permitir citas para este servicio</Text>
+              <Switch trackColor={{ true: c.accent, false: c.switchOff }} thumbColor={c.switchThumb} accessibilityLabel="Permitir citas" value={permiteCitas} onValueChange={setPermiteCitas} disabled={guardando} />
             </View>
+            <Text style={styles.label}>Fotos de tus trabajos</Text>
             <Text style={styles.detalle}>Muestra tus trabajos: diseños de uñas, cortes, peinados y otros resultados. Hasta 8 fotografías.</Text>
-            <View style={styles.botones}>
+            <View style={styles.fotos}>
               {[...galeria, ...nuevasImagenes].map((uri, i) => <View key={`${uri}-${i}`}>
                 <ImagenConCarga source={{ uri: i < galeria.length ? imagenUrl(uri)! : uri }} resizeMethod="resize" style={{ width: 84, height: 84, borderRadius: 8 }} />
                 <TouchableOpacity disabled={guardando} accessibilityLabel={`Quitar fotografía ${i + 1}`} onPress={() => i < galeria.length ? setGaleria(prev => prev.filter((_, j) => i !== j)) : setNuevasImagenes(prev => prev.filter((_, j) => i - galeria.length !== j))}>
@@ -309,9 +360,11 @@ export default function CatalogoServicios({
             </View>
             {galeria.length + nuevasImagenes.length < 8 && <SelectorImagen label="Añadir fotografía del trabajo" disabled={guardando} onSelect={uri => setNuevasImagenes(prev => [...prev, uri].slice(0, 8 - galeria.length))} />}
             <FieldError mensaje={errores.imagenes} />
-            <View style={styles.botones}>
-              <Text style={styles.nombre}>Visible para clientes</Text>
+            <View style={styles.switchRow}>
+              <Text style={styles.switchTxt}>Visible para clientes</Text>
               <Switch
+                trackColor={{ true: c.accent, false: c.switchOff }}
+                thumbColor={c.switchThumb}
                 accessibilityLabel="Servicio visible para clientes"
                 value={disponible}
                 onValueChange={setDisponible}
@@ -324,7 +377,7 @@ export default function CatalogoServicios({
               onPress={guardar}
             >
               {guardando ? (
-                <ActivityIndicator color={c.onAccent} />
+                <ActivityIndicator color={c.onBrand} />
               ) : (
                 <Text style={styles.botonTexto}>Guardar servicio</Text>
               )}
@@ -334,7 +387,7 @@ export default function CatalogoServicios({
               disabled={guardando}
               onPress={() => setModal(false)}
             >
-              <Text style={styles.nombre}>Cancelar</Text>
+              <Text style={styles.cancelarTxt}>Cancelar</Text>
             </TouchableOpacity>
           </ScrollView>
         </EspacioTecladoModal>
@@ -342,58 +395,75 @@ export default function CatalogoServicios({
     </View>
   );
 }
-const useStyles = makeStyles(c => ({
-  botones: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    alignItems: 'center',
-    marginVertical: 12,
-  },
+const useStyles = makeStyles((c, shadow) => ({
+  // La lista, igual que «Mis productos».
+  nuevoBtn: { backgroundColor: c.brand, borderRadius: radius.md, paddingVertical: 14, alignItems: 'center', marginBottom: 14, ...shadow.soft },
+  nuevoTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 15 },
+  sinServicios: { textAlign: 'center', color: c.muted, marginTop: 40, lineHeight: 20, fontFamily: font.regular },
+  aviso: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: c.accentSoft, marginBottom: 14 },
+  avisoTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 13, lineHeight: 18 },
+  item: { flexDirection: 'row', alignItems: 'center', backgroundColor: c.surface, borderRadius: radius.md, padding: 12, marginBottom: 10, ...shadow.low },
+  thumb: { width: 52, height: 52, borderRadius: radius.sm, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginRight: 12 },
+  thumbImg: { width: '100%', height: '100%' },
+  itemTexto: { flex: 1 },
+  nombre: { color: c.textStrong, fontSize: 15, fontFamily: font.semibold },
+  dato: { fontSize: 12, color: c.muted, marginTop: 2, fontFamily: font.regular },
+  sinSeccion: { color: c.goldText, fontFamily: font.semibold },
+  precio: { color: c.goldText, marginTop: 4, fontFamily: font.bold },
+  acciones: { alignItems: 'flex-end', gap: 8, marginLeft: 8 },
+  // Mismo ancho en los dos estados: no salta al tocarlo.
+  estado: { alignItems: 'center', minWidth: 112, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.md },
+  estadoTxt: { fontSize: 12, fontFamily: font.bold },
+  estadoAyuda: { fontSize: 10, fontFamily: font.regular, color: c.muted, marginTop: 1 },
+  visible: { backgroundColor: c.successSoft },
+  oculto: { backgroundColor: c.dangerSoft },
+  // El formulario
+  label: { color: c.text, fontSize: 13, fontFamily: font.semibold },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginVertical: 10 },
+  switchTxt: { flex: 1, color: c.text, fontSize: 14, fontFamily: font.semibold },
+  fotos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginVertical: 12 },
   boton: {
-    backgroundColor: c.accent,
-    padding: 14,
+    backgroundColor: c.brand,
+    paddingVertical: 15,
     borderRadius: radius.md,
     alignItems: 'center',
+    marginTop: 6,
+    ...shadow.soft,
   },
-  botonTexto: { color: c.onAccent, fontFamily: font.semibold },
+  botonTexto: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
   titulo: {
     color: c.textStrong,
-    fontSize: 20,
-    fontFamily: font.semibold,
-    marginVertical: 16,
+    fontSize: 18,
+    fontFamily: font.display,
+    marginBottom: 16,
   },
-  nombre: { color: c.textStrong, fontSize: 15, fontFamily: font.semibold },
-  detalle: { color: c.muted, fontSize: 14, lineHeight: 21, marginVertical: 6 },
-  tarjeta: {
-    backgroundColor: c.surface2,
-    padding: 16,
-    borderRadius: radius.md,
-    marginBottom: 10,
-    gap: 8,
-  },
-  fotoServicio: { width: '100%', aspectRatio: 2, borderRadius: radius.md, marginBottom: 10 },
-  error: { color: c.danger, paddingVertical: 8 },
+  detalle: { color: c.muted, fontSize: 13, lineHeight: 18, marginVertical: 6, fontFamily: font.regular },
+  error: { color: c.danger, paddingVertical: 8, fontFamily: font.medium },
   fondo: {
     flex: 1,
-    backgroundColor: '#0008',
-    justifyContent: 'center',
-    padding: 20,
+    backgroundColor: c.scrim,
+    justifyContent: 'flex-end',
   },
+  pie: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 48, backgroundColor: c.surface },
   formulario: {
     flexGrow: 0,
-    backgroundColor: c.bg,
-    borderRadius: radius.md,
+    backgroundColor: c.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
     padding: 20,
     maxHeight: '90%',
   },
   input: {
-    color: c.text,
+    color: c.textStrong,
+    fontFamily: font.regular,
+    fontSize: 16,
     borderColor: c.borderStrong,
     borderWidth: 1,
     borderRadius: radius.md,
-    padding: 12,
-    marginVertical: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginTop: 6,
+    marginBottom: 14,
   },
   descripcion: { minHeight: 110, textAlignVertical: 'top' },
   duracionCaja: {
@@ -402,10 +472,11 @@ const useStyles = makeStyles(c => ({
     borderColor: c.borderStrong,
     borderWidth: 1,
     borderRadius: radius.md,
-    marginVertical: 10,
+    marginTop: 6,
+    marginBottom: 14,
     overflow: 'hidden',
   },
-  duracionInput: { flex: 1, color: c.text, padding: 12 },
+  duracionInput: { flex: 1, color: c.textStrong, fontFamily: font.regular, fontSize: 16, paddingHorizontal: 14, paddingVertical: 11 },
   unidadBoton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -432,7 +503,8 @@ const useStyles = makeStyles(c => ({
   },
   unidadOpcion: { paddingVertical: 10, paddingHorizontal: 16 },
   unidadOpcionActiva: { backgroundColor: c.accentSoft },
-  unidadOpcionTexto: { color: c.text },
+  unidadOpcionTexto: { color: c.text, fontFamily: font.regular },
   unidadOpcionTextoActiva: { color: c.textStrong, fontFamily: font.semibold },
-  cancelar: { alignItems: 'center', padding: 20, marginBottom: 20 },
+  cancelar: { alignItems: 'center', padding: 14, marginBottom: 20 },
+  cancelarTxt: { color: c.muted, fontFamily: font.semibold },
 }));
