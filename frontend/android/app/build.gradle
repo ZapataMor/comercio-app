@@ -62,9 +62,12 @@ react {
 }
 
 /**
- * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
+ * R8 en release y staging: quita el código que no se usa, lo optimiza y lo
+ * ofusca. Google Play lo exige desde febrero de 2027 (mínimo 25 % en cada
+ * medida). Lo que no debe tocar va en proguard-rules.pro. El debug no pasa por
+ * R8: una falla suya solo se ve en el APK de staging o en el release.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -141,7 +144,9 @@ android {
             // para probar un release en el emulador, pero Play Store lo rechaza.
             signingConfig keystoreProperties['storeFile'] ? signingConfigs.release : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            // Sin shrinkResources: los sonidos y los íconos de los avisos se
+            // piden por su nombre desde JS y los tomaría por sobrantes.
+            proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
         staging {
             initWith release

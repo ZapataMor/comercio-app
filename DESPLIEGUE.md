@@ -241,6 +241,14 @@ cd frontend/android
 Sale en `android/app/build/outputs/bundle/release/app-release.aab`. Antes de cada versión nueva
 sube `versionCode` (y `versionName`) en `android/app/build.gradle`.
 
+**R8** quita, optimiza y ofusca el código en `release` y `staging` (Play lo exige desde febrero de
+2027). El debug no pasa por R8, así que una librería nativa nueva hay que probarla con el APK de
+staging; si falla, su regla va en `android/app/proguard-rules.pro`. Probar siempre: abrir la app desde
+un aviso con el proceso muerto, alarma de pedidos, mapa, escáner QR, elegir una foto, GPS en segundo
+plano y Google. Un cierre nativo sale con nombres cortos (`r7.L`): se traducen con
+`android/app/build/outputs/mapping/<variante>/mapping.txt` de esa misma compilación (el `.aab` ya lo lleva
+para Play Console).
+
 ### 4.4 Ficha de Play Store
 
 - **Política de privacidad**: `https://api.tudominio.co/privacidad`
