@@ -4,19 +4,22 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Models\Salida;
+use App\Models\User;
 use App\Models\Viaje;
 use App\Support\Salidas;
 use App\Support\UbicacionDomiciliario;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 /**
  * La página pública para seguir un viaje en vivo: la abre la familia con el
  * enlace que le mandó el pasajero (o el conductor), sin la app ni una cuenta.
  *
  * Muestra lo justo para estar tranquilos: el conductor, su vehículo y placa,
- * por dónde va y a dónde se dirige. Nunca los celulares ni el nombre del
- * pasajero. Deja de funcionar una hora después de que el viaje termina.
+ * por dónde va y a dónde se dirige. Dice quién lo comparte; si es el
+ * conductor, también a quién lleva (solo el primer nombre). Nunca los
+ * celulares. Deja de funcionar una hora después de que el viaje termina.
  *
  * Sirve igual para los viajes programados (Salida), desde que salen.
  */
@@ -30,7 +33,13 @@ class SeguimientoViajeController extends Controller
         }
         $viaje->loadMissing('conductor.conductor');
 
-        return response()->view('publico.seguimiento-viaje', ['viaje' => $viaje, 'estado' => self::estadoDe($viaje)])
+        $quien = $viaje->compartidoPor($token);
+
+        return response()->view('publico.seguimiento-viaje', [
+            'viaje' => $viaje, 'estado' => self::estadoDe($viaje), 'codigo' => $token,
+            'comparte' => $quien ? self::textoComparte($viaje, $quien) : null,
+            'lleva' => $quien && $quien->id === $viaje->conductor_id ? self::aQuienLleva($viaje) : null,
+        ])
             ->header('X-Robots-Tag', 'noindex')
             ->header('Referrer-Policy', 'no-referrer')
             ->header('Cache-Control', 'no-store');
@@ -45,8 +54,41 @@ class SeguimientoViajeController extends Controller
         return response()->json(self::estadoDe($viaje))->header('Cache-Control', 'no-store');
     }
 
-    private function viaje(string $token): Viaje|Salida|null
+    /** «Laura está compartiendo su ubicación contigo por seguridad». */
+    private static function textoComparte(Viaje|Salida $v, User $quien): string
     {
+        $que = match (true) {
+            $quien->id === $v->conductor_id => 'su ubicación contigo',
+            $v instanceof Viaje && $v->para_nombre !== null => "contigo el viaje de {$v->para()}",
+            $v instanceof Salida && $v->esCarga() => 'contigo el viaje de su carga',
+            default => 'su ubicación contigo',
+        };
+        $verbo = in_array($v->estado, [...Viaje::CON_CONDUCTOR, 'en_camino'], true) ? 'está compartiendo' : 'compartió';
+
+        return "{$quien->name} {$verbo} {$que} por seguridad";
+    }
+
+    /**
+     * A quién lleva el conductor que comparte. Del pasajero, solo el primer
+     * nombre: no fue él quien mandó el enlace. En un programado, cuántos van.
+     */
+    private static function aQuienLleva(Viaje|Salida $v): ?string
+    {
+        if ($v instanceof Viaje) {
+            return $v->para_nombre ? $v->para() : ($v->pasajero ? Str::before($v->pasajero->name, ' ') : null);
+        }
+        $n = (int) $v->confirmadas()->sum('cupos');
+
+        return match (true) {
+            $n === 0 => null,
+            $v->esCarga() => $n === 1 ? '1 espacio de carga' : "{$n} espacios de carga",
+            default => $n === 1 ? '1 pasajero' : "{$n} pasajeros",
+        };
+    }
+
+    private function viaje(string $codigo): Viaje|Salida|null
+    {
+        $token = substr($codigo, 0, 32);
         $viaje = Viaje::with('conductor')->where('seguimiento', $token)->first()
             ?? Salida::with('conductor')->where('seguimiento', $token)->first();
 

@@ -691,7 +691,7 @@ it('la familia sigue el viaje en vivo con el enlace, sin teléfonos, y el enlace
     $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk();
     Sanctum::actingAs($p);
     $enlace = $this->getJson("/api/viajes/{$viaje['id']}")->assertOk()->json('viaje.seguimiento');
-    expect($enlace)->toMatch('#/viaje/[A-Za-z0-9]{32}$#');
+    expect($enlace)->toMatch('#/viaje/[A-Za-z0-9]{32}[a-f0-9]{16}$#');
     $ruta = parse_url($enlace, PHP_URL_PATH);
 
     // Sin cuenta: ve al conductor y su placa, nunca los celulares.
@@ -709,6 +709,39 @@ it('la familia sigue el viaje en vivo con el enlace, sin teléfonos, y el enlace
     $this->get($ruta)->assertStatus(410)->assertSee('Este enlace ya no está activo');
     $this->getJson($ruta.'/estado')->assertStatus(410);
     $this->get('/viaje/'.str_repeat('a', 32))->assertStatus(410);
+});
+
+it('el enlace dice quién lo comparte y muestra los datos del otro', function () {
+    $p = User::factory()->create(['name' => 'Laura Sofía', 'apellidos' => 'Díaz', 'telefono' => '3001110022']);
+    $c = conductor();
+    $viaje = pedirViaje($p, ['automatico' => true]);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk();
+    $ruta = function (User $u) use ($viaje) {
+        Sanctum::actingAs($u);
+
+        return parse_url($this->getJson("/api/viajes/{$viaje['id']}")->json('viaje.seguimiento'), PHP_URL_PATH);
+    };
+    $delPasajero = $ruta($p);
+    $delConductor = $ruta($c);
+    expect($delPasajero)->not->toBe($delConductor);
+
+    $this->get($delPasajero)->assertOk()->assertSee('Laura Sofía está compartiendo su ubicación contigo por seguridad')->assertSee('Carlos Pérez')->assertDontSee('Lleva a');
+    // Del pasajero, solo el primer nombre: no fue él quien lo mandó.
+    $this->get($delConductor)->assertOk()->assertSee("{$c->name} está compartiendo su ubicación contigo por seguridad")
+        ->assertSee('Lleva a')->assertSee('Laura')->assertDontSee('Laura Sofía')->assertDontSee('Díaz')->assertDontSee('3001110022');
+
+    // El de antes (sin firma) y uno con la firma inventada abren, sin decir quién ni a quién lleva.
+    foreach ([substr($delConductor, 0, -16), substr($delConductor, 0, -16).str_repeat('0', 16)] as $otro) {
+        $this->get($otro)->assertOk()->assertDontSee('compartiendo')->assertDontSee('Lleva a')->assertDontSee('Laura');
+        $this->getJson($otro.'/estado')->assertOk();
+    }
+
+    Viaje::find($viaje['id'])->update(['para_nombre' => 'Rosa Epiayú', 'para_telefono' => '3009990011']);
+    $this->get($delPasajero)->assertSee('Laura Sofía está compartiendo contigo el viaje de Rosa por seguridad');
+    $this->get($delConductor)->assertSee('Rosa')->assertDontSee('Epiayú')->assertDontSee('3009990011');
+    Viaje::find($viaje['id'])->update(['estado' => 'terminado', 'terminado_at' => now()]);
+    $this->get($delConductor)->assertSee("{$c->name} compartió su ubicación contigo por seguridad")->assertSee('Llevó a');
 });
 
 it('mientras busca conductor no hay enlace de seguimiento', function () {

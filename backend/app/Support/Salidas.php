@@ -113,7 +113,7 @@ class Salidas
             'notas' => $s->notas,
             'motivo_cancelacion' => $s->motivo_cancelacion,
             // Para que la familia lo siga en vivo: solo quienes van, y desde que salen.
-            'seguimiento' => ! $enLista && ($soyConductor || $viaja) ? $s->enlaceSeguimiento() : null,
+            'seguimiento' => ! $enLista && ($soyConductor || $viaja) ? $s->enlaceSeguimiento($yo) : null,
             // Los días que se repite, para quien lo publicó.
             'serie' => $soyConductor && $s->serie?->activa ? ['id' => $s->serie_id, 'dias' => $s->serie->dias] : null,
             // El mismo conductor vuelve: quien va puede apartar también la vuelta.

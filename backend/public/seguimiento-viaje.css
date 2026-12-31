@@ -3,6 +3,8 @@
 .seguimiento-barra{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
 .seguimiento-barra span{color:var(--muted);font-weight:600;font-size:14px}
 .seguimiento-cuerpo{max-width:640px;margin:0 auto;padding:16px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.seguimiento-comparte{display:flex;align-items:center;gap:10px;margin:0;padding:12px 14px;border-radius:14px;background:var(--accent-soft);color:var(--strong);font-size:15px;font-weight:600;line-height:1.35}
+.seguimiento-comparte svg{flex-shrink:0;color:#22a35a}
 .seguimiento-estado h1{margin:4px 0 2px;font-size:26px;line-height:1.2;color:var(--strong)}
 .seguimiento-estado p{margin:0;color:var(--text);font-size:16px}
 .seguimiento-punto{display:inline-flex;align-items:center;gap:8px;font-size:13px!important;font-weight:700;color:var(--muted)!important;text-transform:uppercase;letter-spacing:.5px}

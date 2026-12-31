@@ -208,7 +208,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   Desde «Ya salimos», quienes van comparten el enlace en vivo (`/viaje/{token}`, la misma página de los viajes
   normales) y el GPS del conductor se comparte hasta que termina, máximo 6 horas.
 - **Pedir viaje:** también para más tarde (`Viaje::AGENDADO`, `ViajesAgendados`: un conductor lo toma desde ya) y con una
-  parada en el camino. El conductor ve sus ganancias por semana y mes (`GananciasConductor`). Datos para probarlo:
+  parada en el camino. El enlace en vivo es distinto para cada quien (`CompartidoEnVivo`): la página dice quién lo
+  comparte y, si es el conductor, a quién lleva (solo el primer nombre; en un programado, cuántos). Para probarlo:
+  `ViajeEnVivoDemoSeeder`. El conductor ve sus ganancias por semana y mes (`GananciasConductor`). Datos para probarlo:
   `php artisan db:seed --class=ConductorDemoSeeder` (conductor `3990000002`, pasajera `3990000004`, clave `1920`).
 - **Pantalla de inicio por rol** (`rutaInicio`): el conductor aprobado arranca en sus viajes (`Conductor`), antes que
   domiciliario (`Entregas`) y negocio (`Home`); el que está en revisión sigue en la que le toque. Conductor y

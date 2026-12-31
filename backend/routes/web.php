@@ -56,7 +56,7 @@ Route::post('/eliminar-cuenta', [PublicoController::class, 'eliminarCuenta'])->m
 
 // --- Pre-registro de probadores (temporal, antes de publicar en Play Store) ---
 // Transporte: la familia sigue el viaje en vivo con el enlace que le compartieron.
-Route::controller(SeguimientoViajeController::class)->prefix('/viaje/{token}')->where(['token' => '[A-Za-z0-9]{32}'])->group(function () {
+Route::controller(SeguimientoViajeController::class)->prefix('/viaje/{token}')->where(['token' => '[A-Za-z0-9]{32}(?:[a-f0-9]{16})?'])->group(function () {
     Route::get('/', 'ver')->middleware('throttle:30,1')->name('viaje.seguimiento');
     Route::get('/estado', 'estado')->middleware('throttle:30,1')->name('viaje.seguimiento.estado');
 });

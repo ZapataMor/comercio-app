@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CompartidoEnVivo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ use Illuminate\Support\Str;
  */
 class Salida extends Model
 {
+    use CompartidoEnVivo;
+
     public const ACTIVAS = ['programada', 'en_camino'];
 
     /** Los que publican salidas: la moto y el motocarro no van a otro municipio. */
@@ -94,7 +97,7 @@ class Salida extends Model
     }
 
     /** La dirección para compartir; se crea la primera vez que se pide. Null si no se puede seguir. */
-    public function enlaceSeguimiento(): ?string
+    public function enlaceSeguimiento(?User $quien = null): ?string
     {
         if (! $this->seguimientoActivo()) {
             return null;
@@ -105,7 +108,12 @@ class Salida extends Model
             $this->forceFill(['seguimiento' => static::whereKey($this->id)->value('seguimiento')])->syncOriginalAttribute('seguimiento');
         }
 
-        return route('viaje.seguimiento', $this->seguimiento);
+        return route('viaje.seguimiento', $this->codigoDe($quien));
+    }
+
+    protected function quienesVan(): iterable
+    {
+        return [$this->conductor, ...$this->confirmadas()->with('pasajero')->get()->pluck('pasajero')];
     }
 
     public function esCarga(): bool

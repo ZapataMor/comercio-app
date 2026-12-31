@@ -36,6 +36,12 @@
 @else
     @php($c = $viaje->conductor)
     @php($datos = $c?->conductor)
+    @if ($comparte)
+        <p class="seguimiento-comparte">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            <span>{{ $comparte }}</span>
+        </p>
+    @endif
     <section class="seguimiento-estado" id="estado" data-estado="{{ $estado['estado'] }}" aria-live="polite">
         <p class="seguimiento-punto {{ $estado['en_camino'] ? 'vivo' : '' }}">{{ $estado['en_camino'] ? 'En vivo' : 'Viaje cerrado' }}</p>
         <h1 id="estado-titulo">{{ $estado['titulo'] }}</h1>
@@ -44,7 +50,7 @@
     </section>
 
     <div id="mapa" class="seguimiento-mapa" role="img" aria-label="Mapa del viaje: punto de recogida, destino y dónde va el conductor"
-         data-estado-url="{{ route('viaje.seguimiento.estado', $viaje->seguimiento) }}"
+         data-estado-url="{{ route('viaje.seguimiento.estado', $codigo) }}"
          data-viaje="{{ json_encode($estado) }}"
          data-vehiculo="{{ $viaje->vehiculo }}"></div>
 
@@ -55,6 +61,13 @@
             <p class="seguimiento-etiqueta">Con una parada en {{ $estado['parada']['texto'] ?: 'el camino' }}</p>
         @endif
     </section>
+
+    @if ($lleva)
+        <section class="seguimiento-tarjeta">
+            <p class="seguimiento-etiqueta">{{ $estado['en_camino'] ? 'Lleva a' : 'Llevó a' }}</p>
+            <p class="seguimiento-destino">{{ $lleva }}</p>
+        </section>
+    @endif
 
     @if ($c && $datos)
         <section class="seguimiento-tarjeta seguimiento-conductor">

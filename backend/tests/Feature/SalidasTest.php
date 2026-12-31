@@ -375,7 +375,8 @@ it('desde que salen, la familia sigue el viaje programado en vivo con un enlace'
 
     $this->putJson("/api/salidas/{$s->id}/salir")->assertOk();
     $url = $enlace($laura);
-    expect($url)->toMatch('#/viaje/[A-Za-z0-9]{32}$#')->and($enlace($c))->toBe($url);
+    expect($url)->toMatch('#/viaje/[A-Za-z0-9]{32}[a-f0-9]{16}$#');
+    $delConductor = $enlace($c);
     $this->actingAs(viajero('Otra'), 'sanctum')->getJson("/api/salidas/{$s->id}")->assertNotFound();
     $ruta = parse_url($url, PHP_URL_PATH);
 
@@ -385,7 +386,9 @@ it('desde que salen, la familia sigue el viaje programado en vivo con un enlace'
     $this->app['auth']->forgetGuards();
     $this->getJson($ruta.'/estado')->assertJsonPath('conductor.lat', 11.4);
     $pagina = $this->get($ruta)->assertOk()->assertSee('Va camino a Riohacha')->assertSee('Carlos Pérez')->assertSee('ABC123');
-    expect($pagina->getContent())->not->toContain($c->telefono)->not->toContain('Laura')->not->toContain($laura->telefono);
+    expect($pagina->getContent())->toContain("{$laura->name} está compartiendo su ubicación contigo por seguridad")->not->toContain($c->telefono)->not->toContain($laura->telefono)->not->toContain('Lleva a');
+    // El del conductor dice cuántos van, no quiénes.
+    $this->get(parse_url($delConductor, PHP_URL_PATH))->assertOk()->assertSee('1 pasajero')->assertDontSee($laura->name);
 
     // Al llegar deja de compartirse; el enlace se vence en una hora.
     $this->actingAs($c, 'sanctum')->putJson("/api/salidas/{$s->id}/terminar")->assertOk();

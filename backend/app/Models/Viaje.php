@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\CompartidoEnVivo;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,6 +22,8 @@ use Illuminate\Support\Str;
  */
 class Viaje extends Model
 {
+    use CompartidoEnVivo;
+
     public const BUSCANDO = 'buscando';
 
     /** Para más tarde: no ocupa al pasajero ni al conductor hasta que salga por él. */
@@ -110,7 +113,7 @@ class Viaje extends Model
     }
 
     /** La dirección para compartir; se crea la primera vez que se pide. Null si ya no sirve. */
-    public function enlaceSeguimiento(): ?string
+    public function enlaceSeguimiento(?User $quien = null): ?string
     {
         if (! $this->permiteEmergencia()) {
             return null;
@@ -119,7 +122,12 @@ class Viaje extends Model
             $this->forceFill(['seguimiento' => Str::random(32)])->saveQuietly();
         }
 
-        return route('viaje.seguimiento', $this->seguimiento);
+        return route('viaje.seguimiento', $this->codigoDe($quien));
+    }
+
+    protected function quienesVan(): iterable
+    {
+        return [$this->conductor, $this->pasajero];
     }
 
     public function emergencias(): HasMany
