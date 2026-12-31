@@ -76,7 +76,8 @@ export default function CotizarLista({
       poner(item, null);
       return;
     }
-    poner(item, { producto_id: p.id, nombre: p.nombre, precio: String(p.precio), cantidad: actual?.cantidad ?? cantidad, reemplazo: actual?.reemplazo ?? false });
+    // Los paquetes traen su propia cantidad: 30 huevos es un panal x30.
+    poner(item, { producto_id: p.id, nombre: p.nombre, precio: String(p.precio), cantidad: p.cantidad ?? cantidad, reemplazo: actual?.reemplazo ?? false });
   }
 
   function llenarSugeridos() {
@@ -85,7 +86,7 @@ export default function CotizarLista({
       for (const it of items) {
         const p = it.productos[0];
         if (p && !nuevo[it.item]) {
-          nuevo[it.item] = { producto_id: p.id, nombre: p.nombre, precio: String(p.precio), cantidad: it.cantidad, reemplazo: false };
+          nuevo[it.item] = { producto_id: p.id, nombre: p.nombre, precio: String(p.precio), cantidad: p.cantidad ?? it.cantidad, reemplazo: false };
         }
       }
       return nuevo;
@@ -143,6 +144,8 @@ export default function CotizarLista({
       {items.map(it => {
         const x = cotizados[it.item];
         const tiene = Number(x?.precio) > 0;
+        const trae = it.productos.find(p => p.id === x?.producto_id)?.trae ?? null;
+        const ofrece = tiene ? x.cantidad * (trae ?? 1) : 0;
         return (
           <View key={it.item} style={styles.item}>
             <View style={styles.itemCabeza}>
@@ -215,8 +218,13 @@ export default function CotizarLista({
                 </View>
               )}
             </View>
-            {tiene && x.cantidad < it.cantidad && (
-              <Text style={styles.menos}>Pidió {it.cantidad}: le ofreces {x.cantidad}.</Text>
+            {tiene && trae != null && ofrece >= it.cantidad && (
+              <Text style={styles.paquete}>
+                Pidió {it.cantidad} y este trae {trae}: le {x.cantidad === 1 ? 'alcanza con 1' : `cobras ${x.cantidad}`}.
+              </Text>
+            )}
+            {tiene && ofrece < it.cantidad && (
+              <Text style={styles.menos}>Pidió {it.cantidad}: le ofreces {ofrece}.</Text>
             )}
             {tiene && aceptaOtra && (
               <Pressable
@@ -347,6 +355,7 @@ const useStyles = makeStyles((c, shadow) => ({
   },
   pasoBoton: { width: 32, height: 30, alignItems: 'center', justifyContent: 'center' },
   pasoNum: { minWidth: 22, textAlign: 'center', color: c.textStrong, fontFamily: font.bold, fontSize: 14 },
+  paquete: { color: c.muted, fontFamily: font.medium, fontSize: 12 },
   menos: { color: c.goldText, fontFamily: font.medium, fontSize: 12 },
   otraMarca: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   caja: { width: 18, height: 18, borderRadius: 5, borderWidth: 1.5, borderColor: c.info, overflow: 'hidden' },

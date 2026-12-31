@@ -9,7 +9,7 @@
 import ImagenConCarga from '../components/ImagenConCarga';
 import CargaMascota from '../components/mascota/CargaMascota';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import {
   cancelarConsulta,
@@ -23,6 +23,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { billetesPara } from '../billetes';
 import { FadeInView, PressableScale } from '../components/anim';
+import CompararOfertas from '../components/CompararOfertas';
 import { useConfirmar } from '../components/Confirmacion';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
 import ErrorCarga from '../components/ErrorCarga';
@@ -55,6 +56,9 @@ export default function ConsultaScreen({ navigation, route }: Props) {
   const [eligiendo, setEligiendo] = useState<OfertaConsulta | null>(null);
   const [reportando, setReportando] = useState<OfertaConsulta | null>(null);
   const [, setTic] = useState(0);
+  const pagina = useRef<ScrollView>(null);
+  /** Dónde quedó cada oferta, para bajar a ella desde la comparación. */
+  const alturas = useRef<Record<number, number>>({});
   const segundos = useSegundosRestantes(consulta?.expira_at);
 
   const cargar = useCallback(() => {
@@ -115,10 +119,10 @@ export default function ConsultaScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.fondo}>
-      <ScrollView contentContainerStyle={styles.contenido}>
+      <ScrollView ref={pagina} contentContainerStyle={styles.contenido}>
         <View style={styles.tarjeta}>
           <Text style={styles.etiqueta}>Tu lista</Text>
-          <ListaPedida consulta={consulta} />
+          <ListaPedida consulta={consulta} corta={visibles.length > 0} />
           <View style={styles.estadoFila}>
             {abierta ? (
               <>
@@ -170,6 +174,14 @@ export default function ConsultaScreen({ navigation, route }: Props) {
           </PressableScale>
         )}
 
+        {visibles.length > 1 && !!consulta.datos.lista && (
+          <CompararOfertas
+            lista={consulta.datos.lista}
+            ofertas={visibles}
+            onVer={o => pagina.current?.scrollTo({ y: Math.max(0, (alturas.current[o.id] ?? 0) - 12), animated: true })}
+          />
+        )}
+
         {visibles.length > 0 && (
           <Text style={styles.seccion}>
             Ofertas en el orden en que llegaron ({visibles.length}/{consulta.max_ofertas})
@@ -177,7 +189,8 @@ export default function ConsultaScreen({ navigation, route }: Props) {
         )}
 
         {visibles.map((o, i) => (
-          <FadeInView key={o.id} delay={i * 40}>
+          <View key={o.id} onLayout={e => { alturas.current[o.id] = e.nativeEvent.layout.y; }}>
+          <FadeInView delay={i * 40}>
             <TarjetaOferta
               oferta={o}
               puedeElegir={abierta && o.estado === 'pendiente'}
@@ -185,6 +198,7 @@ export default function ConsultaScreen({ navigation, route }: Props) {
               onReportar={() => setReportando(o)}
             />
           </FadeInView>
+          </View>
         ))}
 
         {consulta.estado === 'abierta' && (
@@ -244,13 +258,24 @@ export default function ConsultaScreen({ navigation, route }: Props) {
   );
 }
 
-/** La lista que pedí, con la nota y si acepto otra marca. Las largas se abren con «Ver todos». */
-function ListaPedida({ consulta }: { consulta: Consulta }) {
+/**
+ * La lista que pedí, con la nota y si acepto otra marca. Las largas se abren con
+ * «Ver todos»; con ofertas (`corta`) queda en un renglón para darles el espacio.
+ */
+function ListaPedida({ consulta, corta }: { consulta: Consulta; corta: boolean }) {
   const { c } = useTheme();
   const styles = useStyles();
   const [todos, setTodos] = useState(false);
   const lista = consulta.datos.lista ?? [];
   const vistos = todos ? lista : lista.slice(0, VISTOS);
+  if (corta && !todos) {
+    return (
+      <Pressable style={styles.linea} onPress={() => setTodos(true)} accessibilityRole="button" accessibilityLabel="Ver toda mi lista">
+        <Text style={[styles.listaItem, styles.flex]} numberOfLines={1}>{consulta.texto}</Text>
+        <Text style={styles.verTodos}>Ver lista</Text>
+      </Pressable>
+    );
+  }
   return (
     <View style={styles.lista}>
       {vistos.map(item => (
@@ -259,7 +284,7 @@ function ListaPedida({ consulta }: { consulta: Consulta }) {
           {item.nombre}
         </Text>
       ))}
-      {lista.length > VISTOS && (
+      {(corta || lista.length > VISTOS) && (
         <Pressable onPress={() => setTodos(t => !t)} hitSlop={6} accessibilityRole="button">
           <Text style={styles.verTodos}>{todos ? 'Ver menos' : `Ver los ${lista.length} productos`}</Text>
         </Pressable>

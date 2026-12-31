@@ -4399,6 +4399,11 @@ export async function crearListaMercado(token: string, d: NuevaLista): Promise<C
   return r.solicitud as Consulta;
 }
 
+/** Cuántas tiendas abiertas recibirían la lista en esa dirección y qué venden, para sugerir al escribir. */
+export async function getTiendasCerca(token: string, direccionId: number): Promise<{ tiendas: number; productos: string[] }> {
+  return (await authGet(`/api/solicitudes/mercado/cerca?direccion_id=${direccionId}`, token)) as { tiendas: number; productos: string[] };
+}
+
 export async function getConsultas(token: string): Promise<Consulta[]> {
   return ((await authGet('/api/solicitudes', token)).solicitudes ?? []) as Consulta[];
 }
@@ -4441,7 +4446,17 @@ export async function cancelarConsulta(token: string, id: number): Promise<Consu
  */
 export type EstadoConsultaNegocio = 'abierta' | 'te_eligieron' | 'eligio_otra' | 'cerrada';
 
-export type ProductoSugerido = { id: number; nombre: string; precio: number; imagen: string | null; unidad_medida: string | null };
+export type ProductoSugerido = {
+  id: number;
+  nombre: string;
+  precio: number;
+  imagen: string | null;
+  unidad_medida: string | null;
+  /** Mercado: cuántos hay que cobrar para cubrir lo que pidió (30 huevos = 1 panal). */
+  cantidad?: number;
+  /** Mercado: unidades que trae el paquete, si por eso cambió la cantidad. */
+  trae?: number | null;
+};
 
 /** Una consulta como la ve el negocio: sin el nombre ni el celular de la persona. */
 export type ConsultaNegocio = {

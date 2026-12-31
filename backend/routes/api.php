@@ -447,6 +447,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // --- Consultas abiertas («¿Qué necesitas?»): las droguerías cercanas ofrecen y la persona elige ---
     Route::post('/solicitudes', [SolicitudController::class, 'store'])->middleware('throttle:10,60')->middleware('modulo:productos');
     Route::get('/solicitudes', [SolicitudController::class, 'index']);
+    Route::get('/solicitudes/mercado/cerca', [SolicitudController::class, 'cerca'])->middleware('modulo:productos');
     Route::get('/solicitudes/{id}', [SolicitudController::class, 'show'])->whereNumber('id');
     Route::get('/solicitudes/{id}/formula', [SolicitudController::class, 'formula'])->whereNumber('id');
     Route::post('/solicitudes/{id}/ofertas/{oferta}/elegir', [SolicitudController::class, 'elegir'])->whereNumber(['id', 'oferta'])->middleware('throttle:20,1');
