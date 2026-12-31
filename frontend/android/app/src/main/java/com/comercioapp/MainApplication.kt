@@ -16,6 +16,7 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           add(EnvironmentConfigPackage())
           add(GoogleAccesoPackage())
+          add(CofrePackage())
           add(PortapapelesPackage())
           add(VidrioPackage())
           add(FeedbackMinutosPackage())

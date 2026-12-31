@@ -231,6 +231,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   (`registros_domiciliario`, fotos en el disco privado). El rol `domiciliario` solo se da al aprobarlo a
   mano en la web (`/admin/domiciliarios`, `AprobacionDomiciliarios`). Los de antes siguen sin registro; el
   administrador también puede dar el rol desde Usuarios. Al dejar de serlo se borran sus fotos.
+- **Sesión cifrada en el teléfono** (2026-12-30): la sesión, las cuentas y el token de confianza se guardan con
+  `almacenSeguro.ts` (nunca `AsyncStorage` directo), cifrados con una llave del Android Keystore (`CofrePackage.kt`). Lo de
+  versiones anteriores se cifra solo al abrir la app. En iOS aún no hay módulo y se guarda sin cifrar.
 - **Ubicación al trabajar:** domiciliarios y conductores la aceptan en Vitrina antes del permiso de
   Android (`AceptarUbicacion.tsx`, guardado por cuenta en el teléfono); sin aceptar no se lee el GPS.
 - **Ubicación del teléfono apagada:** `useUbicacionApagada` (`UbicacionApagada.tsx`) muestra el diálogo
