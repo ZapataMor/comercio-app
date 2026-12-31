@@ -40,7 +40,7 @@ export function useSalirSinGuardar(hayCambios: boolean) {
       confirmar({
         icono: 'alerta',
         titulo: '¿Salir sin guardar?',
-        texto: 'Lo que escribiste se va a perder.',
+        texto: 'Lo que llenaste se va a perder.',
         textoBoton: 'Salir sin guardar',
         textoCancelar: 'Seguir llenando',
         peligro: true,

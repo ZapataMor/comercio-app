@@ -382,7 +382,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
 
         {/* Datos rápidos. */}
         <FadeInView delay={80} style={styles.datos}>
-          <Dato icono="reloj" valor={`~${negocio.tiempo_preparacion ?? 20} min`} etiqueta="Tiempo de preparación" />
+          <Dato icono="reloj" valor={`~${negocio.tiempo_preparacion ?? 20} min`} etiqueta="Preparación" />
           <Dato
             icono="calendario"
             valor={
@@ -391,7 +391,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
                 : negocio.horario.siempre
                   ? '24/7'
                   : franjaHoy
-                    ? `${hora12(franjaHoy.abre)} – ${hora12(franjaHoy.cierra)}`
+                    ? `${hora12(franjaHoy.abre)}\n${hora12(franjaHoy.cierra)}`
                     : 'No abre'
             }
             etiqueta={
@@ -774,7 +774,7 @@ function Dato({ icono, valor, etiqueta }: { icono: IconName; valor: string; etiq
       <View style={styles.datoIcono}>
         <Icon name={icono} size={18} color={c.accent} strokeWidth={2} />
       </View>
-      <Text style={styles.datoValor} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={styles.datoValor} numberOfLines={valor.includes('\n') ? 2 : 1} adjustsFontSizeToFit>
         {valor}
       </Text>
       <Text style={styles.datoEtiqueta} numberOfLines={1}>

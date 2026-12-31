@@ -11,10 +11,13 @@ import { enviarRegistroDomiciliario, getRegistroDomiciliario } from '../src/api'
 import SerDomiciliarioScreen from '../src/screens/SerDomiciliarioScreen';
 
 const mockSesion: any = { auth: null, actualizarUsuario: jest.fn() };
+const mockNavegacion = { addListener: jest.fn((..._a: unknown[]) => () => {}), dispatch: jest.fn() };
+const mockConfirmar = jest.fn();
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock('@react-native-documents/picker', () => ({ pick: jest.fn(), types: { images: 'image/*' }, isErrorWithCode: () => false, errorCodes: {} }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
-jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => jest.fn() }));
+jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => mockNavegacion }));
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
 jest.mock('../src/components/mascota/CargaMascota', () => () => null);
 jest.mock('../src/RootNavigation', () => ({ abrirEntregas: jest.fn() }));
@@ -80,4 +83,18 @@ test('ya aprobado pasa a sus entregas', async () => {
   expect(textos()).toContain('¡Ya eres domiciliario!');
   await tocar('Ir a mis entregas');
   expect(require('../src/RootNavigation').abrirEntregas).toHaveBeenCalled();
+});
+
+test('con fotos puestas sin enviar, salir pregunta primero', async () => {
+  await abrir(null);
+  const salir = () => {
+    const e = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } };
+    (mockNavegacion.addListener.mock.calls.at(-1)![1] as (x: typeof e) => void)(e);
+    return e;
+  };
+  expect(salir().preventDefault).not.toHaveBeenCalled();
+  (pick as jest.Mock).mockResolvedValue([{ uri: 'file:///cara.jpg' }]);
+  await tocar('Tu cara: poner foto');
+  expect(salir().preventDefault).toHaveBeenCalled();
+  expect(mockConfirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: '¿Salir sin guardar?' }));
 });

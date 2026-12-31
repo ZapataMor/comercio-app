@@ -268,6 +268,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   que ponen su propio inset van en la lista `bordeABorde` de `App.tsx`. Los `<Modal>` usan
   `EspacioTecladoModal`. Formulario de un campo: `ScrollTeclado` / `useBloqueConTeclado`.
   `KeyboardAvoidingView` sin `behavior` no hace nada en Android.
+- **Casillas de texto centrado:** en Android un `TextInput` con `textAlign: 'center'` se queda con el dedo y la
+  pantalla no baja si el gesto empieza sobre él. Como en `CampoHora` (`EditorHorario.tsx`): `pointerEvents="none"`
+  hasta enfocarlo, con `collapsable={false}` en esa vista (sin eso pierde el foco al tocarlo).
+- **Botón atrás en fichas sobre la pantalla:** usar `useAtras` (`useAtras.ts`), no `BackHandler` directo: si no, la
+  ficha atrapa el atrás de la pantalla que se abrió encima.
 - **Login de vidrio:** `BlurView` nativo con una hija `collapsable={false}`; precarga de
   fotos; las pantallas de acceso usan `animation: 'none'` (el fundido de rn-screens deja un
   velo).

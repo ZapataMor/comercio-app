@@ -122,6 +122,7 @@ import SerDomiciliarioScreen from './src/screens/SerDomiciliarioScreen';
 import SalidaScreen from './src/screens/SalidaScreen';
 import PublicarSalidaScreen from './src/screens/PublicarSalidaScreen';
 import RastreoConductor from './src/components/RastreoConductor';
+import RegistroDomiciliarioAlDia from './src/components/RegistroDomiciliarioAlDia';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -643,6 +644,15 @@ function ConductorBridge() {
   return auth?.user.conductor && !auth.user.roles.includes('domiciliario') ? <RastreoConductor key={auth.user.id} /> : null;
 }
 
+/** Con la solicitud de domiciliario abierta, la cuenta se pone al día en cualquier pantalla. */
+function RegistroDomiciliarioBridge() {
+  const { auth } = useAuth();
+  const estado = auth?.user.registro_domiciliario;
+  return auth && (estado === 'pendiente' || estado === 'rechazado') && !auth.user.roles.includes('domiciliario')
+    ? <RegistroDomiciliarioAlDia key={auth.user.id} />
+    : null;
+}
+
 /** Domiciliarios y conductores aceptan compartir su ubicación antes del permiso. */
 function AceptarUbicacionBridge() {
   const { auth } = useAuth();
@@ -689,6 +699,7 @@ function AppContenido() {
                 <EnVivoBridge />
                 {!splashVisible && <OfertaBridge />}
                 {!splashVisible && <ConductorBridge />}
+                {!splashVisible && <RegistroDomiciliarioBridge />}
                 {!splashVisible && <AceptarUbicacionBridge />}
                 {!splashVisible && <CierreBridge />}
                 {/* Cada toque cuenta para notar si alguien toca sin rumbo (no lo captura). */}

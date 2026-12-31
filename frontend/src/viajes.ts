@@ -9,7 +9,7 @@ import { cuandoTexto } from './salidas';
 
 export const VEHICULOS: { valor: Vehiculo; texto: string; detalle: string; icono: IconName }[] = [
   { valor: 'moto', texto: 'Moto', detalle: 'Económico · 1 persona', icono: 'moto' },
-  { valor: 'motocarro', texto: 'Motocarro', detalle: 'Hasta 3 personas o compras', icono: 'motocarro' },
+  { valor: 'motocarro', texto: 'Motocarro', detalle: '3 personas o compras', icono: 'motocarro' },
   { valor: 'taxi', texto: 'Taxi', detalle: 'Hasta 4 personas', icono: 'taxi' },
   { valor: 'carro', texto: 'Carro', detalle: 'Particular · 4 personas', icono: 'carro' },
   { valor: 'carga', texto: 'Camión', detalle: 'Acarreos y mudanzas', icono: 'camion' },
