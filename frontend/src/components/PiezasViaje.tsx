@@ -21,9 +21,10 @@ const PINES = {
   destino: { nombre: 'Destino', icono: 'bandera' },
 } as const;
 
-/** Recogida (una persona), parada en el camino o destino (la bandera de llegada). */
+/** Recogida (una persona), parada en el camino o destino (la bandera, con el color que tenía al buscarlo). */
 export function PinViaje({ punto, tipo }: { punto: Coordenadas; tipo: keyof typeof PINES }) {
-  return <PinEntrega punto={punto} {...PINES[tipo]} />;
+  const { c } = useTheme();
+  return <PinEntrega punto={punto} {...PINES[tipo]} color={tipo === 'destino' ? c.brand : undefined} />;
 }
 
 /** El conductor en el mapa con el dibujo de su vehículo. */

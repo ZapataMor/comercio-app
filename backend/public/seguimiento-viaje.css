@@ -9,7 +9,7 @@
 .seguimiento-estado p{margin:0;color:var(--text);font-size:16px}
 .seguimiento-punto{display:inline-flex;align-items:center;gap:8px;font-size:13px!important;font-weight:700;color:var(--muted)!important;text-transform:uppercase;letter-spacing:.5px}
 .seguimiento-punto::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--muted)}
-.seguimiento-punto.vivo{color:#1f7a4d!important}
+.seguimiento-punto.vivo{color:var(--success)!important}
 .seguimiento-punto.vivo::before{background:#22a35a;box-shadow:0 0 0 0 rgba(34,163,90,.6);animation:seguimiento-latido 1.6s infinite}
 @keyframes seguimiento-latido{70%{box-shadow:0 0 0 10px rgba(34,163,90,0)}100%{box-shadow:0 0 0 0 rgba(34,163,90,0)}}
 @media (prefers-reduced-motion:reduce){.seguimiento-punto.vivo::before{animation:none}}

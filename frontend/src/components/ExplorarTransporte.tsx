@@ -129,7 +129,7 @@ export default function ExplorarTransporte({ navigation }: Props) {
     <Objetivo id="transporte.conductor">
       <PressableScale style={styles.conductor} scaleTo={0.98} onPress={conducir}>
         <View style={styles.conductorIcono}>
-          <Icon name="moto" size={22} color={c.accent} strokeWidth={2} />
+          <Icon name="moto" size={22} color={c.goldText} strokeWidth={2} />
         </View>
         <View style={styles.lleno}>
           <Text style={styles.conductorTitulo}>{esConductor ? 'Modo conductor' : '¿Tienes moto, motocarro, taxi o camión?'}</Text>

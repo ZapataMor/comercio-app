@@ -433,5 +433,5 @@ const useStyles = makeStyles((_c, _sombras, l) => ({
   pruebaTxt: { flex: 1 },
   enlaces: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 16 },
   enlace: { color: l.rotulo, fontFamily: font.bold, fontSize: 13, textDecorationLine: 'underline' },
-  enlaceApagado: { opacity: 0.6, textDecorationLine: 'none' },
+  enlaceApagado: { opacity: 0.8, textDecorationLine: 'none' },
 }));
