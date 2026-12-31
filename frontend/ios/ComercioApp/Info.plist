@@ -36,7 +36,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Vitrina usa la cámara para escanear el código QR con el que entras al panel web de tu negocio o marcas tu llegada.</string>
+	<string>Vitrina usa la cámara para escanear el código QR con el que entras al panel web de tu negocio o marcas tu llegada, y para tomar las fotos que envías, como las de tu vehículo.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Vitrina usa tu ubicación para mostrarte en el mapa mientras llevas una entrega y para fijar dónde queda tu negocio.</string>
 	<key>RCTNewArchEnabled</key>

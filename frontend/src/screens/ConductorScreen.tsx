@@ -792,6 +792,7 @@ function Registro({
         titulo="Tu foto"
         ayuda="Que se vea bien tu cara, sin casco ni gafas."
         icono="usuario"
+        frontal
         uri={fotoPersona ?? imagenUrl(inicial?.foto_persona)}
         onElegir={setFotoPersona}
       />

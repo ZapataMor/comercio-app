@@ -596,13 +596,13 @@ test('registrarse como conductor exige las fotos y los documentos con su fecha, 
   expect(mockToast.error).toHaveBeenLastCalledWith('Faltan las fotos', expect.any(String));
   expect(guardarConductor).not.toHaveBeenCalled();
 
-  await ponerFoto(raiz, 'Tu foto: poner foto', 'file://cara.jpg');
-  await ponerFoto(raiz, 'Foto del vehículo: poner foto', 'file://moto.jpg');
+  await ponerFoto(raiz, 'Tu foto: elegir del celular', 'file://cara.jpg');
+  await ponerFoto(raiz, 'Foto del vehículo: elegir del celular', 'file://moto.jpg');
   await act(async () => boton(raiz, 'Enviar mis datos').props.onPress());
   expect(mockToast.error).toHaveBeenLastCalledWith('Faltan documentos', 'Pon la foto de tu licencia.');
 
-  await ponerFoto(raiz, 'Licencia de conducción: poner foto', 'file://licencia.jpg');
-  await ponerFoto(raiz, 'SOAT: poner foto', 'file://soat.jpg');
+  await ponerFoto(raiz, 'Licencia de conducción: elegir del celular', 'file://licencia.jpg');
+  await ponerFoto(raiz, 'SOAT: elegir del celular', 'file://soat.jpg');
   await act(async () => {
     licencia.props.onChangeText('31022030'); // no existe
     soat.props.onChangeText('15082027');
@@ -925,7 +925,7 @@ test('al conductor con el SOAT por vencer se le avisa, y renovarlo pide la foto 
   expect(mockToast.error).toHaveBeenLastCalledWith('Falta la foto nueva', expect.stringContaining('SOAT'));
   expect(guardarConductor).not.toHaveBeenCalled();
 
-  await ponerFoto(raiz, 'SOAT: cambiar foto', 'file://soat2.jpg');
+  await ponerFoto(raiz, 'SOAT: elegir del celular', 'file://soat2.jpg');
   (guardarConductor as jest.Mock).mockResolvedValueOnce({ conductor: yo, viaje_actual: null, compartir_ubicacion: false });
   await act(async () => boton(raiz, 'Guardar y enviar').props.onPress());
   expect(guardarConductor).toHaveBeenCalledWith(

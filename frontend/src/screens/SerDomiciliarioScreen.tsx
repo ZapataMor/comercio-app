@@ -204,6 +204,7 @@ export default function SerDomiciliarioScreen({ navigation }: Props) {
       titulo={f.titulo}
       ayuda={f.ayuda}
       icono={f.icono}
+      frontal={f === CARA}
       uri={fotos[f.clave] ?? imagenUrl(registro?.fotos[f.clave])}
       onElegir={uri => setFotos(x => ({ ...x, [f.clave]: uri }))}
     />

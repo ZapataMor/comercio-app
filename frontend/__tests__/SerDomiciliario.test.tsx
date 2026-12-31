@@ -54,7 +54,7 @@ test('pide cada foto y la placa antes de enviar', async () => {
   const titulos = ['Tu cara', 'Cédula por delante', 'Cédula por detrás', 'Foto de la placa', 'Por el frente', 'Por un lado', 'Por detrás'];
   for (const [i, t] of titulos.entries()) {
     (pick as jest.Mock).mockResolvedValue([{ uri: `file://${CLAVES[i]}.jpg` }]);
-    await tocar(`${t}: poner foto`);
+    await tocar(`${t}: elegir del celular`);
   }
   await tocar('Enviar mis datos');
   expect(mockToast.error).toHaveBeenLastCalledWith('Revisa la placa', expect.any(String));
@@ -72,7 +72,7 @@ test('si le piden corregir ve el motivo y envía solo la foto nueva', async () =
   expect(textos()).toContain('Sales con gorra');
   await tocar('Corregir mis datos');
   (pick as jest.Mock).mockResolvedValue([{ uri: 'file://cara2.jpg' }]);
-  await tocar('Tu cara: cambiar foto');
+  await tocar('Tu cara: elegir del celular');
   (enviarRegistroDomiciliario as jest.Mock).mockResolvedValue({ registro: { placa: 'ABC12D', estado: 'pendiente', motivo: null, fotos }, user: usuario, message: 'ok' });
   await tocar('Guardar y enviar');
   expect(enviarRegistroDomiciliario).toHaveBeenCalledWith('t', 'ABC12D', { persona: 'file://cara2.jpg' });
@@ -94,7 +94,7 @@ test('con fotos puestas sin enviar, salir pregunta primero', async () => {
   };
   expect(salir().preventDefault).not.toHaveBeenCalled();
   (pick as jest.Mock).mockResolvedValue([{ uri: 'file:///cara.jpg' }]);
-  await tocar('Tu cara: poner foto');
+  await tocar('Tu cara: elegir del celular');
   expect(salir().preventDefault).toHaveBeenCalled();
   expect(mockConfirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: '¿Salir sin guardar?' }));
 });
