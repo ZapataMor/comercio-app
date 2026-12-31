@@ -218,6 +218,7 @@ it('cobra un panal cuando piden 30 huevos, no 30 panales', function () {
 it('dice cuántas tiendas abiertas hay cerca y qué venden, sin decir cuáles son', function () {
     $t = tiendaMercado('Tienda Don Pepe');
     $t->productos()->create(['nombre' => 'Arroz Diana 1 kg', 'precio' => 4500, 'disponible' => true]);
+    $t->productos()->create(['nombre' => 'Aceite 1 L', 'precio' => 9000, 'disponible' => true]);
     $t->productos()->create(['nombre' => 'Agotado', 'precio' => 4500, 'disponible' => false]);
     $otra = tiendaMercado('Mercado Ya', 'Supermercado');
     $otra->productos()->create(['nombre' => 'Arroz Diana 1 kg', 'precio' => 4600, 'disponible' => true]);
@@ -227,7 +228,7 @@ it('dice cuántas tiendas abiertas hay cerca y qué venden, sin decir cuáles so
     $ruta = '/api/solicitudes/mercado/cerca?direccion_id=';
 
     $r = $this->getJson($ruta.$u->clienteDirecciones()->first()->id)->assertOk();
-    expect($r->json())->toBe(['tiendas' => 2, 'productos' => ['Arroz Diana 1 kg']]);
+    expect($r->json())->toBe(['tiendas' => 2, 'productos' => ['Arroz Diana 1 kg', 'Aceite 1 L']]);
     // La dirección de otra persona no sirve.
     $this->getJson($ruta.clienteMercado()->clienteDirecciones()->first()->id)->assertNotFound();
 });

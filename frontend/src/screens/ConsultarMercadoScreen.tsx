@@ -6,7 +6,7 @@
  * medio hacer se guarda en el celular y puede repetir las anteriores.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native';
 import { crearListaMercado, getConsultas, getTiendasCerca, ItemLista } from '../api';
 import { useAuth } from '../AuthContext';
@@ -17,14 +17,16 @@ import Icon from '../components/Icon';
 import { Casilla, SelectorDireccionConsulta, useDireccionesConsulta } from '../components/PiezasConsulta';
 import { messageFromError } from '../formErrors';
 import {
+  esDe,
   guardarBorrador,
   leerBorrador,
   leerItem,
   listasAnteriores,
   MAX_ITEMS,
   partirTexto,
+  productosPedidos,
+  productosRapidos,
   resumenLista,
-  sinTildes,
   sugerirProductos,
   sumarALista,
 } from '../mercado';
@@ -34,9 +36,6 @@ import { useToast } from '../Toast';
 import { usePolling } from '../usePolling';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ConsultarMercado'>;
-
-/** Lo que más se compra en la tienda: un toque y queda en la lista. */
-const FRECUENTES = ['Arroz', 'Huevos', 'Aceite', 'Azúcar', 'Leche', 'Pan', 'Café', 'Pasta', 'Frijoles', 'Papel higiénico', 'Jabón', 'Gaseosa'];
 
 export default function ConsultarMercadoScreen({ navigation, route }: Props) {
   const { c } = useTheme();
@@ -54,6 +53,9 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
   const [reemplazos, setReemplazos] = useState(true);
   const [acepto, setAcepto] = useState(false);
   const [anteriores, setAnteriores] = useState<ItemLista[][]>([]);
+  /** Lo que ha pedido antes; null mientras se sabe, para que los botones no cambien de puesto. */
+  const [pedidos, setPedidos] = useState<string[] | null>(null);
+  const rapidos = useMemo(() => (pedidos ? productosRapidos(pedidos) : []), [pedidos]);
   /** Lo que hay cerca de la dirección elegida; null mientras se sabe. */
   const [cerca, setCerca] = useState<{ tiendas: number; productos: string[] } | null>(null);
   /** Hasta leer lo guardado no se guarda: si no, la lista vacía del comienzo lo borraría. */
@@ -67,8 +69,12 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
   // Las últimas listas que pidió, para repetirlas con un toque.
   useEffect(() => {
     getConsultas(token)
-      .then(l => setAnteriores(listasAnteriores(l.filter(x => x.tipo === 'mercado'))))
-      .catch(() => {});
+      .then(l => {
+        const mias = l.filter(x => x.tipo === 'mercado');
+        setAnteriores(listasAnteriores(mias));
+        setPedidos(productosPedidos(mias));
+      })
+      .catch(() => setPedidos([]));
   }, [token]);
 
   // La lista a medio hacer: sigue donde la dejó.
@@ -136,8 +142,8 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
     setNuevo('');
   }
 
-  const { anteriores: yaEscritos, ultimo } = partirTexto(nuevo);
-  const sugeridos = sugerirProductos(ultimo, cerca?.productos ?? [], lista);
+  const { items: escritos, anteriores: yaEscritos, ultimo } = partirTexto(nuevo);
+  const sugeridos = sugerirProductos(ultimo, cerca?.productos ?? [], lista, pedidos ?? []);
 
   function cambiarCantidad(i: number, delta: number) {
     setLista(actual => actual.map((x, j) => (j === i ? { ...x, cantidad: Math.max(1, Math.min(99, x.cantidad + delta)) } : x)));
@@ -213,7 +219,7 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
               style={styles.campoNuevo}
               value={nuevo}
               onChangeText={escribir}
-              placeholder="Ej.: 2 arroz, leche, 30 huevos"
+              placeholder="Ej.: 2 arroz, leche"
               placeholderTextColor={c.mutedSoft}
               // Con renglones se puede pegar una lista entera.
               multiline
@@ -225,14 +231,16 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
               accessibilityLabel="Producto para agregar a la lista"
             />
             <PressableScale
-              style={styles.botonMas}
+              style={[styles.botonAgregar, escritos.length === 0 && styles.botonAgregarOff]}
+              disabled={escritos.length === 0}
               onPress={() => {
                 agregarEscrito();
                 campo.current?.focus();
               }}
               accessibilityRole="button"
+              accessibilityState={{ disabled: escritos.length === 0 }}
               accessibilityLabel="Agregar a la lista">
-              <Icon name="mas" size={20} color={c.onBrand} />
+              <Text style={styles.botonAgregarTxt}>Agregar</Text>
             </PressableScale>
           </View>
           {sugeridos.length > 0 ? (
@@ -252,20 +260,29 @@ export default function ConsultarMercadoScreen({ navigation, route }: Props) {
                 </Pressable>
               ))}
             </View>
-          ) : (
-            <View style={styles.frecuentes}>
-              {FRECUENTES.filter(f => !lista.some(x => sinTildes(x.nombre).startsWith(sinTildes(f))))
-                .slice(0, lista.length > 0 ? 6 : FRECUENTES.length)
-                .map(f => (
-                  <Pressable
-                    key={f}
-                    style={styles.frecuente}
-                    onPress={() => agregar([{ nombre: f, cantidad: 1 }])}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Agregar ${f}`}>
-                    <Text style={styles.frecuenteTxt}>+ {f}</Text>
-                  </Pressable>
-                ))}
+          ) : rapidos.length > 0 && (
+            <View style={styles.rapidos}>
+              <Text style={styles.rapidosTitulo}>Agrega con un toque</Text>
+              {[0, 3, 6, 9].map(desde => (
+                <View key={desde} style={styles.rapidosFila}>
+                  {rapidos.slice(desde, desde + 3).map(p => {
+                    // El que ya está se queda en su puesto, marcado: así no se corren los demás.
+                    const puesto = lista.some(x => esDe(x.nombre, p));
+                    return (
+                      <Pressable
+                        key={p}
+                        style={[styles.rapido, puesto && styles.rapidoPuesto]}
+                        onPress={() => agregar([{ nombre: p, cantidad: 1 }])}
+                        disabled={puesto}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: puesto }}
+                        accessibilityLabel={puesto ? `${p}, ya está en tu lista` : `Agregar ${p}`}>
+                        <Text style={styles.rapidoTxt} numberOfLines={2}>{puesto ? `✓ ${p}` : p}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ))}
             </View>
           )}
         </View>
@@ -397,17 +414,32 @@ const useStyles = makeStyles((c, shadow) => ({
     borderTopColor: c.border,
   },
   sugeridoTxt: { flex: 1, color: c.text, fontFamily: font.medium, fontSize: 15 },
-  botonMas: {
-    width: 48,
+  botonAgregar: {
     height: 48,
-    borderRadius: 24,
+    paddingHorizontal: 16,
+    borderRadius: radius.md,
     backgroundColor: c.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  frecuentes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  frecuente: { backgroundColor: c.accentSoft, borderRadius: 15, paddingHorizontal: 11, paddingVertical: 6 },
-  frecuenteTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 12 },
+  botonAgregarOff: { opacity: 0.45 },
+  botonAgregarTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 15 },
+  rapidos: { gap: 6 },
+  rapidosTitulo: { color: c.muted, fontFamily: font.semibold, fontSize: 13 },
+  rapidosFila: { flexDirection: 'row', gap: 6 },
+  rapido: {
+    flex: 1,
+    // Caben dos renglones: marcarlo no cambia el alto de la fila.
+    minHeight: 44,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 12,
+    backgroundColor: c.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rapidoPuesto: { opacity: 0.5 },
+  rapidoTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 13, textAlign: 'center' },
   listaCabecera: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   vaciar: { color: c.muted, fontFamily: font.semibold, fontSize: 13 },
   listaTitulo: { flexShrink: 1, flexGrow: 1, color: c.textStrong, fontFamily: font.bold, fontSize: 15 },

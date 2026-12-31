@@ -191,7 +191,8 @@ class SolicitudController extends Controller
 
     /**
      * Antes de armar la lista: cuántas tiendas abiertas la recibirían en esa
-     * dirección y cómo se llama lo que venden, para sugerir mientras escribe.
+     * dirección y cómo se llama lo que venden, para sugerir mientras escribe
+     * (primero lo que tienen más tiendas: es más fácil que se lo coticen).
      * No dice cuáles son: eso se sabe cuando ofrecen.
      */
     public function cerca(Request $request): JsonResponse
@@ -206,7 +207,7 @@ class SolicitudController extends Controller
         return response()->json([
             'tiendas' => $negocios->count(),
             'productos' => Producto::query()->whereIn('negocio_id', $negocios)->ofrecibles()
-                ->distinct()->orderBy('nombre')->limit(400)->pluck('nombre'),
+                ->groupBy('nombre')->orderByRaw('count(distinct negocio_id) desc')->orderBy('nombre')->limit(400)->pluck('nombre'),
         ]);
     }
 

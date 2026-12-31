@@ -47,17 +47,61 @@ export function sumarALista(lista: ItemLista[], nuevos: ItemLista[]): { lista: I
   return { lista: total, sobraron };
 }
 
-/** Lo que venden cerca y se parece a lo que va escribiendo: primero lo que empieza igual. */
-export function sugerirProductos(texto: string, productos: string[], lista: ItemLista[], max = 5): string[] {
+/**
+ * Lo que venden cerca y se parece a lo que va escribiendo. Con «pan»: primero
+ * el pan, luego la panela y al final la miga de pan; entre parecidos, lo que ya
+ * ha pedido y después lo que venden más tiendas (así llega del servidor).
+ */
+export function sugerirProductos(texto: string, productos: string[], lista: ItemLista[], pedidos: string[] = [], max = 5): string[] {
   const buscado = sinTildes(leerItem(texto)?.nombre ?? '');
   if (buscado.length < 2) return [];
   const puestos = new Set(lista.map(x => sinTildes(x.nombre)));
+  const yaPedidos = new Set(pedidos.map(sinTildes));
+  const puesto = (nombre: string) => {
+    const n = ` ${sinTildes(nombre)} `;
+    const donde = n.indexOf(` ${buscado}`);
+    if (donde < 0) return -1;
+    const palabraEntera = [' ', 's ', 'es '].some(fin => n.includes(` ${buscado}${fin}`));
+    return (donde > 0 ? 4 : 0) + (palabraEntera ? 0 : 2) + (yaPedidos.has(n.trim()) ? 0 : 1);
+  };
   return productos
-    .map(nombre => ({ nombre, donde: ` ${sinTildes(nombre)}`.indexOf(` ${buscado}`) }))
-    .filter(x => x.donde >= 0 && !puestos.has(sinTildes(x.nombre)))
-    .sort((a, b) => a.donde - b.donde)
+    .map(nombre => ({ nombre, puesto: puesto(nombre) }))
+    .filter(x => x.puesto >= 0 && !puestos.has(sinTildes(x.nombre)))
+    .sort((a, b) => a.puesto - b.puesto)
     .slice(0, max)
     .map(x => x.nombre);
+}
+
+/** Lo que más se compra en la tienda, de a tres parecidos por fila. */
+const FRECUENTES = ['Arroz', 'Aceite', 'Huevos', 'Leche', 'Pan', 'Café', 'Azúcar', 'Pasta', 'Frijoles', 'Gaseosa', 'Jabón', 'Papel higiénico'];
+
+/** «Arroz Diana» es arroz, pero «Panela» no es pan. */
+export const esDe = (nombre: string, producto: string) => `${sinTildes(nombre)} `.startsWith(`${sinTildes(producto)} `);
+
+/** Todo lo que ha pedido, de lo que más repite a lo que menos. */
+export function productosPedidos(consultas: Consulta[]): string[] {
+  const veces = new Map<string, { nombre: string; n: number }>();
+  for (const { datos } of consultas) {
+    for (const { nombre } of datos.lista ?? []) {
+      const v = veces.get(sinTildes(nombre)) ?? { nombre, n: 0 };
+      v.n++;
+      veces.set(sinTildes(nombre), v);
+    }
+  }
+  return [...veces.values()].sort((a, b) => b.n - a.n).map(v => v.nombre);
+}
+
+/**
+ * Los botones para agregar con un toque: primero lo que la persona suele pedir
+ * y se completa con lo que más se compra. Los nombres largos no caben: de
+ * «Arroz Diana 1 kg» sale «Arroz».
+ */
+export function productosRapidos(pedidos: string[], max = 12): string[] {
+  const mios = pedidos.flatMap(p => FRECUENTES.find(f => esDe(p, f)) ?? (p.length <= 15 ? p : []));
+  const vistos = new Set<string>();
+  return [...mios, ...FRECUENTES]
+    .filter(p => !vistos.has(sinTildes(p)) && vistos.add(sinTildes(p)))
+    .slice(0, max);
 }
 
 /** Mis últimas listas, sin repetir la misma. */

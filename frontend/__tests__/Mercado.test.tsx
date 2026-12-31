@@ -10,6 +10,8 @@ import {
   leerItem,
   listasAnteriores,
   partirTexto,
+  productosPedidos,
+  productosRapidos,
   sugerirProductos,
   sumarALista,
 } from '../src/mercado';
@@ -64,6 +66,23 @@ test('sugiere lo que venden cerca, sin tildes, y no lo que ya está', () => {
   expect(sugerirProductos('2 cafe', hay, [])).toEqual(['Café molido', 'Aceite de café']);
   expect(sugerirProductos('arr', hay, lista)).toEqual([]);
   expect(sugerirProductos('c', hay, [])).toEqual([]);
+});
+
+test('las sugerencias van de lo más parecido a lo menos, y antes lo que ya pidió', () => {
+  const hay = ['Miga de pan', 'Panela', 'Pan tajado', 'Pan de queso', 'Panes surtidos'];
+  expect(sugerirProductos('pan', hay, [])).toEqual(['Pan tajado', 'Pan de queso', 'Panes surtidos', 'Panela', 'Miga de pan']);
+  expect(sugerirProductos('pan', hay, [], ['pan de queso'])[0]).toBe('Pan de queso');
+});
+
+test('los botones rápidos empiezan por lo que más pide y no se repiten', () => {
+  const de = (...nombres: string[]) => ({ datos: { lista: nombres.map(nombre => ({ nombre, cantidad: 1 })) } }) as any;
+  const pedidos = productosPedidos([de('Panela', 'Cafe'), de('Arroz Diana 1 kg', 'Panela'), de('Crema dental con flúor')]);
+  expect(pedidos[0]).toBe('Panela');
+  const rapidos = productosRapidos(pedidos);
+  expect(rapidos.slice(0, 4)).toEqual(['Panela', 'Café', 'Arroz', 'Aceite']);
+  expect(rapidos).toHaveLength(12);
+  expect(rapidos).toContain('Pan');
+  expect(rapidos).not.toContain('Crema dental con flúor');
 });
 
 test('las listas anteriores salen sin repetirse, la última primero', () => {
