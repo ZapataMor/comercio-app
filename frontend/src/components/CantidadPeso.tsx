@@ -35,7 +35,7 @@ export default function CantidadPeso({ cantidad, unidad, onChange, disabled = fa
   </>;
 }
 const useStyles = makeStyles(c => ({
-  activador: { paddingVertical: 10 }, enlace: { color: c.accent, fontFamily: font.semibold, paddingVertical: 8 },
+  activador: { paddingVertical: 10 }, enlace: { color: c.goldText, fontFamily: font.semibold, paddingVertical: 8 },
   fondo: { flex: 1, justifyContent: 'center', backgroundColor: '#0008', padding: 24 },
   caja: { backgroundColor: c.bg, borderRadius: radius.lg, padding: 20, gap: 12 },
   titulo: { fontFamily: font.bold, color: c.textStrong, fontSize: 20 },

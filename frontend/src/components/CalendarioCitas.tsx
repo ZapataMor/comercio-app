@@ -126,7 +126,7 @@ const useStyles = makeStyles(c => ({
     fontSize: 16,
   },
   flecha: {
-    color: c.accent,
+    color: c.goldText,
     fontSize: 32,
     paddingHorizontal: 14,
     paddingVertical: 4,

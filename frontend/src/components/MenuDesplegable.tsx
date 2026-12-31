@@ -307,7 +307,7 @@ function BotonMenu({
         accessibilityState={{ expanded: abierto }}
         onPressIn={onPressIn}
         onPress={onPress}>
-        <Icon name={icono} size={16} color={c.accent} strokeWidth={2} />
+        <Icon name={icono} size={16} color={c.goldText} strokeWidth={2} />
         <Text style={styles.pildoraTxt} numberOfLines={1}>
           {texto}
         </Text>
@@ -660,7 +660,7 @@ export function OpcionMenu({ icono, titulo, detalle, variante, activa, onPress }
         <Icon
           name={icono}
           size={18}
-          color={peligro ? c.danger : destacado ? c.onAccent : c.accent}
+          color={peligro ? c.danger : destacado ? c.onAccent : c.goldText}
           strokeWidth={2}
         />
       </View>
@@ -715,7 +715,7 @@ export function GrupoMenu({ icono, titulo, detalle, children }: { icono: IconNam
           if (alto.current > 0) mover(!abierto);
         }}>
         <View style={styles.opcionIcono}>
-          <Icon name={icono} size={18} color={c.accent} strokeWidth={2} />
+          <Icon name={icono} size={18} color={c.goldText} strokeWidth={2} />
         </View>
         <View style={styles.opcionTexto}>
           <Text style={styles.opcionTxt}>{titulo}</Text>

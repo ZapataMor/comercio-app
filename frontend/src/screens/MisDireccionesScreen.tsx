@@ -80,8 +80,8 @@ const useStyles = makeStyles(c => ({
   fondo: { flex: 1, backgroundColor: c.bg }, contenido: { padding: 20, gap: 12 },
   card: { padding: 16, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, backgroundColor: c.surface },
   titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 17, marginBottom: 6 },
-  texto: { color: c.text, fontFamily: font.regular }, enlace: { color: c.accent, fontFamily: font.semibold, paddingVertical: 12 },
-  principal: { color: c.accent, fontFamily: font.bold, marginBottom: 6 },
+  texto: { color: c.text, fontFamily: font.regular }, enlace: { color: c.goldText, fontFamily: font.semibold, paddingVertical: 12 },
+  principal: { color: c.goldText, fontFamily: font.bold, marginBottom: 6 },
   eliminar: { color: c.danger, fontFamily: font.semibold, paddingVertical: 12 },
   // El recuadro del tutorial abraza el enlace, no todo el ancho.
   agregar: { alignSelf: 'flex-start' },

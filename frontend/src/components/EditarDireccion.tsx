@@ -132,7 +132,7 @@ const useStyles = makeStyles(c => ({
   input: { color: c.textStrong, fontFamily: font.regular, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, padding: 12 },
   boton: { backgroundColor: c.accent, borderRadius: radius.md, alignItems: 'center', padding: 14, marginTop: 12 },
   botonTexto: { color: c.onAccent, fontFamily: font.bold },
-  enlace: { color: c.accent, fontFamily: font.semibold, paddingVertical: 12 },
+  enlace: { color: c.goldText, fontFamily: font.semibold, paddingVertical: 12 },
   error: { color: c.danger, fontFamily: font.regular },
   mapa: { marginTop: 8 },
 }));

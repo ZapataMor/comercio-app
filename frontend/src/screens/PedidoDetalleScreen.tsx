@@ -205,7 +205,7 @@ function TarjetaEstado({
               {actualizando ? (
                 <ActivityIndicator size="small" color={c.accent} />
               ) : (
-                <Icon name="refrescar" size={16} color={c.accent} />
+                <Icon name="refrescar" size={16} color={c.goldText} />
               )}
               <Text style={styles.actualizarTxt}>Actualizar</Text>
             </TouchableOpacity>
@@ -592,7 +592,7 @@ const useStyles = makeStyles((c, shadow) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  actualizarTxt: { color: c.accent, fontFamily: font.semibold, fontSize: 13 },
+  actualizarTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 13 },
   card: { backgroundColor: c.surface, borderRadius: radius.md, padding: 16, marginBottom: 14, ...shadow.soft },
   estadoCard: { borderWidth: 1, borderColor: c.accent, padding: 18 },
   estadoCabecera: { flexDirection: 'row', alignItems: 'center', gap: 14 },
