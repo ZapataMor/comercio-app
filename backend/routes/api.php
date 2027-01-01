@@ -254,6 +254,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::post('/viajes/cotizar', [ViajeController::class, 'cotizar'])->middleware('throttle:60,1')->middleware('modulo:transporte');
     Route::post('/viajes', [ViajeController::class, 'store'])->middleware('modulo:transporte');
     Route::get('/viajes/actual', [ViajeController::class, 'actual']);
+    Route::get('/viajes/agendados', [ViajeController::class, 'agendados']);
     Route::get('/viajes/historial', [ViajeController::class, 'historial']);
     Route::get('/viajes/{id}', [ViajeController::class, 'show'])->whereNumber('id');
     Route::put('/viajes/{id}/precio', [ViajeController::class, 'precio'])->whereNumber('id');
@@ -270,17 +271,26 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     Route::get('/conductor/solicitudes', [ConductorController::class, 'solicitudes']);
     Route::put('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'ofertar'])->whereNumber('id');
     Route::delete('/conductor/solicitudes/{id}/oferta', [ConductorController::class, 'retirarOferta'])->whereNumber('id');
+    Route::get('/conductor/ganancias', [ConductorController::class, 'ganancias']);
+    // Viajes para más tarde: verlos, tomar uno y «Voy en camino».
+    Route::get('/conductor/agendados', [ConductorController::class, 'agendados']);
+    Route::put('/conductor/agendados/{id}/tomar', [ConductorController::class, 'tomarAgendado'])->whereNumber('id');
+    Route::put('/conductor/agendados/{id}/salir', [ConductorController::class, 'salirAgendado'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/llegue', [ConductorController::class, 'llegue'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/iniciar', [ConductorController::class, 'iniciar'])->whereNumber('id');
     Route::put('/conductor/viajes/{id}/terminar', [ConductorController::class, 'terminar'])->whereNumber('id');
     // Viajes programados con cupos: el conductor los publica y la gente aparta.
     Route::get('/salidas/mias', [SalidaController::class, 'mias']);
     Route::post('/salidas', [SalidaController::class, 'store'])->middleware('modulo:transporte');
+    Route::delete('/salidas/series/{id}', [SalidaController::class, 'pararSerie'])->whereNumber('id');
+    Route::post('/salidas/avisos', [SalidaController::class, 'avisarme'])->middleware('modulo:transporte');
+    Route::delete('/salidas/avisos/{id}', [SalidaController::class, 'quitarAviso'])->whereNumber('id');
     Route::put('/salidas/{id}/reserva', [SalidaController::class, 'reservar'])->whereNumber('id')->middleware('modulo:transporte');
     Route::delete('/salidas/{id}/reserva', [SalidaController::class, 'soltar'])->whereNumber('id');
     Route::put('/salidas/{id}/cancelar', [SalidaController::class, 'cancelar'])->whereNumber('id');
     Route::put('/salidas/{id}/salir', [SalidaController::class, 'salir'])->whereNumber('id');
     Route::put('/salidas/{id}/terminar', [SalidaController::class, 'terminar'])->whereNumber('id');
+    Route::put('/salidas/{id}/calificar', [SalidaController::class, 'calificar'])->whereNumber('id');
     // Posición del GPS de quien conduce o reparte (la misma para las dos cosas).
     Route::put('/ubicacion', [ConductorController::class, 'ubicacion'])->middleware('throttle:ubicacion');
 
@@ -437,6 +447,7 @@ Route::middleware(['auth:sanctum', 'throttle:api-usuario'])->group(function () {
     // --- Consultas abiertas («¿Qué necesitas?»): las droguerías cercanas ofrecen y la persona elige ---
     Route::post('/solicitudes', [SolicitudController::class, 'store'])->middleware('throttle:10,60')->middleware('modulo:productos');
     Route::get('/solicitudes', [SolicitudController::class, 'index']);
+    Route::get('/solicitudes/mercado/cerca', [SolicitudController::class, 'cerca'])->middleware('modulo:productos');
     Route::get('/solicitudes/{id}', [SolicitudController::class, 'show'])->whereNumber('id');
     Route::get('/solicitudes/{id}/formula', [SolicitudController::class, 'formula'])->whereNumber('id');
     Route::post('/solicitudes/{id}/ofertas/{oferta}/elegir', [SolicitudController::class, 'elegir'])->whereNumber(['id', 'oferta'])->middleware('throttle:20,1');

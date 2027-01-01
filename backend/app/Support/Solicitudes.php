@@ -11,6 +11,7 @@ use App\Models\SolicitudOferta;
 use App\Models\User;
 use App\Notifications\AvisoSolicitud;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -114,6 +115,34 @@ class Solicitudes
             ->when(! Droguerias::activas(), fn ($t) => $t->except('drogueria'))
             ->filter(fn ($t) => array_intersect((array) $t['tipo_negocio'], $nombres) !== [])
             ->keys()->values()->all();
+    }
+
+    /**
+     * «Tu lista se cierra en 5 minutos»: a quien tiene ofertas y no ha elegido,
+     * una sola vez. Sin ofertas no se avisa: no habría nada que hacer.
+     */
+    public static function avisarCierre(): int
+    {
+        $avisadas = 0;
+        Solicitud::where('tipo', 'mercado')->where('estado', 'abierta')
+            ->where('expira_at', '>', now())
+            ->where('expira_at', '<=', now()->addMinutes((int) config('solicitudes.minutos_aviso_cierre')))
+            ->whereHas('ofertas', fn ($q) => $q->where('estado', 'pendiente'))
+            ->with('user')->get()
+            ->each(function (Solicitud $s) use (&$avisadas) {
+                if (! $s->user || ! Cache::add("solicitud-cierre:{$s->id}", true, 3600)) {
+                    return;
+                }
+                $minutos = max(1, (int) ceil(now()->diffInSeconds($s->expira_at) / 60));
+                $ofertas = $s->ofertas()->where('estado', 'pendiente')->count();
+                self::avisar($s->user, $s,
+                    'Tu lista se cierra en '.$minutos.' minuto'.($minutos === 1 ? '' : 's').' '.self::config($s->tipo, 'emoji'),
+                    $ofertas === 1 ? 'Tienes 1 oferta esperando. Mírala y decide.' : 'Tienes '.$ofertas.' ofertas esperando. Compáralas y elige.',
+                    'solicitud_cliente');
+                $avisadas++;
+            });
+
+        return $avisadas;
     }
 
     /** Ofertas que cuentan para el máximo: las que siguen en pie. */

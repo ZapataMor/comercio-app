@@ -29,6 +29,8 @@ import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
+import { useSalirSinGuardar } from '../useSalirSinGuardar';
+import { ScrollTeclado } from '../components/EspacioTeclado';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SerDomiciliario'>;
 type Campo = { clave: FotoDomiciliario; titulo: string; ayuda: string; icono: IconName };
@@ -83,6 +85,12 @@ export default function SerDomiciliarioScreen({ navigation }: Props) {
   useLectura(cargar, [cargar]);
   // Al aprobarlo o pedirle corregir llega el aviso en vivo; cada minuto, de respaldo.
   usePolling(cargar, 60000, ['perfil']);
+
+  // Son siete fotos: que un «atrás» sin querer no las borre.
+  const llenando = editando || registro === null;
+  const { preguntar } = useSalirSinGuardar(
+    llenando && !enviando && (Object.keys(fotos).length > 0 || placa !== (registro?.placa ?? '')),
+  );
 
   function corregir() {
     setPlaca(registro?.placa ?? '');
@@ -151,7 +159,7 @@ export default function SerDomiciliarioScreen({ navigation }: Props) {
   if (user.roles.includes('domiciliario')) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.contenido}>
-        <Estado icono="check" color={c.success} titulo="¡Ya eres domiciliario!" texto="Mantén presionada la moto de arriba para entrar en turno y recibir pedidos." />
+        <Estado icono="check" color={c.success} titulo="¡Ya eres domiciliario!" texto="Entra en turno desde Mis entregas para ver los pedidos y recibir los avisos." />
         <Boton texto="Ir a mis entregas" onPress={abrirEntregas} />
       </ScrollView>
     );
@@ -196,13 +204,14 @@ export default function SerDomiciliarioScreen({ navigation }: Props) {
       titulo={f.titulo}
       ayuda={f.ayuda}
       icono={f.icono}
+      frontal={f === CARA}
       uri={fotos[f.clave] ?? imagenUrl(registro?.fotos[f.clave])}
       onElegir={uri => setFotos(x => ({ ...x, [f.clave]: uri }))}
     />
   );
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
+    <ScrollTeclado style={styles.container} contentContainerStyle={styles.contenido} keyboardShouldPersistTaps="handled">
       {registro?.estado === 'rechazado' && !!registro.motivo ? (
         <View style={[styles.aviso, styles.avisoArriba, { backgroundColor: c.dangerSoft }]}>
           <Icon name="alerta" size={18} color={c.danger} />
@@ -256,11 +265,11 @@ export default function SerDomiciliarioScreen({ navigation }: Props) {
 
       <Boton texto={registro ? 'Guardar y enviar' : 'Enviar mis datos'} onPress={enviar} cargando={enviando} />
       {!!registro && !enviando && (
-        <PressableScale style={styles.secundario} onPress={() => setEditando(false)}>
+        <PressableScale style={styles.secundario} onPress={() => preguntar(() => setEditando(false))}>
           <Text style={styles.secundarioTxt}>Cancelar</Text>
         </PressableScale>
       )}
-    </ScrollView>
+    </ScrollTeclado>
   );
 }
 

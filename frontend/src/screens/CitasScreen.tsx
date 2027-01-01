@@ -181,7 +181,7 @@ export default function CitasScreen({ route, navigation }: Props) {
           : '¿Cancelar esta cita?',
       texto: `${cita.servicio_nombre} · ${fechaCita(cita.fecha)}, ${hora12(
         cita.hora,
-      )}.${
+      )}${
         estado === 'confirmada'
           ? ' Revisa tu agenda presencial antes de confirmar.'
           : ''
@@ -268,8 +268,7 @@ export default function CitasScreen({ route, navigation }: Props) {
             <Text style={styles.texto}>{fechaCita(cita.fecha)}</Text>
             <Text style={styles.texto}>
               {hora12(cita.hora)} – {hora12(cita.hora_fin)}
-              {cita.fecha_fin !== cita.fecha ? ' (día siguiente)' : ''} ·
-              Colombia
+              {cita.fecha_fin !== cita.fecha ? ' (día siguiente)' : ''}
             </Text>
             <Text style={styles.texto}>Con {cita.profesional_nombre}</Text>
             {!!cita.a_nombre_de && (
@@ -282,20 +281,21 @@ export default function CitasScreen({ route, navigation }: Props) {
                   }`
                 : cita.negocio_nombre}
             </Text>
-            <Text style={styles.detalle}>
-              {cita.origen === 'presencial'
-                ? 'Registrada presencialmente'
-                : 'Solicitada desde la app'}
-            </Text>
+            {gestion && (
+              <Text style={styles.detalle}>
+                {cita.origen === 'presencial'
+                  ? 'Registrada presencialmente'
+                  : 'Solicitada desde la app'}
+              </Text>
+            )}
             {cita.estado === 'pendiente' && cita.confirmar_antes_de && (
               <Text style={styles.aviso}>
-                Responder antes de{' '}
+                {gestion ? 'Responde antes de las' : 'El negocio te responde antes de las'}{' '}
                 {new Date(cita.confirmar_antes_de).toLocaleTimeString('es-CO', {
                   timeZone: 'America/Bogota',
                   hour: 'numeric',
                   minute: '2-digit',
-                })}{' '}
-                (Colombia).
+                })}
               </Text>
             )}
             {!!cita.detalle?.length && (
@@ -311,17 +311,17 @@ export default function CitasScreen({ route, navigation }: Props) {
             )}
             {!!cita.notas && <Text style={styles.texto}>{cita.notas}</Text>}
             {!!cita.motivo && <Text style={styles.detalle}>{cita.motivo}</Text>}
-            {!!cita.llegada_at && <Text style={styles.detalle}>Llegada registrada</Text>}
+            {!!cita.llegada_at && <Text style={styles.detalle}>
+              Llegada registrada
+              {gestion && cita.estado === 'confirmada' && !yaTermino(cita)
+                ? `. A las ${hora12(cita.hora_fin)}, cuando termine, podrás marcarla atendida.`
+                : ''}
+            </Text>}
             {!gestion && cita.desde_casa && cita.estado === 'pendiente' && (
               <Text style={styles.detalle}>Atiende en su casa: aquí verás la dirección cuando confirme la cita.</Text>
             )}
             {!gestion && <DondeAtienden cita={cita} />}
             <View style={styles.acciones}>
-              {gestion && propietario && ['pendiente', 'confirmada'].includes(cita.estado) && (
-                <TouchableOpacity disabled={ocupado} style={styles.secundario} onPress={() => elegirProfesional(cita)}>
-                  <Text style={styles.enlace}>Reasignar a otro trabajador</Text>
-                </TouchableOpacity>
-              )}
               {gestion && cita.estado === 'pendiente' && (
                 <>
                   <TouchableOpacity
@@ -357,13 +357,15 @@ export default function CitasScreen({ route, navigation }: Props) {
                       <Text style={styles.botonTexto}>Registrar llegada</Text>
                     </TouchableOpacity>
                   )}
-                  <TouchableOpacity
-                    disabled={ocupado || !cita.llegada_at}
-                    style={styles.secundario}
-                    onPress={() => confirmarAccion(cita, 'completada')}
-                  >
-                    <Text style={styles.enlace}>Marcar atendida</Text>
-                  </TouchableOpacity>
+                  {!!cita.llegada_at && yaTermino(cita) && (
+                    <TouchableOpacity
+                      disabled={ocupado}
+                      style={styles.boton}
+                      onPress={() => confirmarAccion(cita, 'completada')}
+                    >
+                      <Text style={styles.botonTexto}>Marcar atendida</Text>
+                    </TouchableOpacity>
+                  )}
                   <TouchableOpacity
                     disabled={ocupado}
                     style={styles.secundario}
@@ -376,6 +378,11 @@ export default function CitasScreen({ route, navigation }: Props) {
                     <Text style={styles.error}>Cancelar cita</Text>
                   </TouchableOpacity>
                 </>
+              )}
+              {gestion && propietario && ['pendiente', 'confirmada'].includes(cita.estado) && (
+                <TouchableOpacity disabled={ocupado} style={styles.secundario} onPress={() => elegirProfesional(cita)}>
+                  <Text style={styles.enlace}>Reasignar a otro trabajador</Text>
+                </TouchableOpacity>
               )}
               {!gestion &&
                 ['pendiente', 'confirmada'].includes(cita.estado) &&
@@ -544,17 +551,20 @@ export default function CitasScreen({ route, navigation }: Props) {
     </>
   );
 }
+/** El servidor solo la deja marcar atendida cuando pasó su hora de fin (hora de Colombia). */
+const yaTermino = (cita: Cita) => Date.parse(`${cita.fecha_fin}T${cita.hora_fin.slice(0, 5)}:00-05:00`) <= Date.now();
+
 const useStyles = makeStyles(c => ({
   sinCitas: { marginTop: 32, marginBottom: 8 },
   fondo: { flex: 1, backgroundColor: c.bg },
   contenido: { padding: 20, gap: 14, paddingBottom: 40 },
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 24 },
   nombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 17 },
-  texto: { color: c.text, lineHeight: 21 },
+  texto: { color: c.text, fontFamily: font.regular, lineHeight: 21 },
   comoLoQuiere: { borderLeftWidth: 3, borderLeftColor: c.accent, paddingLeft: 10, marginVertical: 4 },
   precio: { color: c.textStrong, fontFamily: font.bold, marginTop: 2 },
   entrega: { color: c.textStrong, fontFamily: font.semibold, lineHeight: 21 },
-  detalle: { color: c.muted, lineHeight: 21 },
+  detalle: { color: c.muted, fontFamily: font.regular, lineHeight: 21 },
   tarjeta: {
     backgroundColor: c.surface2,
     padding: 18,
@@ -563,6 +573,7 @@ const useStyles = makeStyles(c => ({
   },
   aviso: {
     color: c.text,
+    fontFamily: font.regular,
     lineHeight: 22,
     padding: 10,
     backgroundColor: c.bg,
@@ -577,10 +588,10 @@ const useStyles = makeStyles(c => ({
     borderRadius: radius.md,
     alignItems: 'center',
   },
-  botonTexto: { color: c.onBrand, fontFamily: font.semibold },
+  botonTexto: { color: c.onAccent, fontFamily: font.semibold },
   secundario: { paddingVertical: 12 },
   enlace: { color: c.goldText, fontFamily: font.semibold },
-  error: { color: c.danger, lineHeight: 21 },
+  error: { color: c.danger, fontFamily: font.semibold, lineHeight: 21 },
   modalFondo: {
     flex: 1,
     justifyContent: 'center',
@@ -599,6 +610,7 @@ const useStyles = makeStyles(c => ({
     padding: 14,
     borderRadius: radius.sm,
     color: c.text,
+    fontFamily: font.regular,
     minHeight: 80,
   },
 }));

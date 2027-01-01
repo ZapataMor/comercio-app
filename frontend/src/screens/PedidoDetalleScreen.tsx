@@ -60,7 +60,7 @@ export function fraseDelEstado(p: SeguimientoPedido): { titulo: string; detalle:
             // Lo que dijo la tienda al aceptarlo, con el tiempo que pidió de más
             // (los minutos exactos ya le llegaron en el aviso; la hora los incluye).
             detalle: (p.listo_prometido_at
-              ? `Estará listo hacia las ${horaListo(p.listo_prometido_at)}${p.minutos_extra ? ': la tienda confirmó que sigue preparándolo' : ''}. `
+              ? `Estará listo hacia las ${horaListo(p.listo_prometido_at)}${p.minutos_extra ? ': la tienda confirmó que sigue preparándolo.' : ''} `
               : '') + (p.tipo_entrega === 'recoger' ? `Te avisamos cuando esté listo para que pases por él.${p.desde_casa ? ' Ahí te mostramos la dirección.' : ''}` : 'Cuando esté listo, un domiciliario lo recoge y te lo lleva.'),
             icono: 'tienda',
           };
@@ -205,7 +205,7 @@ function TarjetaEstado({
               {actualizando ? (
                 <ActivityIndicator size="small" color={c.accent} />
               ) : (
-                <Icon name="refrescar" size={16} color={c.accent} />
+                <Icon name="refrescar" size={16} color={c.goldText} />
               )}
               <Text style={styles.actualizarTxt}>Actualizar</Text>
             </TouchableOpacity>
@@ -376,9 +376,9 @@ export default function PedidoDetalleScreen({ route }: Props) {
         <TouchableOpacity onPress={() => setCancelando(true)}><Text style={styles.cancelarTxt}>Cancelar pedido</Text></TouchableOpacity>
       </View>}
       <AjustarPedido pedido={pedido} visible={ajustando} onCerrar={() => setAjustando(false)} onGuardado={() => cargarPedido()} />
-      <View style={[styles.sub, styles.fila]}>
+      <View style={[styles.filaTienda, styles.fila]}>
         <Icon name="tienda" size={14} color={c.muted} />
-        <Text style={styles.sub}>{pedido.negocio}</Text>
+        <Text style={styles.tienda}>{pedido.negocio}</Text>
       </View>
 
       {/* Lo que pasa ahora, en grande: una frase, el mapa, el código y el efectivo. */}
@@ -453,7 +453,7 @@ export default function PedidoDetalleScreen({ route }: Props) {
         <Objetivo id="pedido.estado">
         <Text style={styles.cardTitulo}>Así va tu pedido</Text>
         <PasosPedido
-          pasos={pedido.estados.map(e => pasoCliente(e, pedido.tipo_entrega) ?? e)}
+          pasos={pedido.estados.map((e, i) => pasoCliente(e, pedido.tipo_entrega, i < pedido.estado_index) ?? e)}
           indice={pedido.estado_index}
           terminado={pedido.estado === 'entregado'}
         />
@@ -536,13 +536,15 @@ export default function PedidoDetalleScreen({ route }: Props) {
         </View>
         <View style={[styles.info, styles.fila]}>
           <Icon name="tarjeta" size={13} color={c.muted} />
-          <Text style={styles.info}>
+          <Text style={styles.infoTxt}>
             {pedido.metodo_pago === 'transferencia'
               ? `Transferencia${pedido.pago?.estado === 'confirmado' ? ' (pago confirmado)' : ''}`
-              : pedido.paga_con != null ? `Efectivo, pagas con ${cop(pedido.paga_con)}` : 'Efectivo, valor exacto'} ·
+              : pedido.paga_con != null ? `Efectivo, pagas con ${cop(pedido.paga_con)}` : 'Efectivo, valor exacto'}
           </Text>
+        </View>
+        <View style={[styles.info, styles.fila]}>
           <Icon name={pedido.tipo_entrega === 'recoger' ? 'tienda' : 'ubicacion'} size={13} color={c.muted} />
-          <Text style={[styles.info, { flex: 1 }]}>
+          <Text style={styles.infoTxt}>
             {pedido.tipo_entrega === 'recoger' ? `${pedido.desde_casa ? 'Recoger donde el vendedor' : 'Recoger en la tienda'}${pedido.negocio_direccion ? `: ${pedido.negocio_direccion}` : ''}` : pedido.direccion_entrega}
           </Text>
         </View>
@@ -576,6 +578,8 @@ const useStyles = makeStyles((c, shadow) => ({
   titulo: { fontSize: 22, fontFamily: font.display, color: c.textStrong },
   sub: { color: c.muted, marginTop: 2, marginBottom: 16, fontFamily: font.medium },
   fila: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  filaTienda: { marginTop: 4, marginBottom: 20 },
+  tienda: { flexShrink: 1, color: c.muted, fontFamily: font.medium },
   actualizar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -588,7 +592,7 @@ const useStyles = makeStyles((c, shadow) => ({
     borderWidth: 1,
     borderColor: c.border,
   },
-  actualizarTxt: { color: c.accent, fontFamily: font.semibold, fontSize: 13 },
+  actualizarTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 13 },
   card: { backgroundColor: c.surface, borderRadius: radius.md, padding: 16, marginBottom: 14, ...shadow.soft },
   estadoCard: { borderWidth: 1, borderColor: c.accent, padding: 18 },
   estadoCabecera: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -638,6 +642,7 @@ const useStyles = makeStyles((c, shadow) => ({
   cancelarBtn: { alignSelf: 'flex-start', marginTop: 14 },
   cancelarTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 14 },
   totalLabel: { fontFamily: font.bold, color: c.textStrong },
+  infoTxt: { flex: 1, color: c.muted, fontSize: 13, fontFamily: font.regular },
   info: { color: c.muted, fontSize: 13, marginTop: 10, fontFamily: font.regular },
   error: { color: c.danger, backgroundColor: c.dangerSoft, padding: 12, borderRadius: radius.sm, margin: 16, fontFamily: font.medium },
 }));

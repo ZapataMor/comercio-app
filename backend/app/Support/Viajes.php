@@ -42,7 +42,7 @@ class Viajes
 
     /**
      * Promedio de estrellas y viajes terminados de cada persona, como
-     * conductor o como pasajero.
+     * conductor o como pasajero, contando también los programados con cupos.
      *
      * @param  list<int>  $ids
      * @return array<int, array{estrellas: float|null, viajes: int}>
@@ -55,14 +55,22 @@ class Viajes
         $columnaId = $como === 'conductor' ? 'conductor_id' : 'pasajero_id';
         $columnaEstrellas = $como === 'conductor' ? 'estrellas_conductor' : 'estrellas_pasajero';
 
-        return Viaje::query()->whereIn($columnaId, $ids)->where('estado', 'terminado')
+        $viajes = Viaje::query()->whereIn($columnaId, $ids)->where('estado', 'terminado')
             ->groupBy($columnaId)
-            ->selectRaw("{$columnaId} as uid, count(*) as viajes, avg({$columnaEstrellas}) as estrellas")
-            ->get()
-            ->mapWithKeys(fn ($f) => [(int) $f->uid => [
-                'estrellas' => $f->estrellas !== null ? round((float) $f->estrellas, 1) : null,
-                'viajes' => (int) $f->viajes,
-            ]])->all();
+            ->selectRaw("{$columnaId} as uid, count(*) as viajes, sum({$columnaEstrellas}) as suma, count({$columnaEstrellas}) as votos")
+            ->toBase()->get();
+        // Un programado cuenta como un viaje del conductor, vayan los que vayan, si de verdad salió.
+        $cuenta = $como === 'conductor' ? 'count(distinct case when s.inicio_at is not null then s.id end)' : 'count(case when s.inicio_at is not null then 1 end)';
+        $programados = DB::table('salida_reservas as r')->join('salidas as s', 's.id', '=', 'r.salida_id')
+            ->where('s.estado', 'terminada')->where('r.estado', 'confirmada')->whereIn($columnaId, $ids)
+            ->groupBy($columnaId)
+            ->selectRaw("{$columnaId} as uid, {$cuenta} as viajes, sum({$columnaEstrellas}) as suma, count({$columnaEstrellas}) as votos")
+            ->get();
+
+        return $viajes->concat($programados)->groupBy('uid')->map(fn ($filas) => [
+            'estrellas' => ($votos = (int) $filas->sum('votos')) ? round($filas->sum('suma') / $votos, 1) : null,
+            'viajes' => (int) $filas->sum('viajes'),
+        ])->all();
     }
 
     /** Lo que el pasajero ve de un conductor (en una oferta o en su viaje). */
@@ -114,6 +122,8 @@ class Viajes
     {
         $soyPasajero = $v->pasajero_id === $yo->id;
         $conConductor = in_array($v->estado, Viaje::CON_CONDUCTOR, true);
+        // Los que ya se comprometieron para más tarde también se pueden llamar.
+        $contacto = $conConductor || ($v->agendado() && $v->conductor_id !== null && in_array($yo->id, [$v->pasajero_id, $v->conductor_id], true));
         $v->loadMissing(['pasajero', 'conductor.conductor']);
 
         $ofertas = [];
@@ -133,7 +143,7 @@ class Viajes
         $conductor = null;
         if ($v->conductor) {
             $stats = self::estadisticas([$v->conductor_id], 'conductor');
-            $conductor = self::conductor($v->conductor, $stats[$v->conductor_id] ?? null, $conConductor)
+            $conductor = self::conductor($v->conductor, $stats[$v->conductor_id] ?? null, $contacto)
                 // Dónde va: el pasajero lo ve acercarse en el mapa.
                 + ['ubicacion' => $conConductor ? UbicacionDomiciliario::de($v->conductor) : null];
         }
@@ -145,6 +155,8 @@ class Viajes
             'estado' => $v->estado,
             'vehiculo' => $v->vehiculo,
             'origen' => ['texto' => $v->origen_texto, 'lat' => $v->origen_lat, 'lng' => $v->origen_lng],
+            // Pasa primero por aquí (null: va directo).
+            'parada' => $v->parada(),
             'destino' => ['texto' => $v->destino_texto, 'lat' => $v->destino_lat, 'lng' => $v->destino_lng],
             'distancia_m' => $v->distancia_m,
             'duracion_s' => $v->duracion_s,
@@ -156,12 +168,14 @@ class Viajes
             // Para quién lo pedí, si no soy yo.
             'para' => $soyPasajero && $v->para_nombre ? ['nombre' => $v->para_nombre, 'telefono' => $v->para_telefono] : null,
             // Para que la familia lo siga en vivo desde el navegador (sin la app).
-            'seguimiento' => $v->enlaceSeguimiento(),
+            'seguimiento' => $v->enlaceSeguimiento($yo),
             // Para el botón «Emergencia», después del 123.
             'policia' => filled(config('viajes.policia.telefono')) ? config('viajes.policia') : null,
             'precio_maximo' => TarifaViaje::ofertaMaxima($v->precio_sugerido),
             'notas' => $v->notas,
             'expira_at' => $v->expira_at?->toIso8601String(),
+            // «Recógeme mañana a las 5»: null si es para ahora.
+            'programado_para' => $v->programado_para?->toIso8601String(),
             'creado_at' => $v->created_at?->toIso8601String(),
             'aceptado_at' => $v->aceptado_at?->toIso8601String(),
             'en_sitio_at' => $v->en_sitio_at?->toIso8601String(),
@@ -172,7 +186,7 @@ class Viajes
             'motivo_cancelacion' => $v->motivo_cancelacion,
             'ofertas' => $ofertas,
             'conductor' => $conductor,
-            'pasajero' => $soyPasajero ? null : self::pasajero($v, $statsPasajero[$v->pasajero_id] ?? null, $conConductor || $v->estado === 'terminado'),
+            'pasajero' => $soyPasajero ? null : self::pasajero($v, $statsPasajero[$v->pasajero_id] ?? null, $contacto || $v->estado === 'terminado'),
             // Las estrellas que YO di (al conductor si soy pasajero, y al revés).
             'mis_estrellas' => $soyPasajero ? $v->estrellas_conductor : $v->estrellas_pasajero,
             // Solo para el conductor que mira una solicitud.

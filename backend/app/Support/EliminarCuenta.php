@@ -114,6 +114,7 @@ class EliminarCuenta
             // Transporte: sus viajes programados se cancelan y suelta los cupos que apartó.
             Salidas::cancelarDeConductor($user->id, 'El conductor ya no está en Vitrina.');
             Salidas::soltarReservas($user->id);
+            \App\Models\SalidaAviso::where('user_id', $user->id)->delete();
             // Deja de ser conductor y sus solicitudes abiertas se cancelan.
             $fotosConductor = array_values(array_filter($user->conductor()->first()?->only(array_map(fn ($f) => 'foto_'.$f, \App\Models\Conductor::FOTOS)) ?? []));
             $user->conductor()->delete();
@@ -121,7 +122,7 @@ class EliminarCuenta
             // Lo que envió para ser domiciliario: placa, cara, cédula y vehículo.
             $user->registroDomiciliario()->first()?->borrarConFotos();
             \App\Models\ViajeOferta::where('conductor_id', $user->id)->where('estado', 'pendiente')->update(['estado' => 'retirada']);
-            \App\Models\Viaje::where('pasajero_id', $user->id)->whereIn('estado', \App\Models\Viaje::ACTIVOS)
+            \App\Models\Viaje::where('pasajero_id', $user->id)->whereIn('estado', [\App\Models\Viaje::AGENDADO, ...\App\Models\Viaje::ACTIVOS])
                 ->update(['estado' => 'cancelado', 'cancelado_at' => now(), 'cancelado_por' => 'pasajero', 'motivo_cancelacion' => 'Cuenta eliminada.']);
             // Los datos de la persona para quien pidió un viaje.
             \App\Models\Viaje::where('pasajero_id', $user->id)->update(['para_nombre' => null, 'para_telefono' => null]);

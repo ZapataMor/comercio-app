@@ -15,7 +15,7 @@ import MascotaVacia from '../components/mascota/MascotaVacia';
 import { CantidadRodante, MontoAnimado } from '../components/NumeroAnimado';
 import PersonalizarLinea, { ModoHoja } from '../components/PersonalizarLinea';
 import { RootStackParamList } from '../navTypes';
-import { detalleOpciones, faltanSabores, porcionesTexto, precioLinea, problemaElecciones } from '../opcionesProducto';
+import { avisoSabores, detalleOpciones, precioLinea, problemaElecciones } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
@@ -85,10 +85,9 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema: problemaServid
   const detalle = detalleOpciones(item.opciones);
   const ajuste = textoAjuste(item);
   // Un sabor se acabó o el negocio cambió las porciones mientras estaba en el carrito.
-  const faltan = faltanSabores(item);
-  const pendiente = problemaElecciones(item.caracteristicas, item.opciones?.elecciones);
+  const pendiente = avisoSabores(item) ?? problemaElecciones(item.caracteristicas, item.opciones?.elecciones);
   const problema = problemaServidor
-    ?? (faltan > 0 && item.sabores ? `Te falta elegir ${porcionesTexto(faltan, item.sabores.unidad)}. Toca «${ajuste}».` : pendiente ? `${pendiente} Toca «${ajuste}».` : undefined);
+    ?? (pendiente ? `${pendiente} Toca «${ajuste}».` : undefined);
   // Si hay algo que elegir, la unidad nueva se pregunta. Conservar una línea que
   // sale no suma nada: vuelve tal como estaba.
   const preguntaAlSumar = !!ajuste && !saliendo;

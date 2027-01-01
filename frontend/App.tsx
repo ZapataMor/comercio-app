@@ -114,6 +114,7 @@ import EditarEmpleoScreen from './src/screens/EditarEmpleoScreen';
 import MisPostulacionesScreen from './src/screens/MisPostulacionesScreen';
 import MisCotizacionesScreen from './src/screens/MisCotizacionesScreen';
 import CotizacionScreen from './src/screens/CotizacionScreen';
+import GananciasScreen from './src/screens/GananciasScreen';
 import PedirViajeScreen from './src/screens/PedirViajeScreen';
 import ViajeScreen from './src/screens/ViajeScreen';
 import ConductorScreen from './src/screens/ConductorScreen';
@@ -121,6 +122,7 @@ import SerDomiciliarioScreen from './src/screens/SerDomiciliarioScreen';
 import SalidaScreen from './src/screens/SalidaScreen';
 import PublicarSalidaScreen from './src/screens/PublicarSalidaScreen';
 import RastreoConductor from './src/components/RastreoConductor';
+import RegistroDomiciliarioAlDia from './src/components/RegistroDomiciliarioAlDia';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
@@ -414,6 +416,7 @@ function Navegacion({ listo }: { listo: boolean }) {
             <Stack.Screen name="Viaje" component={ViajeScreen} options={{ title: 'Tu viaje', ...bordeABorde }} />
             <Stack.Screen name="Conductor" component={ConductorScreen} options={{ title: 'Modo conductor', headerTitle: tituloVitrina }} />
             <Stack.Screen name="Salida" component={SalidaScreen} options={{ title: 'Viaje programado' }} />
+            <Stack.Screen name="Ganancias" component={GananciasScreen} options={{ title: 'Tus ganancias' }} />
             <Stack.Screen name="PublicarSalida" component={PublicarSalidaScreen} options={{ title: 'Publicar un viaje' }} />
             <Stack.Screen name="SerDomiciliario" component={SerDomiciliarioScreen} options={{ title: 'Ser domiciliario' }} />
             {/* «Cómo llegar» dentro de la app (cliente y domiciliario). */}
@@ -641,6 +644,15 @@ function ConductorBridge() {
   return auth?.user.conductor && !auth.user.roles.includes('domiciliario') ? <RastreoConductor key={auth.user.id} /> : null;
 }
 
+/** Con la solicitud de domiciliario abierta, la cuenta se pone al día en cualquier pantalla. */
+function RegistroDomiciliarioBridge() {
+  const { auth } = useAuth();
+  const estado = auth?.user.registro_domiciliario;
+  return auth && (estado === 'pendiente' || estado === 'rechazado') && !auth.user.roles.includes('domiciliario')
+    ? <RegistroDomiciliarioAlDia key={auth.user.id} />
+    : null;
+}
+
 /** Domiciliarios y conductores aceptan compartir su ubicación antes del permiso. */
 function AceptarUbicacionBridge() {
   const { auth } = useAuth();
@@ -687,6 +699,7 @@ function AppContenido() {
                 <EnVivoBridge />
                 {!splashVisible && <OfertaBridge />}
                 {!splashVisible && <ConductorBridge />}
+                {!splashVisible && <RegistroDomiciliarioBridge />}
                 {!splashVisible && <AceptarUbicacionBridge />}
                 {!splashVisible && <CierreBridge />}
                 {/* Cada toque cuenta para notar si alguien toca sin rumbo (no lo captura). */}

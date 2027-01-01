@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { FotosDireccion as Fotos } from '../api';
 import { API_URL } from '../config';
 import SelectorImagen from './SelectorImagen';
-import { useTheme } from '../theme';
+import { font, useTheme } from '../theme';
 
 // Mientras la app está en pruebas las fotos son opcionales; en producción se vuelven obligatorias
 // (cambiar también FOTOS_ENTREGA_OBLIGATORIAS en el .env del servidor).
@@ -14,7 +14,7 @@ export default function FotosDireccion({ fotos, onChange, token, disabled }: {
 }) {
   const { c } = useTheme();
   return <View>
-    <Text style={{ color: c.text }}>{FOTOS_OBLIGATORIAS ? '' : '(Opcional) '}Añade tres fotos: el frente de tu casa y la calle hacia cada lado. Solo el domiciliario asignado podrá verlas durante la entrega.</Text>
+    <Text style={{ color: c.muted, fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginBottom: 12 }}>{FOTOS_OBLIGATORIAS ? '' : '(Opcional) '}Añade tres fotos: el frente de tu casa y la calle hacia cada lado. Solo el domiciliario asignado podrá verlas durante la entrega.</Text>
     {(['frente', 'izquierda', 'derecha'] as const).map(tipo => <SelectorImagen key={tipo}
       label={{ frente: 'Frente de la casa', izquierda: 'Calle hacia la izquierda', derecha: 'Calle hacia la derecha' }[tipo]}
       uri={fotos[tipo]?.startsWith('/api/') ? `${API_URL}${fotos[tipo]}` : fotos[tipo]}

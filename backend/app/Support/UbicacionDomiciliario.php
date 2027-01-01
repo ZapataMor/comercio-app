@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Conductor;
 use App\Models\Pedido;
+use App\Models\Salida;
 use App\Models\User;
 use App\Models\Viaje;
 
@@ -33,11 +34,12 @@ class UbicacionDomiciliario
             || self::debeDinero($domiciliario);
     }
 
-    /** Conductor de Transporte en línea o con un viaje en curso. */
+    /** Conductor de Transporte en línea, con un viaje en curso o en la carretera con uno programado. */
     public static function conduce(User $u): bool
     {
         return Conductor::where('user_id', $u->id)->where('en_linea', true)->exists()
-            || Viaje::where('conductor_id', $u->id)->whereIn('estado', Viaje::CON_CONDUCTOR)->exists();
+            || Viaje::where('conductor_id', $u->id)->whereIn('estado', Viaje::CON_CONDUCTOR)->exists()
+            || Salida::where('conductor_id', $u->id)->enVivo()->exists();
     }
 
     public static function tieneEntregaEnCurso(User $domiciliario): bool

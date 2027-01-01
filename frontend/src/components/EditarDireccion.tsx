@@ -5,12 +5,13 @@ import CamposDireccion from '../components/CamposDireccion';
 import { normalizarDireccion } from '../direccion';
 import { direccionValida, errorDireccion } from '../direccion';
 import React, { useState } from 'react';
-import { ActivityIndicator, Modal, ScrollView, Text, TextInput, TouchableOpacity } from 'react-native';
+import { ActivityIndicator, Keyboard, Modal, ScrollView, Text, TextInput, TouchableOpacity } from 'react-native';
 import { ClienteDireccion, Coordenadas, crearClienteDireccion, editarClienteDireccion } from '../api';
 import { useAuth } from '../AuthContext';
 import { fieldErrorsFromError, messageFromError, FieldErrors } from '../formErrors';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import BarrioSelect from './BarrioSelect';
+import Confirmacion from './Confirmacion';
 import FieldError from './FieldError';
 import SelectorUbicacion from './SelectorUbicacion';
 import { EspacioTecladoModal } from './EspacioTeclado';
@@ -35,6 +36,16 @@ export default function EditarDireccion({ direccion, onCerrar, onGuardada }: {
   const [guardando, setGuardando] = useState(false);
   const [errores, setErrores] = useState<FieldErrors>({});
   const [error, setError] = useState('');
+  const [preguntarSalir, setPreguntarSalir] = useState(false);
+  // Es un formulario largo: un «atrás» de más no puede borrar lo que ya llenó.
+  const actual = JSON.stringify([nombre, calle, barrio, indicaciones, punto, fotos]);
+  const [inicial] = useState(actual);
+  function salir() {
+    if (guardando) return;
+    if (Keyboard.isVisible()) { Keyboard.dismiss(); return; }
+    if (actual === inicial) onCerrar();
+    else setPreguntarSalir(true);
+  }
   async function guardar() {
     if (!auth || guardando) return;
     const campos: FieldErrors = {};
@@ -60,7 +71,7 @@ export default function EditarDireccion({ direccion, onCerrar, onGuardada }: {
       setErrores(fieldErrorsFromError(e)); setError(messageFromError(e));
     } finally { setGuardando(false); }
   }
-  return <Modal visible transparent animationType="fade" onRequestClose={() => { if (!guardando) onCerrar(); }}>
+  return <Modal visible transparent animationType="fade" onRequestClose={salir}>
     {/* Un modal tapa la capa del tutorial de la app: este trae la suya. */}
     <PantallaTutorial nombre="EditarDireccion" style={styles.raiz}>
     <DesplazableTutorial value={tutorialScroll.valor}>
@@ -101,10 +112,13 @@ export default function EditarDireccion({ direccion, onCerrar, onGuardada }: {
           {guardando ? <ActivityIndicator color={c.onAccent} /> : <Text style={styles.botonTexto}>Guardar dirección</Text>}
         </TouchableOpacity>
       </Objetivo>
-      <TouchableOpacity disabled={guardando} onPress={onCerrar}><Text style={styles.enlace}>Cancelar</Text></TouchableOpacity>
+      <TouchableOpacity disabled={guardando} onPress={() => { Keyboard.dismiss(); if (actual === inicial) onCerrar(); else setPreguntarSalir(true); }}><Text style={styles.enlace}>Cancelar</Text></TouchableOpacity>
     </ScrollView></EspacioTecladoModal>
     </DesplazableTutorial>
     </PantallaTutorial>
+    <Confirmacion visible={preguntarSalir} icono="ubicacion" titulo="¿Salir sin guardar?"
+      texto="Se pierde lo que ya escribiste de esta dirección." textoBoton="Salir sin guardar" textoCancelar="Seguir llenando"
+      peligro onCerrar={() => setPreguntarSalir(false)} onConfirmar={onCerrar} />
   </Modal>;
 }
 const useStyles = makeStyles(c => ({
@@ -118,7 +132,7 @@ const useStyles = makeStyles(c => ({
   input: { color: c.textStrong, fontFamily: font.regular, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.md, padding: 12 },
   boton: { backgroundColor: c.accent, borderRadius: radius.md, alignItems: 'center', padding: 14, marginTop: 12 },
   botonTexto: { color: c.onAccent, fontFamily: font.bold },
-  enlace: { color: c.accent, fontFamily: font.semibold, paddingVertical: 12 },
+  enlace: { color: c.goldText, fontFamily: font.semibold, paddingVertical: 12 },
   error: { color: c.danger, fontFamily: font.regular },
   mapa: { marginTop: 8 },
 }));

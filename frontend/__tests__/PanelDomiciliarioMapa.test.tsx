@@ -32,7 +32,9 @@ jest.mock('../src/ubicacion', () => ({
 jest.mock('../src/comoLlegar', () => ({ comoLlegar: jest.fn() }));
 jest.mock('../src/components/AvisoUbicacion', () => () => null);
 jest.mock('../src/components/HeaderConfiabilidad', () => ({ publicarMiReputacion: jest.fn() }));
-jest.mock('../src/components/HeaderTurno', () => ({ publicarTurno: jest.fn(), useTurno: () => ({ enTurno: true, cambiando: false }) }));
+let mockEnTurno = true;
+const mockCambiarTurno = jest.fn();
+jest.mock('../src/components/HeaderTurno', () => ({ publicarTurno: jest.fn(), useTurno: () => ({ enTurno: mockEnTurno, cambiando: false, cambiar: mockCambiarTurno }) }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => ({ auth: { token: 't', user: { id: 6 } } }) }));
 jest.mock('../src/api', () => ({
   ...jest.requireActual('../src/api'),
@@ -102,4 +104,14 @@ test('ya recogido: «Salir / En camino» va justo debajo de «¿Cómo llegar al 
   expect(pos('Salir / En camino')).toBe(pos('¿Cómo llegar al cliente?') + 1);
   expect(pos('Salir / En camino')).toBeLessThan(pos('Entregar a'));
   act(() => raiz.unmount());
+});
+
+test('fuera de turno hay un botón a la vista para entrar, con un solo toque', async () => {
+  mockEnTurno = false;
+  const { raiz, textos } = await montar('tomado');
+  mockEnTurno = true;
+  expect(textos).toContain('Estás fuera de turno');
+  const boton = raiz.root.findAll(n => typeof n.props.onPress === 'function' && n.findAllByType(Text).some(t => t.props.children === 'Entrar en turno')).pop()!;
+  act(() => boton.props.onPress());
+  expect(mockCambiarTurno).toHaveBeenCalledWith(true);
 });

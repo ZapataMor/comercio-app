@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-    <!-- Cámara: escanear el QR del panel web del negocio (EntrarWebScreen). La pide
+    <!-- Cámara: escanear el QR del panel web del negocio (EntrarWebScreen) y tomar fotos (CamaraFoto). La usa
          react-native-camera-kit; sus permisos de almacenamiento no se usan y se quitan. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

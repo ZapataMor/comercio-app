@@ -170,7 +170,10 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   frases de alarma → aviso de urgencias 123. **Lista de mercado** (`ConsultaMercado`):
   Minimercado y Supermercado, 30 min, hasta 30 productos; la tienda cotiza por producto (con
   sugerencias de su catálogo por palabra completa del nombre), el cliente ve «Tiene X de Y»,
-  lo que falta y lo de «otra marca» (solo si aceptó reemplazos).
+  lo que falta y lo de «otra marca» (solo si aceptó reemplazos). Desde el 2026-12-30: 30 huevos se cotizan como un
+  panal x30, no 30 (`ConsultaMercado::paquetes`); la lista a medio hacer se guarda en el teléfono (`mercado.ts`), y con dos
+  ofertas o más sale la tabla `CompararOfertas` (el orden de las ofertas no cambia). Faltando 5 minutos se le avisa al cliente
+  si tiene ofertas sin elegir (`solicitudes:avisar-cierre`). Datos: `MercadoDemoSeeder`.
 - **Droguerías apagadas** (2026-12-28): Google Play rechazó la app porque las funciones médicas exigen
   cuenta de organización y la de Vitrina es personal. En la app se quitó la consulta «¿Te sientes mal?»;
   en el servidor `App\Support\Droguerias` (`VITRINA_DROGUERIAS`, apagado) oculta droguerías, medicamentos
@@ -214,6 +217,15 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
 - **Viajes programados** (`Salidas`, `config/viajes.php`; pestaña «Programados» de Transporte): el conductor publica ruta, fecha, cupos y precio por
   cupo; la gente aparta al instante. Carro y taxi solo a otro municipio; en camión los cupos son espacios de
   carga y hay que decir qué se lleva. Moto y motocarro no publican. Las llenas se siguen viendo («Lleno»).
+  Se califican al terminar, se repiten por días de la semana (`SalidaSerie`), se publica el regreso con un toque y, si no
+  hay ninguno, la gente pide que le avisen (`SalidaAviso`) y el conductor ve cuántos esperan.
+  Desde «Ya salimos», quienes van comparten el enlace en vivo (`/viaje/{token}`, la misma página de los viajes
+  normales) y el GPS del conductor se comparte hasta que termina, máximo 6 horas.
+- **Pedir viaje:** también para más tarde (`Viaje::AGENDADO`, `ViajesAgendados`: un conductor lo toma desde ya) y con una
+  parada en el camino. El enlace en vivo es distinto para cada quien (`CompartidoEnVivo`): la página dice quién lo
+  comparte y, si es el conductor, a quién lleva (solo el primer nombre; en un programado, cuántos). Para probarlo:
+  `ViajeEnVivoDemoSeeder`. El conductor ve sus ganancias por semana y mes (`GananciasConductor`). Datos para probarlo:
+  `php artisan db:seed --class=ConductorDemoSeeder` (conductor `3990000002`, pasajera `3990000004`, clave `1920`).
 - **Pantalla de inicio por rol** (`rutaInicio`): el conductor aprobado arranca en sus viajes (`Conductor`), antes que
   domiciliario (`Entregas`) y negocio (`Home`); el que está en revisión sigue en la que le toque. Conductor y
   domiciliario son roles distintos. Su pantalla abre en «Solicitudes» (mapa y lista) y tiene aparte «Programados»
@@ -233,6 +245,9 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   (`registros_domiciliario`, fotos en el disco privado). El rol `domiciliario` solo se da al aprobarlo a
   mano en la web (`/admin/domiciliarios`, `AprobacionDomiciliarios`). Los de antes siguen sin registro; el
   administrador también puede dar el rol desde Usuarios. Al dejar de serlo se borran sus fotos.
+- **Sesión cifrada en el teléfono** (2026-12-30): la sesión, las cuentas y el token de confianza se guardan con
+  `almacenSeguro.ts` (nunca `AsyncStorage` directo), cifrados con una llave del Android Keystore (`CofrePackage.kt`). Lo de
+  versiones anteriores se cifra solo al abrir la app. En iOS aún no hay módulo y se guarda sin cifrar.
 - **Ubicación al trabajar:** domiciliarios y conductores la aceptan en Vitrina antes del permiso de
   Android (`AceptarUbicacion.tsx`, guardado por cuenta en el teléfono); sin aceptar no se lee el GPS.
 - **Ubicación del teléfono apagada:** `useUbicacionApagada` (`UbicacionApagada.tsx`) muestra el diálogo
@@ -275,6 +290,11 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   que ponen su propio inset van en la lista `bordeABorde` de `App.tsx`. Los `<Modal>` usan
   `EspacioTecladoModal`. Formulario de un campo: `ScrollTeclado` / `useBloqueConTeclado`.
   `KeyboardAvoidingView` sin `behavior` no hace nada en Android.
+- **Casillas de texto centrado:** en Android un `TextInput` con `textAlign: 'center'` se queda con el dedo y la
+  pantalla no baja si el gesto empieza sobre él. Como en `CampoHora` (`EditorHorario.tsx`): `pointerEvents="none"`
+  hasta enfocarlo, con `collapsable={false}` en esa vista (sin eso pierde el foco al tocarlo).
+- **Botón atrás en fichas sobre la pantalla:** usar `useAtras` (`useAtras.ts`), no `BackHandler` directo: si no, la
+  ficha atrapa el atrás de la pantalla que se abrió encima.
 - **Login de vidrio:** `BlurView` nativo con una hija `collapsable={false}`; precarga de
   fotos; las pantallas de acceso usan `animation: 'none'` (el fundido de rn-screens deja un
   velo).

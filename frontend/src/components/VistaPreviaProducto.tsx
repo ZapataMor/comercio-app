@@ -15,13 +15,14 @@
  * Como FichaProducto, no es un <Modal> nativo: es una capa sobre la pantalla.
  */
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { getVistaProducto, imagenUrl, NegocioVistaPrevia, Producto, ProductoConNegocio } from '../api';
 import { useAuth } from '../AuthContext';
 import { caracteristicasDe, coloresDe, cop, informacionDe, ingredientesDe, precioDe, saboresDe, saboresQueHay, tallasDe } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
+import { useAtras } from '../useAtras';
 import { FadeInView, PressableScale } from './anim';
 import { DatoFicha, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
 import { FotoOrigen } from './FotoViajera';
@@ -103,15 +104,7 @@ export default function VistaPreviaProducto({ producto: inicial, foto, onFotoFue
   const cerrar = () => vuelo.cerrar();
 
   // El botón atrás de Android cierra el modal.
-  const atras = useRef(cerrar);
-  atras.current = cerrar;
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      atras.current();
-      return true;
-    });
-    return () => sub.remove();
-  }, []);
+  useAtras(cerrar);
 
   const irATienda = () => onIrATienda({ id: tienda.id, nombre: tienda.nombre }, producto.id);
 

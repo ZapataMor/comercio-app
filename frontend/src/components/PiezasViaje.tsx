@@ -15,9 +15,16 @@ import { PressableScale } from './anim';
 import Icon from './Icon';
 import { PinDomiciliario, PinEntrega } from './Mapa';
 
-/** Recogida (una persona) o destino (la bandera de llegada). */
-export function PinViaje({ punto, tipo }: { punto: Coordenadas; tipo: 'recogida' | 'destino' }) {
-  return <PinEntrega punto={punto} nombre={tipo === 'recogida' ? 'Punto de recogida' : 'Destino'} icono={tipo === 'recogida' ? 'usuario' : 'bandera'} />;
+const PINES = {
+  recogida: { nombre: 'Punto de recogida', icono: 'usuario' },
+  parada: { nombre: 'Parada', icono: 'ubicacion' },
+  destino: { nombre: 'Destino', icono: 'bandera' },
+} as const;
+
+/** Recogida (una persona), parada en el camino o destino (la bandera, con el color que tenía al buscarlo). */
+export function PinViaje({ punto, tipo }: { punto: Coordenadas; tipo: keyof typeof PINES }) {
+  const { c } = useTheme();
+  return <PinEntrega punto={punto} {...PINES[tipo]} color={tipo === 'destino' ? c.brand : undefined} />;
 }
 
 /** El conductor en el mapa con el dibujo de su vehículo. */
@@ -27,23 +34,24 @@ export function PinConductor({ punto, tipo, nombre }: { punto: Coordenadas; tipo
 
 /**
  * Línea del recorrido. Con la ruta por calles, esa; si no hay, una recta
- * punteada entre los dos puntos (se entiende igual de dónde a dónde va).
+ * punteada entre los puntos, pasando por la parada si hay (`por`).
  * Azul, salvo que se pida otro `color`. `carril` la corre a la derecha de su
  * sentido: una que va y otra que vuelve por la misma calle quedan lado a lado.
  */
-export function LineaViaje({ linea, desde, hasta, id = 'viaje', color, carril = 0 }: { linea?: [number, number][] | null; desde: Coordenadas; hasta: Coordenadas; id?: string; color?: string; carril?: number }) {
+export function LineaViaje({ linea, desde, por, hasta, id = 'viaje', color, carril = 0 }: { linea?: [number, number][] | null; desde: Coordenadas; por?: Coordenadas | null; hasta: Coordenadas; id?: string; color?: string; carril?: number }) {
   const { c } = useTheme();
   const recta = !linea || linea.length < 2;
+  const [porLat, porLng] = [por?.lat, por?.lng];
   const datos = useMemo(
     () => ({
       type: 'Feature' as const,
       properties: {},
       geometry: {
         type: 'LineString' as const,
-        coordinates: recta ? [[desde.lng, desde.lat], [hasta.lng, hasta.lat]] : linea!,
+        coordinates: recta ? [[desde.lng, desde.lat], ...(porLat != null ? [[porLng!, porLat]] : []), [hasta.lng, hasta.lat]] : linea!,
       },
     }),
-    [linea, recta, desde.lat, desde.lng, hasta.lat, hasta.lng],
+    [linea, recta, desde.lat, desde.lng, porLat, porLng, hasta.lat, hasta.lng],
   );
 
   // Capa distinta para la recta y para la ruta: al quitarle el punteado a una

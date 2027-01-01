@@ -3,6 +3,7 @@
 use App\Models\Barrio;
 use App\Models\Conductor;
 use App\Models\Negocio;
+use App\Models\Salida;
 use App\Models\User;
 use App\Models\Viaje;
 use App\Models\ViajeEmergencia;
@@ -690,7 +691,7 @@ it('la familia sigue el viaje en vivo con el enlace, sin teléfonos, y el enlace
     $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk();
     Sanctum::actingAs($p);
     $enlace = $this->getJson("/api/viajes/{$viaje['id']}")->assertOk()->json('viaje.seguimiento');
-    expect($enlace)->toMatch('#/viaje/[A-Za-z0-9]{32}$#');
+    expect($enlace)->toMatch('#/viaje/[A-Za-z0-9]{32}[a-f0-9]{16}$#');
     $ruta = parse_url($enlace, PHP_URL_PATH);
 
     // Sin cuenta: ve al conductor y su placa, nunca los celulares.
@@ -710,6 +711,39 @@ it('la familia sigue el viaje en vivo con el enlace, sin teléfonos, y el enlace
     $this->get('/viaje/'.str_repeat('a', 32))->assertStatus(410);
 });
 
+it('el enlace dice quién lo comparte y muestra los datos del otro', function () {
+    $p = User::factory()->create(['name' => 'Laura Sofía', 'apellidos' => 'Díaz', 'telefono' => '3001110022']);
+    $c = conductor();
+    $viaje = pedirViaje($p, ['automatico' => true]);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/solicitudes/{$viaje['id']}/oferta", ['precio' => $viaje['precio_ofrecido'], 'minutos' => 5])->assertOk();
+    $ruta = function (User $u) use ($viaje) {
+        Sanctum::actingAs($u);
+
+        return parse_url($this->getJson("/api/viajes/{$viaje['id']}")->json('viaje.seguimiento'), PHP_URL_PATH);
+    };
+    $delPasajero = $ruta($p);
+    $delConductor = $ruta($c);
+    expect($delPasajero)->not->toBe($delConductor);
+
+    $this->get($delPasajero)->assertOk()->assertSee('Laura Sofía está compartiendo su ubicación contigo por seguridad')->assertSee('Carlos Pérez')->assertDontSee('Lleva a');
+    // Del pasajero, solo el primer nombre: no fue él quien lo mandó.
+    $this->get($delConductor)->assertOk()->assertSee("{$c->name} está compartiendo su ubicación contigo por seguridad")
+        ->assertSee('Lleva a')->assertSee('Laura')->assertDontSee('Laura Sofía')->assertDontSee('Díaz')->assertDontSee('3001110022');
+
+    // El de antes (sin firma) y uno con la firma inventada abren, sin decir quién ni a quién lleva.
+    foreach ([substr($delConductor, 0, -16), substr($delConductor, 0, -16).str_repeat('0', 16)] as $otro) {
+        $this->get($otro)->assertOk()->assertDontSee('compartiendo')->assertDontSee('Lleva a')->assertDontSee('Laura');
+        $this->getJson($otro.'/estado')->assertOk();
+    }
+
+    Viaje::find($viaje['id'])->update(['para_nombre' => 'Rosa Epiayú', 'para_telefono' => '3009990011']);
+    $this->get($delPasajero)->assertSee('Laura Sofía está compartiendo contigo el viaje de Rosa por seguridad');
+    $this->get($delConductor)->assertSee('Rosa')->assertDontSee('Epiayú')->assertDontSee('3009990011');
+    Viaje::find($viaje['id'])->update(['estado' => 'terminado', 'terminado_at' => now()]);
+    $this->get($delConductor)->assertSee("{$c->name} compartió su ubicación contigo por seguridad")->assertSee('Llevó a');
+});
+
 it('mientras busca conductor no hay enlace de seguimiento', function () {
     $viaje = pedirViaje(pasajero());
     expect($viaje['seguimiento'])->toBeNull();
@@ -725,4 +759,158 @@ test('la sesión dice si es conductor y si ya lo aprobaron, para que la app arra
 
     $u->conductor()->update(['aprobado_at' => null]);
     $sesion($u->fresh())->assertJsonFragment(['conductor' => true, 'conductor_aprobado' => false]);
+});
+
+/** Un viaje pedido para mañana a esa hora. */
+function agendar(User $p, string $hora = '05:00'): array
+{
+    return pedirViaje($p, ['para' => today()->addDay()->toDateString().' '.$hora]);
+}
+
+it('para más tarde: un conductor lo toma, sale por la persona y sigue como cualquier viaje', function () {
+    $this->travelTo(now()->setTime(15, 0));
+    config(['firebase.projects.app.credentials' => 'prueba.json']);
+    Notification::fake();
+    $p = pasajero();
+    $c = conductor();
+    $c->conductor()->update(['en_linea' => false]);
+    $v = agendar($p);
+    expect($v['estado'])->toBe('agendado')->and($v['conductor'])->toBeNull();
+    // No ocupa: puede pedir uno para ahora, pero no otro a la misma hora.
+    $this->getJson('/api/viajes/actual')->assertJsonPath('viaje', null);
+    $this->getJson('/api/viajes/agendados')->assertJsonCount(1, 'viajes');
+    $this->postJson('/api/viajes', puntos() + ['vehiculo' => 'moto', 'destino_texto' => 'Otro sitio', 'precio' => $v['precio_ofrecido'], 'para' => today()->addDay()->toDateString().' 05:15'])->assertConflict();
+
+    // Lo ve sin estar en línea; otro llega tarde.
+    Sanctum::actingAs($c);
+    $this->getJson('/api/conductor/agendados')->assertJsonCount(1, 'libres')->assertJsonPath('libres.0.pasajero.telefono', null);
+    $this->putJson("/api/conductor/agendados/{$v['id']}/tomar")->assertOk()->assertJsonPath('viaje.pasajero.telefono', $p->telefono);
+    $this->getJson('/api/conductor/agendados')->assertJsonCount(0, 'libres')->assertJsonCount(1, 'mios');
+    Sanctum::actingAs(conductor());
+    $this->putJson("/api/conductor/agendados/{$v['id']}/tomar")->assertConflict();
+
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/agendados/{$v['id']}/salir")->assertConflict();
+    $this->travelTo(today()->addDay()->setTime(4, 5));
+    $this->artisan('viajes:agendados')->assertSuccessful();
+    $this->artisan('viajes:agendados')->assertSuccessful();
+    Notification::assertSentTo($c, AvisoViaje::class, fn ($n) => str_contains($n->titulo, '5:00 a. m.'));
+    $this->putJson("/api/conductor/agendados/{$v['id']}/salir")->assertOk()->assertJsonPath('viaje.estado', 'aceptado');
+    $this->putJson("/api/conductor/viajes/{$v['id']}/llegue")->assertOk();
+    $this->travelTo(now()->addHour());
+    $this->artisan('viajes:agendados')->assertSuccessful();
+    expect(Viaje::find($v['id'])->estado)->toBe('en_sitio');
+});
+
+it('si el conductor no sale a tiempo se busca otro, y si no hay nadie se le cuenta', function () {
+    $this->travelTo(now()->setTime(15, 0));
+    config(['firebase.projects.app.credentials' => 'prueba.json']);
+    $p = pasajero();
+    $c = conductor();
+    $v = agendar($p);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/agendados/{$v['id']}/tomar")->assertOk();
+    $this->travelTo(today()->addDay()->setTime(4, 41));
+    $this->artisan('viajes:agendados')->assertSuccessful();
+    $viaje = Viaje::find($v['id']);
+    expect($viaje->estado)->toBe('buscando')->and($viaje->conductor_id)->toBeNull()->and($viaje->expira_at->format('H:i'))->toBe('05:00');
+    // El que quedó mal no lo vuelve a ver.
+    UbicacionDomiciliario::guardar($c, 11.3820, -72.2430);
+    $this->getJson('/api/conductor/solicitudes')->assertJsonCount(0, 'solicitudes');
+
+    Notification::fake();
+    $this->travelTo(today()->setTime(5, 1));
+    $this->artisan('viajes:agendados')->assertSuccessful();
+    expect($viaje->fresh()->estado)->toBe('cancelado');
+    Notification::assertSentToTimes($p, AvisoViaje::class, 1);
+});
+
+it('el conductor puede soltarlo, el pasajero subir la oferta y cancelar', function () {
+    $this->travelTo(now()->setTime(15, 0));
+    $p = pasajero();
+    $c = conductor();
+    $v = agendar($p);
+    Sanctum::actingAs($c);
+    $this->putJson("/api/conductor/agendados/{$v['id']}/tomar")->assertOk();
+    $this->putJson("/api/viajes/{$v['id']}/cancelar")->assertOk();
+    $this->getJson('/api/conductor/agendados')->assertJsonCount(0, 'libres')->assertJsonCount(0, 'mios');
+    Sanctum::actingAs($p);
+    $this->putJson("/api/viajes/{$v['id']}/precio", ['precio' => $v['precio_ofrecido'] + 1000])->assertOk()->assertJsonPath('viaje.estado', 'agendado');
+    $this->putJson("/api/viajes/{$v['id']}/cancelar")->assertOk()->assertJsonPath('viaje.estado', 'cancelado');
+    // Ni para dentro de media hora ni para dentro de un mes.
+    foreach ([now()->addMinutes(30), now()->addMonth()] as $mal) {
+        $this->postJson('/api/viajes/cotizar', puntos() + ['para' => $mal->format('Y-m-d H:i')])->assertJsonValidationErrors('para');
+    }
+});
+
+it('de noche cuesta más también si se agenda de día', function () {
+    $this->travelTo(now()->setTime(15, 0));
+    AjustesTransporte::guardarTarifas(AjustesTransporte::tarifas(), ['activo' => true, 'pct' => 20, 'desde' => '21:00', 'hasta' => '05:00']);
+    Sanctum::actingAs(pasajero());
+    $this->postJson('/api/viajes/cotizar', puntos())->assertJsonPath('recargo_noche_pct', 0);
+    $this->postJson('/api/viajes/cotizar', puntos() + ['para' => today()->format('Y-m-d').' 23:00'])->assertJsonPath('recargo_noche_pct', 20);
+});
+
+it('una parada en el camino suma al recorrido y al precio, y todos la ven', function () {
+    $this->travelTo(now()->setTime(15, 0));
+    config(['firebase.projects.app.credentials' => 'prueba.json']);
+    Notification::fake();
+    $c = conductor();
+    UbicacionDomiciliario::guardar($c, 11.3820, -72.2430);
+    $p = pasajero();
+    Sanctum::actingAs($p);
+    $parada = ['parada_lat' => 11.3900, 'parada_lng' => -72.2300];
+    $directo = $this->postJson('/api/viajes/cotizar', puntos())->json();
+    $con = $this->postJson('/api/viajes/cotizar', puntos($parada))->assertOk()->json();
+    expect($con['distancia_m'])->toBeGreaterThan($directo['distancia_m'])->and($con['precios']['taxi'])->toBeGreaterThan($directo['precios']['taxi']);
+    // Pegada a la recogida, no; con solo una coordenada, tampoco.
+    $this->postJson('/api/viajes/cotizar', puntos(['parada_lat' => 11.3826, 'parada_lng' => -72.2432]))->assertJsonValidationErrors('parada_lat');
+    $this->postJson('/api/viajes/cotizar', puntos(['parada_lat' => 11.39]))->assertJsonValidationErrors('parada_lng');
+    // Una parada en Riohacha también es ir a otro municipio.
+    expect($this->postJson('/api/viajes/cotizar', puntos(['parada_lat' => 11.5444, 'parada_lng' => -72.9072]))->json('no_disponibles'))->toContain('moto');
+
+    // Ir por algo y volver al mismo sitio.
+    $volver = ['destino_lat' => 11.3826, 'destino_lng' => -72.2432] + puntos($parada);
+    $precio = $this->postJson('/api/viajes/cotizar', $volver)->json('precios.moto');
+    $id = $this->postJson('/api/viajes', $volver + ['vehiculo' => 'moto', 'destino_texto' => 'Mi casa', 'parada_texto' => 'Droguería La 15', 'precio' => $precio])
+        ->assertCreated()->assertJsonPath('viaje.parada.texto', 'Droguería La 15')->json('viaje.id');
+    Notification::assertSentTo($c, AvisoViaje::class, fn ($n) => str_contains($n->cuerpo, 'con una parada'));
+    Sanctum::actingAs($c);
+    $this->getJson('/api/conductor/solicitudes')->assertJsonPath('solicitudes.0.parada.lat', 11.39);
+    $viaje = Viaje::find($id);
+    $viaje->update(['estado' => 'aceptado', 'conductor_id' => $c->id]);
+    $this->get($viaje->fresh()->enlaceSeguimiento())->assertOk()->assertSee('Con una parada en Droguería La 15');
+});
+
+it('el conductor ve lo que ganó por día, comparado con la semana pasada, y a qué horas piden más', function () {
+    // Un miércoles a las 3.
+    $this->travelTo(now()->next('Wednesday')->setTime(15, 0));
+    $c = conductor();
+    $p = pasajero();
+    $hizo = fn (Carbon\Carbon $cuando, int $precio) => Viaje::create(puntos() + [
+        'pasajero_id' => $p->id, 'conductor_id' => $c->id, 'vehiculo' => 'moto', 'estado' => 'terminado', 'destino_texto' => 'Centro', 'distancia_m' => 1000, 'duracion_s' => 300,
+        'precio_sugerido' => $precio, 'precio_ofrecido' => $precio, 'precio_final' => $precio, 'terminado_at' => $cuando,
+    ])->forceFill(['created_at' => $cuando->copy()->setTime(7, 10)])->save();
+    $hizo(now(), 5000);
+    $hizo(now(), 4000);
+    $hizo(today()->subDays(2)->setTime(8, 0), 6000);
+    $hizo(today()->subDays(7)->setTime(10, 0), 3000);
+    // El jueves pasado: a estas alturas de la semana todavía no lo llevaba.
+    $hizo(today()->subDays(6)->setTime(10, 0), 90000);
+    // Un programado con dos cupos, y otro que nunca salió.
+    foreach ([now()->subDay(), null] as $salio) {
+        Salida::create(['conductor_id' => $c->id, 'vehiculo' => 'carro', 'origen' => 'Maicao', 'destino' => 'Riohacha', 'punto_encuentro' => 'Terminal', 'sale_at' => now()->subDay(), 'cupos' => 4,
+            'precio_cupo' => 25000, 'estado' => 'terminada', 'inicio_at' => $salio, 'terminada_at' => now()])->reservas()->create(['pasajero_id' => $p->id, 'cupos' => 2]);
+    }
+
+    Sanctum::actingAs($c);
+    $res = $this->getJson('/api/conductor/ganancias')->assertOk()->assertJsonCount(7, 'dias')->assertJsonCount(24, 'horas')
+        ->assertJsonPath('ganado', 65000)->assertJsonPath('viajes', 4)->assertJsonPath('antes', 3000)->assertJsonPath('horas.7', 5);
+    expect(array_column($res->json('dias'), 'ganado'))->toBe([6000, 50000, 9000, 0, 0, 0, 0]);
+    $this->getJson('/api/conductor/ganancias?atras=1')->assertJsonPath('ganado', 93000);
+    $this->getJson('/api/conductor/ganancias?periodo=mes')->assertJsonCount(now()->daysInMonth, 'dias');
+    $this->getJson('/api/conductor/ganancias?periodo=siglo')->assertJsonValidationErrors('periodo');
+    $this->getJson('/api/conductor')->assertJsonPath('conductor.hoy', ['viajes' => 2, 'ganado' => 9000]);
+    Sanctum::actingAs($p);
+    $this->getJson('/api/conductor/ganancias')->assertForbidden();
 });

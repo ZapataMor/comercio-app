@@ -2,12 +2,15 @@
  * Un viaje programado. Quien viaja ve cuándo y de dónde sale, el conductor y su
  * vehículo, cuántos cupos quedan, y aparta los suyos (o los cambia o los
  * suelta mientras no haya salido). El conductor ve quiénes van, los llama y
- * marca «Ya salimos» y «Terminar», o cancela y se les avisa.
+ * marca «Ya salimos» y «Terminar», o cancela y se les avisa. Al llegar, los
+ * dos se califican. Si el conductor también vuelve, desde aquí se va al regreso
+ * (o él lo publica con lo mismo de la ida). Desde que salen, quienes van
+ * comparten un enlace para que la familia los siga en vivo.
  */
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
-import { apartarCupos, avanzarSalida, cancelarSalida, getSalida, Salida, soltarCupos } from '../api';
+import { ActivityIndicator, Share, Text, TextInput, View } from 'react-native';
+import { apartarCupos, avanzarSalida, calificarSalida, cancelarSalida, getSalida, pararSerieSalida, Salida, soltarCupos } from '../api';
 import { useAuth } from '../AuthContext';
 import { PressableScale } from '../components/anim';
 import BotonesContacto from '../components/BotonesContacto';
@@ -17,21 +20,22 @@ import { ScrollTeclado } from '../components/EspacioTeclado';
 import Icon, { IconName } from '../components/Icon';
 import InfoConCuenta from '../components/InfoConCuenta';
 import CargaMascota from '../components/mascota/CargaMascota';
-import { AvisoPago, FotoVehiculo, TarjetaConductor } from '../components/PiezasViaje';
+import { AvisoPago, ElegirEstrellas, FotoVehiculo, TarjetaConductor } from '../components/PiezasViaje';
 import { PuntosCupos } from '../components/TarjetaSalida';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
-import { cuandoTexto, cuposTexto, esCarga, estadoSalida, restantesTexto, rutaTexto, totalTexto } from '../salidas';
+import { cuandoTexto, cuposTexto, diaDe, esCarga, estadoSalida, repiteTexto, restantesTexto, rutaTexto, totalTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
+import { useCompartirUbicacion } from '../ubicacion';
 import { useExigirCuenta } from '../useExigirCuenta';
 import { useLectura } from '../useLectura';
 import { usePolling } from '../usePolling';
-import { pesos } from '../viajes';
+import { mensajeCompartirSalida, pesos, primerNombre } from '../viajes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Salida'>;
 
-export default function SalidaScreen({ route }: Props) {
+export default function SalidaScreen({ navigation, route }: Props) {
   const { id } = route.params;
   const { c } = useTheme();
   const styles = useStyles();
@@ -57,6 +61,11 @@ export default function SalidaScreen({ route }: Props) {
   useLectura(cargar, [cargar]);
   usePolling(cargar, 30000, ['salidas']);
 
+  // En la carretera el conductor comparte por dónde va (también con la app cerrada). Apagarlo le toca a RastreoConductor.
+  useCompartirUbicacion(token, auth?.user.id ?? 0, s?.soy_conductor && s.estado === 'en_camino' && s.seguimiento ? true : null, motivo =>
+    toast.error(motivo === 'permiso' ? 'Activa tu ubicación' : 'Enciende el GPS', 'Así las familias de quienes llevas ven por dónde van.'),
+  );
+
   async function hacer(accion: () => Promise<{ salida: Salida; message?: string }>, titulo: string) {
     if (enviando) return;
     setEnviando(true);
@@ -65,7 +74,7 @@ export default function SalidaScreen({ route }: Props) {
       setS(r.salida);
       setElegidos(null);
       setNotas(null);
-      toast.exito(titulo, r.message);
+      toast.exito(titulo, r.message === titulo ? undefined : r.message);
     } catch (e) {
       toast.error('No se pudo', messageFromError(e));
       cargar();
@@ -106,6 +115,34 @@ export default function SalidaScreen({ route }: Props) {
     });
   }
 
+  function pararSerie() {
+    confirmar({
+      icono: 'alerta',
+      titulo: '¿Dejar de repetirlo?',
+      texto: 'No se publican más. Los que ya tienen gente siguen en pie, y los demás se quitan.',
+      textoBoton: 'Dejar de repetirlo',
+      textoCancelar: 'Volver',
+      peligro: true,
+      accion: async () => {
+        try {
+          const r = await pararSerieSalida(token, s!.serie!.id);
+          toast.exito('Dejó de repetirse', r.message);
+          // Si nadie lo había apartado, este también se quitó.
+          if (s!.apartados) cargar();
+          else navigation.goBack();
+        } catch (e) {
+          toast.error('No se pudo', messageFromError(e));
+        }
+      },
+    });
+  }
+
+  function publicarRegreso() {
+    navigation.push('PublicarSalida', {
+      inicial: { origen: s!.destino, destino: s!.origen, fecha: diaDe(s!.sale_at), cupos: s!.cupos, precio: s!.precio_cupo, notas: s!.notas ?? undefined, dias: s!.serie?.dias, regreso: true },
+    });
+  }
+
   function cancelar() {
     confirmar({
       icono: 'alerta',
@@ -127,6 +164,24 @@ export default function SalidaScreen({ route }: Props) {
         <View style={[styles.estado, { backgroundColor: s.estado === 'cancelada' ? c.dangerSoft : c.successSoft }]}>
           <Text style={styles.estadoTitulo}>{estadoSalida[s.estado]}</Text>
           {!!s.motivo_cancelacion && <Text style={styles.estadoTexto}>{s.motivo_cancelacion}</Text>}
+        </View>
+      )}
+
+      {s.estado === 'en_camino' && !!s.seguimiento && (
+        <View style={styles.tarjeta}>
+          <Text style={styles.titulo}>{carga ? 'Que vean por dónde va' : 'Que tu familia vea por dónde vas'}</Text>
+          <Text style={styles.estadoTexto}>Mándales el enlace: lo abren sin instalar nada. En la carretera puede perderse la señal por ratos.</Text>
+          <PressableScale style={styles.boton} onPress={() => Share.share({ message: mensajeCompartirSalida(s) }).catch(() => {})} accessibilityRole="button">
+            <Text style={styles.botonTxt}>Compartir en vivo</Text>
+          </PressableScale>
+        </View>
+      )}
+
+      {/* Al llegar, lo primero: cómo les fue. */}
+      {s.estado === 'terminada' && !!mia && !!s.conductor && (
+        <View style={styles.tarjeta}>
+          <Text style={styles.califica}>{mia.mis_estrellas ? '¡Gracias por calificar!' : `¿Cómo te fue con ${primerNombre(s.conductor.nombre)}?`}</Text>
+          <ElegirEstrellas valor={mia.mis_estrellas ?? null} disabled={enviando} onCambiar={n => hacer(() => calificarSalida(token, id, n), '¡Gracias por calificar!')} />
         </View>
       )}
 
@@ -196,10 +251,44 @@ export default function SalidaScreen({ route }: Props) {
         </PressableScale>
       )}
 
+      {/* El regreso: quien va lo aparta; el conductor lo ve o lo publica. */}
+      {!!s.regreso && (
+        <PressableScale style={styles.regreso} scaleTo={0.98} onPress={() => navigation.push('Salida', { id: s.regreso!.id })} accessibilityRole="button">
+          <Icon name="refrescar" size={20} color={c.goldText} />
+          <View style={styles.lleno}>
+            <Text style={styles.regresoTitulo}>{s.soy_conductor ? 'Tu regreso' : `También vuelve a ${s.origen}`}</Text>
+            <Text style={styles.datoTitulo}>{`${cuandoTexto(s.regreso.sale_at)} · ${restantesTexto({ ...s, ...s.regreso })}`}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={c.chevron} />
+        </PressableScale>
+      )}
+      {s.soy_conductor && !s.regreso && s.origen !== s.destino && (s.estado === 'programada' || s.estado === 'en_camino') && (
+        <PressableScale style={styles.regreso} scaleTo={0.98} onPress={publicarRegreso} accessibilityRole="button">
+          <Icon name="refrescar" size={20} color={c.goldText} />
+          <View style={styles.lleno}>
+            <Text style={styles.regresoTitulo}>Publicar el regreso</Text>
+            <Text style={styles.datoTitulo}>{`${s.destino} → ${s.origen}, con los mismos cupos y precio`}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={c.chevron} />
+        </PressableScale>
+      )}
+
+      {!!s.serie && (
+        <View style={styles.serie}>
+          <Icon name="calendario" size={20} color={c.goldText} />
+          <View style={styles.lleno}>
+            <Text style={styles.regresoTitulo}>Se repite {repiteTexto(s.serie.dias)}</Text>
+            <PressableScale onPress={pararSerie} hitSlop={10} accessibilityRole="button">
+              <Text style={styles.pararTxt}>Dejar de repetirlo</Text>
+            </PressableScale>
+          </View>
+        </View>
+      )}
+
       {/* Lo del conductor: quiénes van y los pasos del viaje. */}
       {s.soy_conductor && (
         <>
-          <Text style={styles.seccion}>{s.pasajeros.length ? `Van ${cuposTexto(s.apartados, carga)}` : 'Nadie ha apartado todavía'}</Text>
+          <Text style={styles.seccion}>{s.pasajeros.length ? `${s.estado === 'terminada' ? 'Fueron' : 'Van'} ${cuposTexto(s.apartados, carga)}` : 'Nadie ha apartado todavía'}</Text>
           {!s.pasajeros.length && s.estado === 'programada' && <Text style={styles.estadoTexto}>Te avisamos apenas alguien aparte.</Text>}
           {s.pasajeros.map(p => (
             <View key={p.id} style={styles.tarjeta}>
@@ -208,7 +297,13 @@ export default function SalidaScreen({ route }: Props) {
                 <Text style={styles.pasajeroCupos}>{cuposTexto(p.cupos, carga)}</Text>
               </View>
               {!!p.notas && <Text style={styles.estadoTexto}>{p.notas}</Text>}
-              <Text style={styles.paga}>Paga {totalTexto(s, p.cupos)}</Text>
+              <Text style={styles.paga}>{s.estado === 'terminada' ? 'Pagó' : 'Paga'} {totalTexto(s, p.cupos)}</Text>
+              {s.estado === 'terminada' && (
+                <>
+                  <Text style={styles.califica}>{p.mis_estrellas ? 'Ya lo calificaste' : `¿Cómo te fue con ${primerNombre(p.nombre)}?`}</Text>
+                  <ElegirEstrellas valor={p.mis_estrellas ?? null} disabled={enviando} onCambiar={n => hacer(() => calificarSalida(token, id, n, p.id), '¡Gracias por calificar!')} />
+                </>
+              )}
               <BotonesContacto telefono={p.telefono} mensaje={`Hola, soy el conductor de tu viaje ${rutaTexto(s)} (${cuandoTexto(s.sale_at)}).`} />
             </View>
           ))}
@@ -276,11 +371,16 @@ const useStyles = makeStyles(c => ({
   quedanTxt: { fontFamily: font.bold, fontSize: 16 },
   foto: { marginTop: 12 },
   titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 17 },
+  califica: { color: c.textStrong, fontFamily: font.bold, fontSize: 17, textAlign: 'center', marginTop: 8 },
   contador: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 26, marginVertical: 14 },
   numero: { minWidth: 48, textAlign: 'center', color: c.textStrong, fontFamily: font.display, fontSize: 38 },
   redondo: { width: 52, height: 52, borderRadius: 26, borderWidth: 1, borderColor: c.borderStrong, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' },
   off: { opacity: 0.35 },
   campo: { minHeight: 52, marginBottom: 12, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, borderWidth: 1, borderColor: c.borderStrong, color: c.textStrong, fontFamily: font.medium, fontSize: 15, backgroundColor: c.surface },
+  regreso: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, padding: 14, borderRadius: radius.md, backgroundColor: c.accentSoft },
+  serie: { flexDirection: 'row', gap: 12, marginTop: 14, padding: 14, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },
+  pararTxt: { color: c.danger, fontFamily: font.semibold, fontSize: 14, marginTop: 6 },
+  regresoTitulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 16 },
   boton: { alignItems: 'center', justifyContent: 'center', marginTop: 14, paddingVertical: 15, borderRadius: radius.md, backgroundColor: c.brand },
   botonTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
   lleno2: { color: c.muted, fontFamily: font.medium, fontSize: 15, textAlign: 'center', marginTop: 18 },

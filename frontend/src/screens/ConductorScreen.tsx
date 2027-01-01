@@ -9,7 +9,8 @@
  *
  * Aprobado, es la pantalla con la que arranca (ver rutaInicio), en dos pestañas:
  *  - Solicitudes: el interruptor «En línea», el mapa (MapaSolicitudes) y la
- *    lista de quienes piden viaje cerca; si ya lleva a alguien, ese viaje.
+ *    lista de quienes piden viaje cerca; si ya lleva a alguien, ese viaje. Debajo,
+ *    los que piden para más tarde (AgendadosConductor).
  *  - Programados: los suyos con fecha y cupos (ViajesConductor). Moto y
  *    motocarro no publican: para ellos no hay pestañas.
  *
@@ -42,6 +43,7 @@ import {
 } from '../api';
 import { useAuth } from '../AuthContext';
 import { FadeInView, PressableScale } from '../components/anim';
+import AgendadosConductor from '../components/AgendadosConductor';
 import AvisoUbicacion from '../components/AvisoUbicacion';
 import CampoFoto from '../components/CampoFoto';
 import { useConfirmar } from '../components/Confirmacion';
@@ -62,7 +64,7 @@ import { useCompartirUbicacion } from '../ubicacion';
 import { useLectura } from '../useLectura';
 import { publicaSalidas } from './PublicarSalidaScreen';
 import { usePolling } from '../usePolling';
-import { contraofertas, distanciaTexto, duracionTexto, pesos, primerNombre, vehiculo, VEHICULOS } from '../viajes';
+import { contraofertas, distanciaTexto, duracionTexto, paradaTexto, pesos, primerNombre, vehiculo, VEHICULOS } from '../viajes';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Conductor'>;
 
@@ -105,7 +107,7 @@ export default function ConductorScreen({ navigation, route }: Props) {
   const tarjetasY = useRef(new Map<number, number>());
   const altoMapa = Math.round(Math.min(260, Math.max(180, useWindowDimensions().height * 0.28)));
   const publica = estado?.conductor?.revision === 'aprobado' && publicaSalidas(estado.conductor.vehiculo);
-  const salidas = useViajesPublicados(publica);
+  const publicados = useViajesPublicados(publica);
   // Tocó el aviso de una solicitud nueva: se ve aunque estuviera en «Programados».
   const aviso = route.params?.aviso;
   useEffect(() => {
@@ -290,7 +292,7 @@ export default function ConductorScreen({ navigation, route }: Props) {
         <Text style={styles.docsRevision}>Recibimos tus documentos nuevos: puedes seguir trabajando mientras los revisamos.</Text>
       )}
 
-      {aprobado && <AvisoProximoViaje salidas={salidas} />}
+      {aprobado && <AvisoProximoViaje salidas={publicados?.salidas ?? null} />}
 
       {!!estado.viaje_actual && <ViajeEnCurso viaje={estado.viaje_actual} />}
 
@@ -322,6 +324,8 @@ export default function ConductorScreen({ navigation, route }: Props) {
           )}
         </View>
       )}
+
+      {aprobado && <AgendadosConductor />}
 
       {conMapa && !yo.en_linea && <Text style={styles.sinComision}>Tú decides cuándo y cuánto cobras. Lo que ganas es todo tuyo: Vitrina no cobra comisión.</Text>}
 
@@ -379,7 +383,7 @@ export default function ConductorScreen({ navigation, route }: Props) {
       )}
       {publica && pestana === 'programados' ? (
         <ScrollView style={styles.lleno} contentContainerStyle={styles.contenidoProgramados}>
-          <ViajesProgramados salidas={salidas} />
+          <ViajesProgramados publicados={publicados} />
         </ScrollView>
       ) : (
         <>
@@ -388,10 +392,12 @@ export default function ConductorScreen({ navigation, route }: Props) {
             <View style={styles.fijo}>
               <View style={[styles.linea, { borderColor: yo.en_linea ? c.success : c.border }]}>
                 <View style={[styles.lineaPunto, { backgroundColor: yo.en_linea ? c.success : c.mutedSoft }]} />
-                <View style={styles.lleno}>
+                {/* Lo de hoy lleva a sus ganancias. */}
+                <PressableScale style={styles.lleno} onPress={() => navigation.navigate('Ganancias')} accessibilityRole="button" accessibilityHint="Ver tus ganancias por semana y mes">
                   <Text style={styles.lineaTitulo}>{yo.en_linea ? 'Estás en línea' : 'Estás fuera de línea'}</Text>
                   <Text style={styles.lineaTexto}>{`Hoy ${pesos(yo.hoy.ganado)} · ${yo.hoy.viajes} ${yo.hoy.viajes === 1 ? 'viaje' : 'viajes'}`}</Text>
-                </View>
+                  <Text style={styles.enlace}>Ver mis ganancias</Text>
+                </PressableScale>
                 {cambiando ? (
                   <ActivityIndicator color={c.accent} />
                 ) : (
@@ -492,12 +498,13 @@ function Solicitud({ viaje: s, indice, abierta, onAbrir, onCambio, onAsignado }:
 
       {!abierta && (
         <Text style={styles.resumen}>
-          {pendiente ? `Ofreciste ${pesos(s.mi_oferta!.precio)} · esperando respuesta` : `${s.km_hasta_recogida != null ? `A ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti · ` : ''}va a ${s.destino.texto ?? 'su destino'}`}
+          {pendiente ? `Ofreciste ${pesos(s.mi_oferta!.precio)} · esperando respuesta` : `${s.km_hasta_recogida != null ? `A ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti · ` : ''}va a ${s.destino.texto ?? 'su destino'}${s.parada ? ', con una parada' : ''}`}
         </Text>
       )}
 
       {abierta && <View style={styles.trayecto}>
         <Dato icono="usuario" texto={s.origen.texto || 'Punto de recogida en el mapa'} detalle={s.km_hasta_recogida != null ? `a ${distanciaTexto(s.km_hasta_recogida * 1000)} de ti` : undefined} />
+        {!!s.parada && <Dato icono="ubicacion" texto={paradaTexto(s.parada)} />}
         <Dato icono="bandera" texto={s.destino.texto ?? 'Destino'} detalle={`${distanciaTexto(s.distancia_m)} · ${duracionTexto(s.duracion_s)} de viaje`} />
         {!!s.notas && <Dato icono="sobre" texto={s.notas} />}
       </View>}
@@ -785,6 +792,7 @@ function Registro({
         titulo="Tu foto"
         ayuda="Que se vea bien tu cara, sin casco ni gafas."
         icono="usuario"
+        frontal
         uri={fotoPersona ?? imagenUrl(inicial?.foto_persona)}
         onElegir={setFotoPersona}
       />

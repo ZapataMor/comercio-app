@@ -1,67 +1,65 @@
 /**
- * El negocio pone en un servicio cuánto dura la cita y, aparte, en cuánto
- * entrega el trabajo (un tejido: 3 días), sin límite.
+ * «Mis servicios»: la lista del comerciante muestra u oculta con un toque,
+ * vuelve atrás si falla y señala los servicios que no tienen sección.
  * @format
  */
 import React from 'react';
-import ReactTestRenderer, { act } from 'react-test-renderer';
 import { Text } from 'react-native';
+import Renderer, { act } from 'react-test-renderer';
+import * as api from '../src/api';
 import CatalogoServicios from '../src/components/CatalogoServicios';
-import { getServicios, guardarServicio } from '../src/api';
 
-jest.mock('../src/api', () => ({
-  ...jest.requireActual('../src/api'),
-  getServicios: jest.fn(),
-  guardarServicio: jest.fn(async (_t, _n, datos) => ({ id: 1, ...datos })),
-}));
-jest.mock('../src/useLectura', () => ({ useLectura: (fn: () => void) => jest.requireActual('react').useEffect(fn, [fn]) }));
-jest.mock('../src/usePolling', () => ({ temasDelNegocio: () => [], useEnVivo: () => {} }));
-jest.mock('../src/Toast', () => ({ useToast: () => ({ exito: jest.fn(), error: jest.fn() }) }));
+const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
+jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
 jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => jest.fn() }));
-jest.mock('../src/components/SeccionesServicio', () => () => null);
-jest.mock('../src/components/SelectorImagen', () => () => null);
+jest.mock('../src/usePolling', () => ({ useEnVivo: jest.fn(), temasDelNegocio: () => [] }));
+jest.mock('../src/components/mascota/CargaMascota', () => () => null);
+jest.mock('../src/useLectura', () => ({
+  useLectura: (leer: () => void, deps: unknown[]) => require('react').useEffect(leer, deps),
+}));
 
-const servicio = { id: 1, nombre: 'Mochila tejida', descripcion: 'A mano', disponible: true, duracion_minutos: 30, entrega_minutos: 4320, precio: 90000, permite_citas: true, galeria: [], secciones: [] };
-let r: ReactTestRenderer.ReactTestRenderer;
-const con = (label: string) => r.root.find(n => n.props.accessibilityLabel === label && (n.props.onPress || n.props.onChangeText));
-const textos = () => r.root.findAllByType(Text).map(n => [n.props.children].flat(9).join('')).join('\n');
-const pulsar = (texto: string) => act(async () => {
-  let n = r.root.findAllByType(Text).filter(x => [x.props.children].flat().join('') === texto).pop()!.parent!;
-  while (!n.props.onPress) n = n.parent!;
-  await n.props.onPress();
+const CORTE = { id: 1, nombre: 'Corte', descripcion: 'Con lavado', disponible: true, duracion_minutos: 40, precio: 15000, secciones: [] };
+let raiz: Renderer.ReactTestRenderer;
+const texto = () => JSON.stringify(raiz.toJSON());
+const cambiar = jest.spyOn(api, 'cambiarVisibleServicio');
+
+async function montar(servicio: Partial<api.Servicio> = {}) {
+  jest.spyOn(api, 'getServicios').mockResolvedValue([{ ...CORTE, ...servicio }]);
+  await act(async () => { raiz = Renderer.create(<CatalogoServicios token="t" negocioId={7} />); });
+}
+async function tocar(etiqueta: string) {
+  const boton = raiz.root.findAll(n => n.props.accessibilityLabel === etiqueta && !!n.props.onPress)[0];
+  await act(async () => { await boton.props.onPress(); });
+}
+
+beforeEach(() => jest.clearAllMocks());
+afterEach(async () => { await act(async () => raiz.unmount()); });
+
+test('un toque oculta el servicio y otro lo vuelve a mostrar', async () => {
+  cambiar.mockResolvedValue();
+  await montar();
+  await tocar('Ocultar Corte a los clientes');
+  expect(cambiar).toHaveBeenLastCalledWith('t', 7, expect.objectContaining({ id: 1 }), false);
+  expect(texto()).toContain('Oculto');
+  await tocar('Mostrar Corte a los clientes');
+  expect(cambiar).toHaveBeenLastCalledWith('t', 7, expect.objectContaining({ id: 1 }), true);
+  expect(texto()).not.toContain('Oculto');
 });
 
-beforeEach(async () => {
-  jest.clearAllMocks();
-  (getServicios as jest.Mock).mockResolvedValue([servicio]);
-  await act(async () => { r = ReactTestRenderer.create(<CatalogoServicios token="t" negocioId={2} />); });
-  await act(async () => con('Editar Mochila tejida').props.onPress());
-});
-afterEach(async () => { await act(async () => r.unmount()); });
-
-test('muestra la entrega guardada y la cambia de unidad', async () => {
-  expect(textos()).toContain('Listo en unos 3 días · Cita de 30 min');
-  expect(con('Tiempo de entrega').props.value).toBe('3');
-  await act(async () => con('Tiempo de entrega').props.onChangeText('8'));
-  await act(async () => con('Unidad de tiempo de entrega: días').props.onPress());
-  await pulsar('Meses');
-  await pulsar('Guardar servicio');
-  expect(guardarServicio).toHaveBeenCalledWith('t', 2, expect.objectContaining({ duracion_minutos: 30, entrega_minutos: 8 * 43200 }), 1, []);
+test('si no se pudo cambiar, queda como estaba y avisa', async () => {
+  cambiar.mockRejectedValue(new Error('Sin conexión'));
+  await montar();
+  await tocar('Ocultar Corte a los clientes');
+  expect(mockToast.error).toHaveBeenCalled();
+  expect(texto()).not.toContain('Oculto');
 });
 
-test('vacía, el trabajo termina en la misma cita', async () => {
-  await act(async () => con('Tiempo de entrega').props.onChangeText(''));
-  await pulsar('Guardar servicio');
-  expect(guardarServicio).toHaveBeenCalledWith('t', 2, expect.objectContaining({ entrega_minutos: null }), 1, []);
-});
-
-test('no guarda una entrega de cero ni una cita de un día', async () => {
-  await act(async () => con('Tiempo de entrega').props.onChangeText('0'));
-  await pulsar('Guardar servicio');
-  expect(textos()).toContain('Escribe en cuánto entregas el trabajo');
-  await act(async () => con('Tiempo de entrega').props.onChangeText('3'));
-  await act(async () => con('Duración de la cita').props.onChangeText('1440'));
-  await pulsar('Guardar servicio');
-  expect(textos()).toContain('ponlo en el tiempo de entrega');
-  expect(guardarServicio).not.toHaveBeenCalled();
+test('señala los que no tienen sección y muestra la de los que sí', async () => {
+  await montar();
+  expect(raiz.root.findAllByType(Text).some(t => t.props.children === 'Sin sección')).toBe(true);
+  expect(texto()).toContain('así te encuentran más fácil');
+  await act(async () => raiz.unmount());
+  await montar({ secciones: [{ id: 3, nombre: 'Barberías' }] });
+  expect(texto()).toContain('Barberías');
+  expect(texto()).not.toContain('así te encuentran más fácil');
 });

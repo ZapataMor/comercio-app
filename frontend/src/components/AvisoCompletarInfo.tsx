@@ -30,7 +30,7 @@ export const REQUISITOS_CLIENTE: Requisito[] = [
     icono: 'ubicacion',
     texto: 'Tu dirección de entrega, para saber a dónde llevar tus pedidos.',
     cumple: u => !!u.direccion?.trim(),
-    completar: () => navigationRef.navigate('MisDirecciones'),
+    completar: () => navigationRef.navigate('MisDirecciones', { nueva: true }),
   },
 ];
 

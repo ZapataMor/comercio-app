@@ -11,13 +11,14 @@
  * Como FichaProducto, no es un <Modal> nativo: es una capa sobre la pantalla.
  */
 import React, { useContext, useEffect, useRef, useState } from 'react';
-import { Animated, BackHandler, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Animated, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { EleccionCaracteristica, imagenUrl, ResumenResenas, Servicio } from '../api';
 import { textoDuracion, textoEntrega } from '../duracion';
 import { ajustarElecciones, caracteristicasDe, costoElecciones, detalleElecciones } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { useAtras } from '../useAtras';
 import { FadeInView, PressableScale } from './anim';
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from './BarraCliente';
 import BotonesContacto from './BotonesContacto';
@@ -94,15 +95,7 @@ export default function FichaServicio({
   const cerrar = () => vuelo.cerrar(actual === 0);
 
   // El botón atrás de Android cierra el modal.
-  const atras = useRef(cerrar);
-  atras.current = cerrar;
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      atras.current();
-      return true;
-    });
-    return () => sub.remove();
-  }, []);
+  useAtras(cerrar);
 
   function alPasarFoto(e: NativeSyntheticEvent<NativeScrollEvent>) {
     const indice = Math.round(e.nativeEvent.contentOffset.x / anchoFoto);

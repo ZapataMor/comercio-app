@@ -212,7 +212,7 @@ const useStyles = makeStyles(c => ({
   sinMarco: { borderWidth: 0, padding: 0 },
   pantalla: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   digitos: { color: c.muted, fontFamily: font.display, fontSize: 40 },
-  digitosActivos: { color: c.accent },
+  digitosActivos: { color: c.goldText },
   periodos: { marginLeft: 12, gap: 6 },
   periodo: {
     paddingVertical: 6,
@@ -278,7 +278,7 @@ const useStyles = makeStyles(c => ({
     backgroundColor: c.accent,
   },
   numeroTexto: { color: c.textStrong, fontFamily: font.semibold, fontSize: 16 },
-  textoElegido: { color: c.onBrand },
+  textoElegido: { color: c.onAccent },
   inactivo: { opacity: 0.3 },
   visible: { opacity: 1 },
   oculto: { opacity: 0 },

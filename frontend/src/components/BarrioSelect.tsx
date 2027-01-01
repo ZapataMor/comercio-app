@@ -131,7 +131,7 @@ export default function BarrioSelect({
                     <Text style={[styles.filaTexto, item.nombre === valor && styles.filaTextoOn]}>
                       {item.nombre}
                     </Text>
-                    {item.nombre === valor ? <Icon name="check" size={18} color={c.accent} /> : null}
+                    {item.nombre === valor ? <Icon name="check" size={18} color={c.goldText} /> : null}
                   </TouchableOpacity>
                 )}
                 ListEmptyComponent={
@@ -197,7 +197,7 @@ const useStyles = makeStyles((c, shadow) => ({
     borderBottomColor: c.border,
   },
   filaTexto: { fontSize: 15, fontFamily: font.regular, color: c.text },
-  filaTextoOn: { fontFamily: font.bold, color: c.accent },
+  filaTextoOn: { fontFamily: font.bold, color: c.goldText },
   vacio: { textAlign: 'center', color: c.muted, fontFamily: font.regular, marginTop: 18, fontSize: 14 },
   agregar: {
     marginTop: 14,

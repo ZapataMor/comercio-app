@@ -11,7 +11,7 @@ import { messageFromError } from '../formErrors';
 import { font, makeStyles, radius } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 
-export default function MisDireccionesScreen() {
+export default function MisDireccionesScreen({ route }: { route?: { params?: { nueva?: boolean } } }) {
   const { auth, actualizarUsuario } = useAuth();
   const confirmar = useConfirmar();
   const [guardando, setGuardando] = useState(false);
@@ -19,7 +19,7 @@ export default function MisDireccionesScreen() {
   const [direcciones, setDirecciones] = useState<ClienteDireccion[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
-  const [editando, setEditando] = useState<ClienteDireccion | null | undefined>(undefined);
+  const [editando, setEditando] = useState<ClienteDireccion | null | undefined>(route?.params?.nueva ? null : undefined);
   const cargar = useCallback(async () => {
     if (!auth) return;
     setCargando(true); setError('');
@@ -80,8 +80,8 @@ const useStyles = makeStyles(c => ({
   fondo: { flex: 1, backgroundColor: c.bg }, contenido: { padding: 20, gap: 12 },
   card: { padding: 16, borderWidth: 1, borderColor: c.border, borderRadius: radius.md, backgroundColor: c.surface },
   titulo: { color: c.textStrong, fontFamily: font.bold, fontSize: 17, marginBottom: 6 },
-  texto: { color: c.text, fontFamily: font.regular }, enlace: { color: c.accent, fontFamily: font.semibold, paddingVertical: 12 },
-  principal: { color: c.accent, fontFamily: font.bold, marginBottom: 6 },
+  texto: { color: c.text, fontFamily: font.regular }, enlace: { color: c.goldText, fontFamily: font.semibold, paddingVertical: 12 },
+  principal: { color: c.goldText, fontFamily: font.bold, marginBottom: 6 },
   eliminar: { color: c.danger, fontFamily: font.semibold, paddingVertical: 12 },
   // El recuadro del tutorial abraza el enlace, no todo el ancho.
   agregar: { alignSelf: 'flex-start' },

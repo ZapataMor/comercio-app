@@ -9,7 +9,7 @@
  */
 import React, { useCallback, useState } from 'react';
 import { Text, View } from 'react-native';
-import { getHistorialViajes, getMisSalidas, Salida, Viaje } from '../api';
+import { getHistorialViajes, EsperaSalida, getMisSalidas, Salida, Viaje } from '../api';
 import { useAuth } from '../AuthContext';
 import { navigationRef } from '../RootNavigation';
 import { cuandoTexto, cuposTexto, esCarga, estadoSalida, recordatorioTexto, restantesTexto, rutaTexto, totalTexto } from '../salidas';
@@ -18,6 +18,7 @@ import { useLecturaEnFoco } from '../useLectura';
 import { usePolling } from '../usePolling';
 import { estadoTexto, pesos, primerNombre, vehiculo } from '../viajes';
 import { PressableScale } from './anim';
+import EsperanViaje from './EsperanViaje';
 import Icon, { IconName } from './Icon';
 import TarjetaSalida, { PuntosCupos } from './TarjetaSalida';
 
@@ -41,15 +42,17 @@ export function ViajeEnCurso({ viaje: v }: { viaje: Viaje }) {
   );
 }
 
-/** Los viajes con fecha y cupos que publicó y no han terminado (null: cargando). */
-export function useViajesPublicados(activo: boolean): Salida[] | null {
+export type Publicados = { salidas: Salida[]; esperan: EsperaSalida[] };
+
+/** Los viajes con fecha y cupos que publicó y no han terminado, y quién espera otros (null: cargando). */
+export function useViajesPublicados(activo: boolean): Publicados | null {
   const { auth } = useAuth();
   const token = auth!.token;
-  const [salidas, setSalidas] = useState<Salida[] | null>(null);
+  const [salidas, setSalidas] = useState<Publicados | null>(null);
   const cargar = useCallback(() => {
     if (!activo) return;
     getMisSalidas(token)
-      .then(r => setSalidas(r.publicadas.filter(s => s.estado === 'programada' || s.estado === 'en_camino')))
+      .then(r => setSalidas({ salidas: r.publicadas.filter(s => s.estado === 'programada' || s.estado === 'en_camino'), esperan: r.esperan ?? [] }))
       .catch(() => {});
   }, [token, activo]);
   useLecturaEnFoco(cargar);
@@ -72,11 +75,16 @@ export function AvisoProximoViaje({ salidas }: { salidas: Salida[] | null }) {
   );
 }
 
+/** Los que se repiten cada semana son muchos: sin esto, publicar quedaba muy abajo. */
+const A_LA_VISTA = 2;
+
 /** La pestaña «Programados»: el próximo, los demás y publicar otro. */
-export function ViajesProgramados({ salidas }: { salidas: Salida[] | null }) {
+export function ViajesProgramados({ publicados }: { publicados: Publicados | null }) {
   const { c } = useTheme();
   const styles = useStyles();
+  const salidas = publicados?.salidas;
   const [proximo, ...otros] = salidas ?? [];
+  const [todos, setTodos] = useState(false);
   return (
     <>
       {!!proximo && (
@@ -88,9 +96,14 @@ export function ViajesProgramados({ salidas }: { salidas: Salida[] | null }) {
       {otros.length > 0 && (
         <>
           <Text style={styles.seccion}>Después</Text>
-          {otros.map(s => (
+          {(todos ? otros : otros.slice(0, A_LA_VISTA)).map(s => (
             <TarjetaSalida key={s.id} salida={s} onPress={() => abrirSalida(s.id)} />
           ))}
+          {!todos && otros.length > A_LA_VISTA && (
+            <PressableScale style={styles.verTodos} onPress={() => setTodos(true)} accessibilityRole="button">
+              <Text style={styles.verTodosTxt}>{`Ver los otros ${otros.length - A_LA_VISTA}`}</Text>
+            </PressableScale>
+          )}
         </>
       )}
       {salidas?.length === 0 && (
@@ -103,6 +116,7 @@ export function ViajesProgramados({ salidas }: { salidas: Salida[] | null }) {
         <Icon name="mas" size={20} color={c.onBrand} strokeWidth={2.4} />
         <Text style={styles.publicarTxt}>Publicar un viaje</Text>
       </PressableScale>
+      <EsperanViaje esperan={publicados?.esperan ?? []} />
     </>
   );
 }
@@ -211,6 +225,8 @@ const useStyles = makeStyles((c, shadow) => ({
   pasajeroNombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 15 },
   pasajeroNota: { color: c.muted, fontFamily: font.regular, fontSize: 13, marginTop: 1 },
   pasajeroCupos: { color: c.goldText, fontFamily: font.bold, fontSize: 14 },
+  verTodos: { alignItems: 'center', paddingVertical: 14 },
+  verTodosTxt: { color: c.goldText, fontFamily: font.semibold, fontSize: 16 },
   publicar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 14, paddingVertical: 14, borderRadius: radius.md, backgroundColor: c.brand },
   publicarTxt: { color: c.onBrand, fontFamily: font.bold, fontSize: 16 },
   ultimo: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, padding: 14, borderRadius: radius.md, backgroundColor: c.surface, borderWidth: 1, borderColor: c.border },

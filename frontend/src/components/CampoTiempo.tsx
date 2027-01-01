@@ -83,10 +83,11 @@ const useStyles = makeStyles(c => ({
     borderColor: c.borderStrong,
     borderWidth: 1,
     borderRadius: radius.md,
-    marginVertical: 10,
+    marginTop: 6,
+    marginBottom: 14,
     overflow: 'hidden',
   },
-  input: { flex: 1, color: c.text, padding: 12 },
+  input: { flex: 1, color: c.textStrong, fontFamily: font.regular, fontSize: 16, paddingHorizontal: 14, paddingVertical: 11 },
   boton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -113,6 +114,6 @@ const useStyles = makeStyles(c => ({
   },
   opcion: { paddingVertical: 10, paddingHorizontal: 16 },
   opcionActiva: { backgroundColor: c.accentSoft },
-  opcionTexto: { color: c.text },
+  opcionTexto: { color: c.text, fontFamily: font.regular },
   opcionTextoActiva: { color: c.textStrong, fontFamily: font.semibold },
 }));

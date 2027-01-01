@@ -1,5 +1,5 @@
 // Rutas de navegación de la app (React Navigation - native stack).
-import { ComercioPedido, Coordenadas, DestinoViaje, EleccionCaracteristica, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Propiedad, Servicio, Vehiculo } from './api';
+import { ComercioPedido, Coordenadas, DestinoViaje, EleccionCaracteristica, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, PuntoViaje, ProduccionMaterial, ProduccionPorHacer, Propiedad, Servicio, Vehiculo } from './api';
 
 /** A dónde lleva «Cómo llegar» (pantalla Ruta). */
 export type DestinoRuta = {
@@ -107,6 +107,7 @@ export type RootStackParamList = {
     | {
         vehiculo?: Vehiculo;
         destino?: DestinoViaje;
+        parada?: PuntoViaje;
         abrir?: 'buscar';
         persona?: PersonaViaje & { origen: Coordenadas; origenTexto: string };
       }
@@ -114,9 +115,12 @@ export type RootStackParamList = {
   Viaje: { id: number };
   // `aviso`: tocó la notificación de una solicitud (cambia con cada una).
   Conductor: { aviso?: number } | undefined;
+  // Lo que ha ganado el conductor, por semana o por mes.
+  Ganancias: undefined;
   // Viajes programados con cupos (la lista está en Transporte): uno, y publicar (conductor).
   Salida: { id: number };
-  PublicarSalida: undefined;
+  /** `inicial`: la ruta que alguien espera, o el regreso de un viaje con lo mismo de la ida. */
+  PublicarSalida: { inicial?: { origen?: string; destino?: string; fecha?: string; cupos?: number; precio?: number; notas?: string; dias?: number[]; regreso?: boolean } } | undefined;
   // Enviar la placa, las fotos y la cédula para ser domiciliario, y ver en qué va.
   SerDomiciliario: undefined;
   // Lista de mercado: escribirla (con `lista` al pedir otra vez), verla con sus
@@ -137,7 +141,8 @@ export type RootStackParamList = {
   Resenas: { negocioId: number; titulo: string; productoId?: number };
   Carrito: undefined;
   Checkout: undefined;
-  MisDirecciones: undefined;
+  /** `nueva`: abre de una vez el formulario si aún no hay ninguna guardada. */
+  MisDirecciones: { nueva?: boolean } | undefined;
   MisPedidos: undefined;
   PedidoDetalle: { id: number };
   // Admin

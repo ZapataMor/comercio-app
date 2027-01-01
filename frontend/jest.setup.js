@@ -88,7 +88,7 @@ jest.mock('react-native-worklets', () => ({
 // sus props para poder simular la lectura de un código con onReadCode.
 jest.mock('react-native-camera-kit', () => {
   const { View } = require('react-native');
-  return { __esModule: true, Camera: View };
+  return { __esModule: true, Camera: View, CameraType: { Front: 'front', Back: 'back' } };
 });
 
 jest.mock('@notifee/react-native', () => ({

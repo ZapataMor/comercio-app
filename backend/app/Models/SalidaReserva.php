@@ -10,13 +10,13 @@ class SalidaReserva extends Model
 {
     protected $table = 'salida_reservas';
 
-    protected $fillable = ['salida_id', 'pasajero_id', 'cupos', 'notas', 'estado', 'cancelada_at'];
+    protected $fillable = ['salida_id', 'pasajero_id', 'cupos', 'notas', 'estado', 'cancelada_at', 'estrellas_conductor', 'estrellas_pasajero'];
 
     protected $attributes = ['estado' => 'confirmada'];
 
     protected function casts(): array
     {
-        return ['cupos' => 'integer', 'cancelada_at' => 'datetime'];
+        return ['cupos' => 'integer', 'cancelada_at' => 'datetime', 'estrellas_conductor' => 'integer', 'estrellas_pasajero' => 'integer'];
     }
 
     public function salida(): BelongsTo

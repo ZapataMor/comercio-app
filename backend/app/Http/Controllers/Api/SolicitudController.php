@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Negocio;
 use App\Models\Pedido;
+use App\Models\Producto;
 use App\Models\Solicitud;
 use App\Models\SolicitudNegocio;
 use App\Models\User;
@@ -186,6 +187,28 @@ class SolicitudController extends Controller
             'nota' => $datos['nota'] ?? null,
             'acepta_reemplazos' => (bool) ($datos['acepta_reemplazos'] ?? false),
         ], fn ($v) => $v !== null)];
+    }
+
+    /**
+     * Antes de armar la lista: cuántas tiendas abiertas la recibirían en esa
+     * dirección y cómo se llama lo que venden, para sugerir mientras escribe
+     * (primero lo que tienen más tiendas: es más fácil que se lo coticen).
+     * No dice cuáles son: eso se sabe cuando ofrecen.
+     */
+    public function cerca(Request $request): JsonResponse
+    {
+        $id = $request->validate(['direccion_id' => ['required', 'integer']])['direccion_id'];
+        $yo = $request->user();
+        $direccion = $yo->clienteDirecciones()->findOrFail($id);
+        $negocios = $direccion->tieneUbicacion()
+            ? Solicitudes::negociosCerca('mercado', $direccion->lat, $direccion->lng, $yo)->pluck('negocio.id')
+            : collect();
+
+        return response()->json([
+            'tiendas' => $negocios->count(),
+            'productos' => Producto::query()->whereIn('negocio_id', $negocios)->ofrecibles()
+                ->groupBy('nombre')->orderByRaw('count(distinct negocio_id) desc')->orderBy('nombre')->limit(400)->pluck('nombre'),
+        ]);
     }
 
     /** Mis consultas: las abiertas primero y las últimas cerradas. */
