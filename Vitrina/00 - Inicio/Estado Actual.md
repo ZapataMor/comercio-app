@@ -514,9 +514,8 @@ reputacion_eventos · calificaciones · barrios · ajustes
 - [ ] Reclamo cuando un pedido queda "en camino" y nunca se entrega.
 - [ ] Push al domiciliario o negocio cuando queda vetado o en riesgo; hoy solo lo ve en la app.
 - [ ] Ordenar Explorar por confiabilidad; hoy solo se muestra el nivel.
-- [ ] Acceso con el celular (2026-11-11): registro, login y recuperar la contraseña con un código
-      por WhatsApp ya están hechos y probados en modo prueba (el código va al log). Falta la cuenta
-      de Meta: ver [[Configurar WhatsApp Cloud API]].
+- [x] Registro, entrada y recuperación de la clave con código por WhatsApp: encendido en el VPS de
+      pruebas desde el 2027-01-01. Ver [[Configurar WhatsApp Cloud API]].
 - [ ] Entrar y registrarse con Google (2026-11-19): hecho y probado en el código (backend, app y
       Mi información); falta crear las credenciales en Google Cloud y pegar el ID: ver
       [[Configurar acceso con Google]].

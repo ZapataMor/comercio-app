@@ -371,5 +371,5 @@ GPS en fondo, Google).
 - Dependencias: probar el APK tras subir CLI/Metro; alertas de Sentry, eslint-config y
   deepmerge; al subir `@react-native-firebase` a la 27, revisar el override de
   `@grpc/grpc-js`.
-- WhatsApp real (§4) y luego publicar (`PENDIENTES-PUBLICACION.md`).
+- Códigos de pedidos por WhatsApp: decidir si pasan a 6 números (§4). Luego publicar (`PENDIENTES-PUBLICACION.md`).
 - Grumar: llevarle «cómo va a funcionar» con parte visual y la propuesta de precio.

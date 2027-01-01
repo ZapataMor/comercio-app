@@ -1,16 +1,16 @@
 ---
 title: Configurar WhatsApp Cloud API
 tags: [referencia]
-estado: pendiente
-actualizado: 2026-12-31
+estado: hecho
+actualizado: 2027-01-01
 ---
 
 # 💬 Configurar WhatsApp Cloud API
 
 > Los códigos para **registrarse, entrar y recuperar la contraseña con el celular** llegan por
-> WhatsApp. El código de la app ya está hecho. Mientras no haya cuenta de Meta funciona en
-> **modo prueba**: el código no se envía, se escribe en `backend/storage/logs/laravel.log` y la app
-> lo muestra en un recuadro "Modo prueba". Esta guía es para pasar al envío real.
+> WhatsApp. **Encendido en el VPS de pruebas desde el 2027-01-01** con el número propio de Vitrina.
+> En local sigue en **modo prueba**: el código no se envía, se escribe en `backend/storage/logs/laravel.log` y la app
+> lo muestra en un recuadro "Modo prueba". Esta guía sirve para repetirlo en otro servidor.
 
 ## Qué ya funciona (sin Meta)
 
