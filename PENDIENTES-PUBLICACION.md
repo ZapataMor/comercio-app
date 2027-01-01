@@ -97,7 +97,7 @@ solo en local.
 ## 3. WhatsApp
 - [x] Negocio verificado en Meta y número propio registrado (2026-12-31).
 - [x] Plantillas aprobadas, app de Meta publicada y código de acceso recibido en un celular (2027-01-01).
-- [ ] Encenderlo en el servidor: `WHATSAPP_DRIVER=cloud` y los datos del número propio.
+- [x] Encendido en el VPS de pruebas (2027-01-01); repetirlo en el servidor de producción.
 - [ ] En producción, `WHATSAPP_CELULARES_PRUEBA` vacío.
 - [ ] Códigos de recogida y entrega de pedidos por WhatsApp: programados y apagados; Meta exige 6 números
       y los de los pedidos son de 4.

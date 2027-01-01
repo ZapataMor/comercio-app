@@ -324,12 +324,12 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   respaldo previo (`clpctl db:export` + tar), luego `migrate --force`, `optimize`,
   `queue:restart`, `schedule:interrupt`, `reverb:restart`. El acceso y la bitácora están en
   `artifacts/hostinger/DESPLIEGUE-REALIZADO.md` (fuera de git, solo en el PC con Windows).
-- **Último despliegue: 2026-12-30**, `develop` completo (`ef86420`, negocios desde casa y mapas) con el guion
+- **Último despliegue: 2027-01-01**, `develop` completo (`783849a`, acceso por WhatsApp) con el guion
   `/root/vitrina-deploy/desplegar-vps.sh <etiqueta> [aplicar]` (sin `aplicar`: respaldo y
   prueba en seco). APK del VPS desde `ef86420` (30 dic, versión 6, la misma del paquete para Play). Los negocios de prueba 3 a 7 tienen fotos
   reales (`vitrina:fotos-de-prueba --negocio=…`); los 8 y 9 son de probadores: no tocarlos.
-- En el VPS: WhatsApp en modo `log` con el código en pantalla
-  (`WHATSAPP_CODIGO_EN_PANTALLA=true`, quitarlo cuando funcione Meta). Grumar es el
+- En el VPS: WhatsApp **encendido** desde el 2027-01-01 (`cloud`, número propio); revisores y cuentas de
+  prueba siguen viendo el código en pantalla. Grumar es el
   negocio 11 y el panel de Gestión está encendido en Arepas El Fogón (negocio 3). El
   administrador de la web no es `admin@demo.co` (ese solo existe en local y Docker).
 - **Avisos push (FCM) encendidos en el VPS desde el 2026-12-29**: hasta ese día `FIREBASE_CREDENTIALS` estaba
