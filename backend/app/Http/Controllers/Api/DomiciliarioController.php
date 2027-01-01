@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\EnviarCodigoPedido;
 use App\Models\BloqueoDomiciliario;
 use App\Models\Pedido;
 use App\Models\PedidoReporte;
@@ -229,6 +230,11 @@ class DomiciliarioController extends Controller
         $pedido = Pedido::find($id);
         if ($pedido?->cliente) {
             Push::enviar($pedido->cliente, new EstadoPedidoActualizado($pedido));
+        }
+
+        // El código de recogida también le llega a él por WhatsApp.
+        if ($pedido) {
+            EnviarCodigoPedido::programar($pedido);
         }
 
         // A los demás se les quita la oferta: ya no pueden tomarlo.

@@ -2,7 +2,7 @@
 title: Configurar WhatsApp Cloud API
 tags: [referencia]
 estado: pendiente
-actualizado: 2026-11-11
+actualizado: 2026-12-31
 ---
 
 # 💬 Configurar WhatsApp Cloud API
@@ -49,6 +49,9 @@ actualizado: 2026-11-11
    - Entrega del código: **Copiar código**.
    - Opcional: marca "Agregar recomendación de seguridad" y "Vencimiento del código: 10 minutos".
    - Envíala y espera la aprobación (suele tardar minutos).
+   - Para los pedidos hay otra, **`codigo_pedido`** (`WHATSAPP_PLANTILLA_PEDIDO`): también de
+     Autenticación, sin recomendación de seguridad ni vencimiento, porque ese código sí se dicta.
+     Meta no acepta un código en una plantilla de Utilidad (`INCORRECT_CATEGORY`).
 7. **Token permanente**: *Configuración del negocio* → *Usuarios del sistema* → *Agregar* (rol
    administrador). Asígnale la app y la cuenta de WhatsApp con control total. Luego *Generar
    token*: elige la app, caducidad **Nunca** y los permisos `whatsapp_business_messaging` y
@@ -82,6 +85,25 @@ php artisan whatsapp:probar 3001234567
 Con tu celular en vez de `3001234567`. Te debe llegar un WhatsApp con el código **123456**. Si
 llega, ya funciona en la app y el recuadro "Modo prueba" deja de salir.
 
+## Quién ve el código en pantalla
+
+Con `cloud` encendido, estas cuentas nunca reciben WhatsApp: ven el código al entrar, después de
+acertar la clave. No pueden usar «Olvidé mi clave».
+
+```
+WHATSAPP_CELULARES_REVISION=los dos de Google y Apple
+WHATSAPP_CELULARES_PRUEBA=3000000000-3000000199,3300000000-3300000099
+```
+
+`WHATSAPP_CODIGO_EN_PANTALLA` es otra cosa: solo sirve con `log` y se lo muestra a todos.
+
+## Códigos de los pedidos
+
+Al tomar un pedido, el domiciliario recibe por WhatsApp el código de recogida; cuando el negocio se
+lo entrega, el cliente recibe el de entrega. Solo a celulares verificados. En la app siguen saliendo
+igual. **Apagado por ahora** (`WHATSAPP_CODIGOS_PEDIDOS`): el 2027-01-01 Meta rechazó el envío porque
+exige códigos de 6 números y los de los pedidos son de 4.
+
 ## Si falla
 
 `whatsapp:probar` muestra el error de Meta:
@@ -92,6 +114,7 @@ llega, ya funciona en la app y el recuadro "Modo prueba" deja de salir.
 | `(código 132001)` | La plantilla no existe con ese nombre e idioma, o aún no está aprobada. |
 | `(código 131030)` | Con el número de prueba: tu celular no está en la lista de destinatarios (paso 3). |
 | `(código 131042)` | Falta el método de pago (paso 5). |
+| Ninguno, pero no llega | La app está «Sin publicar» en el panel de desarrolladores: con el número propio, Meta acepta el mensaje y no lo entrega. Publicarla en «Publicar» (pide la URL de privacidad). |
 
 En la app, si WhatsApp falla, la persona ve "No pudimos enviarte el código por WhatsApp" y el
 error queda en el log.

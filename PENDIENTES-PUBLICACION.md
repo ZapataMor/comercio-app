@@ -95,10 +95,12 @@ solo en local.
       (preventivo).
 
 ## 3. WhatsApp
-- [ ] Que Meta apruebe la plantilla `codigo_vitrina` y verificar el negocio en
-      Meta; luego `WHATSAPP_DRIVER=cloud`, `config:clear`, `whatsapp:probar`.
-- [ ] Número propio para producción (no el de prueba +1 555).
-- [ ] Enviar por WhatsApp los códigos de recogida y entrega de pedidos.
+- [x] Negocio verificado en Meta y número propio registrado (2026-12-31).
+- [x] Plantillas aprobadas, app de Meta publicada y código de acceso recibido en un celular (2027-01-01).
+- [ ] Encenderlo en el servidor: `WHATSAPP_DRIVER=cloud` y los datos del número propio.
+- [ ] En producción, `WHATSAPP_CELULARES_PRUEBA` vacío.
+- [ ] Códigos de recogida y entrega de pedidos por WhatsApp: programados y apagados; Meta exige 6 números
+      y los de los pedidos son de 4.
 
 ## Orden sugerido
 1. Crear la cuenta de Play y arrancar la prueba cerrada de 14 días.

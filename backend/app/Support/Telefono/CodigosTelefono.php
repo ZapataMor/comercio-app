@@ -81,22 +81,44 @@ class CodigosTelefono
         return in_array($telefono, config('services.whatsapp.celulares_revision', []), true);
     }
 
+    /** ¿Es una cuenta de prueba (WHATSAPP_CELULARES_PRUEBA: celulares o rangos)? */
+    public static function esDePrueba(string $telefono): bool
+    {
+        foreach (config('services.whatsapp.celulares_prueba', []) as $celulares) {
+            [$desde, $hasta] = array_pad(array_map('trim', explode('-', $celulares, 2)), 2, null);
+            $hasta ??= $desde;
+            // Todos son de 10 dígitos: el orden del texto es el de los números.
+            if (preg_match('/\A3\d{9}\z/', $desde) && preg_match('/\A3\d{9}\z/', $hasta)
+                && strcmp($telefono, $desde) >= 0 && strcmp($telefono, $hasta) <= 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Revisores y cuentas de prueba: ven el código en pantalla y nunca reciben WhatsApp. */
+    public static function sinWhatsApp(string $telefono): bool
+    {
+        return self::esDeRevision($telefono) || self::esDePrueba($telefono);
+    }
+
     /**
      * Crea un código nuevo (anula el anterior) y lo envía.
      *
      * @return string|null el código, solo con el canal de prueba en local
      *                     (o con `services.whatsapp.codigo_en_pantalla` en un
      *                     servidor de pruebas), para que la app lo muestre. A
-     *                     las cuentas de revisión, siempre al entrar.
+     *                     las cuentas de revisión y de prueba, siempre al entrar.
      *
      * @throws ValidationException si hay que esperar o el envío falló.
      */
     public function enviar(string $telefono, string $proposito, ?int $userId = null): ?string
     {
-        $revision = self::esDeRevision($telefono);
+        $sinWhatsApp = self::sinWhatsApp($telefono);
         // Solo al entrar, donde ya acertaron la clave: en «Olvidé mi clave» o al
         // registrarse, mostrarlo le daría la cuenta a cualquiera que sepa el número.
-        if ($revision && $proposito !== self::ACCESO) {
+        if ($sinWhatsApp && $proposito !== self::ACCESO) {
             throw ValidationException::withMessages([
                 'telefono' => ['Este número está reservado y no recibe códigos.'],
             ]);
@@ -123,7 +145,7 @@ class CodigosTelefono
             ]);
         });
 
-        if ($revision) {
+        if ($sinWhatsApp) {
             return $codigo;
         }
 
@@ -150,7 +172,7 @@ class CodigosTelefono
     public function segundosParaReenviar(string $telefono, string $proposito, ?int $userId = null): int
     {
         // Sin espera: el código solo se ve al pedirlo.
-        if (self::esDeRevision($telefono)) {
+        if (self::sinWhatsApp($telefono)) {
             return 0;
         }
 

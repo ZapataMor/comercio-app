@@ -59,6 +59,22 @@ test('a los demás el código les sigue llegando por WhatsApp', function () {
     Http::assertSentCount(1);
 });
 
+test('las cuentas de prueba, por celular o por rango, también entran con el código en pantalla', function () {
+    config(['services.whatsapp.celulares_prueba' => ['3000000000-3000000199', '3200000007', 'mal escrito']]);
+    foreach (['3000000000', '3000000199', '3200000007'] as $celular) {
+        User::factory()->create(['telefono' => $celular])->forceFill(['telefono_verificado_at' => now(), 'pin' => '1920'])->save();
+        $this->postJson('/api/login', ['telefono' => $celular, 'pin' => '1111'])->assertUnprocessable()->assertJsonMissingPath('codigo_prueba');
+        $codigo = $this->postJson('/api/login', ['telefono' => $celular, 'pin' => '1920'])->assertOk()->json('codigo_prueba');
+        $this->postJson('/api/login/codigo', ['telefono' => $celular, 'pin' => '1920', 'codigo' => $codigo])->assertOk();
+    }
+    Http::assertNothingSent();
+
+    // Justo por fuera del rango es una persona: le llega por WhatsApp.
+    foreach (['3000000200', '3200000008', '3009999999'] as $celular) {
+        expect(CodigosTelefono::esDePrueba($celular))->toBeFalse();
+    }
+});
+
 test('repetir el comando desbloquea y cambia la clave; no toca la cuenta de otra persona', function () {
     crearRevision($this)->assertSuccessful();
     User::where('telefono', '3009999999')->update(['pin_bloqueado_at' => now(), 'pin_fallidos' => 5]);

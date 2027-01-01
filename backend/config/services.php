@@ -42,10 +42,23 @@ return [
         // los demás les llegue. Celulares separados por comas. Las crea
         // `php artisan vitrina:cuentas-de-revision`.
         'celulares_revision' => array_values(array_filter(array_map('trim', explode(',', (string) env('WHATSAPP_CELULARES_REVISION', ''))))),
+        // Cuentas de prueba: igual que las de revisión, ven el código en pantalla
+        // al entrar y nunca se les envía nada (su número es inventado y puede ser
+        // de otra persona). Celulares o rangos, separados por comas:
+        // 3000000000-3000000199,3200000000-3200000999
+        'celulares_prueba' => array_values(array_filter(array_map('trim', explode(',', (string) env('WHATSAPP_CELULARES_PRUEBA', ''))))),
         'token' => env('WHATSAPP_TOKEN'),
         'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
         'plantilla' => env('WHATSAPP_PLANTILLA_CODIGO', 'codigo_vitrina'),
         'idioma' => env('WHATSAPP_PLANTILLA_IDIOMA', 'es'),
+        // Códigos de los pedidos a domicilio (App\Jobs\EnviarCodigoPedido): el de
+        // recogida al domiciliario y el de entrega al cliente. En la app se ven
+        // igual aunque esto se apague o falle. La plantilla también es de
+        // autenticación (Meta rechaza un código en una de utilidad), pero sin
+        // «no lo compartas»: este código sí se dicta. Apagado: Meta exige códigos
+        // de 6 números y los de los pedidos son de 4.
+        'codigos_pedidos' => (bool) env('WHATSAPP_CODIGOS_PEDIDOS', false),
+        'plantilla_pedido' => env('WHATSAPP_PLANTILLA_PEDIDO', 'codigo_pedido'),
         'version' => env('WHATSAPP_API_VERSION', 'v23.0'),
     ],
 

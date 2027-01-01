@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Gestion\Etapas;
 use App\Http\Controllers\Controller;
+use App\Jobs\EnviarCodigoPedido;
 use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Models\ReputacionEvento;
@@ -515,6 +516,8 @@ class ComercioPedidoController extends Controller
         if ($pedido->cliente) {
             Push::enviar($pedido->cliente, new EstadoPedidoActualizado($pedido));
         }
+        // Y el código de entrega también le llega por WhatsApp.
+        EnviarCodigoPedido::programar($pedido);
 
         return response()->json(['message' => 'Listo: el domiciliario ya lleva el pedido.']);
     }

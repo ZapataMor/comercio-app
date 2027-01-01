@@ -520,8 +520,9 @@ reputacion_eventos · calificaciones · barrios · ajustes
 - [ ] Entrar y registrarse con Google (2026-11-19): hecho y probado en el código (backend, app y
       Mi información); falta crear las credenciales en Google Cloud y pegar el ID: ver
       [[Configurar acceso con Google]].
-- [ ] Enviar también los códigos de recogida y entrega por WhatsApp (misma cuenta de Meta; sería
-      una plantilla de utilidad). Idea ligada: que el comerciante escriba el código de recogida al
+- [ ] Enviar también los códigos de recogida y entrega por WhatsApp (programado y apagado: Meta exige
+      6 números y son de 4): ver [[Configurar WhatsApp Cloud API]].
+- [ ] Idea ligada: que el comerciante escriba el código de recogida al
       WhatsApp de Vitrina y el servidor lo valide.
 - [ ] Con el mapa funcionando: modal para escribir el código de recogida cuando el domiciliario esté
       muy cerca del negocio.

@@ -34,7 +34,8 @@ class EnviadorWhatsApp implements EnviadorCodigos
         return new self($c['token'], $c['phone_number_id'], $c['plantilla'], $c['idioma'], $c['version']);
     }
 
-    public function enviar(string $telefono, string $codigo): void
+    /** @param  string|null  $plantilla  Otra plantilla de autenticación (null = la de los códigos de acceso). */
+    public function enviar(string $telefono, string $codigo, ?string $plantilla = null): void
     {
         $respuesta = Http::withToken($this->token)
             ->acceptJson()
@@ -45,7 +46,7 @@ class EnviadorWhatsApp implements EnviadorCodigos
                 'to' => '57'.$telefono,
                 'type' => 'template',
                 'template' => [
-                    'name' => $this->plantilla,
+                    'name' => $plantilla ?? $this->plantilla,
                     'language' => ['code' => $this->idioma],
                     'components' => [
                         ['type' => 'body', 'parameters' => [['type' => 'text', 'text' => $codigo]]],

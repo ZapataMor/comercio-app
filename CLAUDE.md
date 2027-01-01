@@ -92,15 +92,20 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   la clave, aunque WhatsApp esté encendido. A esos números nunca se les envía nada y no pueden usar
   «Olvidé mi clave». `vitrina:cuentas-de-revision --clave=… --negocio=…` las crea, repara o desbloquea.
   Los datos del VPS están en `artifacts/hostinger/cuentas-revision.txt`.
-- **WhatsApp:** Cloud API de Meta propia (no Twilio ni Firebase). Hoy `WHATSAPP_DRIVER=log`:
-  el código sale en pantalla (`codigo_prueba`). Desde el 2026-12-22 la cuenta de Meta tiene
-  método de pago y el negocio está **verificado**: con `WHATSAPP_DRIVER=cloud` el código llega
-  de verdad, pero aún desde el número de prueba de Meta, que solo envía a destinatarios
-  autorizados. Falta agregar el número propio del negocio y pasarlo al VPS. `whatsapp:probar`
-  dice «Listo» aunque luego falle: el estado real se ve en «Revisa los webhooks de prueba» del
-  panel de desarrolladores (más fiable que `GET /{waba_id}?fields=health_status`). Guía:
-  `Vitrina/00 - Inicio/Configurar WhatsApp Cloud API.md`. Pendiente: enviar por WhatsApp los
-  códigos de recogida y entrega de pedidos.
+- **WhatsApp:** Cloud API de Meta propia (no Twilio ni Firebase). Con `WHATSAPP_DRIVER=log` el código
+  sale en pantalla (`codigo_prueba`); con `cloud` llega de verdad. Desde el 2026-12-31 el **número propio**
+  está registrado en una cuenta de WhatsApp nueva («Vitrina», aparte de la de prueba) con su método de
+  pago; las plantillas se crean en esa cuenta. Probado el 2027-01-01: con la app de Meta «Sin publicar» aceptaba los
+  mensajes y no los entregaba; hay que dejarla publicada. `whatsapp:probar` dice «Listo» aunque luego falle:
+  si llegó se ve en `GET /{waba_id}?fields=analytics…` (enviados y entregados). Guía: `Vitrina/00 - Inicio/Configurar WhatsApp Cloud API.md`.
+- **Quién no recibe WhatsApp:** los revisores y las cuentas de prueba (`WHATSAPP_CELULARES_PRUEBA`,
+  celulares o rangos) ven el código en pantalla al entrar, tras acertar la clave, aunque WhatsApp esté
+  encendido (`CodigosTelefono::sinWhatsApp`); nunca se les envía nada ni pueden usar «Olvidé mi clave».
+- **Códigos de pedidos por WhatsApp** (2026-12-31, `App\Jobs\EnviarCodigoPedido`): el de recogida al
+  domiciliario cuando toma el pedido y el de entrega al cliente cuando lo recogen, solo a celulares
+  verificados. Va en la cola y si falla el pedido sigue (el código está en la app). Se apaga con
+  `WHATSAPP_CODIGOS_PEDIDOS=false`, y así está desde el 2027-01-01: Meta
+  exige códigos de 6 números y estos son de 4. Plantilla `codigo_pedido`, de **autenticación** y texto fijo: Meta rechazó las de utilidad con el número del pedido y el negocio (`INCORRECT_CATEGORY`).
 - **Google:** módulo nativo propio `GoogleAccesoPackage.kt` con Credential Manager (no
   `@react-native-google-signin`). El ID de cliente web está en `src/config.ts` y en
   `GOOGLE_CLIENT_IDS` del backend. Un correo existente no se une solo (409): se conecta desde
