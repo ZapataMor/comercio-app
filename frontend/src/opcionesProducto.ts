@@ -85,6 +85,16 @@ export function faltanSabores(i: { sabores?: SaboresProducto | null; extrasDispo
   return total - cuantosSabores(ajustarSabores(i.sabores, i.opciones?.sabores, total));
 }
 
+/** Lo que le falta por elegir a una línea del carrito, y por qué si un sabor suyo se acabó. */
+export function avisoSabores(i: { sabores?: SaboresProducto | null; extrasDisponibles?: ExtraProducto[]; opciones?: OpcionesLinea }): string | null {
+  const faltan = faltanSabores(i);
+  if (!i.sabores || faltan <= 0) return null;
+  const hay = new Set(saboresQueHay(i.sabores));
+  const agotados = (i.opciones?.sabores ?? []).map(e => e.nombre).filter(n => !hay.has(n)).map(n => n.toLowerCase());
+  const elegir = porcionesTexto(faltan, i.sabores.unidad);
+  return agotados.length > 0 ? `Ya no hay ${agotados.join(' ni ')}. Elige ${elegir} de otro sabor.` : `Te falta elegir ${elegir}.`;
+}
+
 /** Información que solo se muestra (para qué sirve, características...). */
 export const informacionDe = (p: Producto) => (esComida(p) || esRopa(p) ? [] : p.atributos ?? []);
 

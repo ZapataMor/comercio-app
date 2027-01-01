@@ -51,7 +51,7 @@ export default function CalendarioCitas({
             month: 'long',
             year: 'numeric',
             timeZone: 'UTC',
-          })}
+          }).replace(/^./, l => l.toUpperCase())}
         </Text>
         <TouchableOpacity
           accessibilityLabel="Mes siguiente"
@@ -124,10 +124,9 @@ const useStyles = makeStyles(c => ({
     color: c.textStrong,
     fontFamily: font.semibold,
     fontSize: 16,
-    textTransform: 'capitalize',
   },
   flecha: {
-    color: c.accent,
+    color: c.goldText,
     fontSize: 32,
     paddingHorizontal: 14,
     paddingVertical: 4,
@@ -137,6 +136,7 @@ const useStyles = makeStyles(c => ({
     width: '14.2857%',
     textAlign: 'center',
     color: c.muted,
+    fontFamily: font.medium,
     paddingVertical: 10,
   },
   celda: {
@@ -148,6 +148,6 @@ const useStyles = makeStyles(c => ({
   },
   elegido: { backgroundColor: c.accent },
   numero: { color: c.textStrong, fontFamily: font.medium, fontSize: 15 },
-  numeroElegido: { color: c.onBrand },
+  numeroElegido: { color: c.onAccent },
   deshabilitado: { opacity: 0.28 },
 }));

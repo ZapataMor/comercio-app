@@ -5,7 +5,7 @@
  * pedido» quita esta capa y lo deja a la vista.
  */
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Text, View } from 'react-native';
+import { StatusBar, Animated, Easing, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PressableScale } from './anim';
 import Icon from './Icon';
@@ -25,7 +25,7 @@ function cop(n: number) {
 
 export default function PedidoEnviado({ negocio, total, entrega, pago }: Props) {
   const onVer = useCerrarOnda();
-  const { c } = useTheme();
+  const { c, modo } = useTheme();
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const check = useRef(new Animated.Value(0)).current;
@@ -63,6 +63,8 @@ export default function PedidoEnviado({ negocio, total, entrega, pago }: Props) 
 
   return (
     <View style={[styles.pantalla, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}>
+      {/* Fondo claro de día: la hora y la batería, en oscuro para que se lean. */}
+      {modo === 'dia' && <StatusBar barStyle="dark-content" />}
       <View style={styles.centro}>
         <View style={styles.checkCaja}>
           <Animated.View

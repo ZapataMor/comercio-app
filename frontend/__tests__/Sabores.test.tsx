@@ -15,7 +15,7 @@ import FichaProducto from '../src/components/FichaProducto';
 import HojaSabores from '../src/components/HojaSabores';
 import { conSaboresNuevos } from '../src/components/ListaDeSabores';
 import PersonalizarLinea from '../src/components/PersonalizarLinea';
-import { ajustarSabores, detalleOpciones, faltanSabores } from '../src/opcionesProducto';
+import { ajustarSabores, avisoSabores, detalleOpciones, faltanSabores } from '../src/opcionesProducto';
 
 jest.mock('../src/AuthContext', () => ({ useAuth: () => ({ auth: { token: 't', user: { id: 7 } } }) }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
@@ -124,6 +124,10 @@ test('las opciones se leen de corrido y una línea avisa si se acabó un sabor',
   expect(detalleOpciones({ sabores, sin: ['Cereza'] })).toBe('Sabores: 2 vainilla, 1 mora · Sin cereza');
   expect(detalleOpciones({ sabores: [{ nombre: 'Mora', cantidad: 1 }] })).toBe('Sabor: mora');
   expect(faltanSabores({ sabores: helados, opciones: { sabores } })).toBe(1);
+  // La mora se acabó con el pedido en el carrito: dice cuál fue.
+  expect(avisoSabores({ sabores: helados, opciones: { sabores } })).toBe('Ya no hay mora. Elige 1 bola de otro sabor.');
+  expect(avisoSabores({ sabores: helados, opciones: { sabores: sabores.slice(0, 1) } })).toBe('Te falta elegir 1 bola.');
+  expect(avisoSabores({ sabores: null })).toBeNull();
   expect(faltanSabores({ opciones: {} })).toBe(0);
   expect(ajustarSabores(helados, sabores, 1)).toEqual([{ nombre: 'Vainilla', cantidad: 1 }]);
 });

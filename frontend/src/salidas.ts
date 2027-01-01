@@ -54,6 +54,16 @@ export function recordatorioTexto(s: Pick<Salida, 'origen' | 'destino' | 'sale_a
   return `Recuerda que tienes un viaje ${dentro ? `dentro de ${s.origen}` : `a ${s.destino}`} ${cuando} a ${hora.startsWith('1:') ? 'la' : 'las'} ${hora}`;
 }
 
+/** [1, 3, 5] → 'todos los lunes, miércoles y viernes'; los siete → 'todos los días'. */
+export function repiteTexto(dias: number[]): string {
+  if (dias.length === 7) return 'todos los días';
+  const nombres = [...dias].sort((a, b) => a - b).map(d => {
+    const n = DIAS_LARGOS[d % 7];
+    return n.endsWith('s') ? n : `${n}s`;
+  });
+  return `todos los ${nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}` : nombres[0]}`;
+}
+
 export const esCarga = (s: Pick<Salida, 'vehiculo'>) => s.vehiculo === 'carga';
 
 /** '1 cupo', '3 cupos'; en un camión, '2 espacios'. */
@@ -69,6 +79,10 @@ export function restantesTexto(s: Pick<Salida, 'vehiculo' | 'cupos' | 'restantes
 
 export const rutaTexto = (s: Pick<Salida, 'origen' | 'destino'>) => (s.origen === s.destino ? `Dentro de ${s.origen}` : `${s.origen} → ${s.destino}`);
 
+/** La ruta que alguien espera: «A Riohacha» si le sirve desde cualquier parte. */
+export const esperaTexto = (e: { origen: string | null; destino: string | null }) =>
+  e.origen && e.destino ? rutaTexto({ origen: e.origen, destino: e.destino }) : e.destino ? `A ${e.destino}` : `Desde ${e.origen}`;
+
 export const totalTexto = (s: Pick<Salida, 'precio_cupo'>, cupos: number) => pesos(s.precio_cupo * cupos);
 
 /** Los días para filtrar: las próximas dos semanas y, más adelante, solo los que tienen viajes. */
@@ -78,10 +92,10 @@ export function diasParaElegir(conViajes: Record<string, number>, hoy = hoyColom
   return [...cerca, ...lejos];
 }
 
-/** Horas de 15 en 15 que se pueden elegir ese día (hoy, desde dentro de media hora). */
-export function horasParaPublicar(dia: string, ahora = new Date()): string[] {
+/** Horas de 15 en 15 que se pueden elegir ese día (hoy, desde dentro de media hora o de `antes` minutos). */
+export function horasParaPublicar(dia: string, ahora = new Date(), antes = 31): string[] {
   const todas = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`);
-  return todas.filter(h => Date.parse(`${dia}T${h}:00-05:00`) >= ahora.getTime() + 31 * 60_000);
+  return todas.filter(h => Date.parse(`${dia}T${h}:00-05:00`) >= ahora.getTime() + antes * 60_000);
 }
 
 export const estadoSalida: Record<Salida['estado'], string> = {

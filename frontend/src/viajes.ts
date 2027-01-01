@@ -2,13 +2,14 @@
  * Transporte (viajes al estilo «propón tu precio»): vehículos, estados y
  * textos en palabras sencillas. Sin React, para poder probarlo solo.
  */
-import { EstadoViaje, Vehiculo, Viaje } from './api';
+import { EstadoViaje, PuntoViaje, Vehiculo, Salida, Viaje } from './api';
 import { IconName } from './components/Icon';
 import { pesos } from './propiedades';
+import { cuandoTexto } from './salidas';
 
 export const VEHICULOS: { valor: Vehiculo; texto: string; detalle: string; icono: IconName }[] = [
   { valor: 'moto', texto: 'Moto', detalle: 'Económico · 1 persona', icono: 'moto' },
-  { valor: 'motocarro', texto: 'Motocarro', detalle: 'Hasta 3 personas o compras', icono: 'motocarro' },
+  { valor: 'motocarro', texto: 'Motocarro', detalle: '3 personas o compras', icono: 'motocarro' },
   { valor: 'taxi', texto: 'Taxi', detalle: 'Hasta 4 personas', icono: 'taxi' },
   { valor: 'carro', texto: 'Carro', detalle: 'Particular · 4 personas', icono: 'carro' },
   { valor: 'carga', texto: 'Camión', detalle: 'Acarreos y mudanzas', icono: 'camion' },
@@ -58,6 +59,9 @@ export function estrellasTexto(e: number | null | undefined): string {
   return e == null ? 'Nuevo' : e.toFixed(1).replace('.', ',');
 }
 
+/** «Para en la Droguería La 15». */
+export const paradaTexto = (p: PuntoViaje) => (p.texto ? `Para en: ${p.texto}` : 'Hace una parada en el camino');
+
 /** «Carlos Pérez» → «Carlos». */
 export const primerNombre = (nombre: string) => nombre.trim().split(/\s+/)[0] ?? nombre;
 
@@ -73,9 +77,18 @@ export const PASOS_VIAJE: EstadoViaje[] = ['buscando', 'aceptado', 'en_sitio', '
  * El título grande y la explicación de cada momento del viaje, contados a
  * quien lo mira (pasajero o conductor), en palabras de la calle.
  */
-export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 'automatico' | 'para'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
+export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 'automatico' | 'para' | 'programado_para'> & { conductor?: { nombre: string } | null; pasajero?: { nombre: string } | null }): { titulo: string; texto: string } {
   const conductor = v.conductor ? primerNombre(v.conductor.nombre) : 'El conductor';
   const pasajero = v.pasajero ? primerNombre(v.pasajero.nombre) : 'el pasajero';
+  if (v.estado === 'agendado') {
+    const cuando = cuandoTexto(v.programado_para!);
+    if (v.soy === 'conductor') return { titulo: cuando, texto: `Vas por ${pasajero}. Toca «Voy en camino» cuando salgas: si faltan 20 minutos y no has salido, buscamos a otro.` };
+    const aQuien = v.para ? primerNombre(v.para.nombre) : null;
+    return {
+      titulo: cuando,
+      texto: v.conductor ? `${conductor} ${aQuien ? `recoge a ${aQuien}` : 'te recoge'}. Te avisamos cuando salga.` : 'Les avisamos a los conductores. Te contamos apenas uno lo tome.',
+    };
+  }
   if (v.soy === 'pasajero' && v.para) {
     // Lo pedí para otra persona: a ella es a quien recogen.
     const quien = primerNombre(v.para.nombre);
@@ -129,6 +142,9 @@ export function estadoTexto(v: Pick<Viaje, 'estado' | 'soy' | 'cancelado_por' | 
   }
 }
 
+/** El conductor puede salir a un viaje agendado desde una hora antes. */
+export const puedeSalir = (v: Pick<Viaje, 'programado_para'>, ahora = Date.now()) => !!v.programado_para && Date.parse(v.programado_para) - ahora <= 3600_000;
+
 /** Minutos y segundos que le quedan a una búsqueda (para el reloj). */
 export function restanteTexto(expiraAt: string | null, ahora = Date.now()): string | null {
   if (!expiraAt) return null;
@@ -151,6 +167,20 @@ export function mensajeParaPersona(v: Viaje): string {
     c.telefono ? `Su celular: ${c.telefono}.` : null,
     `Cuesta ${pesos(v.precio_final ?? v.precio_ofrecido)}. Revisa la placa antes de subir.`,
     v.seguimiento ? `Míralo llegar en vivo: ${v.seguimiento}` : null,
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Lo mismo para un viaje programado: con el enlace la familia ve por dónde va. */
+export function mensajeCompartirSalida(s: Salida): string {
+  const c = s.conductor;
+  const carga = s.vehiculo === 'carga';
+  return [
+    s.soy_conductor ? `Voy manejando hacia ${s.destino}.` : `${carga ? 'Mi carga va' : 'Voy'} en un viaje de Vitrina de ${s.origen} a ${s.destino}.`,
+    c && !s.soy_conductor ? `${carga ? 'La lleva' : 'Me lleva'} ${c.nombre}, ${vehiculo(c.vehiculo).texto.toLowerCase()} ${vehiculoDescripcion(c)}.` : null,
+    `Síguelo en vivo: ${s.seguimiento}`,
+    c?.telefono && !s.soy_conductor ? `Su celular: ${c.telefono}.` : null,
   ]
     .filter(Boolean)
     .join(' ');

@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Conductor;
 use App\Models\Salida;
 use App\Models\SalidaReserva;
+use App\Models\SalidaSerie;
 use App\Models\User;
 use App\Notifications\AvisoSalida;
 use Illuminate\Support\Carbon;
@@ -25,6 +26,17 @@ class Salidas
     public static function cupos(int $n, bool $carga): string
     {
         return $n.' '.($carga ? ($n === 1 ? 'espacio' : 'espacios') : ($n === 1 ? 'cupo' : 'cupos'));
+    }
+
+    /** Dónde queda un municipio, para el mapa. */
+    public static function punto(string $municipio): ?array
+    {
+        if ($municipio === config('viajes.salidas.base')) {
+            return config('viajes.salidas.base_punto');
+        }
+        $m = collect(config('viajes.municipios'))->firstWhere('nombre', $municipio);
+
+        return $m ? ['lat' => $m['lat'], 'lng' => $m['lng']] : null;
     }
 
     /** «mar 5 ene, 6:00 a. m.» */
@@ -61,9 +73,9 @@ class Salidas
     /**
      * La salida como la ve `$yo` (null: sin cuenta). El celular del conductor
      * solo lo ve quien apartó; los datos de quienes apartaron, solo él. Sin
-     * cuenta no van la placa ni las fotos.
+     * cuenta no van la placa ni las fotos. En las listas no se busca el regreso.
      */
-    public static function payload(Salida $s, ?User $yo, ?array $stats = null): array
+    public static function payload(Salida $s, ?User $yo, ?array $stats = null, bool $enLista = false): array
     {
         $s->loadMissing(['conductor.conductor', 'reservas']);
         $confirmadas = $s->reservas->where('estado', 'confirmada');
@@ -100,16 +112,42 @@ class Salidas
             'precio_cupo' => $s->precio_cupo,
             'notas' => $s->notas,
             'motivo_cancelacion' => $s->motivo_cancelacion,
+            // Para que la familia lo siga en vivo: solo quienes van, y desde que salen.
+            'seguimiento' => ! $enLista && ($soyConductor || $viaja) ? $s->enlaceSeguimiento($yo) : null,
+            // Los días que se repite, para quien lo publicó.
+            'serie' => $soyConductor && $s->serie?->activa ? ['id' => $s->serie_id, 'dias' => $s->serie->dias] : null,
+            // El mismo conductor vuelve: quien va puede apartar también la vuelta.
+            'regreso' => $enLista || ($vuelve = self::regreso($s)) === null ? null : ['id' => $vuelve->id, 'sale_at' => $vuelve->sale_at->toIso8601String(), 'cupos' => $vuelve->cupos, 'restantes' => max(0, $vuelve->cupos - (int) $vuelve->confirmadas()->sum('cupos'))],
             'conductor' => $conductor,
-            'mi_reserva' => $mia ? ['cupos' => $mia->cupos, 'notas' => $mia->notas, 'estado' => $mia->estado] : null,
+            'mi_reserva' => $mia ? ['cupos' => $mia->cupos, 'notas' => $mia->notas, 'estado' => $mia->estado, 'mis_estrellas' => $mia->estrellas_conductor] : null,
             'pasajeros' => $soyConductor ? $confirmadas->map(fn (SalidaReserva $r) => [
                 'id' => $r->id,
                 'nombre' => $r->pasajero->nombre_completo,
                 'telefono' => $r->pasajero->telefono,
                 'cupos' => $r->cupos,
                 'notas' => $r->notas,
+                'mis_estrellas' => $r->estrellas_pasajero,
             ])->values()->all() : [],
         ];
+    }
+
+    /** Otro viaje suyo a menos de una hora de ese. */
+    public static function choca(int $conductorId, Carbon $sale): ?Salida
+    {
+        return Salida::where('conductor_id', $conductorId)->whereIn('estado', Salida::ACTIVAS)
+            ->whereBetween('sale_at', [$sale->copy()->subMinutes(59), $sale->copy()->addMinutes(59)])->first();
+    }
+
+    /** El viaje contrario que ese conductor tiene publicado para los días siguientes. */
+    public static function regreso(Salida $s): ?Salida
+    {
+        if ($s->origen === $s->destino) {
+            return null;
+        }
+
+        return Salida::abiertas()->where('conductor_id', $s->conductor_id)->where('origen', $s->destino)->where('destino', $s->origen)
+            ->where('sale_at', '>', $s->sale_at)->where('sale_at', '<=', $s->sale_at->copy()->addDays(7))
+            ->orderBy('sale_at')->with('conductor.conductor')->get()->first(fn (Salida $r) => self::visible($r));
     }
 
     public static function avisar(mixed $destinatarios, Salida $s, string $titulo, string $cuerpo): void
@@ -150,6 +188,8 @@ class Salidas
     /** Dejó de ser conductor, le quitaron la aprobación o eliminó la cuenta. */
     public static function cancelarDeConductor(int $userId, string $motivo): void
     {
+        ViajesAgendados::soltarDeConductor($userId);
+        SalidaSerie::where('conductor_id', $userId)->update(['activa' => false]);
         Salida::where('conductor_id', $userId)->where('estado', 'programada')->get()
             ->each(fn (Salida $s) => self::cancelar($s, $motivo));
     }

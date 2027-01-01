@@ -58,8 +58,7 @@ export default function AvisoConsulta() {
           </PressableScale>
         );
       })}
-      <View style={styles.entradas}>
-        <PressableScale
+      <PressableScale
           style={styles.entrada}
           onPress={() => navigation.navigate('ConsultarMercado')}
           accessibilityRole="button"
@@ -67,29 +66,31 @@ export default function AvisoConsulta() {
           <View style={styles.icono}>
             <Icon name="carrito" size={18} color={c.onAccent} />
           </View>
-          <Text style={styles.titulo}>Cotiza tu mercado</Text>
-          <Text style={styles.detalle}>Las tiendas cerca te dicen cuánto sale tu lista.</Text>
-        </PressableScale>
-      </View>
+          <View style={styles.texto}>
+            <Text style={styles.titulo}>Cotiza tu mercado</Text>
+            <Text style={styles.detalle}>Escribe tu lista y las tiendas cerca te dicen cuánto sale.</Text>
+          </View>
+          <Icon name="chevron" size={16} color={c.muted} />
+      </PressableScale>
     </View>
   );
 }
 
 const useStyles = makeStyles((c, shadow) => ({
   grupo: { gap: 10, marginBottom: 16 },
-  entradas: { flexDirection: 'row', gap: 10 },
   entrada: {
-    flex: 1,
-    gap: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     padding: 14,
     borderRadius: radius.lg,
     backgroundColor: c.surface,
     ...shadow.soft,
   },
   icono: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: c.accent,

@@ -6,6 +6,8 @@
  * Abajo una hoja que siempre dice qué está pasando y qué hacer ahora:
  *
  *  Pasajero
+ *   - agendado: es para más tarde; quién lo recoge o, si nadie lo ha tomado,
+ *     subir la oferta.
  *   - buscando: el primer conductor que acepta su precio va por él. Si alguno
  *     pide más, su oferta llega aquí (precio, estrellas, vehículo, en cuánto
  *     llega) y decide. Si nadie responde, sube su oferta.
@@ -15,6 +17,7 @@
  *   - terminado: cuánto pagar y las estrellas para calificar.
  *
  *  Conductor
+ *   - agendado: «Voy en camino», desde una hora antes.
  *   - aceptado → «Ya llegué» → «Empezar viaje» → «Terminar viaje», con «Cómo
  *     llegar» al punto que toca y los datos del pasajero.
  *
@@ -29,12 +32,12 @@ import {
   aceptarOfertaViaje,
   Coordenadas,
   avanzarViaje,
-  calcularRuta,
   calificarViaje,
   cancelarViaje,
   getViaje,
   OfertaViaje,
   rechazarOfertaViaje,
+  salirAgendado,
   subirPrecioViaje,
   Viaje,
 } from '../api';
@@ -50,6 +53,8 @@ import { comoLlegar } from '../comoLlegar';
 import { SIN_NOMBRE } from '../destinosViaje';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
+import { puntosDe, rutaDeViaje } from '../rutaViaje';
+import { cuandoTexto } from '../salidas';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { distanciaMetros, permisoUbicacion, useCompartirUbicacion } from '../ubicacion';
@@ -64,8 +69,10 @@ import {
   estadoTexto,
   mensajeCompartir,
   mensajeParaPersona,
+  paradaTexto,
   pesos,
   primerNombre,
+  puedeSalir,
   restanteTexto,
   vehiculo,
 } from '../viajes';
@@ -114,7 +121,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
   // El recorrido por calles, una sola vez.
   useEffect(() => {
     if (!viaje || linea) return;
-    calcularRuta(token, viaje.origen, viaje.destino, 'moto')
+    rutaDeViaje(token, viaje)
       .then(r => setLinea(r.linea))
       .catch(() => {});
     // Solo depende del viaje que se abrió (origen y destino no cambian).
@@ -152,7 +159,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
   const paraEncuadrar = useRef({ puntos: [] as Coordenadas[], abajo: 0 });
   if (viaje) {
     paraEncuadrar.current = {
-      puntos: viaje.estado === 'aceptado' && conductorAqui ? [viaje.origen, conductorAqui] : [viaje.origen, viaje.destino],
+      puntos: viaje.estado === 'aceptado' && conductorAqui ? [viaje.origen, conductorAqui] : puntosDe(viaje),
       abajo: altoHoja + 40,
     };
   }
@@ -212,12 +219,20 @@ export default function ViajeScreen({ navigation, route }: Props) {
       texto: soyPasajero
         ? v.estado === 'buscando'
           ? 'Los conductores dejan de ver tu solicitud.'
+          : v.estado === 'agendado'
+          ? v.conductor ? `Le avisamos a ${primerNombre(v.conductor.nombre)} para que no vaya.` : 'Los conductores dejan de ver tu viaje.'
           : `${primerNombre(v.conductor?.nombre ?? 'El conductor')} ya va en camino. Si cancelas, le avisamos de inmediato.`
         : 'El pasajero vuelve a buscar otro conductor. Cancelar seguido baja la confianza de los pasajeros.',
       textoBoton: 'Sí, cancelar',
       textoCancelar: 'No',
       peligro: true,
-      accion: () => hacer('cancelar', () => cancelarViaje(token, v.id)),
+      accion: () =>
+        hacer('cancelar', async () => {
+          const r = await cancelarViaje(token, v.id);
+          // El conductor lo soltó: ya no es suyo y no lo puede ver.
+          if (!r) navigation.navigate('Conductor', undefined, { pop: true });
+          return r ?? undefined;
+        }),
     });
   }
 
@@ -235,8 +250,9 @@ export default function ViajeScreen({ navigation, route }: Props) {
         vistaInicial={vistaDe(v.origen, ZOOM.barrio)}
         miUbicacion={conPermiso}
         creditos={{ bottom: altoHoja + 8, left: 8 }}>
-        <LineaViaje linea={linea} desde={v.origen} hasta={v.destino} />
+        <LineaViaje linea={linea} desde={v.origen} por={v.parada} hasta={v.destino} />
         <PinViaje punto={v.origen} tipo="recogida" />
+        {!!v.parada && <PinViaje punto={v.parada} tipo="parada" />}
         <PinViaje punto={v.destino} tipo="destino" />
         {!!conductorAqui && <PinConductor punto={conductorAqui} tipo={v.vehiculo} nombre={v.conductor?.nombre} />}
       </MapaVitrina>
@@ -294,6 +310,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
                   navigation.replace('PedirViaje', {
                     vehiculo: v.vehiculo,
                     destino: { nombre: v.destino.texto ?? SIN_NOMBRE, detalle: null, icono: 'reloj', lat: v.destino.lat, lng: v.destino.lng },
+                    parada: v.parada ?? undefined,
                     persona: v.para ? { ...v.para, origen: { lat: v.origen.lat, lng: v.origen.lng }, origenTexto: v.origen.texto ?? '' } : undefined,
                   })
                 }
@@ -303,6 +320,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
               <ParaConductor
                 viaje={v}
                 ocupado={ocupado}
+                onSalir={() => hacer('salir', () => salirAgendado(token, v.id), ['¡Buen viaje!', 'Ya le avisamos al pasajero que vas en camino.'])}
                 onPaso={paso =>
                   hacer(paso, () => avanzarViaje(token, v.id, paso), paso === 'terminar' ? ['Viaje terminado', `Cobra ${pesos(precio)}.`] : undefined)
                 }
@@ -311,7 +329,7 @@ export default function ViajeScreen({ navigation, route }: Props) {
               />
             )}
 
-            {['buscando', 'aceptado', 'en_sitio'].includes(v.estado) && (soyPasajero || v.estado !== 'buscando') && (
+            {['agendado', 'buscando', 'aceptado', 'en_sitio'].includes(v.estado) && (soyPasajero || v.estado !== 'buscando') && (
               <PressableScale style={styles.cancelar} onPress={cancelar} disabled={!!ocupado}>
                 {ocupado === 'cancelar' ? (
                   <ActivityIndicator color={c.danger} />
@@ -356,7 +374,7 @@ function IconoEstado({ viaje }: { viaje: Viaje }) {
   const { c } = useTheme();
   const styles = useStyles();
   const icono =
-    viaje.estado === 'terminado' ? 'check' : viaje.estado === 'cancelado' ? 'cerrar' : viaje.estado === 'en_sitio' ? 'ubicacion' : vehiculo(viaje.vehiculo).icono;
+    viaje.estado === 'terminado' ? 'check' : viaje.estado === 'cancelado' ? 'cerrar' : viaje.estado === 'en_sitio' ? 'ubicacion' : viaje.estado === 'agendado' ? 'reloj' : vehiculo(viaje.vehiculo).icono;
   const fondo = viaje.estado === 'terminado' ? c.success : viaje.estado === 'cancelado' ? c.mutedSoft : c.accent;
   return (
     <View style={[styles.estadoIcono, { backgroundColor: fondo }]}>
@@ -373,12 +391,23 @@ function Recorrido({ viaje }: { viaje: Viaje }) {
       <View style={styles.recorridoLinea}>
         <View style={[styles.punto, { backgroundColor: c.accent }]} />
         <View style={styles.rayita} />
+        {!!viaje.parada && (
+          <>
+            <View style={[styles.punto, { backgroundColor: c.goldText }]} />
+            <View style={styles.rayita} />
+          </>
+        )}
         <View style={[styles.punto, { backgroundColor: c.brand }]} />
       </View>
       <View style={styles.lleno}>
         <Text style={styles.recorridoTxt} numberOfLines={1}>
           {viaje.origen.texto || 'Punto de recogida en el mapa'}
         </Text>
+        {!!viaje.parada && (
+          <Text style={[styles.recorridoTxt, styles.recorridoParada]} numberOfLines={1}>
+            {paradaTexto(viaje.parada)}
+          </Text>
+        )}
         <Text style={[styles.recorridoTxt, styles.recorridoDestino]} numberOfLines={1}>
           {viaje.destino.texto}
         </Text>
@@ -421,6 +450,33 @@ function ParaPasajero({
   const { c } = useTheme();
   const styles = useStyles();
 
+  const subirOferta = (pregunta: string) => (
+    <View style={styles.esperando}>
+      <Text style={styles.esperandoTxt}>{pregunta}</Text>
+      <View style={styles.subirFila}>
+        {aumentos(v.precio_ofrecido).map(m => (
+          <PressableScale key={m} style={styles.subir} onPress={() => onSubir(m)} disabled={!!ocupado || v.precio_ofrecido + m > v.precio_maximo}>
+            <Text style={styles.subirTxt}>+ {pesos(m)}</Text>
+          </PressableScale>
+        ))}
+      </View>
+    </View>
+  );
+
+  if (v.estado === 'agendado') {
+    if (!v.conductor) return subirOferta('Si ofreces un poco más, es más fácil que alguien lo tome pronto:');
+    return (
+      <>
+        <View style={styles.bloque}>
+          <TarjetaConductor conductor={v.conductor} />
+          <FotoVehiculo conductor={v.conductor} />
+        </View>
+        <BotonesContacto telefono={v.conductor.telefono} mensaje={`Hola ${primerNombre(v.conductor.nombre)}, es por el viaje que tomaste en Vitrina para ${cuandoTexto(v.programado_para!).toLowerCase()}`} />
+        <AvisoPago precio={v.precio_final} />
+      </>
+    );
+  }
+
   if (v.estado === 'buscando') {
     const restante = restanteTexto(v.expira_at, ahora);
     return (
@@ -433,16 +489,7 @@ function ParaPasajero({
         </View>
 
         {v.ofertas.length === 0 ? (
-          <View style={styles.esperando}>
-            <Text style={styles.esperandoTxt}>¿Nadie responde? Sube un poco tu oferta y más conductores se animan:</Text>
-            <View style={styles.subirFila}>
-              {aumentos(v.precio_ofrecido).map(m => (
-                <PressableScale key={m} style={styles.subir} onPress={() => onSubir(m)} disabled={!!ocupado || v.precio_ofrecido + m > v.precio_maximo}>
-                  <Text style={styles.subirTxt}>+ {pesos(m)}</Text>
-                </PressableScale>
-              ))}
-            </View>
-          </View>
+          subirOferta('¿Nadie responde? Sube un poco tu oferta y más conductores se animan:')
         ) : (
           <>
             <Text style={styles.subtitulo}>
@@ -556,12 +603,14 @@ function ParaPasajero({
 function ParaConductor({
   viaje: v,
   ocupado,
+  onSalir,
   onPaso,
   onCalificar,
   onVolver,
 }: {
   viaje: Viaje;
   ocupado: string | null;
+  onSalir: () => void;
   onPaso: (paso: 'llegue' | 'iniciar' | 'terminar') => void;
   onCalificar: (n: number) => void;
   onVolver: () => void;
@@ -571,7 +620,9 @@ function ParaConductor({
   const p = v.pasajero;
   const precio = v.precio_final ?? v.precio_ofrecido;
 
-  if (v.estado === 'aceptado' || v.estado === 'en_sitio' || v.estado === 'en_curso') {
+  if (v.estado === 'agendado' || v.estado === 'aceptado' || v.estado === 'en_sitio' || v.estado === 'en_curso') {
+    const agendado = v.estado === 'agendado';
+    const yaPuede = puedeSalir(v);
     const haciaDestino = v.estado === 'en_curso';
     const punto = haciaDestino ? v.destino : v.origen;
     const paso = v.estado === 'aceptado' ? 'llegue' : v.estado === 'en_sitio' ? 'iniciar' : 'terminar';
@@ -604,6 +655,12 @@ function ParaConductor({
           </View>
         )}
         <BotonesContacto telefono={p?.telefono} mensaje={`Hola ${primerNombre(p?.nombre ?? '')}, soy tu conductor de Vitrina.`} />
+        {haciaDestino && !!v.parada && (
+          <PressableScale style={styles.secundario} onPress={() => comoLlegar({ punto: v.parada!, nombre: v.parada!.texto || 'Parada', tipo: 'entrega' }, { modo: 'moto' })}>
+            <Icon name="ubicacion" size={16} color={c.text} />
+            <Text style={styles.secundarioTxt}>Cómo llegar a la parada</Text>
+          </PressableScale>
+        )}
         <PressableScale
           style={styles.secundario}
           onPress={() =>
@@ -615,9 +672,13 @@ function ParaConductor({
           <Icon name="mapa" size={16} color={c.text} />
           <Text style={styles.secundarioTxt}>{haciaDestino ? 'Cómo llegar al destino' : 'Cómo llegar a la recogida'}</Text>
         </PressableScale>
-        <PressableScale style={styles.primario} onPress={() => onPaso(paso)} disabled={!!ocupado}>
+        {agendado ? (
+          <PressableScale style={[styles.primario, !yaPuede && styles.apagado]} onPress={onSalir} disabled={!yaPuede || !!ocupado}>
+            {ocupado === 'salir' ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.primarioTxt}>{yaPuede ? 'Voy en camino' : 'Podrás salir una hora antes'}</Text>}
+          </PressableScale>
+        ) : <PressableScale style={styles.primario} onPress={() => onPaso(paso)} disabled={!!ocupado}>
           {ocupado === paso ? <ActivityIndicator color={c.onBrand} /> : <Text style={styles.primarioTxt}>{textoPaso}</Text>}
-        </PressableScale>
+        </PressableScale>}
       </>
     );
   }
@@ -691,6 +752,7 @@ const useStyles = makeStyles((c, shadow) => ({
     paddingTop: 18,
     ...shadow.card,
   },
+  apagado: { opacity: 0.5 },
   cabeza: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 22 },
   texto: { color: c.text, fontFamily: font.regular, fontSize: 16, lineHeight: 22, marginTop: 3 },
@@ -711,6 +773,7 @@ const useStyles = makeStyles((c, shadow) => ({
   punto: { width: 10, height: 10, borderRadius: 5 },
   rayita: { width: 2, height: 16, backgroundColor: c.borderStrong, marginVertical: 2 },
   recorridoTxt: { color: c.text, fontFamily: font.medium, fontSize: 16 },
+  recorridoParada: { marginTop: 7 },
   recorridoDestino: { color: c.textStrong, fontFamily: font.semibold, marginTop: 10 },
   recorridoDatos: { alignItems: 'flex-end' },
   recorridoPrecio: { color: c.textStrong, fontFamily: font.display, fontSize: 18 },

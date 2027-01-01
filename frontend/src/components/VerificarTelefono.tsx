@@ -299,6 +299,6 @@ const useEstilosVidrio = makeStyles((_c, _sombras, l) => {
     botonTxt: { color: l.botonTexto, fontFamily: font.bold, fontSize: 16, includeFontPadding: false },
     enlaces: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 14 },
     enlace: { color: l.rotulo, fontFamily: font.bold, fontSize: 13, textDecorationLine: 'underline' },
-    enlaceApagado: { opacity: 0.6, textDecorationLine: 'none' },
+    enlaceApagado: { opacity: 0.8, textDecorationLine: 'none' },
   } as const;
 });

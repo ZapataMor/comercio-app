@@ -11,6 +11,7 @@ import { FadeInView, PressableScale } from '../components/anim';
 import Icon from '../components/Icon';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
+import { fechaPedido } from '../fechaPedido';
 import { Objetivo } from '../tutorial/Objetivo';
 import { messageFromError } from '../formErrors';
 import { usePolling } from '../usePolling';
@@ -120,7 +121,7 @@ export default function MisPedidosScreen({ navigation }: Props) {
             <PressableScale style={styles.card} onPress={() => navigation.navigate('PedidoDetalle', { id: item.id })}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.nombre}>Pedido #{item.codigo} · {item.negocio}</Text>
-                <Text style={styles.fecha}>{item.fecha}</Text>
+                <Text style={styles.fecha}>{fechaPedido(item.fecha)}</Text>
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <Text style={[styles.badge, { backgroundColor: ec.bg, color: ec.fg }]}>

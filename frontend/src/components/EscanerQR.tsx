@@ -10,9 +10,10 @@
  * La cámara la pone react-native-camera-kit (ML Kit para leer el código).
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Linking, Modal, PermissionsAndroid, Platform, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Modal, Text, TouchableOpacity, View } from 'react-native';
 import { Camera } from 'react-native-camera-kit';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { pedirCamara, PermisoCamara } from '../permisoCamara';
 import { font, makeStyles, radius } from '../theme';
 
 /** Saca el código del contenido del QR, o null si el QR no es de Vitrina. */
@@ -25,20 +26,6 @@ export function codigoDeQrWeb(contenido: string): string | null {
 export function codigoDeQrSede(contenido: string): string | null {
   const limpio = contenido.trim();
   return /^vitrina-sede:\d{1,10}-[0-9A-F]{12}$/i.test(limpio) ? limpio : null;
-}
-
-type Permiso = 'preguntando' | 'si' | 'no' | 'nunca';
-
-async function pedirCamara(): Promise<Permiso> {
-  if (Platform.OS !== 'android') return 'si';
-  const r = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.CAMERA, {
-    title: 'Usar la cámara',
-    message: 'Vitrina usa la cámara solo para leer códigos QR.',
-    buttonPositive: 'Permitir',
-    buttonNegative: 'Ahora no',
-  });
-  if (r === PermissionsAndroid.RESULTS.GRANTED) return 'si';
-  return r === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN ? 'nunca' : 'no';
 }
 
 type Props = {
@@ -73,7 +60,7 @@ export default function EscanerQR({
 }: Props) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
-  const [permiso, setPermiso] = useState<Permiso>('preguntando');
+  const [permiso, setPermiso] = useState<PermisoCamara>('preguntando');
   const [aviso, setAviso] = useState<string | null>(null);
   // La cámara avisa varias veces por segundo mientras ve el QR: solo vale la primera.
   const leido = useRef(false);

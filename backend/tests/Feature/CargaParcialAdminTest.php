@@ -23,7 +23,7 @@ beforeEach(function () {
     Notification::fake();
     $this->admin = User::factory()->create(['name' => 'Operadora']);
     $this->admin->assignRole('administrador');
-    $this->cliente = User::factory()->create(['name' => 'Cliente Uno']);
+    $this->cliente = User::factory()->create(['name' => 'Cliente Uno', 'email' => 'cliente@demo.test']); // Fijo: uno al azar (rosales@…) sale al buscar «Rosa».
     $this->cliente->assignRole('usuario');
     $this->tienda = $this->cliente->negocio()->create(['nombre' => 'Ferretería Sol', 'direccion' => 'Calle 1', 'barrio' => 'Centro']);
 });

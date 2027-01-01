@@ -6,17 +6,17 @@ import ReembolsosPerfil from './ReembolsosPerfil';
  * justo debajo (MenuDesplegable) el menú de la cuenta PERSONAL (la persona,
  * no el negocio). Arriba, la cabecera con la inicial, el nombre de la persona
  * (nunca el del negocio) y su contacto: al tocarla abre "Mi información".
- * Debajo, recuadros pequeños con "Mis negocios" y "Privacidad", y al final
- * "Cerrar sesión". Estando en el panel de sus
+ * Debajo, recuadros pequeños con lo suyo ("Mis negocios", "Mi espacio"…), el
+ * grupo "Ayuda y legal", que se abre ahí mismo, y al final "Cerrar sesión". Estando en el panel de sus
  * negocios no salen "Mis negocios" ni "Comprar": el panel ya trae esos
  * accesos ("Mis negocios" y "Explorar negocios"). El domiciliario
  * tiene además "Mis entregas", y al cliente que aún no lo es se le ofrece
  * "Ser domiciliario" en un recuadro destacado.
  *
- * Varias cuentas, como en Instagram (ver AuthContext): bajo la cuenta activa
- * salen las demás con la sesión abierta en el teléfono (un toque y cambia) y
- * "Agregar cuenta". Con más de una, "Cerrar sesión" sigue con otra de las
- * guardadas y aparece también "Cerrar todas las sesiones".
+ * Varias cuentas (ver AuthContext): el grupo "Cambiar de cuenta" trae las demás
+ * con la sesión abierta en el teléfono, "Agregar cuenta" y "Cerrar todas las
+ * sesiones"; "Cerrar sesión" sigue con otra de las guardadas. Con una sola
+ * cuenta queda solo "Agregar cuenta".
  *
  * Al domiciliario se le muestran al lado su nivel de confiabilidad
  * (HeaderConfiabilidad) y su turno (HeaderTurno). Cambiar de negocio se
@@ -36,7 +36,7 @@ import { useConfirmar } from './Confirmacion';
 import HeaderConfiabilidad from './HeaderConfiabilidad';
 import HeaderTurno from './HeaderTurno';
 import Icon, { IconName } from './Icon';
-import MenuDesplegable, { Elegir, OpcionMenu } from './MenuDesplegable';
+import MenuDesplegable, { Elegir, GrupoMenu, OpcionMenu } from './MenuDesplegable';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useSoporte } from '../useSoporte';
 import { useTutorial } from '../tutorial/contexto';
@@ -49,6 +49,13 @@ type Modulo = {
   detalle?: string;
   destacado?: boolean;
 };
+
+/** Páginas públicas del servidor (cancelaciones: cuándo se puede y cómo se devuelve una transferencia). */
+const LEGALES: { titulo: string; icono: IconName; ruta: string }[] = [
+  { titulo: 'Términos y condiciones', icono: 'lista', ruta: '/terminos' },
+  { titulo: 'Privacidad', icono: 'escudo', ruta: '/privacidad' },
+  { titulo: 'Cancelaciones y devoluciones', icono: 'refrescar', ruta: '/cancelaciones' },
+];
 
 /** Pantallas de la gestión de un negocio (además del Inicio con su panel). */
 const RUTAS_NEGOCIO = new Set([
@@ -91,11 +98,6 @@ function modulosPara(roles: string[], esConductor: boolean, enNegocio: boolean, 
   // Propiedades, actividades, vacantes, postulaciones y citas: una lista
   // aparte (MiEspacioScreen) en vez de cinco opciones aquí.
   modulos.push({ titulo: 'Mi espacio', icono: 'cuadricula', abrir: () => navigationRef.navigate('MiEspacio') });
-  // Términos y política de privacidad: páginas públicas del servidor.
-  modulos.push({ titulo: 'Términos y condiciones', icono: 'lista', abrir: () => Linking.openURL(`${WEB_URL}/terminos`) });
-  modulos.push({ titulo: 'Privacidad', icono: 'escudo', abrir: () => Linking.openURL(`${WEB_URL}/privacidad`) });
-  // Cuándo se puede cancelar y cómo se devuelve una transferencia.
-  modulos.push({ titulo: 'Cancelaciones y devoluciones', icono: 'refrescar', abrir: () => Linking.openURL(`${WEB_URL}/cancelaciones`) });
   if (roles.includes('usuario') && !roles.includes('domiciliario')) {
     modulos.push({
       titulo: 'Ser domiciliario',
@@ -184,26 +186,6 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
               <Icon name="chevron" size={18} color={c.chevron} />
             </PressableScale>
           ),
-          ...otras.map(cuenta => (
-            <PressableScale
-              style={styles.cuenta}
-              accessibilityRole="button"
-              accessibilityLabel={`Cambiar a la cuenta de ${nombreCompleto(cuenta.user)}`}
-              onPress={() => elegir(() => cambiarA(cuenta))}>
-              <View style={[styles.avatar, styles.avatarOtra]}>
-                <Text style={[styles.avatarTxt, styles.avatarOtraTxt]}>{inicial(cuenta.user)}</Text>
-              </View>
-              <View style={styles.cabeceraTexto}>
-                <Text style={styles.cuentaNombre} numberOfLines={1}>
-                  {nombreCompleto(cuenta.user)}
-                </Text>
-                <Text style={styles.email} numberOfLines={1}>
-                  {contacto(cuenta.user)}
-                </Text>
-              </View>
-            </PressableScale>
-          )),
-          <OpcionMenu icono="mas" titulo="Agregar cuenta" onPress={() => elegir(agregarCuenta)} />,
           ...modulosPara(user?.roles ?? [], !!user?.conductor, enSusNegocios(negocios.length > 0), user?.registro_domiciliario).map(m => (
             <OpcionMenu
               icono={m.icono}
@@ -214,16 +196,51 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
             />
           )),
           negocios.length > 0 && <ReembolsosPerfil />,
-          // Guías paso a paso (la misma lista de «¿No sabes cómo hacer algo?»).
-          <OpcionMenu icono="ayuda" titulo="¿Cómo se usa?" detalle="Guías paso a paso" onPress={() => elegir(abrirAyuda)} />,
-          // Soporte de Vitrina por WhatsApp (sin número configurado no aparece).
-          soporte.disponible && (
-            <OpcionMenu
-              icono="whatsapp"
-              titulo="Soporte"
-              detalle={soporte.horario || 'Escríbenos por WhatsApp'}
-              onPress={() => elegir(() => soporte.abrir())}
-            />
+          // Lo que casi nunca se toca: ayuda y textos legales, juntos.
+          <GrupoMenu icono="ayuda" titulo="Ayuda y legal">
+            {/* Guías paso a paso (la misma lista de «¿No sabes cómo hacer algo?»). */}
+            <OpcionMenu icono="ayuda" titulo="¿Cómo se usa?" detalle="Guías paso a paso" onPress={() => elegir(abrirAyuda)} />
+            {/* Soporte de Vitrina por WhatsApp (sin número configurado no aparece). */}
+            {soporte.disponible && (
+              <OpcionMenu
+                icono="whatsapp"
+                titulo="Soporte"
+                detalle={soporte.horario || 'Escríbenos por WhatsApp'}
+                onPress={() => elegir(() => soporte.abrir())}
+              />
+            )}
+            {LEGALES.map(l => (
+              <OpcionMenu key={l.ruta} icono={l.icono} titulo={l.titulo} onPress={() => elegir(() => Linking.openURL(`${WEB_URL}${l.ruta}`))} />
+            ))}
+          </GrupoMenu>,
+          // Con una sola cuenta no hay nada que agrupar.
+          otras.length === 0 ? (
+            <OpcionMenu icono="mas" titulo="Agregar cuenta" onPress={() => elegir(agregarCuenta)} />
+          ) : (
+            <GrupoMenu icono="usuarios" titulo="Cambiar de cuenta" detalle={`${cuentas.length} abiertas`}>
+              {otras.map(cuenta => (
+                <PressableScale
+                  key={cuenta.user.id}
+                  style={styles.cuenta}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Cambiar a la cuenta de ${nombreCompleto(cuenta.user)}`}
+                  onPress={() => elegir(() => cambiarA(cuenta))}>
+                  <View style={[styles.avatar, styles.avatarOtra]}>
+                    <Text style={[styles.avatarTxt, styles.avatarOtraTxt]}>{inicial(cuenta.user)}</Text>
+                  </View>
+                  <View style={styles.cabeceraTexto}>
+                    <Text style={styles.cuentaNombre} numberOfLines={1}>
+                      {nombreCompleto(cuenta.user)}
+                    </Text>
+                    <Text style={styles.email} numberOfLines={1}>
+                      {contacto(cuenta.user)}
+                    </Text>
+                  </View>
+                </PressableScale>
+              ))}
+              <OpcionMenu icono="mas" titulo="Agregar cuenta" onPress={() => elegir(agregarCuenta)} />
+              <OpcionMenu icono="salir" titulo="Cerrar todas las sesiones" onPress={() => elegir(cerrarTodas)} />
+            </GrupoMenu>
           ),
           <OpcionMenu
             icono="salir"
@@ -232,14 +249,6 @@ export function useOpcionesPerfil(): (elegir: Elegir) => React.ReactNode[] {
             variante="peligro"
             onPress={() => elegir(cerrarSesion)}
           />,
-          otras.length > 0 && (
-            <OpcionMenu
-              icono="salir"
-              titulo="Cerrar todas las sesiones"
-              variante="peligro"
-              onPress={() => elegir(cerrarTodas)}
-            />
-          ),
         ];
 }
 

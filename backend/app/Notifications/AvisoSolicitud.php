@@ -13,7 +13,7 @@ use NotificationChannels\Fcm\Resources\Notification as FcmNotification;
 
 /**
  * Avisos de las consultas abiertas. `tipo`:
- *  - solicitud_cliente: a quien consultó (llegaron ofertas). Abre su consulta.
+ *  - solicitud_cliente: a quien consultó (llegaron ofertas, se va a cerrar). Abre su consulta.
  *  - solicitud_negocio: al equipo del negocio (consulta nueva cerca, eligieron otra). Abre la consulta.
  *  - solicitud_elegida: al equipo del negocio elegido. Abre el pedido que salió.
  */

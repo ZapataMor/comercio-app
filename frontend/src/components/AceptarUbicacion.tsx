@@ -58,8 +58,8 @@ export default function AceptarUbicacion({ user }: { user: Usuario }) {
             )}
             {(conductor || !domiciliario) && (
               <Text style={styles.punto}>
-                • Mostrarte viajes cercanos y que el pasajero te vea llegar: mientras estás en línea o llevas a un
-                pasajero.
+                • Mostrarte viajes cercanos y que el pasajero, y la familia a la que le mande el enlace, vean por dónde
+                vas: mientras estás en línea o llevas a un pasajero.
               </Text>
             )}
             <Text style={styles.texto}>

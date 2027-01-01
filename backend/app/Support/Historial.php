@@ -415,12 +415,18 @@ class Historial
             Api\ConductorController::class.'@llegue' => $viaje('Llegó a recoger a un pasajero'),
             Api\ConductorController::class.'@iniciar' => $viaje('Empezó un viaje'),
             Api\ConductorController::class.'@terminar' => $viaje('Terminó un viaje'),
+            Api\ConductorController::class.'@tomarAgendado' => $viaje('Tomó un viaje pedido para más tarde'),
+            Api\ConductorController::class.'@salirAgendado' => $viaje('Salió a recoger a un pasajero que pidió con tiempo'),
             Api\SalidaController::class.'@store' => ['transporte', 'Publicó un viaje programado a {dato}', fn (Request $r, Response $res) => Salida::find((int) self::json($res, 'salida.id')), 'destino'],
             Api\SalidaController::class.'@reservar' => $salida('Apartó cupos en el viaje programado'),
             Api\SalidaController::class.'@soltar' => $salida('Soltó sus cupos del viaje programado'),
             Api\SalidaController::class.'@cancelar' => $salida('Canceló el viaje programado'),
             Api\SalidaController::class.'@salir' => $salida('Empezó el viaje programado'),
             Api\SalidaController::class.'@terminar' => $salida('Terminó el viaje programado'),
+            Api\SalidaController::class.'@calificar' => $salida('Calificó el viaje programado'),
+            Api\SalidaController::class.'@pararSerie' => $viaje('Dejó de repetir un viaje programado'),
+            Api\SalidaController::class.'@avisarme' => $viaje('Pidió que le avisen cuando salga un viaje programado'),
+            Api\SalidaController::class.'@quitarAviso' => $viaje('Quitó un aviso de viajes programados'),
 
             // --- Propiedades, empleos y actividades ---
             Api\PropiedadController::class.'@store' => ['publicaciones', 'Publicó la propiedad «{dato}»'],

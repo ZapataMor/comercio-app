@@ -1,11 +1,14 @@
 <?php
 
 use App\Models\Salida;
+use App\Models\SalidaAviso;
+use App\Models\SalidaSerie;
 use App\Models\User;
 use App\Notifications\AvisoSalida;
 use App\Support\AjustesTransporte;
 use App\Support\AprobacionConductores;
 use App\Support\Salidas;
+use App\Support\Viajes;
 use Illuminate\Support\Facades\Notification;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Role;
@@ -247,4 +250,161 @@ it('recuerda una sola vez y cierra los que el conductor olvidó', function () {
     $this->travelTo($s->sale_at->copy()->addHours(19));
     $this->artisan('salidas:al-dia')->assertSuccessful();
     expect($s->fresh()->estado)->toBe('terminada');
+});
+
+it('al terminar se califican los dos y cuenta en sus estrellas; antes no se puede', function () {
+    $chofer = chofer();
+    $laura = viajero();
+    $s = salidaDe($chofer);
+    $r = $s->reservas()->create(['pasajero_id' => $laura->id, 'cupos' => 2]);
+    Sanctum::actingAs($laura);
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 4])->assertConflict();
+    $s->update(['estado' => 'terminada', 'inicio_at' => now(), 'terminada_at' => now()]);
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 6])->assertJsonValidationErrors('estrellas');
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 4])->assertOk()
+        ->assertJsonPath('salida.mi_reserva.mis_estrellas', 4)->assertJsonPath('salida.conductor.estrellas', fn ($e) => (float) $e === 4.0)->assertJsonPath('salida.conductor.viajes', 1);
+
+    Sanctum::actingAs(viajero('Pedro'));
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 1])->assertNotFound();
+    Sanctum::actingAs($chofer);
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 5])->assertNotFound();
+    $this->putJson("/api/salidas/{$s->id}/calificar", ['estrellas' => 5, 'reserva_id' => $r->id])->assertOk()
+        ->assertJsonPath('salida.pasajeros.0.mis_estrellas', 5);
+    expect(Viajes::estadisticas([$laura->id], 'pasajero')[$laura->id])->toBe(['estrellas' => 5.0, 'viajes' => 1]);
+});
+
+it('«Avísame si sale uno» avisa una vez cuando se publica, y el conductor ve cuántos esperan', function () {
+    simularFirebase();
+    $laura = viajero();
+    $pedro = viajero('Pedro');
+    $dia = today()->addDays(2)->toDateString();
+    Sanctum::actingAs($laura);
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas'])->assertJsonValidationErrors('destino');
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha', 'fecha' => today()->subDay()->toDateString()])->assertJsonValidationErrors('fecha');
+    foreach ([1, 2] as $_) {
+        $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'origen' => 'Maicao', 'destino' => 'Riohacha', 'fecha' => $dia])->assertOk()->assertJsonCount(1, 'avisos');
+    }
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha'])->assertOk()->assertJsonCount(2, 'avisos');
+    // Pedro espera otro día y un camión: este viaje no le sirve.
+    Sanctum::actingAs($pedro);
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha', 'fecha' => today()->addDays(3)->toDateString()])->assertOk();
+    $id = $this->postJson('/api/salidas/avisos', ['tipo' => 'carga', 'destino' => 'Riohacha'])->json('avisos.1.id');
+
+    Sanctum::actingAs($chofer = chofer());
+    $this->getJson('/api/salidas/mias')->assertJsonCount(3, 'esperan')->assertJsonFragment(['origen' => 'Maicao', 'destino' => 'Riohacha', 'fecha' => $dia, 'personas' => 1]);
+    $this->postJson('/api/salidas', datosSalida())->assertCreated();
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
+    Notification::assertNotSentTo($pedro, AvisoSalida::class);
+
+    Sanctum::actingAs($laura);
+    $this->deleteJson("/api/salidas/avisos/{$id}")->assertOk()->assertJsonCount(2, 'avisos');
+    Sanctum::actingAs($pedro);
+    $this->deleteJson("/api/salidas/avisos/{$id}")->assertOk()->assertJsonCount(1, 'avisos');
+    $this->travelTo(today()->addDays(4)->setTime(4, 0));
+    $this->getJson('/api/salidas')->assertJsonCount(0, 'avisos');
+    $this->artisan('salidas:limpiar-avisos')->assertSuccessful();
+    expect(SalidaAviso::count())->toBe(1);
+});
+
+it('el viaje dice cuándo vuelve el mismo conductor', function () {
+    $chofer = chofer();
+    $ida = salidaDe($chofer);
+    // Ni el de otro conductor ni uno que sale antes son su regreso.
+    salidaDe(chofer(), ['origen' => 'Riohacha', 'destino' => 'Maicao', 'sale_at' => today()->addDays(3)]);
+    salidaDe($chofer, ['origen' => 'Riohacha', 'destino' => 'Maicao', 'sale_at' => today()->addDay()->setTime(6, 0)]);
+    $this->getJson("/api/salidas/{$ida->id}")->assertOk()->assertJsonPath('salida.regreso', null);
+    $vuelta = salidaDe($chofer, ['origen' => 'Riohacha', 'destino' => 'Maicao', 'sale_at' => today()->addDays(2)->setTime(16, 0)]);
+    $this->getJson("/api/salidas/{$ida->id}")->assertJsonPath('salida.regreso.id', $vuelta->id)->assertJsonPath('salida.regreso.restantes', 4);
+});
+
+it('un viaje que se repite se publica solo en sus días, sin duplicar, y se puede parar', function () {
+    simularFirebase();
+    // Un lunes, para contar los días.
+    $this->travelTo(now()->next('Monday')->setTime(10, 0));
+    $laura = viajero();
+    Sanctum::actingAs($laura);
+    $this->postJson('/api/salidas/avisos', ['tipo' => 'personas', 'destino' => 'Riohacha'])->assertOk();
+    $chofer = chofer();
+    // Un viaje suyo a la misma hora el miércoles: ese día no se repite.
+    $otro = salidaDe($chofer, ['sale_at' => today()->addDays(2)->setTime(6, 30)]);
+
+    Sanctum::actingAs($chofer);
+    $this->postJson('/api/salidas', datosSalida(['dias' => [8]]))->assertUnprocessable();
+    // Hoy a las 6 ya pasó: empieza el viernes (el miércoles choca con el otro, y se dice).
+    $this->postJson('/api/salidas', datosSalida(['fecha' => today()->toDateString(), 'dias' => [3, 5]]))->assertConflict();
+    $res = $this->postJson('/api/salidas', datosSalida(['fecha' => today()->toDateString(), 'dias' => [5, 1]]))->assertCreated()
+        ->assertJsonPath('salida.serie.dias', [1, 5]);
+    expect(substr($res->json('salida.sale_at'), 0, 10))->toBe(today()->addDays(4)->toDateString());
+    $serie = SalidaSerie::sole();
+    expect($serie->salidas()->count())->toBe(4);
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
+
+    // El conductor cancela uno: no vuelve a salir. A la semana entra el viernes que sigue.
+    $this->putJson('/api/salidas/'.$res->json('salida.id').'/cancelar')->assertOk();
+    $this->artisan('salidas:repetir')->assertSuccessful();
+    expect($serie->salidas()->count())->toBe(4);
+    $this->travelTo(now()->addDays(7));
+    $this->artisan('salidas:repetir')->assertSuccessful();
+    expect($serie->salidas()->count())->toBe(5);
+    Notification::assertSentToTimes($laura, AvisoSalida::class, 1);
+
+    // Al parar quedan solo los que ya tienen gente.
+    $conGente = $serie->salidas()->abiertas()->orderBy('sale_at')->first();
+    $conGente->reservas()->create(['pasajero_id' => $laura->id, 'cupos' => 1]);
+    Sanctum::actingAs($laura);
+    $this->deleteJson("/api/salidas/series/{$serie->id}")->assertNotFound();
+    Sanctum::actingAs($chofer);
+    $this->deleteJson("/api/salidas/series/{$serie->id}")->assertOk();
+    expect($serie->salidas()->abiertas()->pluck('id')->all())->toBe([$conGente->id])->and($otro->fresh())->not->toBeNull();
+    $this->artisan('salidas:repetir')->assertSuccessful();
+    expect($serie->salidas()->abiertas()->count())->toBe(1);
+});
+
+it('desde que salen, la familia sigue el viaje programado en vivo con un enlace', function () {
+    $c = chofer();
+    $laura = viajero();
+    $c->forceFill(['ubicacion_lat' => 10.1, 'ubicacion_lng' => -73.1, 'ubicacion_at' => now()->subDays(2)])->save();
+    $s = salidaDe($c, ['sale_at' => now()->addMinutes(30)]);
+    $s->reservas()->create(['pasajero_id' => $laura->id, 'cupos' => 1]);
+    $enlace = fn (User $u) => $this->actingAs($u, 'sanctum')->getJson("/api/salidas/{$s->id}")->assertOk()->json('salida.seguimiento');
+
+    // Antes de salir no hay enlace ni se comparte la ubicación.
+    expect($enlace($laura))->toBeNull();
+    $this->actingAs($c, 'sanctum')->putJson('/api/ubicacion', ['lat' => 11.4, 'lng' => -72.4])->assertJsonPath('compartir', false);
+    $c->forceFill(['ubicacion_lat' => 10.1, 'ubicacion_lng' => -73.1, 'ubicacion_at' => now()->subDays(2)])->save();
+
+    $this->putJson("/api/salidas/{$s->id}/salir")->assertOk();
+    $url = $enlace($laura);
+    expect($url)->toMatch('#/viaje/[A-Za-z0-9]{32}[a-f0-9]{16}$#');
+    $delConductor = $enlace($c);
+    $this->actingAs(viajero('Otra'), 'sanctum')->getJson("/api/salidas/{$s->id}")->assertNotFound();
+    $ruta = parse_url($url, PHP_URL_PATH);
+
+    // La ubicación de hace dos días no se muestra; la de ahora sí.
+    $this->getJson($ruta.'/estado')->assertOk()->assertJsonPath('titulo', 'Va camino a Riohacha')->assertJsonPath('conductor', null)->assertJsonPath('destino.lat', 11.544938);
+    $this->actingAs($c, 'sanctum')->putJson('/api/ubicacion', ['lat' => 11.4, 'lng' => -72.4])->assertJsonPath('compartir', true);
+    $this->app['auth']->forgetGuards();
+    $this->getJson($ruta.'/estado')->assertJsonPath('conductor.lat', 11.4);
+    $pagina = $this->get($ruta)->assertOk()->assertSee('Va camino a Riohacha')->assertSee('Carlos Pérez')->assertSee('ABC123');
+    expect($pagina->getContent())->toContain("{$laura->name} está compartiendo su ubicación contigo por seguridad")->not->toContain($c->telefono)->not->toContain($laura->telefono)->not->toContain('Lleva a');
+    // El del conductor dice cuántos van, no quiénes.
+    $this->get(parse_url($delConductor, PHP_URL_PATH))->assertOk()->assertSee('1 pasajero')->assertDontSee($laura->name);
+
+    // Al llegar deja de compartirse; el enlace se vence en una hora.
+    $this->actingAs($c, 'sanctum')->putJson("/api/salidas/{$s->id}/terminar")->assertOk();
+    expect($c->fresh()->ubicacion_at)->toBeNull();
+    $this->getJson($ruta.'/estado')->assertJsonPath('titulo', 'Llegó a Riohacha')->assertJsonPath('en_camino', false);
+    $this->travel(61)->minutes();
+    $this->get($ruta)->assertStatus(410);
+});
+
+it('si el conductor olvida terminar el viaje, no se le sigue todo el día', function () {
+    $c = chofer();
+    $s = salidaDe($c, ['sale_at' => now(), 'estado' => 'en_camino', 'inicio_at' => now()]);
+    $ruta = parse_url($s->enlaceSeguimiento(), PHP_URL_PATH);
+    $this->travel(5)->hours();
+    $this->get($ruta)->assertOk();
+    $this->travel(61)->minutes();
+    $this->get($ruta)->assertStatus(410);
+    $this->actingAs($c, 'sanctum')->putJson('/api/ubicacion', ['lat' => 11.4, 'lng' => -72.4])->assertJsonPath('compartir', false);
 });

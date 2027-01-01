@@ -396,6 +396,7 @@ son mejoras para después de verla correr en la Mac:
 | **Alarma que se repite** hasta aceptar el pedido | Es un canal de Android con sonido en bucle; iOS no repite sonidos de notificación (máx. 30 s) | Sonido propio (`alarma_pedido.wav`) en el bundle de iOS y repetir el aviso; con la app abierta ya suena por el sondeo |
 | Botones **Aceptar / Rechazar** en la notificación de oferta | Sin botones (la configuración es solo de Android) | `notifee.setNotificationCategories` con las acciones |
 | **GPS del domiciliario en segundo plano** | Solo con la app abierta (el servicio en primer plano es de Android) | Modo de fondo *Location updates*, permiso «Siempre» y su texto en `Info.plist` |
+| **Sesión cifrada** (`almacenSeguro.ts`) | Se guarda sin cifrar en el espacio privado de la app | Módulo nativo `Cofre` con el llavero (Keychain) |
 | **Entrar con Google** | El botón no aparece | Cliente OAuth de iOS en Google Cloud + módulo nativo. Al agregarlo, Apple exige también **Iniciar sesión con Apple** |
 | Desenfoque detrás de los menús | No se desenfoca (solo Android) | Opcional |
 | Botón «atrás» físico | iOS no tiene; se vuelve deslizando desde el borde | Revisar que cada modal tenga su botón de cerrar |

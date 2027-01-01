@@ -3126,6 +3126,10 @@ export async function guardarServicio(token: string, negocioId: number, datos: O
   const { galeria, secciones, ...campos } = datos;
   return (await authUpload(id ? 'PUT' : 'POST', `/api/negocios/${negocioId}/servicios${id ? `/${id}` : ''}`, token, { ...campos, secciones: JSON.stringify(secciones), conservar_imagenes: JSON.stringify(galeria ?? []) }, undefined, nuevasImagenes)).servicio;
 }
+/** Mostrarlo u ocultarlo a los clientes: lo que no se manda (precio, fotos, secciones) queda como estaba. */
+export async function cambiarVisibleServicio(token: string, negocioId: number, s: Servicio, disponible: boolean): Promise<void> {
+  await authSend('PUT', `/api/negocios/${negocioId}/servicios/${s.id}`, token, { nombre: s.nombre, descripcion: s.descripcion, disponible });
+}
 export async function eliminarServicio(token: string, negocioId: number, id: number): Promise<void> {
   await authSend('DELETE', `/api/negocios/${negocioId}/servicios/${id}`, token);
 }
@@ -3708,7 +3712,8 @@ export type Vehiculo = 'moto' | 'motocarro' | 'taxi' | 'carro' | 'carga';
  * eligió y el conductor va por él. en_sitio: el conductor llegó. en_curso: ya
  * van en camino. terminado: llegaron. cancelado: alguno canceló o nadie tomó.
  */
-export type EstadoViaje = 'buscando' | 'aceptado' | 'en_sitio' | 'en_curso' | 'terminado' | 'cancelado';
+/** agendado: es para más tarde, con conductor o sin él todavía. */
+export type EstadoViaje = 'agendado' | 'buscando' | 'aceptado' | 'en_sitio' | 'en_curso' | 'terminado' | 'cancelado';
 
 export type PuntoViaje = Coordenadas & { texto: string | null };
 
@@ -3753,6 +3758,8 @@ export type Viaje = {
   estado: EstadoViaje;
   vehiculo: Vehiculo;
   origen: PuntoViaje;
+  /** Pasa primero por aquí. */
+  parada?: PuntoViaje | null;
   destino: PuntoViaje;
   distancia_m: number;
   duracion_s: number;
@@ -3764,6 +3771,8 @@ export type Viaje = {
   automatico?: boolean;
   notas: string | null;
   expira_at: string | null;
+  /** «Recógeme mañana a las 5»; null: es para ahora. */
+  programado_para?: string | null;
   creado_at: string | null;
   aceptado_at: string | null;
   en_sitio_at: string | null;
@@ -3885,12 +3894,17 @@ export async function buscarDestinosViaje(token: string, texto: string, cerca?: 
   return ((await authGet(`/api/viajes/destinos?buscar=${encodeURIComponent(texto)}${cercaDe(cerca)}`, token)).resultados ?? []) as DestinoViaje[];
 }
 
+/** Lo opcional del viaje. `para`: más tarde, «AAAA-MM-DD HH:mm». `parada`: pasa primero por ahí. */
+export type ExtraViaje = { para?: string | null; parada?: PuntoViaje | null };
+
+const datosExtra = (e: ExtraViaje) => ({ para: e.para ?? null, parada_lat: e.parada?.lat ?? null, parada_lng: e.parada?.lng ?? null });
+
 /** Distancia, tiempo y precio sugerido en cada vehículo. */
-export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas): Promise<CotizacionViaje> {
-  return authSend('POST', '/api/viajes/cotizar', token, puntosViaje(origen, destino));
+export function cotizarViaje(token: string, origen: Coordenadas, destino: Coordenadas, extra: ExtraViaje = {}): Promise<CotizacionViaje> {
+  return authSend('POST', '/api/viajes/cotizar', token, { ...puntosViaje(origen, destino), ...datosExtra(extra) });
 }
 
-export type DatosViaje = {
+export type DatosViaje = ExtraViaje & {
   vehiculo: Vehiculo;
   origen: Coordenadas;
   origenTexto: string;
@@ -3911,6 +3925,8 @@ export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
       destino_texto: d.destinoTexto.trim(),
       precio: d.precio,
       notas: d.notas.trim() || null,
+      ...datosExtra(d),
+      parada_texto: d.parada?.texto?.trim() || null,
       // El primer conductor que acepte ese precio va por el pasajero.
       automatico: true,
       para_nombre: d.persona?.nombre ?? null,
@@ -3922,6 +3938,28 @@ export async function pedirViaje(token: string, d: DatosViaje): Promise<Viaje> {
 /** Mi viaje de ahora como pasajero (o el último sin calificar), o null. */
 export async function getViajeActual(token: string): Promise<Viaje | null> {
   return ((await authGet('/api/viajes/actual', token)).viaje ?? null) as Viaje | null;
+}
+
+/** Los que pedí para más tarde. */
+export async function getViajesAgendados(token: string): Promise<Viaje[]> {
+  return ((await authGet('/api/viajes/agendados', token)).viajes ?? []) as Viaje[];
+}
+
+/** Para el conductor: los de más tarde que nadie ha tomado y los que tomó él. */
+export type AgendadosConductor = { libres: Viaje[]; mios: Viaje[] };
+
+export async function getAgendadosConductor(token: string): Promise<AgendadosConductor> {
+  const d = await authGet('/api/conductor/agendados', token);
+  return { libres: d.libres ?? [], mios: d.mios ?? [] };
+}
+
+export async function tomarAgendado(token: string, id: number): Promise<Viaje> {
+  return (await authSend('PUT', `/api/conductor/agendados/${id}/tomar`, token)).viaje as Viaje;
+}
+
+/** «Voy en camino», desde una hora antes. */
+export async function salirAgendado(token: string, id: number): Promise<Viaje> {
+  return (await authSend('PUT', `/api/conductor/agendados/${id}/salir`, token)).viaje as Viaje;
 }
 
 export async function getViaje(token: string, id: number): Promise<Viaje> {
@@ -3944,12 +3982,28 @@ export async function rechazarOfertaViaje(token: string, id: number, ofertaId: n
   return (await authSend('POST', `/api/viajes/${id}/ofertas/${ofertaId}/rechazar`, token)).viaje as Viaje;
 }
 
-export async function cancelarViaje(token: string, id: number, motivo?: string): Promise<Viaje> {
-  return (await authSend('PUT', `/api/viajes/${id}/cancelar`, token, { motivo: motivo ?? null })).viaje as Viaje;
+/** null: el conductor lo soltó y ya no es suyo. */
+export async function cancelarViaje(token: string, id: number, motivo?: string): Promise<Viaje | null> {
+  return ((await authSend('PUT', `/api/viajes/${id}/cancelar`, token, { motivo: motivo ?? null })).viaje ?? null) as Viaje | null;
 }
 
 export async function calificarViaje(token: string, id: number, estrellas: number): Promise<Viaje> {
   return (await authSend('PUT', `/api/viajes/${id}/calificar`, token, { estrellas })).viaje as Viaje;
+}
+
+/** Lo ganado por día en una semana o un mes. `antes`: el periodo anterior, a la misma altura. `horas`: pedidos por hora del día (24). */
+export type GananciasConductor = {
+  desde: string;
+  hasta: string;
+  ganado: number;
+  viajes: number;
+  antes: number;
+  dias: { fecha: string; ganado: number; viajes: number }[];
+  horas: number[];
+};
+
+export function getGananciasConductor(token: string, periodo: 'semana' | 'mes', atras: number): Promise<GananciasConductor> {
+  return authGet(`/api/conductor/ganancias?periodo=${periodo}&atras=${atras}`, token);
 }
 
 /** Mi perfil de conductor (null si no lo soy) y el viaje que llevo. */
@@ -4083,22 +4137,43 @@ export type Salida = {
   limitado?: boolean;
   notas: string | null;
   motivo_cancelacion: string | null;
+  /** El enlace para seguirlo en vivo: solo quienes van, desde que salen (no viene en las listas). */
+  seguimiento?: string | null;
+  /** Se repite esos días de la semana (1 lunes a 7 domingo): solo para quien lo publicó. */
+  serie?: { id: number; dias: number[] } | null;
+  /** El viaje contrario del mismo conductor, si ya lo publicó (no viene en las listas). */
+  regreso?: { id: number; sale_at: string; cupos: number; restantes: number } | null;
   /** El celular, solo para quien apartó. Sin cuenta no trae placa ni fotos. */
   conductor: ConductorViaje | null;
-  mi_reserva: { cupos: number; notas: string | null; estado: 'confirmada' | 'cancelada' } | null;
-  /** Quienes apartaron: solo para el conductor. */
-  pasajeros: { id: number; nombre: string; telefono: string | null; cupos: number; notas: string | null }[];
+  /** `mis_estrellas`: las que le di al conductor. */
+  mi_reserva: { cupos: number; notas: string | null; estado: 'confirmada' | 'cancelada'; mis_estrellas?: number | null } | null;
+  /** Quienes apartaron: solo para el conductor, con las estrellas que les dio. */
+  pasajeros: { id: number; nombre: string; telefono: string | null; cupos: number; notas: string | null; mis_estrellas?: number | null }[];
 };
 
 export type FiltrosSalidas = { tipo?: 'personas' | 'carga'; origen?: string; destino?: string; fecha?: string | null };
 
 /** Las que vienen, la más próxima primero. `dias`: cuántas hay cada día con los mismos filtros. */
-export async function getSalidas(token: string, f: FiltrosSalidas): Promise<{ salidas: Salida[]; dias: Record<string, number>; municipios: string[] }> {
+export async function getSalidas(token: string, f: FiltrosSalidas): Promise<{ salidas: Salida[]; dias: Record<string, number>; municipios: string[]; avisos?: AvisoSalida[] }> {
   const q = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join('&');
   return authGet(`/api/salidas${q ? `?${q}` : ''}`, token);
 }
 
-export type MisSalidas = { publicadas: Salida[]; apartadas: Salida[]; municipios: string[]; cupos_maximos: Record<string, number> };
+/** «Avísame si sale uno»: sin origen, destino o fecha es cualquiera. */
+export type AvisoSalida = { id: number; tipo: 'personas' | 'carga'; origen: string | null; destino: string | null; fecha: string | null };
+
+/** Cuánta gente espera un viaje en esa ruta, para el conductor. */
+export type EsperaSalida = { origen: string | null; destino: string | null; fecha: string | null; personas: number };
+
+export function avisarmeSalida(token: string, f: FiltrosSalidas): Promise<{ avisos: AvisoSalida[]; message?: string }> {
+  return authSend('POST', '/api/salidas/avisos', token, { tipo: f.tipo, origen: f.origen || null, destino: f.destino || null, fecha: f.fecha || null });
+}
+
+export function quitarAvisoSalida(token: string, id: number): Promise<{ avisos: AvisoSalida[]; message?: string }> {
+  return authSend('DELETE', `/api/salidas/avisos/${id}`, token);
+}
+
+export type MisSalidas = { publicadas: Salida[]; apartadas: Salida[]; municipios: string[]; cupos_maximos: Record<string, number>; esperan?: EsperaSalida[] };
 
 export function getMisSalidas(token: string): Promise<MisSalidas> {
   return authGet('/api/salidas/mias', token);
@@ -4110,10 +4185,15 @@ export async function getSalida(token: string, id: number): Promise<Salida> {
 
 type RespuestaSalida = Promise<{ salida: Salida; message?: string }>;
 
-export type DatosSalida = { origen: string; destino: string; punto_encuentro: string; fecha: string; hora: string; cupos: number; precio_cupo: number; notas: string | null };
+export type DatosSalida = { origen: string; destino: string; punto_encuentro: string; fecha: string; hora: string; cupos: number; precio_cupo: number; notas: string | null; /** Se repite cada semana esos días. */ dias?: number[] };
 
 export function publicarSalida(token: string, d: DatosSalida): RespuestaSalida {
   return authSend('POST', '/api/salidas', token, d);
+}
+
+/** Deja de repetirse; los que ya tienen gente siguen. */
+export function pararSerieSalida(token: string, serieId: number): Promise<{ message: string }> {
+  return authSend('DELETE', `/api/salidas/series/${serieId}`, token);
 }
 
 /** Apartar cupos o cambiar cuántos tengo. */
@@ -4132,6 +4212,11 @@ export function cancelarSalida(token: string, id: number): RespuestaSalida {
 /** «Ya salimos» y «Terminar viaje». */
 export function avanzarSalida(token: string, id: number, paso: 'salir' | 'terminar'): RespuestaSalida {
   return authSend('PUT', `/api/salidas/${id}/${paso}`, token);
+}
+
+/** El conductor dice a quién (`reservaId`); quien viajó califica al conductor. */
+export function calificarSalida(token: string, id: number, estrellas: number, reservaId?: number): RespuestaSalida {
+  return authSend('PUT', `/api/salidas/${id}/calificar`, token, { estrellas, reserva_id: reservaId ?? null });
 }
 
 // ---------- Devolución de una transferencia ----------
@@ -4318,6 +4403,11 @@ export async function crearListaMercado(token: string, d: NuevaLista): Promise<C
   return r.solicitud as Consulta;
 }
 
+/** Cuántas tiendas abiertas recibirían la lista en esa dirección y qué venden, para sugerir al escribir. */
+export async function getTiendasCerca(token: string, direccionId: number): Promise<{ tiendas: number; productos: string[] }> {
+  return (await authGet(`/api/solicitudes/mercado/cerca?direccion_id=${direccionId}`, token)) as { tiendas: number; productos: string[] };
+}
+
 export async function getConsultas(token: string): Promise<Consulta[]> {
   return ((await authGet('/api/solicitudes', token)).solicitudes ?? []) as Consulta[];
 }
@@ -4360,7 +4450,17 @@ export async function cancelarConsulta(token: string, id: number): Promise<Consu
  */
 export type EstadoConsultaNegocio = 'abierta' | 'te_eligieron' | 'eligio_otra' | 'cerrada';
 
-export type ProductoSugerido = { id: number; nombre: string; precio: number; imagen: string | null; unidad_medida: string | null };
+export type ProductoSugerido = {
+  id: number;
+  nombre: string;
+  precio: number;
+  imagen: string | null;
+  unidad_medida: string | null;
+  /** Mercado: cuántos hay que cobrar para cubrir lo que pidió (30 huevos = 1 panal). */
+  cantidad?: number;
+  /** Mercado: unidades que trae el paquete, si por eso cambió la cantidad. */
+  trae?: number | null;
+};
 
 /** Una consulta como la ve el negocio: sin el nombre ni el celular de la persona. */
 export type ConsultaNegocio = {

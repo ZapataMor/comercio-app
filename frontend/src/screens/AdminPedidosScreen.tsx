@@ -218,7 +218,7 @@ const useStyles = makeStyles((c, shadow) => ({
   tarjeta: { backgroundColor: c.surface, borderRadius: radius.md, padding: 14, marginBottom: 10, ...shadow.low },
   cabecera: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   codigo: { fontSize: 15, fontFamily: font.bold, color: c.textStrong },
-  estado: { fontSize: 13, fontFamily: font.semibold, color: c.accent },
+  estado: { fontSize: 13, fontFamily: font.semibold, color: c.goldText },
   detalle: { fontSize: 12, fontFamily: font.regular, color: c.muted, marginTop: 2 },
   dato: { fontSize: 13, fontFamily: font.regular, color: c.text, marginTop: 4 },
   alerta: { fontSize: 13, fontFamily: font.semibold, color: c.danger, marginTop: 6 },

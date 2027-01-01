@@ -13,14 +13,15 @@
     const pin = (clase, texto) => L.divIcon({className: '', html: `<div class="seguimiento-pin ${clase}">${texto}</div>`, iconSize: [36, 36], iconAnchor: [18, 18]});
     const mapa = L.map(lienzo, {zoomControl: true, attributionControl: true});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution: '© OpenStreetMap', maxZoom: 19}).addTo(mapa);
-    L.marker([datos.origen.lat, datos.origen.lng], {icon: L.divIcon({className: '', html: '<div class="seguimiento-pin origen"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), keyboard: false, title: 'Recogida'}).addTo(mapa);
-    L.marker([datos.destino.lat, datos.destino.lng], {icon: pin('destino', '⚑'), keyboard: false, title: 'Destino'}).addTo(mapa);
+    // De un viaje programado dentro del municipio no se sabe el sitio exacto.
+    if (datos.origen.lat !== null) L.marker([datos.origen.lat, datos.origen.lng], {icon: L.divIcon({className: '', html: '<div class="seguimiento-pin origen"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), keyboard: false, title: 'Recogida'}).addTo(mapa);
+    if (datos.parada) L.marker([datos.parada.lat, datos.parada.lng], {icon: L.divIcon({className: '', html: '<div class="seguimiento-pin origen"></div>', iconSize: [18, 18], iconAnchor: [9, 9]}), keyboard: false, title: 'Parada'}).addTo(mapa);
+    if (datos.destino.lat !== null) L.marker([datos.destino.lat, datos.destino.lng], {icon: pin('destino', '⚑'), keyboard: false, title: 'Destino'}).addTo(mapa);
     let conductor = null;
     let encuadrado = false;
 
     function encuadrar() {
-        const puntos = [[datos.origen.lat, datos.origen.lng], [datos.destino.lat, datos.destino.lng]];
-        if (datos.conductor) puntos.push([datos.conductor.lat, datos.conductor.lng]);
+        const puntos = [datos.origen, datos.destino, datos.parada, datos.conductor].filter((p) => p && p.lat !== null).map((p) => [p.lat, p.lng]);
         mapa.fitBounds(puntos, {padding: [40, 40], maxZoom: 16});
     }
 

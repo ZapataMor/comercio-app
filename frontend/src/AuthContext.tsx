@@ -4,7 +4,7 @@
  * su negocio, p. ej.) pasa de una a otra desde «Mi perfil» sin volver a
  * escribir la clave.
  *
- * En el teléfono se guardan:
+ * En el teléfono se guardan (cifradas, almacenSeguro.ts):
  *   · `sesion`:  la cuenta activa (la app arranca en ella).
  *   · `cuentas`: todas las cuentas con la sesión abierta, la activa incluida,
  *                de la usada más recientemente a la más antigua.
@@ -29,9 +29,9 @@
  * `porCompletar`: la cuenta que acaba de registrarse ve una vez «Completa tu
  * cuenta» (correo o celular, opcionales).
  */
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { borrarSeguro, guardarSeguro, leerSeguro } from './almacenSeguro';
 import { alRechazarToken, Usuario } from './api';
 import { eliminarPush, escucharRotacionToken, registrarPush } from './pushNotifications';
 import { detenerRastreo } from './ubicacion';
@@ -154,9 +154,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authRef.current = sesion;
     setAuth(sesion);
     if (sesion) {
-      AsyncStorage.setItem(CLAVE, JSON.stringify(sesion)).catch(() => {});
+      guardarSeguro(CLAVE, JSON.stringify(sesion)).catch(() => {});
     } else {
-      AsyncStorage.removeItem(CLAVE).catch(() => {});
+      borrarSeguro(CLAVE).catch(() => {});
     }
   }, []);
 
@@ -164,9 +164,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cuentasRef.current = lista;
     setCuentas(lista);
     if (lista.length > 0) {
-      AsyncStorage.setItem(CLAVE_CUENTAS, JSON.stringify(lista)).catch(() => {});
+      guardarSeguro(CLAVE_CUENTAS, JSON.stringify(lista)).catch(() => {});
     } else {
-      AsyncStorage.removeItem(CLAVE_CUENTAS).catch(() => {});
+      borrarSeguro(CLAVE_CUENTAS).catch(() => {});
     }
   }, []);
 
@@ -174,9 +174,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     recordadasRef.current = lista;
     setRecordadas(lista);
     if (lista.length > 0) {
-      AsyncStorage.setItem(CLAVE_RECORDADAS, JSON.stringify(lista)).catch(() => {});
+      guardarSeguro(CLAVE_RECORDADAS, JSON.stringify(lista)).catch(() => {});
     } else {
-      AsyncStorage.removeItem(CLAVE_RECORDADAS).catch(() => {});
+      borrarSeguro(CLAVE_RECORDADAS).catch(() => {});
     }
   }, []);
 
@@ -184,9 +184,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     dispositivosRef.current = mapa;
     setDispositivos(mapa);
     if (Object.keys(mapa).length > 0) {
-      AsyncStorage.setItem(CLAVE_DISPOSITIVOS, JSON.stringify(mapa)).catch(() => {});
+      guardarSeguro(CLAVE_DISPOSITIVOS, JSON.stringify(mapa)).catch(() => {});
     } else {
-      AsyncStorage.removeItem(CLAVE_DISPOSITIVOS).catch(() => {});
+      borrarSeguro(CLAVE_DISPOSITIVOS).catch(() => {});
     }
   }, []);
 
@@ -223,10 +223,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Al arrancar, recupera la sesión activa y las demás cuentas guardadas.
   useEffect(() => {
     Promise.all([
-      AsyncStorage.getItem(CLAVE),
-      AsyncStorage.getItem(CLAVE_CUENTAS),
-      AsyncStorage.getItem(CLAVE_RECORDADAS),
-      AsyncStorage.getItem(CLAVE_DISPOSITIVOS),
+      leerSeguro(CLAVE),
+      leerSeguro(CLAVE_CUENTAS),
+      leerSeguro(CLAVE_RECORDADAS),
+      leerSeguro(CLAVE_DISPOSITIVOS),
     ])
       .then(([rawSesion, rawCuentas, rawRecordadas, rawDispositivos]) => {
         const mapa = leer(rawDispositivos);

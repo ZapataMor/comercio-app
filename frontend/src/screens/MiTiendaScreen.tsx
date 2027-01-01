@@ -355,7 +355,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
               <Icon name="tienda" size={56} color={c.mutedSoft} />
             </View>
           )}
-          <View style={styles.portadaVelo} />
+          <View style={[styles.portadaVelo, !foto && styles.portadaVeloSinFoto]} />
           <View style={[styles.estado, negocio.activo ? styles.estadoAbierto : styles.estadoCerrado]}>
             <View style={[styles.estadoPunto, { backgroundColor: negocio.activo ? c.success : c.danger }]} />
             <Text style={[styles.estadoTxt, { color: negocio.activo ? c.success : c.danger }]}>
@@ -382,7 +382,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
 
         {/* Datos rápidos. */}
         <FadeInView delay={80} style={styles.datos}>
-          <Dato icono="reloj" valor={`~${negocio.tiempo_preparacion ?? 20} min`} etiqueta="Tiempo de preparación" />
+          <Dato icono="reloj" valor={`~${negocio.tiempo_preparacion ?? 20} min`} etiqueta="Preparación" />
           <Dato
             icono="calendario"
             valor={
@@ -391,7 +391,7 @@ export default function MiTiendaScreen({ navigation, route }: Props) {
                 : negocio.horario.siempre
                   ? '24/7'
                   : franjaHoy
-                    ? `${hora12(franjaHoy.abre)} – ${hora12(franjaHoy.cierra)}`
+                    ? `${hora12(franjaHoy.abre)}\n${hora12(franjaHoy.cierra)}`
                     : 'No abre'
             }
             etiqueta={
@@ -772,9 +772,9 @@ function Dato({ icono, valor, etiqueta }: { icono: IconName; valor: string; etiq
   return (
     <View style={styles.dato}>
       <View style={styles.datoIcono}>
-        <Icon name={icono} size={18} color={c.accent} strokeWidth={2} />
+        <Icon name={icono} size={18} color={c.goldText} strokeWidth={2} />
       </View>
-      <Text style={styles.datoValor} numberOfLines={1} adjustsFontSizeToFit>
+      <Text style={styles.datoValor} numberOfLines={valor.includes('\n') ? 2 : 1} adjustsFontSizeToFit>
         {valor}
       </Text>
       <Text style={styles.datoEtiqueta} numberOfLines={1}>
@@ -834,14 +834,14 @@ function VisitasTienda({ negocioId }: { negocioId: number }) {
           <>
             <View style={styles.visitasTotales}>
               <View style={styles.visitasTotal}>
-                <Icon name="ojo" size={18} color={c.accent} strokeWidth={2} />
+                <Icon name="ojo" size={18} color={c.goldText} strokeWidth={2} />
                 <Text style={styles.visitasNumero} numberOfLines={1} adjustsFontSizeToFit>
                   {visitas.total.visitas.toLocaleString('es-CO')}
                 </Text>
                 <Text style={styles.datoEtiqueta}>Veces que entraron</Text>
               </View>
               <View style={styles.visitasTotal}>
-                <Icon name="usuarios" size={18} color={c.accent} strokeWidth={2} />
+                <Icon name="usuarios" size={18} color={c.goldText} strokeWidth={2} />
                 <Text style={styles.visitasNumero} numberOfLines={1} adjustsFontSizeToFit>
                   {visitas.total.personas.toLocaleString('es-CO')}
                 </Text>
@@ -885,7 +885,7 @@ function Fila({
   return (
     <View style={[styles.fila, !ultima && styles.filaBorde]}>
       <View style={styles.filaIcono}>
-        <Icon name={icono} size={17} color={c.accent} strokeWidth={2} />
+        <Icon name={icono} size={17} color={c.goldText} strokeWidth={2} />
       </View>
       <View style={styles.filaTexto}>
         <Text style={styles.filaEtiqueta}>{etiqueta}</Text>
@@ -905,6 +905,8 @@ const useStyles = makeStyles((c, shadow) => ({
   portadaFoto: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' },
   portadaVacia: { alignItems: 'center', justifyContent: 'center' },
   portadaVelo: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(31,27,22,0.42)' },
+  // Sin foto el fondo es claro de día: más velo para que se lean las letras blancas.
+  portadaVeloSinFoto: { backgroundColor: 'rgba(31,27,22,0.68)' },
   portadaTexto: { position: 'absolute', left: 18, right: 18, bottom: 16 },
   portadaCategoria: {
     color: 'rgba(255,255,255,0.86)', fontSize: 12, fontFamily: font.semibold, letterSpacing: 0.6,

@@ -11,10 +11,13 @@ import { enviarRegistroDomiciliario, getRegistroDomiciliario } from '../src/api'
 import SerDomiciliarioScreen from '../src/screens/SerDomiciliarioScreen';
 
 const mockSesion: any = { auth: null, actualizarUsuario: jest.fn() };
+const mockNavegacion = { addListener: jest.fn((..._a: unknown[]) => () => {}), dispatch: jest.fn() };
+const mockConfirmar = jest.fn();
 const mockToast = { exito: jest.fn(), error: jest.fn(), info: jest.fn() };
 jest.mock('@react-native-documents/picker', () => ({ pick: jest.fn(), types: { images: 'image/*' }, isErrorWithCode: () => false, errorCodes: {} }));
 jest.mock('../src/AuthContext', () => ({ useAuth: () => mockSesion }));
-jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => jest.fn() }));
+jest.mock('../src/components/Confirmacion', () => ({ useConfirmar: () => mockConfirmar }));
+jest.mock('@react-navigation/native', () => ({ ...jest.requireActual('@react-navigation/native'), useNavigation: () => mockNavegacion }));
 jest.mock('../src/Toast', () => ({ useToast: () => mockToast }));
 jest.mock('../src/components/mascota/CargaMascota', () => () => null);
 jest.mock('../src/RootNavigation', () => ({ abrirEntregas: jest.fn() }));
@@ -51,7 +54,7 @@ test('pide cada foto y la placa antes de enviar', async () => {
   const titulos = ['Tu cara', 'Cédula por delante', 'Cédula por detrás', 'Foto de la placa', 'Por el frente', 'Por un lado', 'Por detrás'];
   for (const [i, t] of titulos.entries()) {
     (pick as jest.Mock).mockResolvedValue([{ uri: `file://${CLAVES[i]}.jpg` }]);
-    await tocar(`${t}: poner foto`);
+    await tocar(`${t}: elegir del celular`);
   }
   await tocar('Enviar mis datos');
   expect(mockToast.error).toHaveBeenLastCalledWith('Revisa la placa', expect.any(String));
@@ -69,7 +72,7 @@ test('si le piden corregir ve el motivo y envía solo la foto nueva', async () =
   expect(textos()).toContain('Sales con gorra');
   await tocar('Corregir mis datos');
   (pick as jest.Mock).mockResolvedValue([{ uri: 'file://cara2.jpg' }]);
-  await tocar('Tu cara: cambiar foto');
+  await tocar('Tu cara: elegir del celular');
   (enviarRegistroDomiciliario as jest.Mock).mockResolvedValue({ registro: { placa: 'ABC12D', estado: 'pendiente', motivo: null, fotos }, user: usuario, message: 'ok' });
   await tocar('Guardar y enviar');
   expect(enviarRegistroDomiciliario).toHaveBeenCalledWith('t', 'ABC12D', { persona: 'file://cara2.jpg' });
@@ -80,4 +83,18 @@ test('ya aprobado pasa a sus entregas', async () => {
   expect(textos()).toContain('¡Ya eres domiciliario!');
   await tocar('Ir a mis entregas');
   expect(require('../src/RootNavigation').abrirEntregas).toHaveBeenCalled();
+});
+
+test('con fotos puestas sin enviar, salir pregunta primero', async () => {
+  await abrir(null);
+  const salir = () => {
+    const e = { preventDefault: jest.fn(), data: { action: { type: 'GO_BACK' } } };
+    (mockNavegacion.addListener.mock.calls.at(-1)![1] as (x: typeof e) => void)(e);
+    return e;
+  };
+  expect(salir().preventDefault).not.toHaveBeenCalled();
+  (pick as jest.Mock).mockResolvedValue([{ uri: 'file:///cara.jpg' }]);
+  await tocar('Tu cara: elegir del celular');
+  expect(salir().preventDefault).toHaveBeenCalled();
+  expect(mockConfirmar).toHaveBeenCalledWith(expect.objectContaining({ titulo: '¿Salir sin guardar?' }));
 });

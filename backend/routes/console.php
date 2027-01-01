@@ -100,6 +100,11 @@ Schedule::command('pedidos:vencer')->everyThirtySeconds()->withoutOverlapping();
 Schedule::command('pedidos:vencer-ofertas')->everyThirtySeconds()->withoutOverlapping();
 Schedule::command('pedidos:avisar-atrasos')->everyThirtySeconds()->withoutOverlapping();
 
+Artisan::command('solicitudes:avisar-cierre', function () {
+    $this->info('Listas de mercado por cerrarse avisadas: '.\App\Support\Solicitudes::avisarCierre());
+})->purpose('Avisa a quien tiene ofertas en su lista de mercado que está por cerrarse');
+Schedule::command('solicitudes:avisar-cierre')->everyMinute()->withoutOverlapping();
+
 Artisan::command('citas:vencer', function () {
     $this->info('Solicitudes de cita vencidas: '.AgendaCitas::vencer());
 })->purpose('Libera las solicitudes de cita sin respuesta en una hora');
@@ -126,10 +131,26 @@ Artisan::command('conductores:revisar-documentos', function () {
 })->purpose('Avisa a los conductores antes de que se venzan sus documentos y saca de línea a quien tenga uno vencido');
 Schedule::command('conductores:revisar-documentos')->dailyAt('07:00')->withoutOverlapping();
 
+Artisan::command('viajes:agendados', function () {
+    $r = \App\Support\ViajesAgendados::alDia();
+    $this->info("Agendados recordados: {$r['recordados']}. Buscando ya: {$r['buscando']}. Sin conductor: {$r['sin_conductor']}.");
+})->purpose('Recuerda los viajes para más tarde y busca otro conductor si el que lo tomó no ha salido');
+Schedule::command('viajes:agendados')->everyMinute()->withoutOverlapping();
+
 Artisan::command('salidas:al-dia', function () {
     $this->info('Viajes programados recordados: '.\App\Support\Salidas::recordar().'. Cerrados: '.\App\Support\Salidas::cerrarOlvidadas().'.');
 })->purpose('Recuerda los viajes programados que salen pronto y cierra los que el conductor olvidó terminar');
 Schedule::command('salidas:al-dia')->everyFiveMinutes()->withoutOverlapping();
+
+Artisan::command('salidas:repetir', function () {
+    $this->info('Viajes repetidos publicados: '.\App\Support\SeriesSalida::alDia());
+})->purpose('Publica los próximos de los viajes programados que se repiten cada semana');
+Schedule::command('salidas:repetir')->hourly()->withoutOverlapping();
+
+Artisan::command('salidas:limpiar-avisos', function () {
+    $this->info('Avisos de viajes vencidos: '.\App\Models\SalidaAviso::whereDate('vence', '<', today())->delete());
+})->purpose('Borra los «Avísame si sale un viaje» que ya no valen');
+Schedule::command('salidas:limpiar-avisos')->dailyAt('03:20')->withoutOverlapping();
 
 Artisan::command('historial:limpiar', function () {
     $this->info('Filas viejas borradas del historial: '.\App\Support\Historial::limpiar());

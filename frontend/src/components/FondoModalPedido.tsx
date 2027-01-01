@@ -6,6 +6,8 @@ import SuperficieVidrio from './SuperficieVidrio';
 import { vidrioNativoDisponible } from './VidrioNativo';
 
 /** Como en Ruta, con más desenfoque para que no se lean los pedidos de atrás. */
+const styles = StyleSheet.create({ velo: { borderRadius: radius.xl, opacity: 0.7 } });
+
 export default function FondoModalPedido() {
   const { c } = useTheme();
   return (
@@ -14,6 +16,8 @@ export default function FondoModalPedido() {
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.xl, backgroundColor: c.bg }]} />
       )}
       <SuperficieVidrio fuente={FONDO_APP} radio={radius.xl} desenfoque={12} />
+      {/* Un velo: sin él, un botón amarillo de atrás se ve como una franja sobre el texto. */}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.velo, { backgroundColor: c.bg }]} />
     </>
   );
 }

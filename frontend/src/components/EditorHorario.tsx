@@ -12,8 +12,8 @@
  * Arriba se elige cómo atiende: a mano (null), con horario (los días) o
  * abierto 24/7 ({ siempre: true }), que no se cierra solo.
  */
-import React, { useRef } from 'react';
-import { Pressable, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, Switch, Text, TextInput, TextInputProps, TouchableOpacity, View } from 'react-native';
 import { ClaveHorario, FranjaHorario, HorarioSemana } from '../api';
 import { font, makeStyles, radius, useTheme } from '../theme';
 
@@ -187,27 +187,19 @@ export default function EditorHorario({ valor, onCambiar, disabled }: Props) {
               <Text style={[styles.diaNombre, !franja && styles.diaCerrado]}>{nombre}</Text>
               {franja ? (
                 <View style={styles.horas}>
-                  <TextInput
-                    style={styles.hora}
+                  <CampoHora
                     value={franja.abre}
                     onChangeText={t => cambiarDia(clave, { ...franja, abre: formatearHora(t) })}
                     onBlur={() => cambiarDia(clave, { ...franja, abre: completarHora(franja.abre) })}
-                    keyboardType="number-pad"
-                    maxLength={5}
                     placeholder="07:00"
-                    placeholderTextColor={c.mutedSoft}
                     editable={!disabled}
                   />
                   <Text style={styles.a}>a</Text>
-                  <TextInput
-                    style={styles.hora}
+                  <CampoHora
                     value={franja.cierra}
                     onChangeText={t => cambiarDia(clave, { ...franja, cierra: formatearHora(t) })}
                     onBlur={() => cambiarDia(clave, { ...franja, cierra: completarHora(franja.cierra) })}
-                    keyboardType="number-pad"
-                    maxLength={5}
                     placeholder="20:00"
-                    placeholderTextColor={c.mutedSoft}
                     editable={!disabled}
                   />
                 </View>
@@ -222,9 +214,9 @@ export default function EditorHorario({ valor, onCambiar, disabled }: Props) {
                   onValueChange={v => cambiarDia(clave, { ...franja, almuerzo: v ? { inicio: '12:00', fin: '13:00' } : null })} />
               </View>
               {franja.almuerzo && <View style={styles.horas}>
-                {(['inicio', 'fin'] as const).map(campo => <TextInput key={campo}
+                {(['inicio', 'fin'] as const).map(campo => <CampoHora key={campo}
                   accessibilityLabel={`${campo === 'inicio' ? 'Inicio' : 'Fin'} del almuerzo ${nombre}`}
-                  style={styles.hora} value={franja.almuerzo![campo]} editable={!disabled} keyboardType="number-pad" maxLength={5}
+                  value={franja.almuerzo![campo]} editable={!disabled}
                   onChangeText={t => cambiarDia(clave, { ...franja, almuerzo: { ...franja.almuerzo!, [campo]: formatearHora(t) } })}
                   onBlur={() => cambiarDia(clave, { ...franja, almuerzo: { ...franja.almuerzo!, [campo]: completarHora(franja.almuerzo![campo]) } })} />)}
               </View>}
@@ -243,6 +235,39 @@ export default function EditorHorario({ valor, onCambiar, disabled }: Props) {
         </TouchableOpacity>
       )}
     </View>
+  );
+}
+
+/**
+ * Casilla de una hora. En Android un TextInput con el texto centrado se queda
+ * con el dedo y la pantalla no baja si el gesto empieza sobre él: mientras no
+ * se está escribiendo lo recibe el recuadro, y al tocarlo se enfoca. Sin
+ * `collapsable={false}`, Android recoloca la casilla al enfocarla y pierde el foco.
+ */
+function CampoHora({ onBlur, editable = true, ...props }: TextInputProps) {
+  const { c } = useTheme();
+  const styles = useStyles();
+  const ref = useRef<TextInput>(null);
+  const [escribiendo, setEscribiendo] = useState(false);
+  return (
+    <Pressable style={styles.casilla} onPress={() => ref.current?.focus()} disabled={!editable} accessible={false}>
+      <View collapsable={false} pointerEvents={escribiendo ? 'auto' : 'none'}>
+        <TextInput
+          ref={ref}
+          {...props}
+          editable={editable}
+          style={styles.hora}
+          keyboardType="number-pad"
+          maxLength={5}
+          placeholderTextColor={c.mutedSoft}
+          onFocus={() => setEscribiendo(true)}
+          onBlur={e => {
+            setEscribiendo(false);
+            onBlur?.(e);
+          }}
+        />
+      </View>
+    </Pressable>
   );
 }
 
@@ -266,8 +291,9 @@ const useStyles = makeStyles(c => ({
   diaNombre: { width: 82, fontFamily: font.medium, fontSize: 14, color: c.textStrong },
   diaCerrado: { color: c.muted },
   horas: { flexDirection: 'row', alignItems: 'center', gap: 6, flex: 1 },
+  casilla: { flex: 1 },
   hora: {
-    flex: 1, borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.sm, paddingVertical: 7,
+    borderWidth: 1, borderColor: c.borderStrong, borderRadius: radius.sm, paddingVertical: 7,
     textAlign: 'center', fontFamily: font.semibold, fontSize: 15, color: c.textStrong,
   },
   a: { color: c.muted, fontFamily: font.regular },

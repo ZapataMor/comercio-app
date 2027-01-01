@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Models\Negocio;
 use App\Models\Producto;
 use App\Models\Solicitud;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -78,6 +79,9 @@ class ConsultaMercado
      * Para cada producto de la lista, hasta 3 del catálogo de la tienda que
      * se le parecen: primero los que tienen más palabras en común.
      *
+     * Cada uno dice cuántos hay que cobrar (`cantidad`) y, si es un paquete,
+     * cuántas unidades trae (`trae`): 30 huevos es un panal x30, no 30 panales.
+     *
      * @return list<array{item: int, nombre: string, cantidad: int, productos: list<array>}>
      */
     public static function sugeridos(Negocio $negocio, Solicitud $s): array
@@ -86,7 +90,12 @@ class ConsultaMercado
         $resultado = [];
         foreach ($lista as $i => $item) {
             $terminos = self::terminos($item['nombre']);
-            $productos = $terminos === [] ? collect() : self::parecidos($negocio, $terminos);
+            $productos = ($terminos === [] ? collect() : self::parecidos($negocio, $terminos))
+                ->map(fn (array $p) => $p + self::paquetes($item['nombre'], (int) $item['cantidad'], $p['nombre']))
+                // Entre los que se parecen igual, primero el paquete que cubre lo que pidió.
+                ->sortBy([['puntos', 'desc'], fn ($a, $b) => ($b['trae'] !== null) <=> ($a['trae'] !== null)])
+                ->take(3)
+                ->map(fn (array $p) => Arr::except($p, 'puntos'))->values();
             $resultado[] = [
                 'item' => $i,
                 'nombre' => $item['nombre'],
@@ -99,7 +108,33 @@ class ConsultaMercado
     }
 
     /**
-     * Los del catálogo cuyo NOMBRE tiene las palabras del producto de la
+     * Cuántos paquetes cubren lo que pidió. Solo cuando pidió al menos lo que
+     * trae uno («Huevos ×30» y el panal x30): con «Papel higiénico ×2» no se
+     * sabe si quiere dos rollos o dos paquetes, y se deja como lo escribió.
+     *
+     * @return array{cantidad: int, trae: int|null}
+     */
+    public static function paquetes(string $pedido, int $cantidad, string $producto): array
+    {
+        $trae = self::unidadesQueTrae($producto);
+        // «Huevos x30»: ya pidió por paquetes.
+        if ($trae === null || $cantidad < $trae || self::unidadesQueTrae($pedido) !== null) {
+            return ['cantidad' => $cantidad, 'trae' => null];
+        }
+
+        return ['cantidad' => (int) ceil($cantidad / $trae), 'trae' => $trae];
+    }
+
+    /** «Huevos AA x30» trae 30; «Arroz x 1000 g» es un peso, no un paquete. */
+    private static function unidadesQueTrae(string $nombre): ?int
+    {
+        $n = preg_match('/\bx\s*(\d{1,3})\b(?!\s*(?:g|gr|grs|gramos|kg|kilos?|ml|cc|l|lt|lts|litros?|lb|libras?|oz|cm|mts?|m)\b)(?![.,]\d)/iu', $nombre, $m) ? (int) $m[1] : 0;
+
+        return $n > 1 ? $n : null;
+    }
+
+    /**
+     * Los del catálogo (con sus `puntos` de parecido) cuyo NOMBRE tiene las palabras del producto de la
      * lista. Se compara palabra por palabra (no «contiene»): «pan» no debe
      * traer «panela» ni un producto que lo diga en la descripción.
      *
@@ -107,7 +142,10 @@ class ConsultaMercado
      */
     private static function parecidos(Negocio $negocio, array $terminos): Collection
     {
-        $todas = collect($terminos)->flatten()->unique()->values()->all();
+        // También en singular: «huevos» debe encontrar «Huevo AA» (mismaPalabra hace el resto).
+        $todas = collect($terminos)->flatten()
+            ->flatMap(fn (string $t) => strlen($t) >= 5 && str_ends_with($t, 's') ? [$t, substr($t, 0, -1)] : [$t])
+            ->unique()->values()->all();
 
         return $negocio->productos()
             ->ofrecibles()
@@ -127,9 +165,7 @@ class ConsultaMercado
                 return ['p' => $p, 'puntos' => $puntos];
             })
             ->filter(fn ($x) => $x['puntos'] >= 1)
-            ->sortByDesc('puntos')
-            ->take(3)
-            ->map(fn ($x) => ConsultaDrogueria::producto($x['p']))
+            ->map(fn ($x) => ConsultaDrogueria::producto($x['p']) + ['puntos' => $x['puntos']])
             ->values();
     }
 

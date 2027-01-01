@@ -20,7 +20,6 @@ import { HeaderHeightContext } from '@react-navigation/elements';
 import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   Animated,
-  BackHandler,
   GestureResponderEvent,
   Pressable,
   ScrollView,
@@ -55,6 +54,7 @@ import {
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { irAEntrar } from '../RootNavigation';
 import { useAgregarAlCarrito } from '../useAgregarAlCarrito';
+import { useAtras } from '../useAtras';
 import { animarDespliegue, FadeInView, PressableScale } from './anim';
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from './BarraCliente';
 import CantidadPeso from './CantidadPeso';
@@ -253,16 +253,10 @@ export default function FichaProducto({
   }
 
   // El botón atrás de Android cierra primero la pregunta y luego el modal.
-  const atras = useRef<() => boolean>(() => false);
-  atras.current = () => {
+  useAtras(() => {
     if (preguntaIgual) setPreguntaIgual(false);
     else intentarCerrar();
-    return true;
-  };
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => atras.current());
-    return () => sub.remove();
-  }, []);
+  });
 
   // --- El precio late cuando los extras lo cambian ---
   const latido = useRef(new Animated.Value(1)).current;
