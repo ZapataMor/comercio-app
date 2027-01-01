@@ -14,12 +14,14 @@ import React, { useContext, useEffect, useRef, useState } from 'react';
 import { Animated, BackHandler, NativeScrollEvent, NativeSyntheticEvent, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
-import { imagenUrl, ResumenResenas, Servicio } from '../api';
-import { textoDuracion } from '../duracion';
+import { EleccionCaracteristica, imagenUrl, ResumenResenas, Servicio } from '../api';
+import { textoDuracion, textoEntrega } from '../duracion';
+import { ajustarElecciones, caracteristicasDe, costoElecciones, detalleElecciones } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
 import { ALTO_PILA_CLIENTE, MARGEN_BARRA_CLIENTE } from './BarraCliente';
 import BotonesContacto from './BotonesContacto';
+import ElegirCaracteristicas from './ElegirCaracteristicas';
 import { Descripcion, TituloSeccion } from './FichaDatos';
 import { FotoOrigen, IconoSinFoto } from './FotoViajera';
 import Icon from './Icon';
@@ -55,7 +57,8 @@ type Props = {
   onPuesta?: () => void;
   /** Se llama al terminar la animación de salida. */
   onCerrar: () => void;
-  onSolicitarCita: () => void;
+  /** Con lo que ya eligió aquí (tamaño, color…): lo que falte se pregunta al agendar. */
+  onSolicitarCita: (elecciones: EleccionCaracteristica[]) => void;
 };
 
 export default function FichaServicio({
@@ -122,6 +125,12 @@ export default function FichaServicio({
   });
   const translateY = entrada.interpolate({ inputRange: [0, 1], outputRange: [36, 0] });
 
+  // Lo que el negocio deja elegir: sirve para la cita y para el mensaje de WhatsApp.
+  const caracteristicas = caracteristicasDe(servicio);
+  const [elegidas, setElegidas] = useState<EleccionCaracteristica[]>([]);
+  const elecciones = ajustarElecciones(caracteristicas, elegidas);
+  const comoLoQuiere = detalleElecciones(elecciones);
+
   const conCita = servicio.permite_citas !== false;
   const conContacto = !!telefono?.replace(/\D/g, '');
 
@@ -139,6 +148,7 @@ export default function FichaServicio({
           <Animated.ScrollView
             style={styles.zona}
             contentContainerStyle={styles.contenido}
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             onScroll={alDesplazar}
             scrollEventThrottle={16}>
@@ -181,7 +191,7 @@ export default function FichaServicio({
               {servicio.limitado ? (
                 <InfoConCuenta que="el precio y cómo contactar al negocio" style={styles.conCuenta} />
               ) : (
-                <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
+                <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${(servicio.precio + costoElecciones(elecciones)).toLocaleString('es-CO')}`}</Text>
               )}
               {/* De quién es y cómo lo califican, antes del botón de la cita. */}
               {!!tienda && !!onVerTienda && (
@@ -198,15 +208,26 @@ export default function FichaServicio({
                   <Icon name="chevron" size={13} color={c.chevron} strokeWidth={2.2} />
                 </PressableScale>
               )}
-              <View style={styles.duracion}>
-                <Icon name="reloj" size={15} color={c.muted} />
-                <Text style={styles.duracionTxt}>{textoDuracion(servicio.duracion_minutos)}</Text>
-              </View>
+              {!!servicio.entrega_minutos && (
+                <View style={styles.duracion}>
+                  <Icon name="caja" size={15} color={c.muted} />
+                  <Text style={styles.duracionTxt}>{textoEntrega(servicio.entrega_minutos)}</Text>
+                </View>
+              )}
+              {(!servicio.entrega_minutos || !!servicio.permite_citas) && (
+                <View style={styles.duracion}>
+                  <Icon name="reloj" size={15} color={c.muted} />
+                  <Text style={styles.duracionTxt}>{servicio.entrega_minutos ? 'Cita de ' : ''}{textoDuracion(servicio.duracion_minutos)}</Text>
+                </View>
+              )}
               {!!servicio.descripcion && (
                 <View style={styles.seccion}>
                   <TituloSeccion texto="Descripción" style={styles.seccionTitulo} />
                   <Descripcion texto={servicio.descripcion} />
                 </View>
+              )}
+              {caracteristicas.length > 0 && (
+                <ElegirCaracteristicas caracteristicas={caracteristicas} elecciones={elegidas} onChange={setElegidas} />
               )}
               {!!tienda && !!onVerTienda && (
                 <View style={styles.seccion}>
@@ -238,7 +259,7 @@ export default function FichaServicio({
           {(conCita || conContacto) && (
             <View style={styles.pie}>
               {conCita && (
-                <PressableScale style={styles.boton} accessibilityRole="button" onPress={onSolicitarCita}>
+                <PressableScale style={styles.boton} accessibilityRole="button" onPress={() => onSolicitarCita(elecciones)}>
                   <Icon name="calendario" size={17} color={c.onAccent} strokeWidth={2} />
                   <Text style={styles.botonTxt}>Solicitar cita</Text>
                 </PressableScale>
@@ -246,7 +267,7 @@ export default function FichaServicio({
               {cargando ? (
                 <View style={styles.contactoCargando} />
               ) : (
-                <BotonesContacto telefono={telefono} mensaje={`Hola, quisiera información sobre ${servicio.nombre}.`} />
+                <BotonesContacto telefono={telefono} mensaje={`Hola, quisiera información sobre ${servicio.nombre}.${comoLoQuiere.length ? ` Lo quiero así: ${comoLoQuiere.join('; ')}.` : ''}`} />
               )}
             </View>
           )}

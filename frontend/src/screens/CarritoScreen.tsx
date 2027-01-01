@@ -15,7 +15,7 @@ import MascotaVacia from '../components/mascota/MascotaVacia';
 import { CantidadRodante, MontoAnimado } from '../components/NumeroAnimado';
 import PersonalizarLinea, { ModoHoja } from '../components/PersonalizarLinea';
 import { RootStackParamList } from '../navTypes';
-import { detalleOpciones, faltanSabores, porcionesTexto, precioLinea } from '../opcionesProducto';
+import { detalleOpciones, faltanSabores, porcionesTexto, precioLinea, problemaElecciones } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { Objetivo } from '../tutorial/Objetivo';
 import { useTarifaDomicilio } from '../useTarifaDomicilio';
@@ -34,12 +34,13 @@ function cop(n: number) {
 /** Texto del enlace para ajustar la línea, según lo que se pueda cambiar. */
 function textoAjuste(i: CartItem): string | null {
   if ((i.ingredientes?.length ?? 0) > (i.ingredientesFijos?.length ?? 0) || i.extrasDisponibles?.length) return 'Personalizar';
-  if (i.sabores) return 'Cambiar sabores';
+  if (i.sabores) return i.caracteristicas?.length ? 'Cambiar opciones' : 'Cambiar sabores';
   const cambiaTalla = (i.tallas?.length ?? 0) > 1;
   const cambiaColor = (i.colores?.length ?? 0) > 1;
   if (cambiaTalla && cambiaColor) return 'Cambiar talla o color';
   if (cambiaTalla) return 'Cambiar talla';
-  if (cambiaColor) return 'Cambiar color';
+  if (cambiaColor && !i.caracteristicas?.length) return 'Cambiar color';
+  if (i.caracteristicas?.length) return 'Cambiar opciones';
   return null;
 }
 
@@ -85,8 +86,9 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema: problemaServid
   const ajuste = textoAjuste(item);
   // Un sabor se acabó o el negocio cambió las porciones mientras estaba en el carrito.
   const faltan = faltanSabores(item);
+  const pendiente = problemaElecciones(item.caracteristicas, item.opciones?.elecciones);
   const problema = problemaServidor
-    ?? (faltan > 0 && item.sabores ? `Te falta elegir ${porcionesTexto(faltan, item.sabores.unidad)}. Toca «${ajuste}».` : undefined);
+    ?? (faltan > 0 && item.sabores ? `Te falta elegir ${porcionesTexto(faltan, item.sabores.unidad)}. Toca «${ajuste}».` : pendiente ? `${pendiente} Toca «${ajuste}».` : undefined);
   // Si hay algo que elegir, la unidad nueva se pregunta. Conservar una línea que
   // sale no suma nada: vuelve tal como estaba.
   const preguntaAlSumar = !!ajuste && !saliendo;
@@ -127,7 +129,7 @@ function LineaCarrito({ item, onAjustar, onAgregarOtra, problema: problemaServid
             </Text>
           </View>
         )}
-        {!!detalle && <Text style={styles.detalle} numberOfLines={3}>{detalle}</Text>}
+        {!!detalle && <Text style={styles.detalle} numberOfLines={5}>{detalle}</Text>}
         {!!ajuste && (
           <TouchableOpacity
             style={[styles.ajuste, saliendo && styles.oculto]}

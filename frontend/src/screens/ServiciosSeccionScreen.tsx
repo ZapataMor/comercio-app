@@ -171,11 +171,11 @@ export default function ServiciosSeccionScreen({ navigation, route }: Props) {
           foto={previa.foto}
           onFotoFuera={setFotoFuera}
           onCerrar={cerrarPrevia}
-          onSolicitarCita={servicio => {
+          onSolicitarCita={(servicio, elecciones) => {
             const { negocio } = previa.servicio;
             cerrarPrevia();
             if (!exigirCuenta('Para solicitar una cita entra con tu celular o crea tu cuenta. Es gratis y tarda un minuto.')) return;
-            navigation.navigate('AgendarCita', { negocioId: negocio.id, negocioNombre: negocio.nombre, servicio });
+            navigation.navigate('AgendarCita', { negocioId: negocio.id, negocioNombre: negocio.nombre, servicio, elecciones });
           }}
           onVerNegocio={() => {
             const { id: servicioId, negocio } = previa.servicio;

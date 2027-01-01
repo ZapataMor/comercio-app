@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { ExtraProducto, Producto, SaboresProducto } from './api';
+import { Caracteristica, ExtraProducto, Producto, SaboresProducto } from './api';
 import { cantidadValida, esPorPeso, redondearCantidad } from './cantidades';
 import { useAuth } from './AuthContext';
 import { animarDespliegue } from './components/anim';
 import {
+  caracteristicasDe,
   coloresDe,
   extrasDe,
   ingredientesDe,
@@ -39,6 +40,8 @@ export type CartItem = {
   extrasDisponibles?: ExtraProducto[];
   /** Porciones con sabor que reparte el cliente. */
   sabores?: SaboresProducto | null;
+  /** Lo que el negocio deja elegir (color, relleno…). */
+  caracteristicas?: Caracteristica[];
   tallas?: string[];
   colores?: string[];
   /** false = solo se pide para recoger en la tienda. */
@@ -122,7 +125,10 @@ function claveLinea(productoId: number, o?: OpcionesLinea) {
   const extras = lista(o?.extras?.map(e => `${e.nombre}:${e.cantidad}`));
   // Solo si los hay: las líneas guardadas antes de los sabores conservan su clave.
   const sabores = o?.sabores?.length ? [lista(o.sabores.map(s => `${s.nombre}:${s.cantidad}`))] : [];
-  return [productoId, o?.talla ?? '', o?.color ?? '', lista(o?.sin), lista(o?.extra), extras, ...sabores].join('|');
+  const elecciones = o?.elecciones?.length
+    ? ['e:' + lista(o.elecciones.map(e => `${e.caracteristica}=${e.texto ?? lista(e.opciones?.map(v => v.nombre))}`))]
+    : [];
+  return [productoId, o?.talla ?? '', o?.color ?? '', lista(o?.sin), lista(o?.extra), extras, ...sabores, ...elecciones].join('|');
 }
 
 /** Deja solo lo elegido: sin nada elegido, dos líneas son la misma. */
@@ -136,6 +142,10 @@ function limpiarOpciones(o?: OpcionesLinea): OpcionesLinea | undefined {
   if (extras?.length) limpias.extras = extras;
   const sabores = o?.sabores?.filter(s => s.cantidad > 0);
   if (sabores?.length) limpias.sabores = sabores;
+  const elecciones = o?.elecciones
+    ?.map(e => (e.texto == null ? e : { ...e, texto: e.texto.trim() }))
+    .filter(e => e.texto || e.opciones?.length);
+  if (elecciones?.length) limpias.elecciones = elecciones;
   return Object.keys(limpias).length ? limpias : undefined;
 }
 
@@ -157,6 +167,7 @@ function crearLinea(p: Producto, opciones?: OpcionesLinea, cantidad = 1): CartIt
     ingredientesFijos: ingredientesFijosDe(p),
     extrasDisponibles: extrasDe(p),
     sabores: saboresDe(p),
+    caracteristicas: caracteristicasDe(p),
     tallas: tallasDe(p),
     colores: coloresDe(p),
     domicilio: p.domicilio ?? true,
@@ -384,14 +395,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const extrasDisponibles = extrasDe(p);
       const vigente = new Map(extrasDisponibles.map(e => [e.nombre, e.precio]));
       const extras = i.opciones?.extras?.map(e => ({ ...e, precio: vigente.get(e.nombre) ?? e.precio }));
+      // Una opción que se acabó se conserva: el carrito avisa que hay que cambiarla.
+      const caracteristicas = caracteristicasDe(p);
+      const vigentes = new Map(caracteristicas.flatMap(g => g.opciones.map(v => [`${g.nombre}|${v.nombre}`, v.precio ?? 0] as const)));
+      const elecciones = i.opciones?.elecciones?.filter(e => caracteristicas.some(g => g.nombre === e.caracteristica)).map(e => (e.opciones
+        ? { ...e, opciones: e.opciones.map(v => ({ ...v, precio: vigentes.get(`${e.caracteristica}|${v.nombre}`) ?? v.precio })) }
+        : e));
       const conExtras = {
         ...i,
         ingredientes: ingredientesDe(p),
         ingredientesFijos: ingredientesFijosDe(p),
         extrasDisponibles,
         sabores: saboresDe(p),
+        caracteristicas,
         domicilio: p.domicilio ?? true,
-        ...(extras ? { opciones: { ...i.opciones, extras } } : {}),
+        ...(extras || elecciones ? { opciones: { ...i.opciones, ...(extras ? { extras } : {}), ...(elecciones ? { elecciones } : {}) } } : {}),
       };
       const baja = p.precio <= i.precio;
       if (p.precio === i.precioVigente && p.precio >= i.precio) return conExtras;

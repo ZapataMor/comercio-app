@@ -64,6 +64,8 @@ class EditorProducto
             'lista_sabores_id' => ['sometimes', 'nullable', Rule::exists('listas_sabores', 'id')->where('negocio_id', $negocio->id)],
             'porciones_sabor' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.ListaSabores::MAX_PORCIONES],
             'unidad_sabor' => ['sometimes', 'nullable', Rule::in(ListaSabores::UNIDADES)],
+            // Características que elige el cliente (color, relleno, mensaje…).
+            ...Personalizacion::reglas(),
             // Cómo se selecciona la cantidad: cantidad | peso | volumen | longitud.
             'tipo_venta' => ['sometimes', Rule::in(Producto::TIPOS_VENTA)],
             // Etiqueta de la medida del precio: 'unidad', 'kg', 'litro', 'metro', 'combo'...
@@ -100,6 +102,7 @@ class EditorProducto
             'precio.integer' => 'Escribe el precio en pesos, sin puntos ni comas.',
             'lista_sabores_id.exists' => 'Esa lista de sabores ya no existe. Elige otra.',
             'porciones_sabor.*' => 'Escribe cuántas porciones trae, entre 1 y '.ListaSabores::MAX_PORCIONES.'.',
+            ...Personalizacion::mensajes(),
         ];
     }
 
@@ -232,6 +235,10 @@ class EditorProducto
             // Sin lista no hay porciones; con lista, al menos una.
             $data['porciones_sabor'] = $data['lista_sabores_id'] ? ($data['porciones_sabor'] ?? 1) : null;
             $data['unidad_sabor'] = $data['lista_sabores_id'] ? ($data['unidad_sabor'] ?? 'porcion') : null;
+        }
+
+        if (array_key_exists('personalizacion', $data)) {
+            $data['personalizacion'] = Personalizacion::limpiar($data['personalizacion']);
         }
 
         return $data;

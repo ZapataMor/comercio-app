@@ -28,10 +28,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import { imagenTarjetaUrl, imagenUrl, Producto } from '../api';
+import { EleccionCaracteristica, imagenTarjetaUrl, imagenUrl, Producto } from '../api';
 import { esPorPeso } from '../cantidades';
 import {
+  ajustarElecciones,
   ajustarSabores,
+  caracteristicasDe,
   coloresDe,
   cop,
   costoExtras,
@@ -40,6 +42,7 @@ import {
   estaModificado,
   ExtraElegido,
   extrasDe,
+  faltaElegir,
   informacionDe,
   ingredientesDe,
   ingredientesFijosDe,
@@ -50,6 +53,7 @@ import {
   SaborElegido,
   saboresDe,
   saboresQueHay,
+  sinOpciones,
   tallasDe,
 } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
@@ -63,6 +67,7 @@ import { useConfirmar } from './Confirmacion';
 import { DatoFicha, datoResenas, Descripcion, Etiquetas, FichaDatos, TituloSeccion } from './FichaDatos';
 import { MedirTarjeta, useFlyToCart } from './FlyToCart';
 import { FotoOrigen } from './FotoViajera';
+import ElegirCaracteristicas from './ElegirCaracteristicas';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
 import PersonalizarSabores from './PersonalizarSabores';
@@ -97,6 +102,7 @@ type Variante = {
   sin: string[];
   extras: ExtraElegido[];
   sabores: SaborElegido[];
+  elecciones: EleccionCaracteristica[];
   cantidad: number;
 };
 
@@ -160,6 +166,7 @@ export default function FichaProducto({
   const extrasDisponibles = extrasDe(producto);
   const saboresProducto = saboresDe(producto);
   const sinSabores = !!saboresProducto && saboresQueHay(saboresProducto).length === 0;
+  const caracteristicas = caracteristicasDe(producto);
   const informacion = informacionDe(producto);
   const porPeso = esPorPeso(producto);
   const uri = imagenUrl(producto.imagen);
@@ -172,6 +179,7 @@ export default function FichaProducto({
     sin: [],
     extras: [],
     sabores: [],
+    elecciones: [],
     cantidad: 1,
   });
 
@@ -200,6 +208,7 @@ export default function FichaProducto({
       sabores: saboresProducto
         ? ajustarSabores(saboresProducto, v.sabores, porcionesConSabor(saboresProducto, extrasDisponibles, extras))
         : undefined,
+      elecciones: caracteristicas.length ? ajustarElecciones(caracteristicas, v.elecciones) : undefined,
     };
   }
 
@@ -211,6 +220,8 @@ export default function FichaProducto({
   // Porciones con sabor: las que trae más las de los extras (bola adicional).
   const totalSabores = saboresProducto ? porcionesConSabor(saboresProducto, extrasDisponibles, opciones.extras) : 0;
   const faltanPorElegir = totalSabores - cuantosSabores(opciones.sabores);
+
+  const falta = faltaElegir(caracteristicas, opciones.elecciones);
 
   const actualizar = (cambios: Partial<Variante>) =>
     setVariantes(vs => vs.map(v => (v.numero === activa.numero ? { ...v, ...cambios } : v)));
@@ -315,10 +326,13 @@ export default function FichaProducto({
   }
 
   function onAgregar(e: GestureResponderEvent) {
-    if (faltaTalla || faltaColor || faltanPorElegir > 0) {
+    if (faltaTalla || faltaColor || faltanPorElegir > 0 || falta) {
       setAvisarFaltantes(true);
-      // Los sabores pueden haber quedado fuera de la vista: se lleva hasta ellos.
+      // Lo que falta puede haber quedado fuera de la vista: se lleva hasta ello.
       if (faltanPorElegir > 0) masAbajo.ir(altoFoto + dondeSabores.current - ALTO_FRANJA - 8);
+      else if (falta && !faltaTalla && !faltaColor) {
+        masAbajo.ir(altoFoto + dondeCaracteristicas.current + (posiciones.current[falta.nombre] ?? 0) - ALTO_FRANJA - 12);
+      }
       return;
     }
     // Desde el punto del toque sale el paquetito que vuela hasta Carrito.
@@ -360,6 +374,8 @@ export default function FichaProducto({
   // Dónde empieza lo que no se ve al abrir (justo después de la ficha de datos).
   const [debajoFicha, setDebajoFicha] = useState(0);
   const dondeSabores = useRef(0);
+  const dondeCaracteristicas = useRef(0);
+  const posiciones = useRef<Record<string, number>>({});
 
   // Termina encima de los botones «Carrito» y «Mis pedidos». La pantalla llega
   // hasta el borde de abajo (detrás de la barra de navegación del sistema), y
@@ -378,7 +394,7 @@ export default function FichaProducto({
     extrapolate: 'clamp',
   });
   const detalleActiva = detalleOpciones(opciones);
-  const puedeAgregar = abierto && !retirado && !sinSabores;
+  const puedeAgregar = abierto && !retirado && !sinSabores && !sinOpciones(caracteristicas);
 
   // El precio como en la vista previa de la búsqueda: la cifra grande y la unidad aparte.
   const unidad = precioDe(producto).replace(cop(producto.precio), '').trim();
@@ -388,6 +404,8 @@ export default function FichaProducto({
   const sePuedeQuitar = ingredientes.some(i => !fijos.includes(i));
   const textoPista = saboresProducto
     ? 'Elige tus sabores'
+    : caracteristicas.length > 0
+    ? 'Elige cómo lo quieres'
     : sePuedeQuitar && extrasDisponibles.length > 0
     ? 'Quita ingredientes o agrega extras'
     : sePuedeQuitar
@@ -452,6 +470,7 @@ export default function FichaProducto({
           <Animated.ScrollView
             ref={masAbajo.ref}
             contentContainerStyle={styles.contenido}
+            keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             onLayout={masAbajo.alMedir}
             onContentSizeChange={masAbajo.alCrecer}
@@ -492,7 +511,7 @@ export default function FichaProducto({
                 </View>
               )}
               {extrasActiva > 0 && !producto.limitado && (
-                <Text style={styles.precioNota}>{precioDe(producto)} + {cop(extrasActiva)} de extras</Text>
+                <Text style={styles.precioNota}>{precioDe(producto)} + {cop(extrasActiva)} {opciones.elecciones?.length ? 'por lo que elegiste' : 'de extras'}</Text>
               )}
 
               <FichaDatos datos={datos} style={styles.ficha} />
@@ -539,6 +558,23 @@ export default function FichaProducto({
                   {activa.cantidad > 1 && (
                     <Text style={styles.mismosSabores}>
                       Las {activa.cantidad} van con estos sabores. Para pedir otra distinta, agrega esta y vuelve a abrir el producto.
+                    </Text>
+                  )}
+                </View>
+              )}
+
+              {caracteristicas.length > 0 && (
+                <View onLayout={e => { dondeCaracteristicas.current = e.nativeEvent.layout.y; }}>
+                  <ElegirCaracteristicas
+                    caracteristicas={caracteristicas}
+                    elecciones={activa.elecciones}
+                    onChange={elecciones => actualizar({ elecciones })}
+                    avisar={avisarFaltantes}
+                    posiciones={posiciones}
+                  />
+                  {activa.cantidad > 1 && !porPeso && !saboresProducto && (
+                    <Text style={styles.mismosSabores}>
+                      Las {activa.cantidad} van así. Para pedir otra distinta, agrega esta y vuelve a abrir el producto.
                     </Text>
                   )}
                 </View>
@@ -656,6 +692,8 @@ export default function FichaProducto({
                     <Text style={styles.botonTxt} numberOfLines={1}>
                       {faltanPorElegir > 0 && saboresProducto
                         ? `Elige ${porcionesTexto(faltanPorElegir, saboresProducto.unidad)}${faltanPorElegir < totalSabores ? ' más' : ''}`
+                        : falta
+                        ? `${falta.tipo === 'texto' ? 'Escribe' : 'Elige'} «${falta.nombre}»`
                         : `Agregar · ${cop(Math.round(precioUnidad * activa.cantidad * 100) / 100)}`}
                     </Text>
                   </PressableScale>
@@ -663,7 +701,7 @@ export default function FichaProducto({
               </>
             ) : (
               <View style={[styles.boton, styles.botonOff]}>
-                <Text style={styles.botonOffTxt}>{retirado ? 'Ya no está disponible' : !abierto ? 'Negocio cerrado' : 'Sin sabores por ahora'}</Text>
+                <Text style={styles.botonOffTxt}>{retirado ? 'Ya no está disponible' : !abierto ? 'Negocio cerrado' : sinSabores ? 'Sin sabores por ahora' : 'Sin opciones por ahora'}</Text>
               </View>
             )}
           </View>

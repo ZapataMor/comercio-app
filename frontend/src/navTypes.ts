@@ -1,5 +1,5 @@
 // Rutas de navegación de la app (React Navigation - native stack).
-import { ComercioPedido, Coordenadas, DestinoViaje, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Propiedad, Servicio, Vehiculo } from './api';
+import { ComercioPedido, Coordenadas, DestinoViaje, EleccionCaracteristica, ItemLista, ModoRuta, Negocio, PerfilGoogle, PersonaViaje, ProduccionMaterial, ProduccionPorHacer, Propiedad, Servicio, Vehiculo } from './api';
 
 /** A dónde lleva «Cómo llegar» (pantalla Ruta). */
 export type DestinoRuta = {
@@ -50,7 +50,9 @@ export type RootStackParamList = {
   AgendarCita: {
     negocioId: number;
     negocioNombre: string;
-    servicio: Pick<Servicio, 'id' | 'nombre' | 'duracion_minutos' | 'precio'>;
+    servicio: Pick<Servicio, 'id' | 'nombre' | 'duracion_minutos' | 'entrega_minutos' | 'precio' | 'personalizacion'>;
+    // Lo que ya eligió en la ficha del servicio.
+    elecciones?: EleccionCaracteristica[];
     presencial?: boolean;
     // Desde Mis citas: mueve esa cita en vez de pedir una nueva.
     reprogramar?: { citaId: number; fecha: string; profesionalId: number | null };

@@ -23,6 +23,7 @@
         if (agregar) { agregarALista(agregar.closest('[data-lista]')); return; }
         const quitar = e.target.closest('[data-lista-quitar]');
         if (quitar) { const lista = quitar.closest('[data-lista]'); quitar.closest('li').remove(); revisarVacia(lista); return; }
+        if (tocarCaracteristicas(e.target)) return;
         const modal = e.target.closest('dialog.modal');
         if (!modal) return;
         if (e.target === modal || e.target.closest('[data-cerrar]')) { modal.close(); return; }
@@ -56,6 +57,7 @@
         if (e.target.matches('[data-elige-sabores]')) e.target.form.querySelectorAll('[data-con-sabores]').forEach((el) => { el.hidden = !e.target.checked; });
         if (e.target.matches('[data-lista-sabores]')) e.target.form.querySelector('[data-lista-nueva]').hidden = e.target.value !== 'nueva';
         if (e.target.matches('[data-disponible]')) cambiarDisponible(e.target);
+        if (e.target.matches('[data-caracteristica-tipo]')) ajustarCaracteristica(e.target);
     });
 
     // ------------------------------------------------ Disponible / agotado
@@ -174,6 +176,52 @@
             if (lista.querySelector('[data-lista-entrada]').value.trim()) agregarALista(lista);
         });
     }, true);
+
+    // ------------------------------------------------ Características que elige el cliente
+    // Cada fila nueva lleva un número que no se repite: el servidor las ordena.
+    let siguienteFila = 1000;
+    const clonar = (plantilla, cambios) => {
+        const caja = document.createElement('div');
+        caja.innerHTML = Object.entries(cambios).reduce((html, [de, a]) => html.replaceAll(de, a), document.getElementById(plantilla).innerHTML);
+        return caja.firstElementChild;
+    };
+    const agregarOpcion = (caracteristica) => {
+        const opciones = caracteristica.querySelector('[data-opciones]');
+        if (opciones.children.length >= Number(opciones.dataset.maximo)) { alert('Llegaste al máximo de ' + opciones.dataset.maximo + ' opciones.'); return; }
+        const fila = clonar('plantilla-opcion', { __C__: caracteristica.dataset.caracteristica, __O__: siguienteFila++ });
+        opciones.appendChild(fila);
+        fila.querySelector('[data-opcion-nombre]').focus();
+    };
+    const tocarCaracteristicas = (tocado) => {
+        const nueva = tocado.closest('[data-caracteristica-agregar]');
+        if (nueva) {
+            const grupo = nueva.closest('[data-caracteristicas]');
+            const filas = grupo.querySelector('[data-caracteristicas-filas]');
+            if (filas.children.length >= Number(grupo.dataset.maximo)) { alert('Puedes poner hasta ' + grupo.dataset.maximo + ' características.'); return true; }
+            const fila = clonar('plantilla-caracteristica', { __C__: siguienteFila++ });
+            filas.appendChild(fila);
+            fila.querySelector('input').focus();
+            return true;
+        }
+        const caracteristica = tocado.closest('[data-caracteristica]');
+        if (!caracteristica) return false;
+        if (tocado.closest('[data-caracteristica-quitar]')) { caracteristica.remove(); return true; }
+        if (tocado.closest('[data-opcion-agregar]')) { agregarOpcion(caracteristica); return true; }
+        const quitar = tocado.closest('[data-opcion-quitar]');
+        if (quitar) { quitar.closest('[data-opcion]').remove(); return true; }
+        return false;
+    };
+    const ajustarCaracteristica = (select) => {
+        const caracteristica = select.closest('[data-caracteristica]');
+        caracteristica.querySelector('[data-solo-varias]').hidden = select.value !== 'varias';
+        caracteristica.querySelector('[data-con-opciones]').hidden = select.value === 'texto';
+    };
+    // Enter en una opción abre la siguiente (no envía el formulario).
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' || !e.target.matches || !e.target.matches('[data-opcion-nombre]')) return;
+        e.preventDefault();
+        if (e.target.value.trim()) agregarOpcion(e.target.closest('[data-caracteristica]'));
+    });
 
     // Los campos de comida (extras, obligatorios) y de ropa (colores) solo se
     // muestran para ese tipo, y la etiqueta de las características cambia con

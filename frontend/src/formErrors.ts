@@ -39,6 +39,9 @@ export function friendlyFieldMessage(field: string, message: string) {
   const label = FIELD_LABELS[key] ?? key;
   const text = simplify(message);
 
+  // Las escribe el servidor para la persona: ya dicen qué característica arreglar.
+  if (key === 'personalizacion' || key === 'elecciones') return message;
+
   if (key === 'email' && (text.includes('registrad') || text.includes('taken') || text.includes('unique'))) {
     return 'Este correo ya está registrado. Usa otro correo o inicia sesión.';
   }

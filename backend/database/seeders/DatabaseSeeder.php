@@ -33,6 +33,7 @@ class DatabaseSeeder extends Seeder
         // Ingredientes fijos y extras con precio de los platos (hamburguesas, picadas...).
         $this->call(ExtrasComidaDemoSeeder::class);
         $this->call(SaboresDemoSeeder::class);
+        $this->call(PersonalizacionDemoSeeder::class);
 
         // Clientes de prueba con reseñas de tiendas y productos.
         $this->call(ResenasDemoSeeder::class);

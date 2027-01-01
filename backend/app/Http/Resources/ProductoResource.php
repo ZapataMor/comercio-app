@@ -63,6 +63,8 @@ class ProductoResource extends JsonResource
                 'unidad' => $this->unidad_sabor ?? 'porcion',
                 'opciones' => $this->listaSabores->sabores,
             ] : null,
+            // Características que puso el negocio para que el cliente elija.
+            'personalizacion' => $this->personalizacion ?? [],
             // Solo incluye la categoría si fue cargada (evita consultas N+1).
             'categoria' => new CategoriaResource($this->whenLoaded('categoria')),
             // Categorías globales (Comida, Bebidas...), si se cargaron.

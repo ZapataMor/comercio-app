@@ -2,7 +2,7 @@ import CargaMascota from '../components/mascota/CargaMascota';
 import { useLectura } from '../useLectura';
 import { telefonoValido, errorTelefono } from '../direccion';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -21,15 +21,17 @@ import {
 import { useAuth } from '../AuthContext';
 import { useNegocio } from '../NegocioContext';
 import { fechaCita, hoyColombia } from '../citas';
+import { ajustarElecciones, caracteristicasDe, costoElecciones, faltaElegir } from '../opcionesProducto';
 import CalendarioCitas from '../components/CalendarioCitas';
 import { hora12 } from '../components/EditorHorario';
+import ElegirCaracteristicas from '../components/ElegirCaracteristicas';
 import RelojHoras from '../components/RelojHoras';
 import { messageFromError } from '../formErrors';
 import { RootStackParamList } from '../navTypes';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { useToast } from '../Toast';
 import { temasDelNegocio, usePolling } from '../usePolling';
-import { textoDuracion } from '../duracion';
+import { diaEntrega, textoDuracion, textoEntrega } from '../duracion';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AgendarCita'>;
 export default function AgendarCitaScreen({ route, navigation }: Props) {
@@ -63,6 +65,18 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
     useState<DisponibilidadCitas | null>(null);
   const [hora, setHora] = useState('');
   const [notas, setNotas] = useState('');
+  // Lo que el negocio deja elegir y su precio, como están ahora (llega con las horas).
+  const [vigente, setVigente] = useState({ precio: servicio.precio, caracteristicas: caracteristicasDe(servicio) });
+  const [elegidas, setElegidas] = useState(route.params.elecciones ?? []);
+  const [avisar, setAvisar] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  const dondeElige = useRef(0);
+  const posiciones = useRef<Record<string, number>>({});
+  const caracteristicas = reprogramar ? [] : vigente.caracteristicas;
+  const elecciones = ajustarElecciones(caracteristicas, elegidas);
+  // En persona no es obligatorio: quien agenda ya habló con el cliente.
+  const entrega = reprogramar ? servicio.entrega_minutos : disponibilidad ? disponibilidad.entrega_minutos : servicio.entrega_minutos;
+  const falta = presencial ? null : faltaElegir(caracteristicas, elecciones);
   const [cliente, setCliente] = useState('');
   const [telefono, setTelefono] = useState('');
   const [error, setError] = useState('');
@@ -72,7 +86,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
 
   // Descarta respuestas de fechas/profesionales anteriores, también al salir de la pantalla.
   useLectura(() => {
-    let vigente = true;
+    let activa = true;
     setCargando(true);
     getDisponibilidadCitas(
       token,
@@ -83,22 +97,23 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
       ...(reprogramar ? [reprogramar.citaId] : []),
     )
       .then(d => {
-        if (vigente) {
+        if (activa) {
           setDisponibilidad(d);
+          if (d.personalizacion) setVigente({ precio: d.precio, caracteristicas: d.personalizacion });
           setHora(h => (d.horas.includes(h) ? h : ''));
         }
       })
       .catch(e => {
-        if (vigente) {
+        if (activa) {
           setDisponibilidad(null);
           setError(messageFromError(e, 'No se pudieron consultar las horas.'));
         }
       })
       .finally(() => {
-        if (vigente) setCargando(false);
+        if (activa) setCargando(false);
       });
     return () => {
-      vigente = false;
+      activa = false;
     };
   }, [token, negocioId, servicio.id, fecha, profesional, revision, reprogramar]);
   const refrescar = useCallback(() => {
@@ -115,6 +130,12 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
     if (!hora || !disponibilidad || cargando || guardando || limiteDia) return;
     if (!presencial && !reprogramar && paraOtra && !aNombreDe.trim()) {
       setError('Escribe el nombre de la persona que recibirá el servicio.');
+      return;
+    }
+    if (falta) {
+      setAvisar(true);
+      setError(`Falta ${falta.tipo === 'texto' ? 'escribir' : 'elegir'} «${falta.nombre}».`);
+      scroll.current?.scrollTo({ y: Math.max(0, dondeElige.current + (posiciones.current[falta.nombre] ?? 0) - 12), animated: true });
       return;
     }
     if (presencial && !cliente.trim()) {
@@ -147,6 +168,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
           fecha,
           hora,
           notas: notas.trim(),
+          ...(elecciones.length ? { elecciones } : {}),
           ...(!presencial && paraOtra && aNombreDe.trim()
             ? { a_nombre_de: aNombreDe.trim() }
             : {}),
@@ -177,6 +199,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
   }
   return (
     <ScrollView
+      ref={scroll}
       style={styles.fondo}
       contentContainerStyle={styles.contenido}
       keyboardShouldPersistTaps="handled"
@@ -188,11 +211,14 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
         {reprogramar
           ? ''
           : ` · ${
-              servicio.precio == null
+              vigente.precio == null
                 ? 'Precio por consultar'
-                : `$${servicio.precio.toLocaleString('es-CO')}`
+                : `$${(vigente.precio + costoElecciones(elecciones)).toLocaleString('es-CO')}`
             }`}
       </Text>
+      {!!entrega && (
+        <Text style={styles.entrega}>{textoEntrega(entrega)} después de la cita.</Text>
+      )}
       <Text style={styles.aviso}>
         {presencial
           ? 'Registra aquí las citas pactadas en persona o por teléfono para mantener una sola agenda.'
@@ -200,6 +226,22 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
           ? 'Elige la nueva fecha y hora. El horario anterior se libera y el negocio tendrá hasta una hora para confirmar el cambio; mientras tanto la cita queda pendiente.'
           : 'El negocio revisará también sus citas presenciales y tendrá hasta una hora para responder. La cita quedará reservada únicamente cuando la confirme. Si no responde a tiempo, la solicitud vencerá. Te recordaremos la cita un día, 5 horas, 1 hora y 15 minutos antes.'}
       </Text>
+      {caracteristicas.length > 0 && (
+        <View style={styles.caracteristicas} onLayout={e => { dondeElige.current = e.nativeEvent.layout.y; }}>
+          <ElegirCaracteristicas
+            caracteristicas={caracteristicas}
+            elecciones={elegidas}
+            onChange={nuevas => {
+              setElegidas(nuevas);
+              setError('');
+            }}
+            avisar={avisar}
+            todoOpcional={presencial}
+            disabled={guardando}
+            posiciones={posiciones}
+          />
+        </View>
+      )}
       <Text style={styles.subtitulo}>1. Elige la fecha</Text>
       <CalendarioCitas
         fecha={fecha}
@@ -408,6 +450,7 @@ export default function AgendarCitaScreen({ route, navigation }: Props) {
                 )?.nombre
               }`}
           .
+          {entrega && diaEntrega(entrega, fecha, hora) ? ` ${textoEntrega(entrega)}: hacia el ${diaEntrega(entrega, fecha, hora)}.` : ''}
         </Text>
       )}
       <TouchableOpacity
@@ -453,6 +496,8 @@ const useStyles = makeStyles(c => ({
     borderRadius: radius.md,
     lineHeight: 22,
   },
+  entrega: { color: c.textStrong, fontFamily: font.semibold, lineHeight: 21, marginTop: 6 },
+  caracteristicas: { marginTop: -8, marginBottom: 8 },
   opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: {
     padding: 12,

@@ -29,6 +29,11 @@ class EditorServicio
         if (is_string($request->input('secciones'))) {
             $request->merge(['secciones' => json_decode($request->input('secciones'), true)]);
         }
+        // Las versiones anteriores de la app ponían los días en la duración: son la entrega.
+        $duracion = $request->input('duracion_minutos');
+        if (! $request->has('entrega_minutos') && is_numeric($duracion) && $duracion > TiempoServicio::CITA_MAX) {
+            $request->merge(['entrega_minutos' => $duracion, 'duracion_minutos' => $servicio?->duracion_minutos ?? 30]);
+        }
         foreach (['nombre', 'descripcion'] as $campo) {
             if (is_string($request->input($campo))) {
                 $request->merge([$campo => trim($request->input($campo))]);
@@ -39,9 +44,13 @@ class EditorServicio
             'nombre' => ['required', 'string', 'max:150'],
             'descripcion' => ['required', 'string', 'max:5000'],
             'disponible' => ['sometimes', 'boolean'],
-            'duracion_minutos' => ['sometimes', 'integer', 'min:5', 'max:518400'], // de 5 minutos a 12 meses
+            // Lo que ocupa la cita en la agenda, y aparte cuánto demora en entregar el trabajo.
+            'duracion_minutos' => ['sometimes', 'integer', 'min:5', 'max:'.TiempoServicio::CITA_MAX],
+            'entrega_minutos' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.TiempoServicio::ENTREGA_MAX],
             'permite_citas' => ['sometimes', 'boolean'],
             'precio' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            // Características que elige el cliente; sin el campo quedan como estaban.
+            ...Personalizacion::reglas(),
             'secciones' => ['sometimes', 'array', 'max:'.self::MAX_SECCIONES],
             'secciones.*' => ['integer', 'distinct', Rule::exists('servicios_generales', 'id')],
             'imagenes' => ['sometimes', 'array', 'max:'.self::MAX_FOTOS],
@@ -49,10 +58,13 @@ class EditorServicio
             'conservar_imagenes' => ['sometimes', 'array', 'max:'.self::MAX_FOTOS],
             'conservar_imagenes.*' => ['string', Rule::in($servicio?->galeria ?? [])],
         ], [
+            'duracion_minutos.max' => 'La cita dura menos de un día. Si el trabajo toma más, ponlo en el tiempo de entrega.',
+            'entrega_minutos.*' => 'Escribe en cuánto entregas el trabajo, con un número entero desde 1.',
             'secciones.max' => 'Elige hasta '.self::MAX_SECCIONES.' secciones.',
             'secciones.*.exists' => 'Una de las secciones ya no existe. Vuelve a elegirlas.',
+            ...Personalizacion::mensajes(),
         ], [
-            'nombre' => 'nombre', 'descripcion' => 'descripción', 'duracion_minutos' => 'duración',
+            'nombre' => 'nombre', 'descripcion' => 'descripción', 'duracion_minutos' => 'duración', 'entrega_minutos' => 'tiempo de entrega',
             'precio' => 'precio', 'imagenes' => 'fotos', 'imagenes.*' => 'foto',
             'secciones' => 'secciones', 'secciones.*' => 'sección',
         ]);
@@ -61,6 +73,9 @@ class EditorServicio
     public static function guardar(Request $request, Negocio $negocio, ?Servicio $servicio = null): Servicio
     {
         $datos = self::datos($request, $servicio);
+        if (array_key_exists('personalizacion', $datos)) {
+            $datos['personalizacion'] = Personalizacion::limpiar($datos['personalizacion']);
+        }
         $anteriores = $servicio?->galeria ?? [];
         $conservar = $datos['conservar_imagenes'] ?? $anteriores;
         $imagenes = $request->file('imagenes', []);

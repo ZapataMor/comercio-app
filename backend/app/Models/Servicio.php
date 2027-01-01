@@ -12,13 +12,13 @@ class Servicio extends Model
 {
     use Buscable;
 
-    protected $fillable = ['nombre', 'descripcion', 'disponible', 'duracion_minutos', 'precio', 'permite_citas'];
+    protected $fillable = ['nombre', 'descripcion', 'disponible', 'duracion_minutos', 'entrega_minutos', 'precio', 'permite_citas', 'personalizacion'];
 
     protected $attributes = ['disponible' => true, 'duracion_minutos' => 30, 'permite_citas' => true];
 
     protected function casts(): array
     {
-        return ['disponible' => 'boolean', 'permite_citas' => 'boolean', 'duracion_minutos' => 'integer', 'precio' => 'integer', 'galeria' => 'array'];
+        return ['disponible' => 'boolean', 'permite_citas' => 'boolean', 'duracion_minutos' => 'integer', 'entrega_minutos' => 'integer', 'precio' => 'integer', 'galeria' => 'array', 'personalizacion' => 'array'];
     }
 
     public function negocio(): BelongsTo

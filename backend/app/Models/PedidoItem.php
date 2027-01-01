@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Personalizacion;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -36,7 +37,8 @@ class PedidoItem extends Model
     /**
      * Lo que pidió el cliente en esta línea, para leerlo de corrido.
      * Ej: "Talla M · Negro" o "Sin lechuga, tomate · Extras: queso x2, tocineta".
-     * Con sabores: "Sabores: 2 vainilla, 1 mora".
+     * Con sabores: "Sabores: 2 vainilla, 1 mora". Con características del
+     * negocio: "Relleno: arequipe · Mensaje: «Feliz día»".
      * `extra` (sin cantidades ni precio) es de los pedidos anteriores a los extras.
      */
     public function detalle(): ?string
@@ -61,6 +63,7 @@ class PedidoItem extends Model
             empty($o['sin']) ? null : 'Sin '.$lista('sin'),
             empty($o['extra']) ? null : 'Extra '.$lista('extra'),
             $extras === '' ? null : "Extras: {$extras}",
+            ...Personalizacion::detalle($o['elecciones'] ?? null),
         ]);
 
         return $partes ? implode(' · ', $partes) : null;

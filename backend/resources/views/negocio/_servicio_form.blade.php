@@ -7,6 +7,9 @@
     $sOld = old('_servicio') === $clave;
     $valor = fn (string $campo, $porDefecto = '') => $sOld ? old($campo, $porDefecto) : $porDefecto;
     $marcadas = array_map('intval', $sOld ? (array) old('secciones', []) : ($s ? $s->secciones->pluck('id')->all() : []));
+    $entrega = $s?->entrega_minutos ? \App\Support\TiempoServicio::separar($s->entrega_minutos) : ['', 'dias'];
+    // Los minutos solo salen si la app ya guardó una entrega así.
+    $unidadesEntrega = [...($entrega[1] === 'minutos' ? ['minutos'] : []), ...\App\Support\TiempoServicio::UNIDADES_ENTREGA];
     $fotos = $s ? array_values(array_filter((array) ($s->galeria ?? []), 'is_string')) : [];
 @endphp
 <form method="POST" enctype="multipart/form-data" class="formulario producto-form"
@@ -20,7 +23,19 @@
     <label class="campo-panel ancho">Nombre<input name="nombre" required maxlength="150" value="{{ $valor('nombre', $s?->nombre) }}" placeholder="Pintura de puerta"></label>
     <label class="campo-panel ancho">Descripción<textarea name="descripcion" rows="3" required maxlength="5000" placeholder="Qué incluye el servicio">{{ $valor('descripcion', $s?->descripcion) }}</textarea></label>
     <label class="campo-panel">Precio (pesos)<input name="precio" inputmode="numeric" value="{{ $valor('precio', $s && $s->precio !== null ? number_format($s->precio, 0, ',', '.') : '') }}" placeholder="Vacío = a convenir"></label>
-    <label class="campo-panel">Duración (minutos)<input name="duracion_minutos" type="number" min="5" max="480" step="5" required value="{{ $valor('duracion_minutos', $s?->duracion_minutos ?? 30) }}"></label>
+    <label class="campo-panel">Duración de la cita (minutos)<input name="duracion_minutos" type="number" min="5" max="1435" step="5" required value="{{ $valor('duracion_minutos', $s?->duracion_minutos ?? 30) }}"></label>
+    <div class="campo-panel ancho">
+        <label for="entrega-{{ $clave }}">¿En cuánto entregas el trabajo? <span class="ayuda">Opcional, para encargos: un tejido, un arreglo, una confección. Pon los días, semanas o meses que necesites. Vacío: terminas en la misma cita.</span></label>
+        <div class="campo-unidad">
+            <input id="entrega-{{ $clave }}" name="entrega_cantidad" type="number" min="1" max="9999" step="1" inputmode="numeric" value="{{ $valor('entrega_cantidad', $entrega[0]) }}" placeholder="Ej. 3">
+            <select name="entrega_unidad" aria-label="Unidad del tiempo de entrega">
+                @foreach($unidadesEntrega as $u)
+                    <option value="{{ $u }}" @selected($valor('entrega_unidad', $entrega[1]) === $u)>{{ ucfirst(\App\Support\TiempoServicio::UNIDADES[$u][2]) }}</option>
+                @endforeach
+            </select>
+        </div>
+    </div>
+    @include('negocio._personalizacion', ['lista' => (array) $valor('personalizacion', $s?->personalizacion ?? [])])
     <fieldset class="ancho producto-categorias">
         <legend>¿En qué secciones de Vitrina sale? <span class="ayuda">Hasta {{ \App\Support\EditorServicio::MAX_SECCIONES }}. Los clientes lo encuentran al tocar esas secciones en Servicios.</span></legend>
         @foreach(\App\Models\ServicioGeneral::GRUPOS as $claveGrupo => $nombreGrupo)

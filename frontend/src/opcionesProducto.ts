@@ -4,9 +4,10 @@
  * negocio deja quitar) y se le piden extras, cada uno con su precio por porción;
  * los demás tipos solo muestran su información. Aparte del tipo, un producto
  * puede traer porciones con sabor (las 3 bolas de una banana split) que el
- * cliente reparte entre los sabores que hay.
+ * cliente reparte entre los sabores que hay, y características que puso el
+ * negocio (color, relleno, un mensaje…), que también llevan los servicios.
  */
-import { ExtraProducto, Producto, SaboresProducto, UnidadSabor } from './api';
+import { Caracteristica, EleccionCaracteristica, ExtraProducto, Producto, SaboresProducto, UnidadSabor } from './api';
 
 /** Un extra elegido: cuántas porciones y a cuánto estaba cada una al elegirlo. */
 export type ExtraElegido = { nombre: string; cantidad: number; precio: number };
@@ -24,6 +25,8 @@ export type OpcionesLinea = {
   extras?: ExtraElegido[];
   /** Sabores, con cuántas porciones de cada uno. */
   sabores?: SaborElegido[];
+  /** Lo elegido en las características del negocio. */
+  elecciones?: EleccionCaracteristica[];
   /** De pedidos anteriores a los extras: ingredientes de los que quería más. */
   extra?: string[];
 };
@@ -85,19 +88,75 @@ export function faltanSabores(i: { sabores?: SaboresProducto | null; extrasDispo
   return total - cuantosSabores(ajustarSabores(i.sabores, i.opciones?.sabores, total));
 }
 
+/** Letras que puede escribir en una característica de texto (igual que el servidor). */
+export const MAX_TEXTO_ELECCION = 200;
+
+/** Características que el negocio deja elegir en un producto o servicio. */
+export const caracteristicasDe = (p: { personalizacion?: Caracteristica[] | null }): Caracteristica[] => p.personalizacion ?? [];
+
+/** Cuántas opciones se pueden elegir; null = las que quiera. */
+export const maximoDe = (c: Caracteristica) => (c.tipo === 'una' ? 1 : c.maximo);
+
+/**
+ * Lo elegido que hoy se puede pedir, en el orden del negocio y con su precio de
+ * ahora: sin las opciones que se acabaron ni las que el negocio quitó.
+ */
+export function ajustarElecciones(caracteristicas: Caracteristica[], elecciones: EleccionCaracteristica[] = []): EleccionCaracteristica[] {
+  return caracteristicas.flatMap((c): EleccionCaracteristica[] => {
+    const elegida = elecciones.find(e => e.caracteristica === c.nombre);
+    if (!elegida) return [];
+    if (c.tipo === 'texto') return elegida.texto?.trim() ? [{ caracteristica: c.nombre, texto: elegida.texto }] : [];
+    const opciones = c.opciones
+      .filter(o => o.disponible && elegida.opciones?.some(e => e.nombre === o.nombre))
+      .slice(0, maximoDe(c) ?? undefined)
+      .map(o => ({ nombre: o.nombre, precio: o.precio ?? 0 }));
+    return opciones.length ? [{ caracteristica: c.nombre, opciones }] : [];
+  });
+}
+
+/** La primera característica obligatoria sin responder, o null si ya está todo. */
+export function faltaElegir(caracteristicas: Caracteristica[] | undefined, elecciones?: EleccionCaracteristica[]): Caracteristica | null {
+  const listas = new Set(ajustarElecciones(caracteristicas ?? [], elecciones).map(e => e.caracteristica));
+  return caracteristicas?.find(c => c.obligatoria && !listas.has(c.nombre)) ?? null;
+}
+
+/** Por qué una línea del carrito ya no se puede pedir así (se acabó lo elegido o falta algo), o null. */
+export function problemaElecciones(caracteristicas: Caracteristica[] | undefined, elecciones: EleccionCaracteristica[] = []): string | null {
+  for (const c of caracteristicas ?? []) {
+    const elegidas = elecciones.find(e => e.caracteristica === c.nombre)?.opciones ?? [];
+    const agotada = c.tipo === 'texto' ? null : elegidas.find(e => !c.opciones.some(o => o.nombre === e.nombre && o.disponible));
+    if (agotada) return `Ya no hay «${agotada.nombre}» en «${c.nombre}».`;
+  }
+  const falta = faltaElegir(caracteristicas, elecciones);
+  return falta ? `Te falta ${falta.tipo === 'texto' ? 'escribir' : 'elegir'} «${falta.nombre}».` : null;
+}
+
+/** Hay algo obligatorio de lo que ya no queda ninguna opción: no se puede pedir. */
+export const sinOpciones = (caracteristicas: Caracteristica[]) =>
+  caracteristicas.some(c => c.obligatoria && c.tipo !== 'texto' && !c.opciones.some(o => o.disponible));
+
+/** Lo que suma lo elegido. */
+export const costoElecciones = (elecciones: EleccionCaracteristica[] = []) =>
+  elecciones.reduce((s, e) => s + (e.opciones ?? []).reduce((n, o) => n + (o.precio ?? 0), 0), 0);
+
+/** Una línea por característica: «Relleno: arequipe, mora», «Mensaje: «Feliz día»». Igual que el servidor. */
+export const detalleElecciones = (elecciones: EleccionCaracteristica[] = []) =>
+  elecciones.map(e => `${e.caracteristica}: ${e.texto != null ? `«${e.texto.trim().replace(/\s+/g, ' ')}»` : (e.opciones ?? []).map(o => o.nombre).join(', ').toLowerCase()}`);
+
 /** Información que solo se muestra (para qué sirve, características...). */
 export const informacionDe = (p: Producto) => (esComida(p) || esRopa(p) ? [] : p.atributos ?? []);
 
-/** El detalle permite elegir peso, sabores, talla o color antes de agregar. */
-export const pideEleccion = (p: Producto) => p.tipo_venta === 'peso' || !!saboresDe(p) || tallasDe(p).length > 0 || coloresDe(p).length > 0;
+/** El detalle permite elegir peso, sabores, talla, color o algo obligatorio antes de agregar. */
+export const pideEleccion = (p: Producto) => p.tipo_venta === 'peso' || !!saboresDe(p) || tallasDe(p).length > 0 || coloresDe(p).length > 0
+  || caracteristicasDe(p).some(c => c.obligatoria);
 
 /** Hay algo que el cliente puede ajustar antes de agregarlo: se abre la ficha. */
 export const sePersonaliza = (p: Producto) =>
-  pideEleccion(p) || ingredientesDe(p).length > ingredientesFijosDe(p).length || extrasDe(p).length > 0;
+  pideEleccion(p) || ingredientesDe(p).length > ingredientesFijosDe(p).length || extrasDe(p).length > 0 || caracteristicasDe(p).length > 0;
 
-/** Lo que suman los extras a UNA unidad. */
+/** Lo que suman los extras y las opciones elegidas a UNA unidad. */
 export function costoExtras(o?: OpcionesLinea): number {
-  return (o?.extras ?? []).reduce((s, e) => s + e.precio * e.cantidad, 0);
+  return (o?.extras ?? []).reduce((s, e) => s + e.precio * e.cantidad, 0) + costoElecciones(o?.elecciones);
 }
 
 /** Precio de una unidad de una línea, con sus extras. */
@@ -132,6 +191,7 @@ export function estaModificado(o: OpcionesLinea | undefined, p: Producto): boole
     !!o.sin?.length ||
     cuantosSabores(o.sabores) > 0 ||
     (o.extras ?? []).some(e => e.cantidad > 0) ||
+    !!o.elecciones?.length ||
     (!!o.talla && tallasDe(p).length > 1) ||
     (!!o.color && coloresDe(p).length > 1)
   );
@@ -158,6 +218,7 @@ export function detalleOpciones(o?: OpcionesLinea): string | null {
     o.sin?.length ? `Sin ${lista(o.sin)}` : null,
     o.extra?.length ? `Extra ${lista(o.extra)}` : null,
     extras.length ? `Extras: ${extras.join(', ')}` : null,
+    ...detalleElecciones(o.elecciones),
   ].filter(Boolean);
   return partes.length ? partes.join(' · ') : null;
 }

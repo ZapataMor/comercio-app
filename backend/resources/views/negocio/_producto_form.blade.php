@@ -103,6 +103,7 @@
             </div>
         </div>
     </fieldset>
+    @include('negocio._personalizacion', ['lista' => (array) $v('personalizacion', $p?->personalizacion ?? [])])
     <fieldset class="ancho producto-extras" data-solo="comida">
         <legend>Extras <span class="ayuda">Se piden aparte; precio 0 = gratis.</span></legend>
         @foreach($extras as $i => $e)

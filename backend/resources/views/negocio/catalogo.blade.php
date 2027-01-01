@@ -101,6 +101,9 @@
         <button type="button" class="lista-item-quitar" data-lista-quitar>✕</button>
     </li>
 </template>
+{{-- Características que elige el cliente: una nueva y una opción más. --}}
+<template id="plantilla-caracteristica">@include('negocio._personalizacion_item', ['i' => '__C__', 'c' => ['obligatoria' => true]])</template>
+<template id="plantilla-opcion">@include('negocio._personalizacion_opcion', ['i' => '__C__', 'j' => '__O__', 'o' => []])</template>
 @endsection
 
 @push('pie')

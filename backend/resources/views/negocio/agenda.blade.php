@@ -59,7 +59,7 @@
                 <label class="campo-panel ancho">Servicio
                     <select name="servicio_id" required>
                         @foreach($servicios as $s)
-                            <option value="{{ $s->id }}" @selected($cOld && (string) old('servicio_id') === (string) $s->id)>{{ $s->nombre }} ({{ $s->duracion_minutos }} min)</option>
+                            <option value="{{ $s->id }}" @selected($cOld && (string) old('servicio_id') === (string) $s->id)>{{ $s->nombre }} ({{ \App\Support\TiempoServicio::texto($s->duracion_minutos) }}{{ $s->entrega_minutos ? ' · '.mb_strtolower(\App\Support\TiempoServicio::entrega($s->entrega_minutos)) : '' }})</option>
                         @endforeach
                     </select>
                 </label>

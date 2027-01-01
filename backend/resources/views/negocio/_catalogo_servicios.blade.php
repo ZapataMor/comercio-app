@@ -18,10 +18,12 @@
                 @if($s->descripcion)<p class="servicio-descripcion">{{ $s->descripcion }}</p>@endif
                 <div class="servicio-pie">
                     <span class="producto-precio">{{ $s->precio ? '$ '.number_format($s->precio, 0, ',', '.') : 'Precio a convenir' }}</span>
-                    <span class="chip">{{ $s->duracion_minutos }} min</span>
+                    @if($s->entrega_minutos)<span class="chip chip-acento">{{ \App\Support\TiempoServicio::entrega($s->entrega_minutos) }}</span>@endif
+                    @if(! $s->entrega_minutos || $s->permite_citas)<span class="chip">{{ $s->entrega_minutos ? 'Cita de ' : '' }}{{ \App\Support\TiempoServicio::texto($s->duracion_minutos) }}</span>@endif
                     @if($s->permite_citas)<span class="chip chip-acento">Con citas</span>@endif
                     @foreach($s->secciones as $seccion)<span class="chip">{{ $seccion->nombre }}</span>@endforeach
                 </div>
+                @if($s->personalizacion)<dl class="detalle-datos servicio-elige">@include('negocio._personalizacion_ver', ['lista' => $s->personalizacion])</dl>@endif
                 @if($puedeEditar)
                     <div class="servicio-acciones">
                         <button type="button" class="boton boton-oscuro boton-chico" data-abrir="servicio-{{ $s->id }}" aria-haspopup="dialog">Editar</button>

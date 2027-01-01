@@ -352,6 +352,19 @@ body:has(dialog:modal){overflow:hidden}
 .lista-item-hay .hay-no{color:#B23A17}
 :root[data-mode="noche"] .lista-item-hay .hay-no{color:#FF9C7E}
 .producto-extra{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:8px}
+.caracteristicas,.caracteristicas-filas{display:grid;gap:12px}
+.caracteristicas [hidden]{display:none!important}
+.caracteristicas>.boton{justify-self:start}
+.caracteristica{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+.caracteristica-cabeza{display:grid;grid-template-columns:minmax(0,1fr) 150px 30px;gap:8px;align-items:center}
+.caracteristica-cabeza>input,.caracteristica-cabeza select,.caracteristica-opcion>input,.caracteristica-maximo input{min-height:42px;width:100%;padding:8px 12px;border-radius:11px;border:1px solid var(--input-line);background:var(--surface);color:var(--strong);font:14px SitioInter,system-ui,sans-serif}
+.caracteristica-reglas{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;min-height:42px}
+.caracteristica-maximo{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.caracteristica-maximo input{width:92px}
+.caracteristica-opciones,.caracteristica-opciones>[data-opciones]{display:grid;gap:8px}
+.caracteristica-opciones>.enlace-boton{justify-self:start}
+.caracteristica-opcion{display:grid;grid-template-columns:minmax(0,1fr) 110px 86px 30px;gap:8px;align-items:center}
+.servicio-elige{margin:0}
 .producto-extra input{min-height:42px;padding:8px 12px;border-radius:11px;border:1px solid var(--input-line);background:var(--surface);color:var(--strong);font:14px SitioInter,system-ui,sans-serif}
 .producto-extra .producto-extra-sabor{grid-column:1/-1;font-size:13px;align-items:center;margin-bottom:6px}
 .producto-extra .producto-extra-sabor input{width:18px;height:18px;min-height:0;margin:0;padding:0}
@@ -746,6 +759,7 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
 .campo-unidad{display:flex;align-items:stretch;border:1px solid var(--input-line);border-radius:12px;background:var(--surface);overflow:hidden}
 .campo-unidad:focus-within{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
 .campo-panel .campo-unidad input{flex:1;min-width:0;border:0;border-radius:0;outline:0;font-variant-numeric:tabular-nums}
+.campo-panel .campo-unidad select{width:auto;min-height:0;border:0;border-left:1px solid var(--input-line);border-radius:0;outline:0;background-color:var(--surface2);font-weight:600}
 .campo-unidad > span{display:flex;align-items:center;padding:0 14px;background:var(--surface2);font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap}
 .detalle-datos .dato-rasgo{font-weight:600}
 .campo-error{margin:0;padding:10px 14px;border-radius:12px;background:#FDE4DC;color:#9B2F12;font-size:14px;font-weight:600}
@@ -880,7 +894,12 @@ button.trabajador:focus-visible{outline:2px solid var(--accent);outline-offset:2
     .tienda-portada-pie{justify-content:flex-start}
     .catalogo-filtros{width:100%}
     .producto-form-vista{width:84px;height:84px}
+    .producto-form{grid-template-columns:minmax(0,1fr)}
     .producto-extra{grid-template-columns:minmax(0,1fr) 100px}
+    .caracteristica-cabeza{grid-template-columns:minmax(0,1fr) 30px}
+    .caracteristica-cabeza select{grid-column:1/-1;grid-row:2}
+    .caracteristica-opcion{grid-template-columns:minmax(0,1fr) 84px 30px}
+    .caracteristica-opcion .lista-item-hay{grid-column:1/-1;grid-row:2}
     .pedidos-filtros input[type=search]{width:100%}
     .pedido-columnas{grid-template-columns:1fr}
     .pedido-caja{padding:16px}

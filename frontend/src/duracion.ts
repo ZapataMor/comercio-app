@@ -1,7 +1,11 @@
 /**
- * Duración de un servicio: se guarda en minutos y se elige o se muestra en
- * minutos, horas, días, semanas o meses (un mes cuenta como 30 días).
+ * Los dos tiempos de un servicio, guardados en minutos: lo que dura la cita
+ * (ocupa la agenda) y lo que demora la entrega del trabajo, que puede ser de
+ * días o meses. Un mes cuenta como 30 días. Los mismos textos están en el
+ * servidor (App\Support\TiempoServicio).
  */
+import { fechaCita } from './citas';
+
 export type UnidadTiempo = 'minutos' | 'horas' | 'dias' | 'semanas' | 'meses';
 
 export const UNIDADES_TIEMPO: { valor: UnidadTiempo; singular: string; plural: string; minutos: number }[] = [
@@ -13,8 +17,12 @@ export const UNIDADES_TIEMPO: { valor: UnidadTiempo; singular: string; plural: s
 ];
 
 export const DURACION_MINIMA = 5;
-/** 12 meses: el mismo tope que valida el servidor. */
-export const DURACION_MAXIMA = 12 * 43200;
+/** Una cita dura menos de un día: lo que tome más es tiempo de entrega. */
+export const DURACION_MAXIMA = 1439;
+
+/** En qué unidades se escribe cada tiempo. */
+export const UNIDADES_CITA: UnidadTiempo[] = ['minutos', 'horas'];
+export const UNIDADES_ENTREGA: UnidadTiempo[] = ['horas', 'dias', 'semanas', 'meses'];
 
 const unidad = (valor: UnidadTiempo) => UNIDADES_TIEMPO.find(u => u.valor === valor)!;
 
@@ -37,4 +45,24 @@ export function nombreUnidad(valor: UnidadTiempo, cantidad: number): string {
 export function textoDuracion(minutos: number | null | undefined): string {
   const { cantidad, unidad: u } = separarDuracion(minutos ?? 30);
   return u === 'minutos' ? `${cantidad} min` : `${cantidad} ${nombreUnidad(u, cantidad)}`;
+}
+
+/** «Listo en 1 semana», «Listo en unos 3 días»; null si termina en la misma cita. */
+export function textoEntrega(minutos: number | null | undefined): string | null {
+  if (!minutos) return null;
+  const { cantidad, unidad: u } = separarDuracion(minutos);
+  const unos = cantidad === 1 ? '' : u === 'horas' || u === 'semanas' ? 'unas ' : 'unos ';
+  return `Listo en ${unos}${cantidad} ${nombreUnidad(u, cantidad)}`;
+}
+
+/** Hacia qué día queda listo («sábado, 2 de enero de 2027»), contando desde la cita; null si es el mismo día. */
+export function diaEntrega(minutos: number | null | undefined, fecha: string, hora = '00:00'): string | null {
+  if (!minutos || minutos < 1440) return null;
+  const listo = new Date(new Date(`${fecha}T${hora}:00Z`).getTime() + minutos * 60000);
+  return fechaCita(listo.toISOString().slice(0, 10));
+}
+
+/** Lo que se dice en una tarjeta: la entrega si es un encargo; si no, lo que dura. */
+export function tiempoServicio(servicio: { duracion_minutos?: number | null; entrega_minutos?: number | null }): string {
+  return textoEntrega(servicio.entrega_minutos) ?? textoDuracion(servicio.duracion_minutos);
 }

@@ -95,6 +95,8 @@ class Producto extends Model
         'lista_sabores_id',
         'porciones_sabor',
         'unidad_sabor',
+        // Características que elige el cliente (App\Support\Personalizacion).
+        'personalizacion',
     ];
 
     /** Tipos de venta válidos (cómo se selecciona la cantidad del producto). */
@@ -113,6 +115,7 @@ class Producto extends Model
             'ingredientes_fijos' => 'array',
             'extras' => 'array',
             'porciones_sabor' => 'integer',
+            'personalizacion' => 'array',
             'resenas_total' => 'integer',
             // Unidades listas para vender (null = no se lleva la cuenta).
             'existencias' => 'float',

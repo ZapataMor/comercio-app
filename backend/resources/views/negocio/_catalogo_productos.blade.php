@@ -135,6 +135,7 @@
                     <dt>Sabores</dt>
                     <dd>Elige {{ $p->porciones_sabor }} de «{{ $p->listaSabores->nombre }}»: @foreach($p->listaSabores->sabores as $s)<span @class(['chip', 'chip-apagado' => ! $s['disponible']])>{{ $s['nombre'] }}{{ $s['disponible'] ? '' : ' (se acabó)' }}</span>@endforeach</dd>
                 @endif
+                @include('negocio._personalizacion_ver', ['lista' => $p->personalizacion ?? []])
                 @if($colores)<dt>Colores</dt><dd>@foreach($colores as $a)<span class="chip">{{ $a }}</span>@endforeach</dd>@endif
                 <dt>Se vende por</dt><dd>{{ $venta }}</dd>
                 <dt>Sección del negocio</dt><dd>{{ $p->categoria?->nombre ?? 'Sin sección' }}</dd>

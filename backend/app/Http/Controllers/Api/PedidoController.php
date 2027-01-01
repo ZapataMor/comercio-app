@@ -18,6 +18,7 @@ use App\Rules\Telefono;
 use App\Support\CancelarPedido;
 use App\Support\CantidadPedido;
 use App\Support\OpcionesPedido;
+use App\Support\Personalizacion;
 use App\Support\PagoTransferencia;
 use App\Support\PrecioCarrito;
 use App\Support\Push;
@@ -64,6 +65,8 @@ class PedidoController extends Controller
             'items.*.sabores' => ['nullable', 'array', 'max:'.ListaSabores::MAX_SABORES],
             'items.*.sabores.*.nombre' => ['required', 'string', 'max:60'],
             'items.*.sabores.*.cantidad' => ['required', 'integer', 'min:0', 'max:999'],
+            // Características que puso el negocio (color, relleno, mensaje…).
+            ...Personalizacion::reglasEleccion('items.*.'),
             // De versiones anteriores de la app; ya no cuenta.
             'items.*.extra' => ['nullable', 'array', 'max:30'],
             'items.*.extra.*' => ['string', 'max:100'],

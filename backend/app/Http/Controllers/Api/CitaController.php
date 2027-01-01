@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Notifications\CitaActualizada;
 use App\Support\AgendaCitas;
 use App\Support\HorarioNegocio;
+use App\Support\Personalizacion;
 use App\Support\Push;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,6 +53,9 @@ class CitaController extends Controller
             'fecha' => $d['fecha'], 'profesional_id' => $cualquiera ? null : $profesional->id,
             'profesionales' => $profesionales->map(fn ($p) => ['id' => $p->id, 'nombre' => trim($p->name.' '.$p->apellidos)]),
             'horas' => $horas, 'duracion_minutos' => $servicio->duracion_minutos,
+            // Las de ahora: quien agenda pudo abrir el servicio hace rato.
+            'entrega_minutos' => $servicio->entrega_minutos,
+            'precio' => $servicio->precio, 'personalizacion' => $servicio->personalizacion ?? [],
             'citas_del_dia' => AgendaCitas::citasDelDia($request->user()->id, $negocio->id, $dia, $excepto),
             'max_citas_dia' => AgendaCitas::MAX_CITAS_DIA,
             'mensaje' => ! $negocio->horario ? 'El negocio debe configurar su horario automático para recibir citas.' : null,
@@ -82,6 +86,8 @@ class CitaController extends Controller
             'cliente_nombre' => [$presencial ? 'required' : 'nullable', 'string', 'max:150'],
             'cliente_telefono' => ['nullable', 'string', new \App\Rules\Telefono],
             'a_nombre_de' => ['nullable', 'string', 'max:150', AgendaCitas::REGLA_NOMBRE],
+            // Cómo quiere el servicio, si el negocio puso características.
+            ...Personalizacion::reglasEleccion(),
         ], self::MENSAJES);
         $cita = AgendaCitas::crear($negocio, $request->user(), $d, $presencial);
         if (! $presencial) {

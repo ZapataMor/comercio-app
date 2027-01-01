@@ -68,7 +68,7 @@ import {
 import { usePortadaViajera } from '../components/usePortadaViajera';
 import { useTituloEnBarra } from '../components/TituloEnBarra';
 import { REFRESCO_NEGOCIOS, temasDelNegocio, useEnVivo, usePolling } from '../usePolling';
-import { textoDuracion } from '../duracion';
+import { tiempoServicio } from '../duracion';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Negocio'>;
 
@@ -277,7 +277,7 @@ function TarjetaServicio({ servicio, destacado, fotoFuera, onVer }: TarjetaServi
         <Text style={styles.nombre} numberOfLines={2}>{servicio.nombre}</Text>
         {!!servicio.descripcion && <Text style={styles.servicioDescripcion} numberOfLines={2}>{servicio.descripcion}</Text>}
         {!servicio.limitado && <Text style={styles.precio}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>}
-        <Text style={styles.dato}>{textoDuracion(servicio.duracion_minutos)}</Text>
+        <Text style={styles.dato}>{tiempoServicio(servicio)}</Text>
       </View>
     </PressableScale>
   );
@@ -843,10 +843,10 @@ export default function NegocioScreen({ navigation, route }: Props) {
         foto={fotoFicha}
         onFotoFuera={setFotoFuera}
         onCerrar={cerrarServicio}
-        onSolicitarCita={() => {
+        onSolicitarCita={elecciones => {
           cerrarServicio();
           if (!exigirCuenta('Para solicitar una cita entra con tu celular o crea tu cuenta. Es gratis y tarda un minuto.')) return;
-          navigation.navigate('AgendarCita', { negocioId: id, negocioNombre: nombre, servicio: servicioSeleccionado });
+          navigation.navigate('AgendarCita', { negocioId: id, negocioNombre: nombre, servicio: servicioSeleccionado, elecciones });
         }}
       />
     )}

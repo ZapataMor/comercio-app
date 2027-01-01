@@ -263,6 +263,8 @@ export type Producto = {
   extras?: ExtraProducto[];
   /** Porciones con sabor que reparte el cliente; null si no se eligen. */
   sabores?: SaboresProducto | null;
+  /** Lo que el negocio deja elegir (color, relleno, mensaje…), en cualquier tipo de producto. */
+  personalizacion?: Caracteristica[] | null;
   /** Tipo global; null en productos creados antes de existir esta función. */
   tipo_producto?: { id: number; nombre: string; slug: string; atributo_label: string } | null;
 };
@@ -286,6 +288,33 @@ export type SaboresProducto = {
   porciones: number;
   unidad: UnidadSabor;
   opciones: Sabor[];
+};
+
+/** Una opción de una característica: «Nutella», + $6.000. */
+export type OpcionCaracteristica = {
+  nombre: string;
+  /** Lo que suma al precio (0 = nada). null sin sesión: no se ven precios. */
+  precio: number | null;
+  /** false = se acabó por ahora. */
+  disponible: boolean;
+};
+
+/** Algo que el negocio deja elegir en un producto o servicio: «Relleno», «Color», «Mensaje en la torta». */
+export type Caracteristica = {
+  nombre: string;
+  /** Elige una, elige varias o escribe lo que quiere. */
+  tipo: 'una' | 'varias' | 'texto';
+  obligatoria: boolean;
+  /** Solo en «varias»: cuántas puede elegir (null = las que quiera). */
+  maximo: number | null;
+  opciones: OpcionCaracteristica[];
+};
+
+/** Lo que el cliente eligió (o escribió) en una característica. */
+export type EleccionCaracteristica = {
+  caracteristica: string;
+  opciones?: { nombre: string; precio: number }[];
+  texto?: string;
 };
 
 /** Lista de sabores del negocio; la misma sirve para varios productos. */
@@ -775,17 +804,16 @@ async function authUpload(
   if (metodo === 'PUT') {
     form.append('_method', 'PUT');
   }
-  for (const [k, v] of Object.entries(campos)) {
-    if (v === undefined) continue;
-    if (Array.isArray(v)) {
-      // Una lista de objetos (los extras de un plato) va campo por campo: extras[0][nombre].
-      v.forEach((item, i) => item && typeof item === 'object'
-        ? Object.entries(item).forEach(([campo, valor]) => form.append(`${k}[${i}][${campo}]`, typeof valor === 'boolean' ? (valor ? '1' : '0') : String(valor)))
-        : form.append(`${k}[]`, String(item)));
-    } else if (typeof v === 'boolean') form.append(k, v ? '1' : '0');
-    else if (v === null) form.append(k, ''); // '' -> null en el backend
-    else form.append(k, String(v));
-  }
+  // Una lista de objetos va campo por campo, a cualquier profundidad: extras[0][nombre],
+  // personalizacion[0][opciones][1][precio].
+  const agregarCampo = (k: string, v: any) => {
+    if (v === undefined) return;
+    if (Array.isArray(v)) v.forEach((item, i) => agregarCampo(item && typeof item === 'object' ? `${k}[${i}]` : `${k}[]`, item));
+    else if (v && typeof v === 'object') Object.entries(v).forEach(([campo, valor]) => agregarCampo(`${k}[${campo}]`, valor));
+    else if (typeof v === 'boolean') form.append(k, v ? '1' : '0');
+    else form.append(k, v === null ? '' : String(v)); // '' -> null en el backend
+  };
+  Object.entries(campos).forEach(([k, v]) => agregarCampo(k, v));
   if (imagenUri) {
     const nombre = imagenUri.split('/').pop() || 'foto.jpg';
     const ext = (nombre.split('.').pop() || 'jpg').toLowerCase();
@@ -1091,6 +1119,8 @@ export type ProductoInput = {
   lista_sabores_id?: number | null;
   porciones_sabor?: number | null;
   unidad_sabor?: UnidadSabor | null;
+  /** Lo que el cliente elige (color, relleno…). `null` lo borra. */
+  personalizacion?: Caracteristica[] | null;
   /** Otros nombres («bolígrafo» para un lapicero). `null` los borra. */
   nombres_alternos?: string[] | null;
   /** Ids de categorías globales (opcionales, varias). `null` las quita. */
@@ -1703,6 +1733,7 @@ export type ServicioEscaparate = {
   descripcion: string | null;
   precio: number | null;
   duracion_minutos: number | null;
+  entrega_minutos?: number | null;
   imagen: string | null;
   negocio: { id: number; nombre: string };
 };
@@ -1780,6 +1811,7 @@ export type ServicioDeSeccion = {
   descripcion: string;
   precio: number | null;
   duracion_minutos: number;
+  entrega_minutos?: number | null;
   imagen: string | null;
   negocio: { id: number; nombre: string; barrio: string | null; abierto: boolean; estado_texto?: string; resenas?: ResumenResenas };
 };
@@ -1949,7 +1981,7 @@ export async function getVisitasNegocio(token: string, negocioId: number): Promi
 /** Un plato que el cliente ya pidió varias veces con los mismos ajustes. */
 export type RecetaPreferida = {
   producto: Producto;
-  opciones: Pick<OpcionesLinea, 'sin' | 'extras' | 'sabores'>;
+  opciones: Pick<OpcionesLinea, 'sin' | 'extras' | 'sabores' | 'elecciones'>;
   /** En cuántos pedidos entregados. */
   veces: number;
 };
@@ -2929,6 +2961,10 @@ export async function calificarPedido(token: string, id: number, body: NuevaCali
 }
 
 export type Servicio = { id: number; limitado?: boolean; nombre: string; descripcion: string; disponible?: boolean; duracion_minutos?: number; precio?: number | null; permite_citas?: boolean; galeria?: string[] | null;
+  /** Cuánto demora en entregar el trabajo, aparte de la cita; null si termina ahí. */
+  entrega_minutos?: number | null;
+  /** Lo que el negocio deja elegir (tamaño, color, estilo…); null si nada. */
+  personalizacion?: Caracteristica[] | null;
   /** Secciones de la ciudad donde el negocio lo puso (solo en las listas del negocio). */
   secciones?: { id: number; nombre: string }[];
 };
@@ -3136,6 +3172,10 @@ export type Cita = {
   estado: 'pendiente' | 'confirmada' | 'rechazada' | 'cancelada' | 'vencida' | 'completada' | 'no_asistio';
   origen: 'app' | 'presencial'; fecha: string; hora: string; hora_fin: string; fecha_fin: string;
   confirmar_antes_de: string | null; notas: string | null; motivo: string | null;
+  /** Cómo quiere el servicio, una línea por característica, y lo que vale así (null: el del servicio). */
+  detalle?: string[]; precio?: number | null;
+  /** En cuánto entrega el trabajo, contado desde la cita; null si termina ahí. */
+  entrega_minutos?: number | null;
   llegada_at: string | null;
   /** Persona que recibe el servicio cuando el cliente la pidió para otra. */
   a_nombre_de: string | null; servicio_id: number | null;
@@ -3144,11 +3184,13 @@ export type Cita = {
 };
 export type DisponibilidadCitas = {
   /** null: «Cualquiera», el negocio asigna a quien esté libre. */
-  fecha: string; profesional_id: number | null; profesionales: { id: number; nombre: string }[]; horas: string[]; duracion_minutos: number; mensaje: string | null;
+  fecha: string; profesional_id: number | null; profesionales: { id: number; nombre: string }[]; horas: string[]; duracion_minutos: number; entrega_minutos?: number | null; mensaje: string | null;
   /** Citas vigentes de quien consulta ese día en el negocio, y el máximo permitido. */
   citas_del_dia?: number; max_citas_dia?: number;
+  /** Los de ahora mismo: el servicio pudo cambiar desde que se abrió. */
+  precio?: number | null; personalizacion?: Caracteristica[];
 };
-export type NuevaCita = { servicio_id: number; profesional_id: number | null; fecha: string; hora: string; notas?: string; cliente_nombre?: string; cliente_telefono?: string; a_nombre_de?: string };
+export type NuevaCita = { servicio_id: number; profesional_id: number | null; fecha: string; hora: string; notas?: string; cliente_nombre?: string; cliente_telefono?: string; a_nombre_de?: string; elecciones?: EleccionCaracteristica[] };
 export type PaginaCitas = { citas: Cita[]; pagina: number; ultima_pagina: number };
 /**
  * `profesionalId`: 'cualquiera' une las horas de todo el equipo; sin él, el primer profesional.

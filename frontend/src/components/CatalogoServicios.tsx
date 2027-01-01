@@ -28,19 +28,21 @@ import {
   fieldErrorsFromError,
   messageFromError,
 } from '../formErrors';
+import CampoTiempo from './CampoTiempo';
 import FieldError from './FieldError';
+import EditorCaracteristicas, { CaracteristicaEditada, caracteristicasFinales, editarCaracteristicas } from './EditorCaracteristicas';
 import SelectorImagen from './SelectorImagen';
 import SeccionesServicio from './SeccionesServicio';
 import { EspacioTecladoModal } from './EspacioTeclado';
-import Icon from './Icon';
 import {
   aMinutos,
   DURACION_MAXIMA,
   DURACION_MINIMA,
-  nombreUnidad,
   separarDuracion,
   textoDuracion,
-  UNIDADES_TIEMPO,
+  textoEntrega,
+  UNIDADES_CITA,
+  UNIDADES_ENTREGA,
   UnidadTiempo,
 } from '../duracion';
 
@@ -65,10 +67,14 @@ export default function CatalogoServicios({
   const [disponible, setDisponible] = useState(true);
   const [duracion, setDuracion] = useState('30');
   const [unidad, setUnidad] = useState<UnidadTiempo>('minutos');
-  const [menuUnidad, setMenuUnidad] = useState(false);
+  // Cuánto demora en entregar el trabajo, aparte de la cita. Vacío: termina ahí.
+  const [entrega, setEntrega] = useState('');
+  const [unidadEntrega, setUnidadEntrega] = useState<UnidadTiempo>('dias');
   const [precio, setPrecio] = useState('');
   const [permiteCitas, setPermiteCitas] = useState(true);
   const [secciones, setSecciones] = useState<number[]>([]);
+  // Lo que el cliente elige al solicitar la cita (tamaño, estilo, color…).
+  const [caracteristicas, setCaracteristicas] = useState<CaracteristicaEditada[]>([]);
   const [galeria, setGaleria] = useState<string[]>([]);
   const [nuevasImagenes, setNuevasImagenes] = useState<string[]>([]);
   const [guardando, setGuardando] = useState(false);
@@ -94,10 +100,13 @@ export default function CatalogoServicios({
     const { cantidad, unidad: u } = separarDuracion(servicio?.duracion_minutos ?? 30);
     setDuracion(String(cantidad));
     setUnidad(u);
-    setMenuUnidad(false);
+    const demora = servicio?.entrega_minutos ? separarDuracion(servicio.entrega_minutos) : null;
+    setEntrega(demora ? String(demora.cantidad) : '');
+    setUnidadEntrega(demora?.unidad ?? 'dias');
     setPrecio(servicio?.precio != null ? String(servicio.precio) : '');
     setPermiteCitas(servicio?.permite_citas ?? true);
     setSecciones((servicio?.secciones ?? []).map(s => s.id));
+    setCaracteristicas(editarCaracteristicas(servicio?.personalizacion));
     setGaleria(servicio?.galeria ?? []);
     setNuevasImagenes([]);
     setErrores({});
@@ -111,15 +120,19 @@ export default function CatalogoServicios({
       campos.descripcion = 'Describe el servicio que ofreces.';
     setErrores(campos);
     const minutos = aMinutos(Number(duracion), unidad);
-    if (!/^\d+$/.test(duracion) || minutos < DURACION_MINIMA || minutos > DURACION_MAXIMA) campos.duracion_minutos = 'Indica una duración de 5 minutos a 12 meses.';
+    if (!/^\d+$/.test(duracion) || minutos < DURACION_MINIMA || minutos > DURACION_MAXIMA) campos.duracion_minutos = 'La cita dura desde 5 minutos y menos de un día. Si el trabajo toma más, ponlo en el tiempo de entrega.';
+    if (entrega && (!/^\d+$/.test(entrega) || Number(entrega) < 1)) campos.entrega_minutos = 'Escribe en cuánto entregas el trabajo, con un número entero desde 1.';
     if (precio && (!/^\d+$/.test(precio) || Number(precio) > 100000000)) campos.precio = 'Escribe el precio en pesos, sin puntos ni comas.';
+    const personalizacion = caracteristicasFinales(caracteristicas);
+    if (personalizacion.error) campos.personalizacion = personalizacion.error;
     if (Object.keys(campos).length) return;
     setGuardando(true);
     try {
       const servicio = await guardarServicio(
         token,
         negocioId,
-        { nombre: nombre.trim(), descripcion: descripcion.trim(), disponible, duracion_minutos: minutos, precio: precio ? Number(precio) : null, permite_citas: permiteCitas, galeria, secciones },
+        { nombre: nombre.trim(), descripcion: descripcion.trim(), disponible, duracion_minutos: minutos, entrega_minutos: entrega ? aMinutos(Number(entrega), unidadEntrega) : null, precio: precio ? Number(precio) : null, permite_citas: permiteCitas, galeria, secciones,
+          personalizacion: personalizacion.lista.length ? personalizacion.lista : null },
         editando?.id,
         nuevasImagenes,
       );
@@ -189,8 +202,11 @@ export default function CatalogoServicios({
               {!!servicio.galeria?.[0] && <ImagenConCarga source={{ uri: imagenUrl(servicio.galeria[0])! }} resizeMethod="resize" style={styles.fotoServicio} resizeMode="cover" />}
               <Text style={styles.nombre}>{servicio.nombre}</Text>
               <Text style={styles.nombre}>{servicio.precio == null ? 'Consultar precio' : `$${servicio.precio.toLocaleString('es-CO')}`}</Text>
-              <Text style={styles.detalle}>{textoDuracion(servicio.duracion_minutos)}</Text>
+              <Text style={styles.detalle}>{servicio.entrega_minutos ? `${textoEntrega(servicio.entrega_minutos)} · Cita de ` : ''}{textoDuracion(servicio.duracion_minutos)}</Text>
               <Text style={styles.detalle}>{servicio.descripcion}</Text>
+              {!!servicio.personalizacion?.length && (
+                <Text style={styles.detalle}>El cliente elige: {servicio.personalizacion.map(p => p.nombre).join(', ')}</Text>
+              )}
               <Text style={styles.detalle}>
                 {servicio.secciones?.length
                   ? `Sale en: ${servicio.secciones.map(s => s.nombre).join(', ')}`
@@ -253,47 +269,43 @@ export default function CatalogoServicios({
             <FieldError mensaje={errores.descripcion} />
             <SeccionesServicio token={token} elegidas={secciones} onCambiar={setSecciones} disabled={guardando} />
             <FieldError mensaje={errores.secciones} />
-            <Text style={styles.nombre}>Duración del servicio *</Text>
-            <View style={styles.duracionCaja}>
-              <TextInput accessibilityLabel="Duración del servicio" style={styles.duracionInput} value={duracion} onChangeText={setDuracion} keyboardType="number-pad" editable={!guardando} />
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={`Unidad de tiempo: ${nombreUnidad(unidad, 2)}`}
-                accessibilityState={{ expanded: menuUnidad }}
-                style={styles.unidadBoton}
-                disabled={guardando}
-                onPress={() => setMenuUnidad(v => !v)}
-              >
-                <Text style={styles.unidadTexto}>{nombreUnidad(unidad, Number(duracion) || 2)}</Text>
-                <View style={menuUnidad ? styles.flechaArriba : styles.flechaAbajo}>
-                  <Icon name="chevron" size={14} color={c.textStrong} strokeWidth={2.4} />
-                </View>
-              </TouchableOpacity>
-            </View>
-            {menuUnidad && (
-              <View style={styles.unidadMenu} accessibilityRole="menu">
-                {UNIDADES_TIEMPO.map(u => (
-                  <TouchableOpacity
-                    key={u.valor}
-                    accessibilityRole="menuitem"
-                    accessibilityState={{ selected: u.valor === unidad }}
-                    style={[styles.unidadOpcion, u.valor === unidad && styles.unidadOpcionActiva]}
-                    onPress={() => {
-                      setUnidad(u.valor);
-                      setMenuUnidad(false);
-                    }}
-                  >
-                    <Text style={[styles.unidadOpcionTexto, u.valor === unidad && styles.unidadOpcionTextoActiva]}>
-                      {u.plural.charAt(0).toUpperCase() + u.plural.slice(1)}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            )}
+            <Text style={styles.nombre}>Duración de la cita *</Text>
+            <Text style={styles.ayuda}>Lo que ocupa en tu agenda.</Text>
+            <CampoTiempo
+              etiqueta="Duración de la cita"
+              cantidad={duracion}
+              unidad={unidad}
+              unidades={UNIDADES_CITA}
+              onCantidad={setDuracion}
+              onUnidad={setUnidad}
+              disabled={guardando}
+            />
             <FieldError mensaje={errores.duracion_minutos} />
+            <Text style={styles.nombre}>¿En cuánto entregas el trabajo? (opcional)</Text>
+            <Text style={styles.ayuda}>Para encargos: un tejido, un arreglo, una confección. Pon los días, semanas o meses que necesites. Déjalo vacío si terminas en la misma cita.</Text>
+            <CampoTiempo
+              etiqueta="Tiempo de entrega"
+              cantidad={entrega}
+              unidad={unidadEntrega}
+              // Los minutos solo salen si ya estaba guardado así.
+              unidades={unidadEntrega === 'minutos' ? ['minutos', ...UNIDADES_ENTREGA] : UNIDADES_ENTREGA}
+              onCantidad={setEntrega}
+              onUnidad={setUnidadEntrega}
+              placeholder="Ej. 3"
+              disabled={guardando}
+            />
+            <FieldError mensaje={errores.entrega_minutos} />
             <Text style={styles.nombre}>Precio en pesos (opcional)</Text>
             <TextInput accessibilityLabel="Precio del servicio" style={styles.input} value={precio} onChangeText={setPrecio} keyboardType="number-pad" editable={!guardando} placeholder="Consultar precio" placeholderTextColor={c.muted} />
             <FieldError mensaje={errores.precio} />
+            <EditorCaracteristicas
+              para="servicio"
+              valor={caracteristicas}
+              onChange={setCaracteristicas}
+              otros={servicios.filter(s => s.id !== editando?.id)}
+              disabled={guardando}
+            />
+            <FieldError mensaje={errores.personalizacion} />
             <View style={styles.botones}>
               <Text style={styles.nombre}>Permitir citas para este servicio</Text>
               <Switch accessibilityLabel="Permitir citas" value={permiteCitas} onValueChange={setPermiteCitas} disabled={guardando} />
@@ -396,43 +408,6 @@ const useStyles = makeStyles(c => ({
     marginVertical: 10,
   },
   descripcion: { minHeight: 110, textAlignVertical: 'top' },
-  duracionCaja: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderColor: c.borderStrong,
-    borderWidth: 1,
-    borderRadius: radius.md,
-    marginVertical: 10,
-    overflow: 'hidden',
-  },
-  duracionInput: { flex: 1, color: c.text, padding: 12 },
-  unidadBoton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    alignSelf: 'stretch',
-    paddingHorizontal: 14,
-    borderLeftWidth: 1,
-    borderLeftColor: c.borderStrong,
-    backgroundColor: c.surface,
-  },
-  unidadTexto: { color: c.textStrong, fontFamily: font.semibold },
-  flechaAbajo: { transform: [{ rotate: '90deg' }] },
-  flechaArriba: { transform: [{ rotate: '-90deg' }] },
-  unidadMenu: {
-    alignSelf: 'flex-end',
-    minWidth: 150,
-    marginTop: -4,
-    marginBottom: 10,
-    paddingVertical: 4,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: c.borderStrong,
-    backgroundColor: c.surface,
-  },
-  unidadOpcion: { paddingVertical: 10, paddingHorizontal: 16 },
-  unidadOpcionActiva: { backgroundColor: c.accentSoft },
-  unidadOpcionTexto: { color: c.text },
-  unidadOpcionTextoActiva: { color: c.textStrong, fontFamily: font.semibold },
+  ayuda: { color: c.muted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   cancelar: { alignItems: 'center', padding: 20, marginBottom: 20 },
 }));

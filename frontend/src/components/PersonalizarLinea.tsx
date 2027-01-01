@@ -2,8 +2,9 @@ import { esPorPeso } from '../cantidades';
 /**
  * Hoja para ajustar una línea del carrito. En la comida se quitan ingredientes
  * (los que se pueden quitar) y se piden extras con su precio; en la ropa se
- * cambia la talla o el color, y donde hay sabores se reparten las porciones. Si la línea tiene varias unidades se puede aplicar
- * solo a algunas: "de las 3 hamburguesas, 1 sin tomate". También pregunta cómo
+ * cambia la talla o el color, donde hay sabores se reparten las porciones y lo
+ * que puso el negocio (relleno, mensaje…) se elige de nuevo. Si la línea tiene
+ * varias unidades se puede aplicar solo a algunas: "de las 3 hamburguesas, 1 sin tomate". También pregunta cómo
  * quiere el cliente una unidad más, partiendo de lo que ya tiene la línea.
  */
 import React, { useEffect, useState } from 'react';
@@ -11,11 +12,13 @@ import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from 'reac
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CartItem } from '../CartContext';
 import {
-  ajustarSabores, cop, costoExtras, cuantosSabores, detalleOpciones, ExtraElegido, OpcionesLinea, porcionesConSabor, porcionesTexto,
+  ajustarElecciones, ajustarSabores, cop, costoExtras, cuantosSabores, detalleOpciones, ExtraElegido, faltaElegir, OpcionesLinea, porcionesConSabor, porcionesTexto,
 } from '../opcionesProducto';
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { PressableScale } from './anim';
 import ChipsEleccion from './ChipsEleccion';
+import ElegirCaracteristicas from './ElegirCaracteristicas';
+import { EspacioTecladoModal } from './EspacioTeclado';
 import Icon from './Icon';
 import PersonalizarComida from './PersonalizarComida';
 import PersonalizarSabores from './PersonalizarSabores';
@@ -34,6 +37,7 @@ type Props = {
 /** Deja claro que lo que se elige es para la unidad que se está agregando. */
 function preguntaUnidadNueva(item: CartItem): string {
   if (item.sabores) return '¿Qué sabores quieres en esta nueva unidad?';
+  if (item.caracteristicas?.length) return '¿Cómo quieres esta nueva unidad?';
   const quitables = (item.ingredientes?.length ?? 0) > (item.ingredientesFijos?.length ?? 0);
   if (quitables) return '¿Qué ingredientes quieres en esta nueva unidad?';
   if (item.extrasDisponibles?.length) return '¿Qué le agregamos a esta nueva unidad?';
@@ -74,17 +78,22 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
   const faltan = totalSabores - cuantosSabores(sabores);
   // «Los mismos de la otra», si todavía se pueden pedir completos.
   const mismos = item.sabores ? ajustarSabores(item.sabores, item.opciones?.sabores, item.sabores.porciones) : [];
+  const caracteristicas = item.caracteristicas ?? [];
+  const [elegidas, setElecciones] = useState(item.opciones?.elecciones ?? []);
+  const elecciones = caracteristicas.length ? ajustarElecciones(caracteristicas, elegidas) : undefined;
+  const falta = faltaElegir(caracteristicas, elecciones);
+  const suma = costoExtras({ extras, elecciones });
   const [unidades, setUnidades] = useState(item.cantidad);
 
   // Si la cantidad baja a mano con la hoja abierta no puede quedar por encima.
   useEffect(() => setUnidades(n => Math.min(n, item.cantidad)), [item.cantidad]);
 
   function guardar() {
-    onGuardar(item.linea, { talla, color, sin, extras, sabores }, unidades);
+    onGuardar(item.linea, { talla, color, sin, extras, sabores, elecciones }, unidades);
   }
 
   return (
-    <View style={styles.fondo}>
+    <EspacioTecladoModal style={styles.fondo}>
       <Pressable style={styles.afuera} accessibilityLabel="Cerrar" onPress={onCerrar} />
       <View style={[styles.hoja, { paddingBottom: insets.bottom + 16 }]}>
         <View style={styles.agarre} />
@@ -100,7 +109,7 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
           </>
         )}
 
-        <ScrollView style={styles.lista} showsVerticalScrollIndicator={false}>
+        <ScrollView style={styles.lista} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {item.sabores && (
             <>
               {/* Fijo aunque ya haya elegido: si se quitara, la lista brincaría bajo el dedo. */}
@@ -111,6 +120,16 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
               )}
               <PersonalizarSabores sabores={item.sabores} total={totalSabores} elegidos={sabores ?? []} onChange={setSabores} />
             </>
+          )}
+
+          {tallas.length > 0 && (
+            <ChipsEleccion titulo="Talla" opciones={tallas} valor={talla} onChange={setTalla} />
+          )}
+          {colores.length > 0 && (
+            <ChipsEleccion titulo="Color" opciones={colores} valor={color} onChange={setColor} conMuestra />
+          )}
+          {caracteristicas.length > 0 && (
+            <ElegirCaracteristicas caracteristicas={caracteristicas} elecciones={elegidas} onChange={setElecciones} />
           )}
 
           {(ingredientes.length > 0 || extrasDisponibles.length > 0) && (
@@ -125,13 +144,6 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
                 setExtras(nuevosExtras);
               }}
             />
-          )}
-
-          {tallas.length > 0 && (
-            <ChipsEleccion titulo="Talla" opciones={tallas} valor={talla} onChange={setTalla} />
-          )}
-          {colores.length > 0 && (
-            <ChipsEleccion titulo="Color" opciones={colores} valor={color} onChange={setColor} conMuestra />
           )}
         </ScrollView>
 
@@ -160,17 +172,21 @@ function Contenido({ item, modo, onCerrar, onGuardar }: { item: CartItem } & Omi
           </View>
         )}
 
-        <PressableScale style={[styles.boton, { opacity: faltan > 0 ? 0.55 : 1 }]} disabled={faltan > 0} onPress={guardar}>
-          <Text style={styles.botonTxt}>
-            {faltan > 0 && item.sabores ? `Te falta elegir ${porcionesTexto(faltan, item.sabores.unidad)}` : agregando ? 'Agregar' : 'Guardar'}
-            {faltan === 0 && costoExtras({ extras }) > 0 ? ` · ${cop(item.precio + costoExtras({ extras }))} c/u` : ''}
+        <PressableScale style={[styles.boton, { opacity: faltan > 0 || falta ? 0.55 : 1 }]} disabled={faltan > 0 || !!falta} onPress={guardar}>
+          <Text style={styles.botonTxt} numberOfLines={1}>
+            {faltan > 0 && item.sabores
+              ? `Te falta elegir ${porcionesTexto(faltan, item.sabores.unidad)}`
+              : falta
+                ? `Te falta ${falta.tipo === 'texto' ? 'escribir' : 'elegir'} «${falta.nombre}»`
+                : agregando ? 'Agregar' : 'Guardar'}
+            {faltan === 0 && !falta && suma > 0 ? ` · ${cop(item.precio + suma)} c/u` : ''}
           </Text>
         </PressableScale>
         <TouchableOpacity onPress={onCerrar}>
           <Text style={styles.cancelar}>Cancelar</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </EspacioTecladoModal>
   );
 }
 

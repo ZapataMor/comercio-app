@@ -42,6 +42,7 @@ import { useNegocio } from '../NegocioContext';
 import { FadeInView, PressableScale } from '../components/anim';
 import { useConfirmar } from '../components/Confirmacion';
 import { Dropdown, DropdownMultiple } from '../components/Dropdown';
+import EditorCaracteristicas, { CaracteristicaEditada, caracteristicasFinales, editarCaracteristicas } from '../components/EditorCaracteristicas';
 import EditorComida, { DatosComida } from '../components/EditorComida';
 import EditorSabores, { datosSabores, DatosSabores, saboresFinales } from '../components/EditorSabores';
 import FieldError from '../components/FieldError';
@@ -169,6 +170,8 @@ export default function MisProductosScreen({ navigation }: Props) {
   // Comida: ingredientes (se pueden quitar o van fijos) y extras con precio.
   const [comida, setComida] = useState<DatosComida>({ ingredientes: [], fijos: [], extras: [] });
   const [sabores, setSabores] = useState<DatosSabores>(() => datosSabores(null, []));
+  // Lo que el cliente elige (relleno, color, un mensaje…), en cualquier tipo de producto.
+  const [caracteristicas, setCaracteristicas] = useState<CaracteristicaEditada[]>([]);
   const [imagenUri, setImagenUri] = useState<string | null>(null);
   const [disponible, setDisponible] = useState(true);
   // false = solo se pide para recoger en la tienda.
@@ -184,7 +187,7 @@ export default function MisProductosScreen({ navigation }: Props) {
   // pregunta antes de perder lo escrito.
   const hayCambios = useHayCambios(
     JSON.stringify([
-      nombre, descripcion, precio, unidad, tipoId, categoriasIds, nombresAlternos, atributos, colores, comida, sabores,
+      nombre, descripcion, precio, unidad, tipoId, categoriasIds, nombresAlternos, atributos, colores, comida, sabores, caracteristicas,
       imagenUri, disponible, domicilio, minutos,
     ]),
     modal,
@@ -321,6 +324,7 @@ export default function MisProductosScreen({ navigation }: Props) {
     setColoresIniciales([]);
     setComida({ ingredientes: [], fijos: [], extras: [] });
     setSabores(datosSabores(null, listas));
+    setCaracteristicas([]);
     setImagenUri(null);
     setDisponible(true);
     setDomicilio(true);
@@ -346,6 +350,7 @@ export default function MisProductosScreen({ navigation }: Props) {
     setColoresIniciales(p.colores ?? []);
     setComida({ ingredientes: p.atributos ?? [], fijos: p.ingredientes_fijos ?? [], extras: p.extras ?? [] });
     setSabores(datosSabores(p.sabores, listas));
+    setCaracteristicas(editarCaracteristicas(p.personalizacion));
     setImagenUri(null);
     setDisponible(p.disponible);
     setDomicilio(p.domicilio ?? true);
@@ -424,6 +429,11 @@ export default function MisProductosScreen({ navigation }: Props) {
       setErrores({ sabores: 'Agrega al menos un sabor a la lista.' });
       return;
     }
+    const personalizacion = caracteristicasFinales(caracteristicas);
+    if (personalizacion.error) {
+      setErrores({ personalizacion: personalizacion.error });
+      return;
+    }
     const coloresLimpios = [...new Set(colores.map(a => a.trim()).filter(Boolean))];
     const alternosLimpios = [...new Set(nombresAlternos.map(a => a.trim()).filter(Boolean))];
     if (categoriasIds.length > MAX_CATEGORIAS) {
@@ -451,6 +461,7 @@ export default function MisProductosScreen({ navigation }: Props) {
         colores: coloresLimpios.length ? coloresLimpios : null,
         ingredientes_fijos: fijosLimpios.length ? fijosLimpios : null,
         extras: extrasLimpios.length ? extrasLimpios : null,
+        personalizacion: personalizacion.lista.length ? personalizacion.lista : null,
         nombres_alternos: alternosLimpios.length ? alternosLimpios : null,
         categorias_catalogo: categoriasIds.length ? categoriasIds.map(Number) : null,
         disponible,
@@ -811,6 +822,23 @@ export default function MisProductosScreen({ navigation }: Props) {
                       </Text>
                     </>
                   )}
+                </>
+              )}
+
+              {tipoSeleccionado && (
+                <>
+                  <EditorCaracteristicas
+                    para="producto"
+                    valor={caracteristicas}
+                    onChange={valor => {
+                      setCaracteristicas(valor);
+                      limpiarError('personalizacion');
+                    }}
+                    otros={productos.filter(p => p.id !== editando?.id)}
+                    omitir={tipoSeleccionado.slug === 'ropa-y-calzado' ? ['Color', 'Tamaño', 'Sabor', 'Relleno'] : sabores.activo ? ['Sabor'] : []}
+                    disabled={guardando}
+                  />
+                  <FieldError mensaje={errores.personalizacion} />
                 </>
               )}
 

@@ -11,6 +11,7 @@ use App\Notifications\RecordatorioCita;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class AgendaCitas
 {
@@ -182,6 +183,12 @@ class AgendaCitas
                 abort_unless($negocio->esMiembroActivo($profesional), 422, 'El profesional ya no está disponible en este negocio.');
             }
             $servicio = Servicio::where('negocio_id', $negocio->id)->where('disponible', true)->where('permite_citas', true)->lockForUpdate()->findOrFail($datos['servicio_id']);
+            // En persona no es obligatorio elegir: quien agenda ya habló con el cliente.
+            $problema = $presencial ? null : Personalizacion::problema($servicio->personalizacion, $datos['elecciones'] ?? null, $servicio->nombre);
+            if ($problema !== null) {
+                throw ValidationException::withMessages(['elecciones' => $problema]);
+            }
+            $elecciones = Personalizacion::normalizar($servicio->personalizacion, $datos['elecciones'] ?? null) ?: null;
             $inicio = Carbon::createFromFormat('!Y-m-d H:i', $datos['fecha'].' '.$datos['hora'], config('app.timezone'));
             $fin = $inicio->copy()->addMinutes($servicio->duracion_minutos);
             $profesional ??= self::profesionalLibre($negocio, $inicio, $fin);
@@ -201,6 +208,10 @@ class AgendaCitas
                 'fin' => $fin,
                 'confirmar_antes_de' => $presencial ? null : now()->addMinutes(self::MINUTOS_CONFIRMACION)->min($inicio),
                 'notas' => $datos['notas'] ?? null,
+                'elecciones' => $elecciones,
+                // Solo si eligió algo: lo que vale así. Sin precio en el servicio es a convenir.
+                'precio' => $elecciones && $servicio->precio !== null ? $servicio->precio + (int) Personalizacion::costo($elecciones) : null,
+                'entrega_minutos' => $servicio->entrega_minutos,
                 'a_nombre_de' => $presencial ? null : self::aNombreDe($datos['a_nombre_de'] ?? null, $usuario),
             ]);
         });
@@ -381,6 +392,10 @@ class AgendaCitas
             'hora_fin' => $cita->fin->format('H:i'), 'fecha_fin' => $cita->fin->format('Y-m-d'),
             'confirmar_antes_de' => $cita->confirmar_antes_de?->toIso8601String(),
             'llegada_at' => $cita->llegada_at?->toIso8601String(),
+            // Cómo lo quiere, línea por línea, y cuánto vale así.
+            'detalle' => Personalizacion::detalle($cita->elecciones), 'precio' => $cita->precio,
+            // Cuánto demora en entregar el trabajo, contado desde la cita; null si termina ahí.
+            'entrega_minutos' => $cita->entrega_minutos,
             'notas' => $cita->notas, 'motivo' => $cita->motivo,
         ];
     }

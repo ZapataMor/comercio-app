@@ -150,6 +150,15 @@ hacen falta en otro equipo, pedírselos al usuario. No agregarlos a este archivo
   agregar y el servidor lo valida (`OpcionesPedido`). Todos los sabores valen lo mismo. Una app vieja que edita
   el producto no borra sus sabores. App: `PersonalizarSabores` (cliente), `EditorSabores` y `HojaSabores`
   (comerciante); web: «Sabores» en el catálogo. Demo: `SaboresDemoSeeder` (Helados La Nieve).
+- **Características que el cliente elige** (2026-12-30): el negocio define en cada producto o servicio lo que cambia
+  (relleno, color, tamaño…): elegir una, varias o escribir, obligatoria o no, y cuánto suma cada opción
+  (`personalizacion`). Lo elegido queda en `elecciones` del pedido o de la cita, con su precio; valida el servidor
+  (`App\Support\Personalizacion`). Una app vieja no las borra al editar. App: `ElegirCaracteristicas` (cliente) y
+  `EditorCaracteristicas` (comerciante). Demo: `PersonalizacionDemoSeeder`.
+- **Tiempo de entrega de un servicio** (2026-12-30): son dos tiempos. `duracion_minutos` es lo que la cita ocupa en
+  la agenda (menos de un día) y `entrega_minutos`, opcional, lo que tarda el trabajo (un tejido: 3 días), en horas,
+  días, semanas o meses. No juntarlos: con días en la duración el cliente no encontraba hora libre. La cita guarda la
+  entrega prometida al pedirla. `App\Support\TiempoServicio` y `src/duracion.ts`. Los productos siguen en minutos.
 - **Fotos del catálogo demo:** reales, nunca hechas con IA. Están en
   `database/seeders/imagenes/catalogo/` (Wikimedia Commons, autor y licencia en
   `FUENTES.md`; `catalogo.json` las asigna por nombre de producto y tipo de negocio).

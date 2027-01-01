@@ -7,7 +7,7 @@
  * mitad del vuelo la hacía saltar). Si no llegan, se queda con lo de la tarjeta.
  */
 import React, { useEffect, useState } from 'react';
-import { getCatalogo, Negocio, Servicio, ServicioDeSeccion } from '../api';
+import { EleccionCaracteristica, getCatalogo, Negocio, Servicio, ServicioDeSeccion } from '../api';
 import { useAuth } from '../AuthContext';
 import FichaServicio from './FichaServicio';
 import { FotoOrigen } from './FotoViajera';
@@ -19,7 +19,7 @@ type Props = {
   foto?: FotoOrigen;
   onFotoFuera?: (fuera: boolean) => void;
   onCerrar: () => void;
-  onSolicitarCita: (servicio: Servicio) => void;
+  onSolicitarCita: (servicio: Servicio, elecciones: EleccionCaracteristica[]) => void;
   onVerNegocio: () => void;
 };
 
@@ -33,6 +33,7 @@ export default function VistaPreviaServicio({ servicio: inicial, foto, onFotoFue
     descripcion: inicial.descripcion,
     precio: inicial.precio,
     duracion_minutos: inicial.duracion_minutos,
+    entrega_minutos: inicial.entrega_minutos,
     galeria: inicial.imagen ? [inicial.imagen] : [],
   }));
   const [puesta, setPuesta] = useState(false);
@@ -64,7 +65,7 @@ export default function VistaPreviaServicio({ servicio: inicial, foto, onFotoFue
       onFotoFuera={onFotoFuera}
       onPuesta={() => setPuesta(true)}
       onCerrar={onCerrar}
-      onSolicitarCita={() => onSolicitarCita(servicio)}
+      onSolicitarCita={elecciones => onSolicitarCita(servicio, elecciones)}
       tienda={{
         nombre: inicial.negocio.nombre,
         limitado: inicial.limitado,

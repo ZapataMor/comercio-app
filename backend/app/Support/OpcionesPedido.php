@@ -12,7 +12,8 @@ use Illuminate\Support\Collection;
  * que quita (solo los que se pueden quitar) y los extras que pide aparte, con
  * cuántas porciones de cada uno. Aparte del tipo, cualquier producto con una
  * lista de sabores pide repartir sus porciones entre ellos (3 bolas: 2 de
- * vainilla y 1 de mora).
+ * vainilla y 1 de mora), y las características que puso el negocio (color,
+ * relleno, mensaje…) se eligen también en cualquiera: ver Personalizacion.
  *
  * El carrito vive en el teléfono y su copia del producto puede estar vieja:
  * aquí se compara siempre contra el producto actual, y el precio de cada extra
@@ -25,20 +26,19 @@ class OpcionesPedido
 
     /**
      * Mensaje para el cliente si la línea no se puede pedir así, o null si está
-     * bien. Solo la talla, el color y los sabores lo impiden: sin ellos el
-     * negocio no sabría qué despachar.
+     * bien. Solo la talla, el color, los sabores y las características lo
+     * impiden: sin ellos el negocio no sabría qué despachar.
      *
      * @param  array<string, mixed>  $item
      */
     public static function problema(Producto $producto, array $item): ?string
     {
-        if ($producto->tipoProducto?->slug !== TipoProducto::SLUG_ROPA) {
-            return self::problemaSabores($producto, $item);
-        }
+        $esRopa = $producto->tipoProducto?->slug === TipoProducto::SLUG_ROPA;
 
-        return self::problemaDe('la talla', $item['talla'] ?? null, $producto->atributos ?? [], $producto)
-            ?? self::problemaDe('el color', $item['color'] ?? null, $producto->colores ?? [], $producto)
-            ?? self::problemaSabores($producto, $item);
+        return ($esRopa ? self::problemaDe('la talla', $item['talla'] ?? null, $producto->atributos ?? [], $producto) : null)
+            ?? ($esRopa ? self::problemaDe('el color', $item['color'] ?? null, $producto->colores ?? [], $producto) : null)
+            ?? self::problemaSabores($producto, $item)
+            ?? Personalizacion::problema($producto->personalizacion, $item['elecciones'] ?? null, $producto->nombre);
     }
 
     /**
@@ -48,7 +48,7 @@ class OpcionesPedido
      * el negocio quitó uno después de que el cliente lo marcó, se ignora.
      *
      * @param  array<string, mixed>  $item
-     * @return array{talla?: string, color?: string, sin?: array<int, string>, extras?: array<int, array{nombre: string, cantidad: int, precio: float}>, sabores?: array<int, array{nombre: string, cantidad: int}>}|null
+     * @return array{talla?: string, color?: string, sin?: array<int, string>, extras?: array<int, array{nombre: string, cantidad: int, precio: float}>, sabores?: array<int, array{nombre: string, cantidad: int}>, elecciones?: array<int, array>}|null
      */
     public static function normalizar(Producto $producto, array $item): ?array
     {
@@ -64,20 +64,21 @@ class OpcionesPedido
             default => [],
         };
         $opciones['sabores'] = self::sabores($producto, $item['sabores'] ?? []);
+        $opciones['elecciones'] = Personalizacion::normalizar($producto->personalizacion, $item['elecciones'] ?? null);
 
         return array_filter($opciones) ?: null;
     }
 
     /**
-     * Lo que suman los extras a UNA unidad del producto, según las opciones ya
-     * normalizadas (o las guardadas en una línea).
+     * Lo que suman los extras y las características elegidas a UNA unidad del
+     * producto, según las opciones ya normalizadas (o las guardadas en una línea).
      *
      * @param  array<string, mixed>|null  $opciones
      */
     public static function costoExtras(?array $opciones): float
     {
         return round(collect($opciones['extras'] ?? [])
-            ->sum(fn ($extra) => (float) ($extra['precio'] ?? 0) * (int) ($extra['cantidad'] ?? 0)), 2);
+            ->sum(fn ($extra) => (float) ($extra['precio'] ?? 0) * (int) ($extra['cantidad'] ?? 0)) + Personalizacion::costo($opciones['elecciones'] ?? null), 2);
     }
 
     /**

@@ -186,6 +186,7 @@ class EscaparateController extends Controller
                 'descripcion' => $s->descripcion,
                 'precio' => $s->precio,
                 'duracion_minutos' => $s->duracion_minutos,
+                'entrega_minutos' => $s->entrega_minutos,
                 // La primera foto del trabajo o, si no hay, la del negocio.
                 'imagen' => self::ruta($s->galeria[0] ?? $s->negocio->imagen),
                 'negocio' => ['id' => $s->negocio->id, 'nombre' => $s->negocio->nombre],

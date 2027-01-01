@@ -10,7 +10,7 @@ import { imagenUrl, NegocioLista, Producto, ResumenResenas, ServicioDeSeccion } 
 import { font, makeStyles, radius, useTheme } from '../theme';
 import { FadeInView, PressableScale } from './anim';
 import { cop, precioDe } from '../opcionesProducto';
-import { textoDuracion } from '../duracion';
+import { tiempoServicio } from '../duracion';
 import { FotoOrigen, IconoSinFoto } from './FotoViajera';
 import MascotaVacia from './mascota/MascotaVacia';
 import Icon from './Icon';
@@ -182,7 +182,7 @@ export function TarjetaServicio({
           {!!precio && <Text style={styles.tarjetaPrecio} numberOfLines={1}>{precio}</Text>}
           <View style={styles.tarjetaTienda}>
             <Icon name="reloj" size={12} color={c.muted} strokeWidth={2} />
-            <Text style={styles.tarjetaTiendaTxt} numberOfLines={1}>{textoDuracion(servicio.duracion_minutos)}</Text>
+            <Text style={styles.tarjetaTiendaTxt} numberOfLines={1}>{tiempoServicio(servicio)}</Text>
           </View>
           <View style={styles.tarjetaTienda}>
             <Icon name="tienda" size={12} color={c.muted} strokeWidth={2} />

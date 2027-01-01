@@ -26,7 +26,11 @@
                 @endphp
                 <tr id="cita-{{ $c->id }}">
                     <td class="fuerte">{{ $c->inicio?->format('d/m/Y') }}<br><span class="apagado">{{ $c->inicio?->format('g:i a') }} – {{ $c->fin?->format('g:i a') }}</span></td>
-                    <td>{{ $c->servicio_nombre }}</td>
+                    <td>{{ $c->servicio_nombre }}
+                        @foreach(\App\Support\Personalizacion::detalle($c->elecciones) as $linea)<br><span class="apagado">{{ $linea }}</span>@endforeach
+                        @if($c->precio !== null)<br><strong>$ {{ number_format($c->precio, 0, ',', '.') }}</strong>@endif
+                        @if($c->entrega_minutos)<br><span class="apagado">{{ \App\Support\TiempoServicio::entrega($c->entrega_minutos) }}@if($dia = \App\Support\TiempoServicio::diaEntrega($c->entrega_minutos, $c->inicio)) (hacia el {{ $dia->format('d/m/Y') }})@endif</span>@endif
+                    </td>
                     <td>{{ $c->cliente_nombre }}
                         @if($c->a_nombre_de)<br><span class="apagado">Para {{ $c->a_nombre_de }}</span>@endif
                         @if($c->cliente_telefono)<br><a class="enlace" href="tel:{{ $c->cliente_telefono }}">{{ $c->cliente_telefono }}</a>@endif

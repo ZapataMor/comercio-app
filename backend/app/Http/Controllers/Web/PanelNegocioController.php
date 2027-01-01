@@ -30,6 +30,7 @@ use App\Support\EditorServicio;
 use App\Support\ExcelSimple;
 use App\Support\FotoOptimizada;
 use App\Support\Parcial;
+use App\Support\TiempoServicio;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
@@ -390,6 +391,28 @@ class PanelNegocioController extends Controller
     }
 
     /**
+     * El tiempo de entrega se escribe como número y unidad («3» «días») y se
+     * guarda en minutos; vacío, el trabajo termina en la misma cita.
+     *
+     * @return array{entrega_minutos?: int|string|null}
+     */
+    private function entregaDeFormulario(Request $request): array
+    {
+        if (! $request->has('entrega_cantidad')) {
+            return [];
+        }
+        $cantidad = trim((string) $request->input('entrega_cantidad'));
+        $minutos = TiempoServicio::UNIDADES[(string) $request->input('entrega_unidad')][0] ?? null;
+
+        return ['entrega_minutos' => match (true) {
+            $cantidad === '' => null,
+            // Lo que no es un número entero llega tal cual a la validación, que lo explica.
+            ! ctype_digit($cantidad) || strlen($cantidad) > 6 || ! $minutos => 'x',
+            default => (int) $cantidad * $minutos,
+        }];
+    }
+
+    /**
      * Añadir (sin servicio) o editar un servicio desde la pestaña Servicios del
      * catálogo, con las mismas reglas que la app. Al editar, las fotos que se
      * desmarcan se borran y las nuevas se suman.
@@ -407,7 +430,7 @@ class PanelNegocioController extends Controller
             'permite_citas' => $request->boolean('permite_citas'),
             // Sin ninguna casilla marcada el campo no llega: se quitan todas.
             'secciones' => array_values((array) $request->input('secciones', [])),
-        ]);
+        ] + $this->entregaDeFormulario($request) + $this->personalizacionDeFormulario($request));
         if ($modelo) {
             // Las casillas desmarcadas no llegan: sin ninguna, no se conserva ninguna foto.
             $request->merge(['conservar_imagenes' => array_values(array_filter((array) $request->input('conservar_imagenes', []), 'is_string'))]);
@@ -507,7 +530,7 @@ class PanelNegocioController extends Controller
             'unidad_sabor' => $request->boolean('con_sabores') ? $request->input('unidad_sabor') : null,
         ] : [];
 
-        return $minutos + $sabores + [
+        return $minutos + $sabores + $this->personalizacionDeFormulario($request) + [
             'precio' => $precio === '' ? null : (int) $precio,
             'categoria_id' => $request->input('categoria_id') ?: null,
             'atributos' => $lista('atributos_lista'),
@@ -523,6 +546,31 @@ class PanelNegocioController extends Controller
             'unidad_medida' => $venta[1],
             'disponible' => $request->boolean('disponible'),
         ];
+    }
+
+    /**
+     * Las características que elige el cliente, como las espera Personalizacion:
+     * precios sin puntos y casillas en sí o no. Vacío si el formulario no las
+     * trae (una página abierta de antes no las borra).
+     *
+     * @return array{personalizacion?: array<int, array<string, mixed>>}
+     */
+    private function personalizacionDeFormulario(Request $request): array
+    {
+        if (! $request->has('personalizacion_presente')) {
+            return [];
+        }
+        $texto = fn (mixed $v) => is_scalar($v) ? (string) $v : '';
+        $entero = fn (mixed $v) => ($n = preg_replace('/\D/', '', $texto($v))) === '' ? null : (int) $n;
+
+        return ['personalizacion' => collect((array) $request->input('personalizacion', []))->filter(fn ($c) => is_array($c))
+            ->map(fn (array $c) => [
+                'nombre' => $texto($c['nombre'] ?? ''), 'tipo' => $texto($c['tipo'] ?? ''),
+                'obligatoria' => ! empty($c['obligatoria']), 'maximo' => $entero($c['maximo'] ?? null) ?: null,
+                'opciones' => collect((array) ($c['opciones'] ?? []))->filter(fn ($o) => is_array($o) && trim($texto($o['nombre'] ?? '')) !== '')
+                    ->map(fn (array $o) => ['nombre' => $texto($o['nombre']), 'precio' => $entero($o['precio'] ?? null), 'disponible' => ! empty($o['disponible'])])
+                    ->values()->all(),
+            ])->values()->all()];
     }
 
     public function pedidos(Request $request): View|Response
@@ -679,7 +727,7 @@ class PanelNegocioController extends Controller
             'yo' => $user,
             // Atender citas es de los miembros del equipo (el dueño también lo es).
             'puedeAtender' => $esMiembro,
-            'servicios' => $esMiembro ? $negocio->servicios()->where('disponible', true)->where('permite_citas', true)->orderBy('nombre')->get(['id', 'nombre', 'duracion_minutos']) : collect(),
+            'servicios' => $esMiembro ? $negocio->servicios()->where('disponible', true)->where('permite_citas', true)->orderBy('nombre')->get(['id', 'nombre', 'duracion_minutos', 'entrega_minutos']) : collect(),
             'profesionales' => $administra ? $negocio->miembrosActivos()->whereNull('users.suspendido_at')->orderBy('name')->get(['users.id', 'name', 'apellidos']) : collect([$user]),
             // Las visitas para medir (Pedidos a la medida) también ocupan al equipo: se ven aquí.
             'visitas' => Gestion::puedeVerModulo($user, $negocio, 'medida')

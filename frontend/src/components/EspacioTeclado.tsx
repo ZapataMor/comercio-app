@@ -51,7 +51,10 @@ import {
   ViewProps,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { EdgeInsets, SafeAreaInsetsContext } from 'react-native-safe-area-context';
+
+/** En Jest el módulo puede venir simulado sin contexto (entonces, 0). */
+const CONTEXTO_INSETS: React.Context<EdgeInsets | null> = SafeAreaInsetsContext ?? createContext<EdgeInsets | null>(null);
 
 type Props = ViewProps & {
   descontar?: number;
@@ -131,7 +134,7 @@ export default function EspacioTeclado({ descontar = 0, minimo = 0, cederAPantal
  */
 export function EspacioTecladoModal(props: Omit<Props, 'descontar' | 'minimo'>) {
   // Sin SafeAreaProvider (algunas pruebas) no hay barra que dejar libre.
-  const abajo = useContext(SafeAreaInsetsContext)?.bottom ?? 0;
+  const abajo = useContext(CONTEXTO_INSETS)?.bottom ?? 0;
   return <EspacioTeclado {...props} minimo={abajo} />;
 }
 

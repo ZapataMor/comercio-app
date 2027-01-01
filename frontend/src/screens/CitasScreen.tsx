@@ -37,7 +37,7 @@ import { font, makeStyles, radius } from '../theme';
 import { useToast } from '../Toast';
 import { usePolling } from '../usePolling';
 import { EspacioTecladoModal } from '../components/EspacioTeclado';
-import { textoDuracion } from '../duracion';
+import { diaEntrega, textoDuracion, textoEntrega } from '../duracion';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
@@ -298,6 +298,17 @@ export default function CitasScreen({ route, navigation }: Props) {
                 (Colombia).
               </Text>
             )}
+            {!!cita.detalle?.length && (
+              <View style={styles.comoLoQuiere}>
+                {cita.detalle.map(linea => <Text key={linea} style={styles.texto}>{linea}</Text>)}
+                {cita.precio != null && <Text style={styles.precio}>${cita.precio.toLocaleString('es-CO')}</Text>}
+              </View>
+            )}
+            {!!cita.entrega_minutos && ['pendiente', 'confirmada', 'completada'].includes(cita.estado) && (
+              <Text style={styles.entrega}>
+                {textoEntrega(cita.entrega_minutos)}{diaEntrega(cita.entrega_minutos, cita.fecha, cita.hora) ? `: hacia el ${diaEntrega(cita.entrega_minutos, cita.fecha, cita.hora)}` : ' después de la cita'}
+              </Text>
+            )}
             {!!cita.notas && <Text style={styles.texto}>{cita.notas}</Text>}
             {!!cita.motivo && <Text style={styles.detalle}>{cita.motivo}</Text>}
             {!!cita.llegada_at && <Text style={styles.detalle}>Llegada registrada</Text>}
@@ -381,6 +392,7 @@ export default function CitasScreen({ route, navigation }: Props) {
                           id: cita.servicio_id!,
                           nombre: cita.servicio_nombre,
                           duracion_minutos: duracionCita(cita),
+                          entrega_minutos: cita.entrega_minutos,
                         },
                         reprogramar: {
                           citaId: cita.id,
@@ -539,6 +551,9 @@ const useStyles = makeStyles(c => ({
   titulo: { color: c.textStrong, fontFamily: font.display, fontSize: 24 },
   nombre: { color: c.textStrong, fontFamily: font.semibold, fontSize: 17 },
   texto: { color: c.text, lineHeight: 21 },
+  comoLoQuiere: { borderLeftWidth: 3, borderLeftColor: c.accent, paddingLeft: 10, marginVertical: 4 },
+  precio: { color: c.textStrong, fontFamily: font.bold, marginTop: 2 },
+  entrega: { color: c.textStrong, fontFamily: font.semibold, lineHeight: 21 },
   detalle: { color: c.muted, lineHeight: 21 },
   tarjeta: {
     backgroundColor: c.surface2,

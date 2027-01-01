@@ -8,6 +8,7 @@ use App\Models\Negocio;
 use App\Models\Pedido;
 use App\Notifications\EstadoPedidoActualizado;
 use App\Support\OpcionesPedido;
+use App\Support\Personalizacion;
 use App\Support\CantidadPedido;
 use App\Support\ProductosParecidos;
 use App\Support\Push;
@@ -101,6 +102,7 @@ class PedidoIncidenciaController extends Controller
             'items.*.extras.*.cantidad' => ['required', 'integer', 'min:0', 'max:'.OpcionesPedido::MAX_PORCIONES_EXTRA],
             'items.*.sabores' => ['nullable', 'array', 'max:'.ListaSabores::MAX_SABORES],
             'items.*.sabores.*.nombre' => ['required', 'string', 'max:60'], 'items.*.sabores.*.cantidad' => ['required', 'integer', 'min:0', 'max:999'],
+            ...Personalizacion::reglasEleccion('items.*.'),
             'items.*.extra' => ['nullable', 'array', 'max:30'], 'items.*.extra.*' => ['string', 'max:100'],
             'total_esperado' => ['required', 'numeric', 'min:0'],
             'faltante_version' => ['required', 'string'],

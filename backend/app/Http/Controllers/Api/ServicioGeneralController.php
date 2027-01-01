@@ -93,6 +93,7 @@ class ServicioGeneralController extends Controller
                 'descripcion' => $s->descripcion,
                 'precio' => $s->precio,
                 'duracion_minutos' => $s->duracion_minutos,
+                'entrega_minutos' => $s->entrega_minutos,
                 'imagen' => collect($s->galeria ?? [])->first(fn ($f) => is_string($f)),
                 'negocio' => [
                     'id' => $s->negocio->id,
